@@ -1,0 +1,60 @@
+# D-03 v2.2.1 독립 적대 재검수 — 재현 명령 (2026-12-26, /workspace)
+
+export PATH=/workspace/.tools/node22/bin:$PATH
+
+## 0. 격리 사본·빌드 (임시 폴더 /workspace/.tmp/d03_v221_indrev — 완료 후 삭제)
+mkdir -p /workspace/.tmp/d03_v221_indrev
+tar -C /workspace/dart --exclude=./.git --exclude=./node_modules --exclude=./artifacts/api-server/node_modules \
+    --exclude=./reports --exclude=./exports -cf - . | tar -C /workspace/.tmp/d03_v221_indrev/dart -xf -
+ln -s /workspace/dart/node_modules /workspace/.tmp/d03_v221_indrev/dart/node_modules
+ln -s /workspace/dart/artifacts/api-server/node_modules /workspace/.tmp/d03_v221_indrev/dart/artifacts/api-server/node_modules
+# v2.2.1 patched 덮어쓰기
+cp -a /workspace/downloads/dart-main-d03-v221-impl-20261225/patched/src/.  /workspace/.tmp/d03_v221_indrev/dart/artifacts/api-server/src/
+cp -a /workspace/downloads/dart-main-d03-v221-impl-20261225/patched/test/. /workspace/.tmp/d03_v221_indrev/dart/artifacts/api-server/test/
+cd /workspace/.tmp/d03_v221_indrev/dart/artifacts/api-server
+npx tsc -p tsconfig.json --noEmit                 # exit 0
+node ./build.mjs                                  # dist/dart-bot/dart-client.mjs sha256 822f2757d088bfb2b322983ce3d415e800912b337243c4cc97a93790c54c7621
+# v2.2 기준선: 사본 + v2.2 patched/src·test 로 교체 → build → 5f3cee52df9f7608811230f36943d36af8ba41b1128847b540b4e70f9b5d3ff3
+# v2.1 기준선: 사본 + v2.1 patched/src·test 로 교체 → build → f7bb25f679de2619a617f8cd1e7708971da9b383c968d4d252471d5fbf727904
+
+## 1. 무결성
+node /workspace/.tmp/d03_v221_indrev/manifest_check.mjs /workspace/downloads/dart-main-d03-v221-impl-20261225
+#  → manifestRows 495 / ok 495 / bad 0 / missing 0 / notListed 1 (MANIFEST.md 자신)
+# diff 재적용: v2.2 patched 사본에 git apply -p1 diffs/v22-to-v221.diff + diffs/v22-to-v221-test.diff
+#   → patched/src · patched/test 와 바이트 동일(diff -rq 0). v21-to-v221.diff → src 바이트 동일.
+git apply --stat /workspace/downloads/dart-main-d03-v221-impl-20261225/diffs/v22-to-v221.diff   # 12 files, +597 -182
+git apply --stat /workspace/downloads/dart-main-d03-v221-impl-20261225/diffs/v22-to-v221-test.diff  # 1 file, +371
+sha256sum downloads/dart-main-d03-preflight-gate-v41-20261225/harness-v41/results/EXPECTATIONS.v41.json  # 418df5a7…0a563
+git -C /workspace/dart rev-parse HEAD             # 2d06f5234018261301610ca72474a69fda299223
+
+## 2. 전체 시험 · 제품 회귀
+cd /workspace/.tmp/d03_v221_indrev/dart/artifacts/api-server
+NODE_ENV=test node --experimental-strip-types --test test/*.test.mjs > ../full-node-test-v221.log   # 1264 / 1206 pass / 56 fail / 2 skip
+# (v2.2 사본에서도 동일 명령 → full-node-test-v22.log. 실패 이름 집합 차집합 0, 구현 logs/full-node-test.log 와도 차집합 0)
+NODE_ENV=test node --experimental-strip-types --test test/d03-v221-structural-correction.test.ts   # 41/41 PASS
+
+## 3. harness-v41 격리 재실행 (원본 폴더에서 실행하지 않고 복사본 사용)
+cp -a downloads/dart-main-d03-preflight-gate-v41-20261225/harness-v41 /workspace/.tmp/d03_v221_indrev/harness
+cd /workspace/.tmp/d03_v221_indrev/harness
+node --max-old-space-size=6144 run-harness.mjs --run \
+  /workspace/.tmp/d03_v221_indrev/dart/artifacts/api-server/dist/dart-bot/dart-client.mjs \
+  /workspace/.tmp/d03_v221_indrev/harness-v221-run.json \
+  /workspace/downloads/dart-main-d03-preflight-gate-v41-20261225/harness-v41/results/EXPECTATIONS.v41.json
+#  → 116행, evidenceValid:true, 구현 results/harness-v221-run.json 과 행 diff 0
+# probe 사본: IMMUTABLE 경로만 내 dist 로 치환 후
+node probes/v41-positive-controls.mjs /workspace/.tmp/d03_v221_indrev/pos-controls-mine.json   # realPass true, 변형 11/11 FAIL
+node probes/v2-e02-ce14-contrast-matrix.mjs /workspace/.tmp/d03_v221_indrev/ce14-matrix-mine.json  # 6/6, invarianceHolds true
+
+## 4. 재구성 적대 30건 · 33코호트 · 독립 반례 37건
+node /workspace/.tmp/d03_v221_indrev/adv30/run-adv30.mjs <dist v21|v22|v221> <out.json>   # 11 / 16 / 30 PASS
+node --max-old-space-size=3072 /workspace/.tmp/d03_v221_indrev/cohort_mine.mjs <receipt> <row.jsonl>   # 33건 v2.2·v2.2.1 양쪽 재파싱
+node --max-old-space-size=3072 /workspace/.tmp/d03_v221_indrev/diff_all.mjs   # structured 전체 차이 18문서 51필드
+
+cd /workspace/downloads/dart-main-d03-v221-impl-20261225/tests/indrev-v221-adv
+node run-adv.mjs /workspace/.tmp/d03_v221_indrev/dart/artifacts/api-server/dist/dart-bot/dart-client.mjs results/adv-indrev-v221.json v221
+node run-adv.mjs /workspace/.tmp/d03_v221_indrev/dart-v22/artifacts/api-server/dist/dart-bot/dart-client.mjs results/adv-indrev-v22.json v22
+node run-adv.mjs /workspace/.tmp/d03_v221_indrev/dart-v21/artifacts/api-server/dist/dart-bot/dart-client.mjs results/adv-indrev-v21.json v21
+#  → v2.2.1 34/37 (FAIL IND-02·IND-20·IND-36) · v2.2 17/37 · v2.1 16/37
+
+## 5. 정리
+rm -rf /workspace/.tmp/d03_v221_indrev
