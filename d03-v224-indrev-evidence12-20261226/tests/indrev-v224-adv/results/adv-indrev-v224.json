@@ -1,0 +1,1050 @@
+{
+ "label": "v224",
+ "distPath": "/workspace/.tmp/d03_v224_indrev/dist-dart.mjs",
+ "distSha256": "7469136d3d00d0d50abc47a798199fda52b64b23addb216d2c96ced33a734f52",
+ "total": 35,
+ "pass": 28,
+ "fail": 7,
+ "invalid": 0,
+ "results": [
+  {
+   "id": "IND224-01",
+   "area": "L1-correction-host-usd-dup",
+   "goal": "정정 후 금액과 같은 숫자가 앞선 호스트(USD·환율) 절에 있어도 정정 셀 원천으로만 결합한다(2T KRW)",
+   "note": "v2.2.3 실측: 3,019,800,000,000,000 USD·1509.9 — indexOf 첫 매치(호스트 USD 절) 재결합 회귀(REV223-M01).",
+   "status": "pass",
+   "fails": [],
+   "checks": 4,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 2000000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "1회",
+    "exactIssuanceName": "제1회 무기명식 무보증 전환사채",
+    "correctionItemCount": 1,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-02",
+   "area": "L1-correction-in-dr-own-decl",
+   "goal": "DR 절 안에 놓인 정정표의 정정 후 금액은 그 DR 절 통화·환율 선언을 끌어오지 않는다(2T KRW)",
+   "note": "v2.2.3 실측: 3,019.8T USD·1509.9.",
+   "status": "pass",
+   "fails": [],
+   "checks": 4,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 2000000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "1회",
+    "exactIssuanceName": "제1회 무기명식 무보증 전환사채",
+    "correctionItemCount": 1,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-03",
+   "area": "L1-correction-in-dr-preamble-usd",
+   "goal": "정정 셀이 타 사건(DR) 절 안이면 문서 머리(표지) USD 선언까지 결합하지 않는다(2T KRW — 보수적)",
+   "note": "정책 관찰: 정정 대상 사건을 정정 대상 필드로 정하는 계약(참조 §03 P01-5)과 달리 물리 절(foreignEvent)을 따르므로, 표지 USD 선언이 호스트 정정 금액에 결합되지 않는다. 보수적(환산 안 함)이나 미결 OQ.",
+   "status": "pass",
+   "fails": [],
+   "checks": 4,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 2000000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "1회",
+    "exactIssuanceName": "제1회 무기명식 무보증 전환사채",
+    "correctionItemCount": 1,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-04",
+   "area": "L1-correction-lowercase-html-tags",
+   "goal": "소문자 <tr>/<td> 정정표도 셀 원천 위치를 보존한다 — DR 절 정정 금액이 표지 USD 로 1509.9배 환산되지 않는다(2T KRW)",
+   "note": "원인: scopeOffsetOfHtmlIndex 의 mainDoc.lastIndexOf(\"<TR\", index) 가 대소문자 구분 — 소문자 <tr> 이면 -1→offset 0→표지(문서 첫 절) USD 선언 결합. v2.2.3 도 3,019.8T 로 같은 결함(신규 회귀는 아님).",
+   "status": "fail",
+   "fails": [
+    "funding: expected 2000000000000 got 3019800000000000",
+    "currency: expected \"KRW\" got \"USD\"",
+    "exchangeRate: expected null got 1509.9",
+    "foreignAmount: expected null got 2000000000000"
+   ],
+   "checks": 4,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 3019800000000000,
+    "currency": "USD",
+    "exchangeRate": 1509.9,
+    "foreignAmount": 2000000000000,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "1회",
+    "exactIssuanceName": "제1회 무기명식 무보증 전환사채",
+    "correctionItemCount": 1,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-05",
+   "area": "L1-correction-after-label-gwonmyeon",
+   "goal": "정정 후 셀이 `권면총액 : 2,000,000,000원`(라벨+금액)이면 금액 2B 를 읽는다",
+   "note": "회귀: v2.2.3 은 2,000,000,000 적용, v2.2.4 는 1,500,000,000 유지. 원인: correctionFundingLabel 의 `권면`이 `권면총액`의 접두만 먹고 비탐욕 `.*?` 가 거기서 멈춰 남은 `총액 : …` 이 parseCorrectionAmountText 에서 실패.",
+   "status": "fail",
+   "fails": [
+    "funding: expected 2000000000 got 1500000000"
+   ],
+   "checks": 2,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 1500000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "1회",
+    "exactIssuanceName": "제1회 무기명식 무보증 전환사채",
+    "correctionItemCount": 1,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-06",
+   "area": "L1-correction-after-label-mojip",
+   "goal": "정정 후 셀이 `모집 또는 매출총액 : 2,000,000,000원`이면 2B 를 읽는다(② 라우트 대조군)",
+   "note": "05 의 대조군 — 같은 ② 라우트에서 전체 라벨 대안은 성공함을 확인.",
+   "status": "pass",
+   "fails": [],
+   "checks": 2,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 2000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "1회",
+    "exactIssuanceName": "제1회 무기명식 무보증 전환사채",
+    "correctionItemCount": 1,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-07",
+   "area": "L1-correction-conflict-two-rows",
+   "goal": "정정표에 조달금액이 서로 다른 값(2T·3T) 둘이면 교체하지 않는다 — 본문 1.5B 유지",
+   "note": "v2.2.3 실측: 첫 항목 2T 채택. v2.2.4 는 conflict → 미교체.",
+   "status": "pass",
+   "fails": [],
+   "checks": 2,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 1500000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "1회",
+    "exactIssuanceName": "제1회 무기명식 무보증 전환사채",
+    "correctionItemCount": 2,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-08",
+   "area": "L1-correction-same-amount-rebasis",
+   "goal": "정정 전후 금액이 같아도(1.5B) 근거가 바뀌면 통화 종속성을 다시 판정한다 — 정정 셀 위치 기준 KRW 1.5B",
+   "note": "v2.2.3 실측: 2,264,850,000,000 USD·1509.9(본문 USD 절 첫 매치 재결합).",
+   "status": "pass",
+   "fails": [],
+   "checks": 4,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 1500000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "1회",
+    "exactIssuanceName": "제1회 무기명식 무보증 전환사채",
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-09",
+   "area": "L1-foreign-heading-dr-no-decision",
+   "goal": "`…증권예탁증권(DR) 발행`(결정 없음) 절도 타 사건 절이다 — 같은 금액이 DR·호스트에 함께 있어도 호스트 260B KRW",
+   "note": "v2.2.3 실측: 392,574,000,000,000 USD(IND223-05 FAIL→v2.2.4 해소).",
+   "status": "pass",
+   "fails": [],
+   "checks": 4,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 260000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "1회",
+    "exactIssuanceName": "제1회 무기명식 무보증 전환사채",
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-10",
+   "area": "L1-corroborator-dr-section",
+   "goal": "표지 모집총액 두 값(260B·250B)의 독립 보강자가 DR 절 `교환대상 사채의 권면총액` 뿐이면 경합 미확정(null)",
+   "note": "v2.2.3 실측: 260B 확정(IND223-08 FAIL→v2.2.4 해소).",
+   "status": "pass",
+   "fails": [],
+   "checks": 1,
+   "obs": {
+    "state": "not_applicable",
+    "form": "bond_prospectus",
+    "funding": null,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-11",
+   "area": "L1-dr-only-candidate",
+   "goal": "권면총액 후보가 전부 DR 절에만 있으면 호스트 후보로 폴백하지 않는다(null·KRW)",
+   "note": "v2.2.3 실측: 392,574,000,000,000 USD(F07·P03 FAIL→v2.2.4 해소).",
+   "status": "pass",
+   "fails": [],
+   "checks": 3,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": null,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-12",
+   "area": "L1-usd-cover-rate-positive",
+   "goal": "표지 기준환율 1,509.90 + 1. 사채의 종류 절 통화단위 USD — 정상 USD 환산 보존",
+   "note": null,
+   "status": "pass",
+   "fails": [],
+   "checks": 4,
+   "obs": {
+    "state": "not_applicable",
+    "form": "bond_prospectus",
+    "funding": 2264850000000,
+    "currency": "USD",
+    "exchangeRate": 1509.9,
+    "foreignAmount": 1500000000,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-13",
+   "area": "L1-correction-annotation-no-concat",
+   "goal": "정정 후 셀 `2,000,000,000,000원 (주1)` 은 숫자 접합(20,000,000,000,001) 없이 미채택 — 본문 1.5B 보존",
+   "note": null,
+   "status": "pass",
+   "fails": [],
+   "checks": 2,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 1500000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "1회",
+    "exactIssuanceName": "제1회 무기명식 무보증 전환사채",
+    "correctionItemCount": 1,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-14",
+   "area": "L1-duplicate-table-heuristic",
+   "note": "복제표 판별(문서 전체 동일 <TABLE> 블록 반복)이 대상자 표와 무관한 동일 표 2개에도 걸려 대상자 합 보강을 0으로 만든다 — 같은 문서에 무관 표만 더했을 뿐인데 정정 2B 가 반영되지 않는다(1B 유지). v2.2.3 은 둘 다 2B. 잔여 위험 #5 재현.",
+   "status": "fail",
+   "fails": [
+    "a.funding: expected 2000000000 got 1000000000",
+    "pair funding: a=1000000000 b=2000000000"
+   ],
+   "checks": 3,
+   "obs": {
+    "a": {
+     "state": "not_stated",
+     "form": "rights_issue",
+     "funding": 1000000000,
+     "currency": "KRW",
+     "exchangeRate": null,
+     "foreignAmount": null,
+     "conv": null,
+     "shares": 1000000,
+     "issue": 1000,
+     "issueRound": null,
+     "exactIssuanceName": null,
+     "correctionItemCount": 1,
+     "recipients": [
+      {
+       "name": "가상투자조합",
+       "shares": 1000000,
+       "investmentAmount": 2000000000
+      },
+      {
+       "name": "항 목",
+       "shares": null,
+       "investmentAmount": null
+      }
+     ],
+     "recipientTableRejected": false,
+     "subscribers": [
+      "가상투자조합",
+      "항 목"
+     ]
+    },
+    "b": {
+     "state": "not_stated",
+     "form": "rights_issue",
+     "funding": 2000000000,
+     "currency": "KRW",
+     "exchangeRate": null,
+     "foreignAmount": null,
+     "conv": null,
+     "shares": 1000000,
+     "issue": 1000,
+     "issueRound": null,
+     "exactIssuanceName": null,
+     "correctionItemCount": 1,
+     "recipients": [
+      {
+       "name": "가상투자조합",
+       "shares": 1000000,
+       "investmentAmount": 2000000000
+      },
+      {
+       "name": "항 목",
+       "shares": null,
+       "investmentAmount": null
+      }
+     ],
+     "recipientTableRejected": false,
+     "subscribers": [
+      "가상투자조합",
+      "항 목"
+     ]
+    }
+   }
+  },
+  {
+   "id": "IND224-15",
+   "area": "L2-columnar-round-unknown",
+   "goal": "문서 회차 미표기 + 평문 `전환가액은 12,000원` + 미상환 표 제1회 5,000 — 과거 표로 평문을 덮지 않는다(12,000)",
+   "note": "v2.2.3 실측: 5,000(IND223-18 FAIL→v2.2.4 해소).",
+   "status": "pass",
+   "fails": [],
+   "checks": 1,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 6000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": 12000,
+    "shares": null,
+    "issue": null,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-16",
+   "area": "L2-unlabeled-two-rows-a",
+   "goal": "회차 라벨 없는 두 적격 행(5,000×2M / 10,000×1M), 문서 회차 없음 — 경합 미확정(null)",
+   "note": "v2.2.3 실측: shares 1,000,000(마지막 행).",
+   "status": "pass",
+   "fails": [],
+   "checks": 2,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 10000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "10회",
+    "exactIssuanceName": "제10회 무기명식 무보증 전환사채",
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-17",
+   "area": "L2-unlabeled-two-rows-b",
+   "goal": "IND224-16 의 행 순서 반전 — 같은 판정(null·null)",
+   "note": "v2.2.3 실측: shares 2,000,000(순서 의존).",
+   "status": "pass",
+   "fails": [],
+   "checks": 2,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 10000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "10회",
+    "exactIssuanceName": "제10회 무기명식 무보증 전환사채",
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-18",
+   "area": "L2-same-round-two-conditions",
+   "goal": "같은 회차(제10회) 다른 조건 두 행 + 평문 7,777 — 마지막 행 자동채택·평문 폴백 모두 금지(null)",
+   "note": "v2.2.3 실측: conv 10,000·shares 1,000,000(마지막 행). E224-B05·P01_계열.",
+   "status": "pass",
+   "fails": [],
+   "checks": 2,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 10000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "10회",
+    "exactIssuanceName": "제10회 무기명식 무보증 전환사채",
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-19",
+   "area": "L2-single-detail-inconsistent-upper-round",
+   "goal": "ACODE 317회·본문 첫 상세 후보 `제316-1회` — 상위 회차와 다른 단일 상세 후보를 자동 채택하지 않는다 → 317-1/317-2 두 행 경합(null)",
+   "note": "v2.2.3 실측: conv 10,000·shares 1,000,000(316-1 을 상세 회차로 채택 → 상세 1 로 317-1 만 적격). 변이 M9 픽스처로도 검출 확인.",
+   "status": "pass",
+   "fails": [],
+   "checks": 2,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 10000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": "317회",
+    "exactIssuanceName": "제316-1회 무기명식 무보증 전환사채",
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-20",
+   "area": "L2-label-value-row-wins",
+   "goal": "같은 표에 라벨-값 행(`전환가액 (원) 8,000`)과 열형 행이 함께 있으면 라벨-값이 정본(8,000)",
+   "note": null,
+   "status": "pass",
+   "fails": [],
+   "checks": 1,
+   "obs": {
+    "state": "not_applicable",
+    "form": "cb",
+    "funding": 10000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": 8000,
+    "shares": 2000000,
+    "issue": 5000,
+    "issueRound": "10회",
+    "exactIssuanceName": "제10회 무기명식 무보증 전환사채",
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-21",
+   "area": "L2-sameline-term-link-positive",
+   "goal": "전환사채 신고서: 같은 줄 `전환가액 10,000원, 전환가능주식수 2,000,000주`(×=조달 20B) — 입증된 연결로 정상 채택",
+   "note": null,
+   "status": "pass",
+   "fails": [],
+   "checks": 2,
+   "obs": {
+    "state": "not_applicable",
+    "form": "bond_prospectus",
+    "funding": 20000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": 10000,
+    "shares": 2000000,
+    "issue": null,
+    "issueRound": "10회",
+    "exactIssuanceName": "제10회 전환사채",
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-22",
+   "area": "L3-explicit-vs-interim-total",
+   "goal": "명시 납입금액 99B, 발행가 칸 총액 오기로 조달금액 1B — 원문 대상자 금액 99B 를 덮어쓰지 않는다",
+   "note": "v2.2.3 실측: investmentAmount 990,000,000(단가 재계산 덮어쓰기). 기존 기대 V223-46/47·회귀 #114/115 가 이 오염값을 기대.",
+   "status": "pass",
+   "fails": [],
+   "checks": 1,
+   "obs": {
+    "state": "not_stated",
+    "form": "rights_issue",
+    "funding": 1000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": 1000000,
+    "issue": 1000,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [
+     {
+      "name": "가상투자조합",
+      "shares": 99000000,
+      "investmentAmount": 99000000000
+     }
+    ],
+    "recipientTableRejected": false,
+    "subscribers": [
+     "가상투자조합"
+    ]
+   }
+  },
+  {
+   "id": "IND224-23",
+   "area": "L3-explicit-vs-confirmed-total",
+   "goal": "명시 99B + 확정 조달금액 1B(`3. 조달금액`) — 원문 대상자 금액 99B 보존",
+   "note": "v2.2.3 실측: 990,000,000.",
+   "status": "pass",
+   "fails": [],
+   "checks": 1,
+   "obs": {
+    "state": "not_stated",
+    "form": "rights_issue",
+    "funding": 1000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": 1000000,
+    "issue": 1000,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [
+     {
+      "name": "가상투자조합",
+      "shares": 99000000,
+      "investmentAmount": 99000000000
+     }
+    ],
+    "recipientTableRejected": false,
+    "subscribers": [
+     "가상투자조합"
+    ]
+   }
+  },
+  {
+   "id": "IND224-24",
+   "area": "L3-single-partial-no-total",
+   "goal": "금액 미기재 단독 대상자, 배정표에 합계 행 없음 — 총액 자동 부여 금지(null)",
+   "note": "v2.2.3 실측: investmentAmount 1,000,000,000(무조건 부여). E224-R06 계열.",
+   "status": "pass",
+   "fails": [],
+   "checks": 1,
+   "obs": {
+    "state": "not_stated",
+    "form": "rights_issue",
+    "funding": 1000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": 1000000,
+    "issue": 1000,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [
+     {
+      "name": "가상투자조합",
+      "shares": null,
+      "investmentAmount": null
+     }
+    ],
+    "recipientTableRejected": false,
+    "subscribers": [
+     "가상투자조합"
+    ]
+   }
+  },
+  {
+   "id": "IND224-25",
+   "area": "L3-single-partial-total-half",
+   "goal": "단독 대상자(금액 미기재) + 배정표 합계 500M(조달 1B) — 전체 배정 미입증이므로 총액 부여 금지(null)",
+   "note": "v2.2.3 실측: 1,000,000,000.",
+   "status": "pass",
+   "fails": [],
+   "checks": 1,
+   "obs": {
+    "state": "not_stated",
+    "form": "rights_issue",
+    "funding": 1000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": 1000000,
+    "issue": 1000,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [
+     {
+      "name": "가상투자조합",
+      "shares": null,
+      "investmentAmount": null
+     }
+    ],
+    "recipientTableRejected": false,
+    "subscribers": [
+     "가상투자조합"
+    ]
+   }
+  },
+  {
+   "id": "IND224-26",
+   "area": "L3-single-full-total-positive",
+   "goal": "단독 대상자(금액 미기재) + 배정표 합계 1B = 조달금액 — 전체 배정 입증으로 총액 부여(1B)",
+   "note": "양성 대조 — E224-R07 계열.",
+   "status": "pass",
+   "fails": [],
+   "checks": 1,
+   "obs": {
+    "state": "not_stated",
+    "form": "rights_issue",
+    "funding": 1000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": 1000000,
+    "issue": 1000,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [
+     {
+      "name": "가상투자조합",
+      "shares": null,
+      "investmentAmount": 1000000000
+     }
+    ],
+    "recipientTableRejected": false,
+    "subscribers": [
+     "가상투자조합"
+    ]
+   }
+  },
+  {
+   "id": "IND224-27",
+   "area": "L3-annotation-cells-no-concat",
+   "goal": "대상자 금액·주식수 셀 `1,000,000,000원 (주1)`·`99,000,000주 (주1)` — 접합 없이 원 값만 읽는다",
+   "note": "v2.2.3 실측: shares 990,000,001·amount 10,000,000,001(접합).",
+   "status": "pass",
+   "fails": [],
+   "checks": 1,
+   "obs": {
+    "state": "not_stated",
+    "form": "rights_issue",
+    "funding": 2000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": 2000000,
+    "issue": 1000,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [
+     {
+      "name": "가상투자조합",
+      "shares": 99000000,
+      "investmentAmount": 1000000000
+     }
+    ],
+    "recipientTableRejected": false,
+    "subscribers": [
+     "가상투자조합"
+    ]
+   }
+  },
+  {
+   "id": "IND224-28",
+   "area": "L3-paren-number-annotation-side-effect",
+   "goal": "대상자 셀 `1,000,000,000원 (1)`·`1,000,000주 (1)` — 숫자 주석 하나를 걷어내고 금액·주식수 보존(1B·1,000,000)",
+   "note": "v2.2.3 실측: shares 10,000,001·amount 1,000,000,100(접합). v2.2.4 는 접합은 막았으나 두 토큰→null(정보 손실). 잔여 위험 #6(단일 토큰 판정 부작용) 재현.",
+   "status": "fail",
+   "fails": [
+    "recipients: expected [{\"name\":\"가상투자조합\",\"shares\":1000000,\"investmentAmount\":1000000000}] got [{\"name\":\"가상투자조합\",\"shares\":null,\"investmentAmount\":null}]"
+   ],
+   "checks": 1,
+   "obs": {
+    "state": "not_stated",
+    "form": "rights_issue",
+    "funding": 1000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": 1000000,
+    "issue": 1000,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [
+     {
+      "name": "가상투자조합",
+      "shares": null,
+      "investmentAmount": null
+     }
+    ],
+    "recipientTableRejected": false,
+    "subscribers": [
+     "가상투자조합"
+    ]
+   }
+  },
+  {
+   "id": "IND224-29",
+   "area": "L3-label-value-single-bypass",
+   "goal": "배정표 없이 라벨-값 `제3자배정 대상자 | 가상투자조합` 만 있을 때 전체 배정 입증 없이 총액을 부여하지 않는다(null)",
+   "note": "v2.2.3·v2.2.4 모두 1,000,000,000 부여(선언·수량 근거 없는 경로). P06/P07 미구현 잔존 경로.",
+   "status": "fail",
+   "fails": [
+    "recipients: expected [{\"name\":\"가상투자조합\",\"shares\":null,\"investmentAmount\":null}] got [{\"name\":\"가상투자조합\",\"shares\":null,\"investmentAmount\":1000000000}]"
+   ],
+   "checks": 1,
+   "obs": {
+    "state": "not_stated",
+    "form": "rights_issue",
+    "funding": 1000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": 1000000,
+    "issue": 1000,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [
+     {
+      "name": "가상투자조합",
+      "shares": null,
+      "investmentAmount": 1000000000
+     }
+    ],
+    "recipientTableRejected": false,
+    "subscribers": [
+     "가상투자조합"
+    ]
+   }
+  },
+  {
+   "id": "IND224-30",
+   "area": "L4-cross-product-cb-prospectus",
+   "goal": "전환사채 신고서: 1절 5,000×1M(5B)·2절 10,000×4M(40B), 조달 20B — 교차(5,000×4M=20B)를 만들지 않는다(shares null)",
+   "note": "v2.2.3 실측: shares 4,000,000(교차 채택). E224-B06 은 비전환 사채라 bondTermsApplicable=false 로 분기 미도달 — 이 픽스처가 변이 M5 를 실제로 검출한다(M5 변이 빌드: shares 4,000,000 · 원본: null).",
+   "status": "pass",
+   "fails": [],
+   "checks": 3,
+   "obs": {
+    "state": "not_applicable",
+    "form": "bond_prospectus",
+    "funding": 20000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": 5000,
+    "shares": null,
+    "issue": null,
+    "issueRound": "10회",
+    "exactIssuanceName": "제10회 전환사채",
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-31",
+   "area": "L4-same-section-two-prices-span-unique",
+   "goal": "한 절 안에 가액 후보 둘(10,000원·5,000원)과 주식수 하나(4M) — 그 절 가액이 유일하지 않으므로 산술 일치(5,000×4M=20B)만으로 연결하지 않는다(shares null)",
+   "note": "실측 v2.2.4: conv 5,000·shares 4,000,000 채택(FAIL). 코드 주석은 `그 절의 가액·주식수 후보가 각각 하나로 유일할 때만` 이라 하지만 구현은 두 값 사이 **구간(span)** 국소 유일성만 본다 — 같은 절의 다른 가액을 무시한 산술 선택이 가능(불변조건 9 잔여, v2.2.3 과 동일 동작).",
+   "status": "fail",
+   "fails": [
+    "shares: expected null got 4000000",
+    "forbidden pair conv=5000 & shares=4000000"
+   ],
+   "checks": 2,
+   "obs": {
+    "state": "not_applicable",
+    "form": "bond_prospectus",
+    "funding": 20000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": 5000,
+    "shares": 4000000,
+    "issue": null,
+    "issueRound": "10회",
+    "exactIssuanceName": "제10회 전환사채",
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-32",
+   "area": "L4-cover-swap-clears-fx",
+   "goal": "본문 USD 1.5B×1509.9, 표지 모집총액 20B(주식수 2M×단가 10,000)로 조달금액이 교체되면 외화 속성(USD·환율·외화원금)을 함께 해제한다",
+   "note": "v2.2.3 실측: 20B 인데 USD·1509.9·외화 1.5B 잔류(stale FX). E224-F09 는 이 분기를 타지 않았음 — 변이 M10 은 이 픽스처에서 검출(환경: M10 변이 빌드 USD 잔류 · 원본 KRW 해제). 잔여 위험 #3: 교체 시 일괄 해제는 USD 공시 정상 정보 손실 가능성 — 아래 판정 참조.",
+   "status": "pass",
+   "fails": [],
+   "checks": 4,
+   "obs": {
+    "state": "not_stated",
+    "form": "bond_prospectus",
+    "funding": 20000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": 2000000,
+    "issue": 10000,
+    "issueRound": "10회",
+    "exactIssuanceName": "제10회 무기명식 무보증 전환사채",
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-33",
+   "area": "L4-cover-unit-substring-false-positive",
+   "goal": "표지 주식수 2M·모집총액 20B(단가 10,000)인데 본문에 `10,000` 토큰은 없고 `110,000` 안 부분 문자열로만 존재 — 표지 금액으로 교체하지 않는다(본문 10B 유지)",
+   "note": "실측 v2.2.3·v2.2.4 모두 20B(FAIL) — documentText.includes(unit.toLocaleString()) 부분 문자열 판정(참조 §03 P08 `숫자 부분 문자열 포함 여부를 단독 원천 근거로 사용하지 않기` 미구현, 04 §2 P08 잔여).",
+   "status": "fail",
+   "fails": [
+    "funding: expected 10000000000 got 20000000000"
+   ],
+   "checks": 1,
+   "obs": {
+    "state": "not_stated",
+    "form": "bond_prospectus",
+    "funding": 20000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": 2000000,
+    "issue": 10000,
+    "issueRound": "10회",
+    "exactIssuanceName": "제10회 무기명식 무보증 전환사채",
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-34",
+   "area": "L4-stock-prospectus-past-bond-strip",
+   "goal": "증권신고서(지분증권) 본문이 인용한 제31회 사모 전환사채의 전환 조건·회차·명칭을 현재 사건으로 재생성하지 않는다",
+   "note": "shares 17,000,000 은 신고서 자신의 모집 주식수(정상 보존) — 과거 사채의 전환 조건·회차·명칭만 제거됐는지를 본다.",
+   "status": "pass",
+   "fails": [],
+   "checks": 4,
+   "obs": {
+    "state": "not_stated",
+    "form": "equity_prospectus",
+    "funding": 34000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": 17000000,
+    "issue": 2000,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  },
+  {
+   "id": "IND224-35",
+   "area": "L4-nonconvertible-past-cb-table",
+   "goal": "비전환 공모사채 신고서의 과거 전환사채 조건 표 — 전환 조건을 채우지 않는다(비적용 유지)",
+   "note": null,
+   "status": "pass",
+   "fails": [],
+   "checks": 2,
+   "obs": {
+    "state": "not_applicable",
+    "form": "bond_prospectus",
+    "funding": 10000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "conv": null,
+    "shares": null,
+    "issue": null,
+    "issueRound": null,
+    "exactIssuanceName": null,
+    "correctionItemCount": 0,
+    "recipients": [],
+    "recipientTableRejected": false,
+    "subscribers": []
+   }
+  }
+ ]
+}
