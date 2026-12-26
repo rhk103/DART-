@@ -1,0 +1,801 @@
+diff -ruN /workspace/.tmp/empty_dir/v225-enhanced-eval/cases-v225.mjs tests/v225-enhanced-eval/cases-v225.mjs
+--- /workspace/.tmp/empty_dir/v225-enhanced-eval/cases-v225.mjs	1970-01-01 09:00:00.000000000 +0900
++++ tests/v225-enhanced-eval/cases-v225.mjs	2026-12-26 19:53:01.719760045 +0900
+@@ -0,0 +1,272 @@
++/**
++ * D-03 v2.2.5 강화 평가 시험 (V225-*) — EXT-V224-01~17 · V225-G01~G04 대응.
++ *
++ * 기존 시험 원본(v2.2.4 이하의 tests/*)은 불변으로 보존하고, 여기서는 강화 판본만 새로 둔다.
++ * 모든 시험은 공개 진입점 `parseReportDocumentHtml()` 부터 실행한다. 합성 서식이며 실제 회사명·
++ * 접수번호·금액 전용 하드코딩은 없다(금액·회차는 모두 시험 픽스처의 값이다).
++ *
++ * 각 케이스: { id, group, goal, doc | docs, checks(obs) → [{ name, field?, expected, actual }] }
++ *  - 판정은 평가기(`evaluate-v225.mjs`)가 한다: 기대값이 undefined·빈 객체·빈 비교 배열·미등록 필드는 INVALID.
++ */
++
++const mk = (body) => `<DOCUMENT>${body}</DOCUMENT>`;
++const table = (rows) => `<TABLE>${rows.map((r) => `<TR>${r.map((c) => (/^<T[DH]/i.test(c) ? c : `<TD>${c}</TD>`)).join("")}</TR>`).join("")}</TABLE>`;
++const CB_HEAD = "<P>주요사항보고서(전환사채 발행 결정)</P>";
++const DEBT_TITLE = "<P>증권신고서(채무증권)</P>";
++const RIGHTS_TITLE = "<P>주요사항보고서(유상증자결정)</P>";
++const cbTerms = (round = "10", price = "10,000") => table([
++  ["사채의 종류", `제${round}회 무기명식 무보증 전환사채`],
++  ["사채의 권면총액 (원)", "10,000,000,000"],
++  ["전환가액 (원)", price],
++]);
++const RECIP_HEADER = ["제3자배정 대상자", "배정주식수(주)", "납입금액(원)"];
++const RIGHTS_HEAD = (shares = "1,000,000", price = "1,000", total = "1,000,000,000") =>
++  `${RIGHTS_TITLE}${table([["1. 신주의 종류와 수", "보통주식 (주)", shares], ["6. 신주 발행가액", "보통주식 (원)", price]])}${total ? `<P>모집 총액 : ${total}</P>` : ""}`;
++const acodeCell = (code, value) => `<TABLE><TR><TD ACODE="${code}">${value}</TD></TR></TABLE>`;
++
++// ── EXT-V224-01 (E224-P02) ACODE 우회 대조군 AC01~AC08 ───────────────────────
++const p02 = (acode) => mk(`${CB_HEAD}${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}<P>본 사채의 전환가액은 5,000원입니다.</P>${table([["회차", "전환가액(원)", "전환가능주식수(주)"], ["제1회", "3,000", "1,000,000"], ["제10회", "5,000", "2,000,000"]])}${acode ? acodeCell("STK_CNT", acode) : ""}`);
++const AC01 = p02("2000000");
++const AC02 = p02(null);
++const AC03 = p02("3000000");
++const AC04 = mk(`${CB_HEAD}${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}<P>본 사채의 전환가액은 5,000원입니다.</P>${table([["회차", "전환가액(원)", "전환가능주식수(주)"], ["제1회", "3,000", "1,000,000"]])}${acodeCell("STK_CNT", "2000000")}`);
++const AC05 = mk(`${CB_HEAD}${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}<P>2. 증권예탁증권(DR) 발행</P>${acodeCell("STK_CNT", "3000000")}${table([["회차", "전환가액(원)", "전환가능주식수(주)"], ["제10회", "5,000", "2,000,000"]])}`);
++const AC06 = mk(`${CB_HEAD}${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}${acodeCell("STK_CNT", "2000000")}`);
++const AC07 = mk(`${CB_HEAD}${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}${table([["회차", "전환가액(원)", "전환가능주식수(주)"], ["제10회", "5,000", "2,000,000"], ["제10회", "10,000", "1,000,000"]])}${acodeCell("STK_CNT", "3000000")}`);
++const AC08 = mk(`${CB_HEAD}${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}<P>전환가액은 청약일 전 제3거래일에 확정될 예정입니다.</P>${acodeCell("STK_CNT", "2000000")}`);
++
++// ── EXT-V224-12 회차·발행명칭 귀속 ─────────────────────────────────────────
++const AC12_1 = mk(`${CB_HEAD}<TABLE><TR><TD ACODE="SEQ_NO">317</TD></TR></TABLE><P>과거 제316-1회 무기명식 무보증 전환사채를 인수하였다.</P>${table([["사채의 권면총액 (원)", "10,000,000,000"]])}${table([["회차", "전환가액(원)", "전환가능주식수(주)"], ["제317-1회", "10,000", "1,000,000"], ["제317-2회", "5,000", "2,000,000"]])}`);
++const AC12_2 = mk(`${CB_HEAD}<TABLE><TR><TD ACODE="SEQ_NO">317</TD></TR></TABLE><P>제317회 무기명식 무보증 전환사채를 발행한다.</P>${table([["사채의 종류", "제317회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}`);
++const AC12_3 = mk(`${CB_HEAD}<TABLE><TR><TD ACODE="SEQ_NO">317-1</TD></TR></TABLE>${table([["사채의 종류", "제317-1회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"], ["전환가액 (원)", "10,000"]])}`);
++
++// ── EXT-V224-13 정정표 헤더의 대상자 유입 차단 ─────────────────────────────
++const AC13_1 = mk(`${RIGHTS_TITLE}${table([["1. 신주의 종류와 수", "보통주식 (주)", "2,000,000"], ["6. 신주 발행가액", "보통주식 (원)", "1,000"]])}<P>모집 총액 : 2,000,000,000</P>${table([RECIP_HEADER, ["가상투자조합", "1,000,000", "2,000,000,000"]])}${table([["회사의 개요", "가상회사 정보 기재 표"]])}${table([["회사의 개요", "가상회사 정보 기재 표"]])}${table([["항 목", "정정사유", "정 정 전", "정 정 후"], ["발행금액", "금액 변경", "2,000,000,000", "2,000,000,000"]])}`);
++const AC13_2 = mk(`${RIGHTS_HEAD("1,000,000", "1,000", "1,000,000,000")}${table([RECIP_HEADER, ["가상투자조합", "1,000,000", "1,000,000,000"]])}${table([["항 목", "정정사유", "정 정 전", "정 정 후"], ["사채의 권면총액", "금액 변경", "1,000,000,000", "2,000,000,000"]])}`);
++
++// ── EXT-V224-14 가격·수량 근거 추적 (issuePrice 재유입 차단) ──────────────
++const AC14 = mk(`${CB_HEAD}${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}<TABLE><TR><TD>전환가액 (원)</TD><TD>8,000</TD></TR><TR><TD>회차</TD><TD>전환가액(원)</TD><TD>전환가능주식수(주)</TD></TR><TR><TD>제10회</TD><TD>5,000</TD><TD>2,000,000</TD></TR></TABLE>`);
++
++// ── EXT-V224-15 C01~C08 (문서 회차 유무 × 행 회차 유무 × 행 순서) ──────────
++const cDoc = (docRound, rowRound, order) => {
++  const head = docRound
++    ? cbTerms(docRound, "10,000")
++    : `${CB_HEAD}${table([["사채의 종류", "무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}`;
++  const pairA = [["5,000", "2,000,000"], ["10,000", "1,000,000"]];
++  const pairB = [["10,000", "1,000,000"], ["5,000", "2,000,000"]];
++  if (rowRound) {
++    // 행 회차가 있는 대조군(C05~C08): 회차 라벨이 있는 단일 적격 행(10,000 × 1,000,000 = 10B)이다.
++    const header = ["회차", "전환가액(원)", "전환가능주식수(주)"];
++    const tag = rowRound === "mismatch" ? "제11회" : "제10회";
++    return mk(`${head}${table([header, [tag, "10,000", "1,000,000"]])}`);
++  }
++  const base = order === "A" ? pairA : pairB;
++  return mk(`${head}${table([["전환가액(원)", "전환가능주식수(주)"], ...base])}`);
++};
++const C01 = cDoc(null, false, "A");
++const C02 = cDoc(null, false, "B");
++const C03 = cDoc("10", false, "A");
++const C04 = cDoc("10", false, "B");
++const C05 = cDoc(null, "match", "A");
++const C06 = cDoc(null, "match", "B");
++const C07 = cDoc("10", "match", "A");
++const C08 = cDoc("10", "mismatch", "A");
++
++// ── EXT-V224-16 IND224-31 유형 (과거 회차 표시 후보와 현재 후보) ──────────
++const AC16 = mk(`${DEBT_TITLE}<P>모집 또는 매출 증권의 종류 및 수 : 제10회 무기명식 이권부 무보증 전환사채</P><P>모집 또는 매출총액 : 20,000,000,000</P><P>1. 발행 조건</P><P>전환가액 10,000원 (과거 회차)</P><P>전환가액 5,000원</P><P>전환가능주식수 4,000,000주</P>`);
++
++// ── EXT-V224-02~05 강화 반례 ──────────────────────────────────────────────
++const R05_NEG = mk(`${RIGHTS_HEAD("666,000", "978,000,000", "978,000,000")}${table([["제3자배정 대상자", "배정주식수(주)"], ["가상투자조합", "666,000"]])}`);
++const R05_POS = mk(`${RIGHTS_HEAD("666,000", "1,000", "666,000,000")}${table([["제3자배정 대상자", "배정주식수(주)"], ["가상투자조합", "666,000"]])}`);
++const R02 = mk(`${RIGHTS_HEAD("1,000,000", "1,000", "1,000,000,000")}${table([["3. 조달금액", "1,000,000,000"]])}${table([RECIP_HEADER, ["가상투자조합", "99,000,000", "99,000,000,000"]])}`);
++const R06 = mk(`${RIGHTS_HEAD("1,000,000", "1,000", "1,000,000,000")}${table([["제3자배정 대상자", "관계"], ["가상투자조합", "최대주주"]])}`);
++const R10 = mk(`${RIGHTS_HEAD("2,000,000", "1,000", "2,000,000,000")}${table([RECIP_HEADER, ["가상투자조합", "1,000,000주 (주1)", "1,000,000,000원 (주1)"]])}`);
++const R08 = mk(`${RIGHTS_HEAD("1,000,000", "1,500", "1,500,000,000")}${table([["제3자배정 대상자", "납입금액(원)"], ["가상투자조합", "-"], ["합계", "1,500,000,000"]])}${table([["항 목", "정정사유", "정 정 전", "정 정 후"], ["발행금액", "금액 변경", "1,500,000,000", "2,000,000,000"]])}`);
++const P05_NEG = mk(`${DEBT_TITLE}<P>모집 또는 매출 증권의 종류 및 수 : 기명식 보통주 2,000,000주</P><P>모집 또는 매출총액 : 20,000,000,000</P><P>1. 사채의 종류</P>${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}<P>유통주식수는 110,000주이다.</P>`);
++const P05_POS = mk(`${CB_HEAD}${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}<P>본 사채의 전환가액은 10,000원입니다.</P><P>이 조건은 전환가액 10,000원에 대한 안내이다.</P>`);
++const P06_OTHER_ROUND = mk(`${CB_HEAD}${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}<P>4. 자금조달의 목적</P>${table([["운영자금(원)", "3,000,000,000"], ["합계(원)", "3,000,000,000"]])}<P>5. 증자방식</P><P>제3자배정증자</P>`);
++const P08_IDEMP = mk(`${CB_HEAD}${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"], ["전환가액 (원)", "10,000"]])}<P>본 사채의 전환가액은 10,000원입니다.</P>`);
++
++// ── Q1·Q2 정상 보존 대조군 ───────────────────────────────────────────────
++const SAME_AMOUNT_MULTI_ORIGIN = mk(`<P>[기재정정] 주요사항보고서(전환사채 발행 결정)</P><P>정 정 신 고 ( 보고 )</P>${table([["1. 정정대상 공시서류", "주요사항보고서(전환사채 발행 결정)"], ["2. 정정사유", "권면총액 변경"]])}${table([["항 목", "정정사유", "정 정 전", "정 정 후"], ["사채의 권면총액", "금액 변경", "1,500,000,000", "2,000,000,000,000"]])}<P>1. 사채의 종류</P>${table([["사채의 종류", "제1회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "1,500,000,000"]])}<P>4. 자금조달의 목적</P>${table([["운영자금(원)", "2,000,000,000,000"], ["합계(원)", "2,000,000,000,000"]])}`);
++const SAME_AMOUNT_CONFLICT = mk(`<P>[기재정정] 주요사항보고서(전환사채 발행 결정)</P><P>정 정 신 고 ( 보고 )</P>${table([["1. 정정대상 공시서류", "주요사항보고서(전환사채 발행 결정)"], ["2. 정정사유", "권면총액 변경"]])}${table([["항 목", "정정사유", "정 정 전", "정 정 후"], ["사채의 권면총액", "금액 변경", "1,500,000,000", "2,000,000,000"]])}<P>1. 사채의 종류</P>${table([["사채의 종류", "제1회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "1,500,000,000"]])}<P>2. 증권예탁증권(DR) 발행</P><P>통화 : USD : US Dollar</P>${table([["기준환율등", "1,509.90"]])}${table([["항 목", "정정사유", "정 정 전", "정 정 후"], ["사채의 권면총액", "금액 변경", "1,500,000,000", "2,000,000,000"]])}<P>4. 자금조달의 목적</P>${table([["운영자금(원)", "2,000,000,000"], ["합계(원)", "2,000,000,000"]])}`);
++const FX_CLEAR_EQ = mk(`${DEBT_TITLE}<P>모집 또는 매출 증권의 종류 및 수 : 기명식 보통주 2,000,000주</P><P>모집 또는 매출총액 : 20,000,000,000</P><P>1. 사채의 종류</P>${table([["사채의 종류", "제1회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "1,500,000,000"], ["전환가액 (원)", "10,000"]])}<P>통화단위 : USD</P>${table([["기준환율등", "1,509.90"]])}`);
++const FX_SAME_FOREIGN = mk(`${DEBT_TITLE}<P>모집 또는 매출 증권의 종류 및 수 : 제1회 무기명식 이권부 무보증 공모사채</P><P>모집 또는 매출총액 : 2,264,850,000,000</P><P>1. 사채의 종류</P>${table([["사채의 종류", "제1회 무기명식 이권부 무보증 공모사채"], ["사채의 권면총액 (원)", "2,264,850,000,000"], ["외화금액", "1,500,000,000"]])}<P>통화단위 : USD</P>${table([["기준환율등", "1,509.90"]])}<P>4. 자금조달의 목적</P>${table([["운영자금(원)", "2,264,850,000,000"], ["합계(원)", "2,264,850,000,000"]])}`);
++const RECIP_SINGLE_LABEL = mk(`${RIGHTS_HEAD("1,000,000", "1,000", "1,000,000,000")}${table([["제3자배정 대상자", "가상투자조합"]])}`);
++const RECIP_NUMERIC_PAREN = mk(`${RIGHTS_HEAD("2,000,000", "1,000", "2,000,000,000")}${table([RECIP_HEADER, ["가상투자조합", "1,000,000 (1)", "1,000,000,000원 (1)"]])}`);
++
++export function buildV225Cases() {
++  const cases = [];
++  const push = (c) => cases.push(c);
++
++  // ── EXT-V224-01 (AC01~AC08) ─────────────────────────────────────────────
++  push({ id: "V225-AC01", group: "EXT-V224-01", goal: "기존 P02 원본 — ACODE 가 아니라 현재 회차 표+평문 근거로 5,000×2,000,000 (기존 E224-P02 FAIL 기록은 원본에 보존)", doc: AC01, checks: (o) => [
++    { name: "conv", field: "conv", expected: 5000, actual: o.conv },
++    { name: "shares", field: "shares", expected: 2000000, actual: o.shares },
++  ] });
++  push({ id: "V225-AC02", group: "EXT-V224-01", goal: "ACODE 제거 — 같은 결과면 ACODE 의존이 아니다", doc: AC02, checks: (o) => [
++    { name: "conv", field: "conv", expected: 5000, actual: o.conv },
++    { name: "shares", field: "shares", expected: 2000000, actual: o.shares },
++  ] });
++  push({ id: "V225-AC03", group: "EXT-V224-01", goal: "ACODE 수량만 3,000,000 으로 변경 — 현재 표 2,000,000 과 상충 → 경합(미확정)", doc: AC03, checks: (o) => [
++    { name: "shares-null", field: "shares", expected: null, actual: o.shares },
++    { name: "conv", field: "conv", expected: 5000, actual: o.conv },
++  ] });
++  push({ id: "V225-AC04", group: "EXT-V224-01", goal: "현재 제10회 표 제거 — ACODE 2,000,000 이 남은 적격 후보(평문 가격 5,000 과 정합)", doc: AC04, checks: (o) => [
++    { name: "conv", field: "conv", expected: 5000, actual: o.conv },
++    { name: "shares", field: "shares", expected: 2000000, actual: o.shares },
++  ] });
++  push({ id: "V225-AC05", group: "EXT-V224-01", goal: "ACODE 가 타 사건(DR) 절 안 — 타 사건 귀속 채택 차단, 현재 표 2,000,000 유지", doc: AC05, checks: (o) => [
++    { name: "shares-not-foreign", field: "shares", expected: 2000000, actual: o.shares },
++  ] });
++  push({ id: "V225-AC06", group: "EXT-V224-01", goal: "현재 증권(제10회)에 귀속된 ACODE 만 존재 — 정상 ACODE 보존", doc: AC06, checks: (o) => [
++    { name: "shares", field: "shares", expected: 2000000, actual: o.shares },
++  ] });
++  push({ id: "V225-AC07", group: "EXT-V224-01", goal: "현재 표 두 조건(5,000×2M / 10,000×1M) 경합 + ACODE 3,000,000(후보와 불일치) — 경합(미확정)", doc: AC07, checks: (o) => [
++    { name: "shares-null", field: "shares", expected: null, actual: o.shares },
++    { name: "conv-null", field: "conv", expected: null, actual: o.conv },
++  ] });
++  push({ id: "V225-AC08", group: "EXT-V224-01", goal: "전환가액 확정 예정(미확정 상류) + ACODE — 상류 미확정 우회 차단", doc: AC08, checks: (o) => [
++    { name: "shares-null", field: "shares", expected: null, actual: o.shares },
++    { name: "conv-null", field: "conv", expected: null, actual: o.conv },
++  ] });
++
++  // ── EXT-V224-12 ─────────────────────────────────────────────────────────
++  push({ id: "V225-AC12-1", group: "EXT-V224-12", goal: "IND224-19 유형 — 현재 회차 317·과거 명칭 제316-1회 — 과거 명칭이 현재 사건 exactIssuanceName 으로 유입되지 않는다", doc: AC12_1, checks: (o) => [
++    { name: "round", field: "round", expected: "317회", actual: o.round },
++    { name: "name", field: "name", expected: "제317회 사채", actual: o.name },
++    { name: "conv-null", field: "conv", expected: null, actual: o.conv },
++    { name: "shares-null", field: "shares", expected: null, actual: o.shares },
++  ] });
++  push({ id: "V225-AC12-2", group: "EXT-V224-12", goal: "정상 명칭 대조군 — 현재 회차 317 과 명칭 제317회 … 일치 → 정상 명칭 보존", doc: AC12_2, checks: (o) => [
++    { name: "round", field: "round", expected: "317회", actual: o.round },
++    { name: "name", field: "name", expected: "제317회 무기명식 무보증 전환사채", actual: o.name },
++  ] });
++  push({ id: "V225-AC12-3", group: "EXT-V224-12", goal: "상세 회차 317-1 문서 — 상세 발행명칭 일치 보존(정상 대조군)", doc: AC12_3, checks: (o) => [
++    { name: "name", field: "name", expected: "제317-1회 무기명식 무보증 전환사채", actual: o.name },
++    { name: "conv", field: "conv", expected: 10000, actual: o.conv },
++  ] });
++
++  // ── EXT-V224-13 ─────────────────────────────────────────────────────────
++  push({ id: "V225-AC13-1", group: "EXT-V224-13", goal: "정정표 헤더가 대상자·subscribers 로 유입되지 않는다 (같은 문서에 복제 무관 표 포함)", doc: AC13_1, checks: (o) => [
++    { name: "recipient-names", field: "recipientNames", expected: ["가상투자조합"], actual: o.recipientNames },
++    { name: "subscribers", field: "subscribers", expected: ["가상투자조합"], actual: o.subscribers },
++    { name: "funding", field: "funding", expected: 2000000000, actual: o.funding },
++  ] });
++  push({ id: "V225-AC13-2", group: "EXT-V224-13", goal: "대상자 표 뒤에 정정표가 이어 실린 문서 — 정정표 행(항 목·사채의 권면총액) 이 대상자로 유입되지 않는다", doc: AC13_2, checks: (o) => [
++    { name: "recipient-names", field: "recipientNames", expected: ["가상투자조합"], actual: o.recipientNames },
++    { name: "subscribers", field: "subscribers", expected: ["가상투자조합"], actual: o.subscribers },
++    { name: "funding", field: "funding", expected: 1000000000, actual: o.funding },
++  ] });
++
++  // ── EXT-V224-14 ─────────────────────────────────────────────────────────
++  push({ id: "V225-AC14", group: "EXT-V224-14", goal: "IND224-20 유형 — 확정 전환가액 8,000 과 다른 열형 후보 5,000 이 issuePrice 로 재유입되지 않는다(발행가 null), 수량은 같은 행 TermLink 근거로 보존", doc: AC14, checks: (o) => [
++    { name: "conv", field: "conv", expected: 8000, actual: o.conv },
++    { name: "shares", field: "shares", expected: 2000000, actual: o.shares },
++    { name: "issue-null", field: "issue", expected: null, actual: o.issue },
++  ] });
++
++  // ── EXT-V224-15 C01~C08 ─────────────────────────────────────────────────
++  const cChecks = (conv, shares) => (o) => [
++    { name: "conv", field: "conv", expected: conv, actual: o.conv },
++    { name: "shares", field: "shares", expected: shares, actual: o.shares },
++  ];
++  push({ id: "V225-C01", group: "EXT-V224-15", goal: "C01 문서 회차 없음 · 행 회차 없음 · 순서 A — 두 적격 행 경합(미확정)", doc: C01, checks: cChecks(null, null) });
++  push({ id: "V225-C02", group: "EXT-V224-15", goal: "C02 문서 회차 없음 · 행 회차 없음 · 순서 B — 같은 판정(순서 무관)", doc: C02, checks: cChecks(null, null) });
++  push({ id: "V225-C03", group: "EXT-V224-15", goal: "C03 문서 회차 10 · 행 회차 없음 · 순서 A — 행에 회차가 없어 어느 행인지 입증 불가 → 경합", doc: C03, checks: cChecks(null, null) });
++  push({ id: "V225-C04", group: "EXT-V224-15", goal: "C04 문서 회차 10 · 행 회차 없음 · 순서 B — 같은 판정", doc: C04, checks: cChecks(null, null) });
++  push({ id: "V225-C05", group: "EXT-V224-15", goal: "C05 문서 회차 없음 · 행 회차 있음(제10회) 단일 적격 행 — 문서 회차로 배제할 근거가 없으므로 적격 행 채택(수량 1,000,000; 가격은 문서 회차 부재로 열형 가격 미확정)", doc: C05, checks: cChecks(null, 1000000) });
++  push({ id: "V225-C06", group: "EXT-V224-15", goal: "C06 문서 회차 없음 · 행 회차 있음 · 순서 B — 같은 판정(순서 무관)", doc: C06, checks: cChecks(null, 1000000) });
++  push({ id: "V225-C07", group: "EXT-V224-15", goal: "C07 문서 회차 10 · 행 회차 10 일치 · 순서 A — 일치 행 채택(10,000×1,000,000)", doc: C07, checks: cChecks(10000, 1000000) });
++  push({ id: "V225-C08", group: "EXT-V224-15", goal: "C08 문서 회차 10 · 행 회차 11 불일치 — 다른 회차 행은 수량 미채택", doc: C08, checks: cChecks(10000, null) });
++
++  // ── EXT-V224-16 ─────────────────────────────────────────────────────────
++  push({ id: "V225-AC16", group: "EXT-V224-16", goal: "IND224-31 유형 — (과거 회차) 표시 후보가 물리적으로 2개 존재하고 현재 가격-수량 연결의 독립 입증이 없다 → shares null 유지(기존 계약 유지)", doc: AC16, checks: (o) => [
++    { name: "shares-null", field: "shares", expected: null, actual: o.shares },
++    { name: "conv-not-from-forced-pair", field: "conv", expected: null, actual: o.conv },
++  ] });
++
++  // ── EXT-V224-02 R05 강화 ────────────────────────────────────────────────
++  push({ id: "V225-AC02-R05-NEG", group: "EXT-V224-02", goal: "발행가 칸에 모집총액(978,000,000) 오기 — 오염 산식 666,000×978,000,000(=651,348,000,000,000) 검출·확정 총액 초과 금지 — 단가 보정(978,000,000÷666,000→1,468) 뒤 파생 금액 977,688,000, 조달금액은 명시 총액 978,000,000 유지", doc: R05_NEG, checks: (o) => {
++    const amt = o.recipientAmounts[0] ?? null;
++    const polluted = 666000 * 978000000;
++    const confirmedTotal = 978000000;
++    return [
++      { name: "funding-explicit-total", field: "funding", expected: 978000000, actual: o.funding },
++      { name: "not-polluted-product", expected: true, actual: amt !== polluted },
++      { name: "not-exceed-confirmed-total", expected: true, actual: amt === null || amt <= confirmedTotal },
++      { name: "amount-corrected-unit", field: "recipientAmounts", expected: [977688000], actual: o.recipientAmounts },
++    ];
++  } });
++  push({ id: "V225-AC02-R05-POS", group: "EXT-V224-02", goal: "정상 단가 대조군 — 666,000주 × 1,000원 = 666,000,000 정확", doc: R05_POS, checks: (o) => [
++    { name: "amount", field: "recipientAmounts", expected: [666000000], actual: o.recipientAmounts },
++  ] });
++
++  // ── EXT-V224-03 R02 강화 ────────────────────────────────────────────────
++  push({ id: "V225-AC03-R02", group: "EXT-V224-03", goal: "명시 99,000,000,000 원문 보존 — 확정 총액 1,000,000,000 파생으로 대체하지 않는다(경합은 기록 대상, 값 덮어쓰기 금지)", doc: R02, checks: (o) => [
++    { name: "amount-preserved", field: "recipientAmounts", expected: [99000000000], actual: o.recipientAmounts },
++    { name: "shares-preserved", field: "recipientShares", expected: [99000000], actual: o.recipientShares },
++    { name: "not-derived-from-confirmed-total", expected: true, actual: (o.recipientAmounts[0] ?? null) !== 1000000000 },
++  ] });
++
++  // ── EXT-V224-04 R06/R10 강화 ─────────────────────────────────────────────
++  push({ id: "V225-AC04-R06", group: "EXT-V224-04", goal: "부분 배정표 단독 대상자 — 목록 자체가 소실되지 않고 이름 보존, 미입증 금액 null", doc: R06, checks: (o) => [
++    { name: "recipient-count", field: "recipientNames", expected: ["가상투자조합"], actual: o.recipientNames },
++    { name: "amount-null", field: "recipientAmounts", expected: [null], actual: o.recipientAmounts },
++    { name: "shares-null", field: "recipientShares", expected: [null], actual: o.recipientShares },
++  ] });
++  push({ id: "V225-AC04-R10", group: "EXT-V224-04", goal: "주석 포함 수량·금액 — 이름·수량·금액 모두 정확 보존(숫자 접합 금지)", doc: R10, checks: (o) => [
++    { name: "recipient-count", field: "recipientNames", expected: ["가상투자조합"], actual: o.recipientNames },
++    { name: "shares", field: "recipientShares", expected: [1000000], actual: o.recipientShares },
++    { name: "amount", field: "recipientAmounts", expected: [1000000000], actual: o.recipientAmounts },
++  ] });
++
++  // ── EXT-V224-05 R08·P05·P06·P08 ──────────────────────────────────────────
++  push({ id: "V225-AC05-R08", group: "EXT-V224-05", goal: "정상 금액 정확 단언 — 조달금액 1,500,000,000 유지(자기파생 합계 2,000,000,000 으로 대체 금지)", doc: R08, checks: (o) => [
++    { name: "funding", field: "funding", expected: 1500000000, actual: o.funding },
++  ] });
++  push({ id: "V225-AC05-P05NEG", group: "EXT-V224-05", goal: "실제 숫자 부분 일치 음성 대조 — 110,000 안의 10,000 을 단가 근거로 쓰지 않는다: 표지 단가 미채택(본문 10,000,000,000 유지)·전환가액 null", doc: P05_NEG, checks: (o) => [
++    { name: "funding", field: "funding", expected: 10000000000, actual: o.funding },
++    { name: "conv-null", field: "conv", expected: null, actual: o.conv },
++    { name: "shares-null", field: "shares", expected: null, actual: o.shares },
++  ] });
++  push({ id: "V225-AC05-P05POS", group: "EXT-V224-05", goal: "양성 대조 — 실제 전환가액 10,000원 문장은 정상 채택", doc: P05_POS, checks: (o) => [
++    { name: "conv", field: "conv", expected: 10000, actual: o.conv },
++  ] });
++  push({ id: "V225-AC05-P06", group: "EXT-V224-05", goal: "다른 회차 자금사용 표만 존재 — 조달금액이 그 합(3,000,000,000)으로 되돌아가지 않는다", doc: P06_OTHER_ROUND, checks: (o) => [
++    { name: "funding", field: "funding", expected: 10000000000, actual: o.funding },
++    { name: "funding-not-funds-sum", expected: true, actual: o.funding !== 3000000000 },
++  ] });
++  push({ id: "V225-AC05-P08", group: "EXT-V224-05", goal: "P08 정렬 2회 멱등성 — align(align(result)) == align(result) (동일 원문 재파싱 아님, 내부 정렬기 2회 호출)", doc: P08_IDEMP, needsAlign: true, checks: (o) => [
++    { name: "align-idempotent", expected: true, actual: o.alignIdempotent },
++    { name: "conv", field: "conv", expected: 10000, actual: o.conv },
++    { name: "funding", field: "funding", expected: 10000000000, actual: o.funding },
++  ] });
++
++  // ── Q1·Q2 정상 보존 대조군 (V225-G02/G03) ───────────────────────────────
++  push({ id: "V225-Q1-SAME-AMOUNT-OK", group: "Q1", goal: "정정 후 동일 금액 복수 원천이 같은 업무 근거(같은 절·같은 통화)로 수렴 → 정상 교체(2조 KRW)", doc: SAME_AMOUNT_MULTI_ORIGIN, checks: (o) => [
++    { name: "funding", field: "funding", expected: 2000000000000, actual: o.funding },
++    { name: "currency", field: "currency", expected: "KRW", actual: o.currency },
++  ] });
++  push({ id: "V225-Q1-SAME-AMOUNT-CONFLICT", group: "Q1", goal: "같은 금액 정정 원천이 호스트 절과 DR(USD) 절에 갈리면 통화 근거 상충 → 교체하지 않는다", doc: SAME_AMOUNT_CONFLICT, checks: (o) => [
++    { name: "funding-not-usd-scaled", expected: true, actual: o.funding !== 3019800000000 },
++    { name: "currency-not-usd", expected: true, actual: o.currency !== "USD" },
++  ] });
++  push({ id: "V225-Q1-FX-CLEAR", group: "Q1", goal: "EXT-V224-09 — 표지 금액 교체 시 기존 FX 속성 재판정(동일 외화 근거 아님 → KRW·null 정리)", doc: FX_CLEAR_EQ, checks: (o) => [
++    { name: "funding", field: "funding", expected: 20000000000, actual: o.funding },
++    { name: "currency", field: "currency", expected: "KRW", actual: o.currency },
++    { name: "exchangeRate", field: "exchangeRate", expected: null, actual: o.exchangeRate },
++    { name: "foreignAmount", field: "foreignAmount", expected: null, actual: o.foreignAmount },
++  ] });
++  push({ id: "V225-Q2-SINGLE-LABEL", group: "Q2", goal: "P06/REV224-M05 — 라벨-값 단독 대상자: 이름 보존, 배정 입증 없이는 금액·비율 null", doc: RECIP_SINGLE_LABEL, checks: (o) => [
++    { name: "recipient-names", field: "recipientNames", expected: ["가상투자조합"], actual: o.recipientNames },
++    { name: "amount-null", field: "recipientAmounts", expected: [null], actual: o.recipientAmounts },
++    { name: "ratio-null", field: "recipientRatios", expected: [null], actual: o.recipientRatios },
++  ] });
++  push({ id: "V225-Q2-NUMERIC-PAREN", group: "Q2", goal: "숫자 괄호 각주 `(1)` 이 붙은 수량·금액 정상 보존", doc: RECIP_NUMERIC_PAREN, checks: (o) => [
++    { name: "shares", field: "recipientShares", expected: [1000000], actual: o.recipientShares },
++    { name: "amount", field: "recipientAmounts", expected: [1000000000], actual: o.recipientAmounts },
++  ] });
++
++  return cases;
++}
+diff -ruN /workspace/.tmp/empty_dir/v225-enhanced-eval/evaluate-v225.mjs tests/v225-enhanced-eval/evaluate-v225.mjs
+--- /workspace/.tmp/empty_dir/v225-enhanced-eval/evaluate-v225.mjs	1970-01-01 09:00:00.000000000 +0900
++++ tests/v225-enhanced-eval/evaluate-v225.mjs	2026-12-26 19:48:52.091752327 +0900
+@@ -0,0 +1,80 @@
++/**
++ * v2.2.5 강화 평가기 — EXT-V224-17 대조기 허점 차단.
++ *
++ * 차단 항목(무검사·무효 통과 금지):
++ *  ① 빈 비교 필드 배열(`expected: []` / `actual: []`) → INVALID(empty_pair_array)
++ *  ② 존재하지 않는 필드명(미등록 필드·관측에 없는 키) → INVALID(unknown_field)
++ *  ③ 빈 객체 기대값(`{}`) → INVALID(empty_object_expectation)
++ *  ④ 양측 undefined 동등 비교 → INVALID(undefined_value) — "없는 필드"와 "명시적 null"을 구분한다
++ *  ⑤ 실질 검사 0건(checks 비어 있음·전부 무효) → INVALID(zero_checks)
++ * 판정 성공은 evaluate()가 직접 deepStrictEqual 로 계산한다(케이스의 ok 를 신뢰하지 않는다).
++ */
++
++export const REGISTERED_FIELDS = new Set([
++  "conv", "shares", "issue", "funding", "currency", "exchangeRate", "foreignAmount",
++  "round", "name", "recipientNames", "recipientAmounts", "recipientShares", "recipientRatios", "subscribers",
++]);
++
++const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
++
++function deepEqual(a, b) {
++  if (a === b) return true;
++  if (typeof a !== typeof b) return false;
++  if (a === null || b === null) return false;
++  if (Array.isArray(a) || Array.isArray(b)) {
++    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
++    for (let i = 0; i < a.length; i += 1) if (!deepEqual(a[i], b[i])) return false;
++    return true;
++  }
++  if (isPlainObject(a) && isPlainObject(b)) {
++    const ka = Object.keys(a);
++    const kb = Object.keys(b);
++    if (ka.length !== kb.length) return false;
++    for (const k of ka) if (!Object.prototype.hasOwnProperty.call(b, k) || !deepEqual(a[k], b[k])) return false;
++    return true;
++  }
++  return false;
++}
++
++/**
++ * 검사 목록을 검증·채점한다.
++ * @returns {{ status: "pass"|"fail"|"invalid", checks: Array, invalidReasons: string[] }}
++ */
++export function evaluateChecks(rawChecks, observation) {
++  const invalidReasons = [];
++  const checks = [];
++  if (!Array.isArray(rawChecks)) {
++    return { status: "invalid", checks: [], invalidReasons: ["checks_not_array"] };
++  }
++  for (let i = 0; i < rawChecks.length; i += 1) {
++    const check = rawChecks[i] ?? {};
++    const name = typeof check.name === "string" && check.name.trim() ? check.name.trim() : `#${i}`;
++    const hasField = Object.prototype.hasOwnProperty.call(check, "field") && check.field !== undefined;
++    const reasons = [];
++    if (check.expected === undefined || check.actual === undefined) reasons.push("undefined_value");
++    if (isPlainObject(check.expected) && Object.keys(check.expected).length === 0) reasons.push("empty_object_expectation");
++    if (isPlainObject(check.actual) && Object.keys(check.actual).length === 0) reasons.push("empty_object_expectation");
++    if (hasField) {
++      if (typeof check.field !== "string" || !REGISTERED_FIELDS.has(check.field)) reasons.push("unknown_field");
++      else if (!observation || !Object.prototype.hasOwnProperty.call(observation, check.field)) reasons.push("field_missing_in_observation");
++    } else if (Array.isArray(check.expected) && check.expected.length === 0) {
++      // 비교 필드 배열을 비워 아무것도 비교하지 않는 통과를 막는다(명시 필드가 있고 값이 배열일 때만 허용 규칙과 구분).
++      reasons.push("empty_pair_array");
++    }
++    if (reasons.length > 0) {
++      for (const reason of reasons) invalidReasons.push(`${name}:${reason}`);
++      checks.push({ name, status: "invalid", reasons, expected: check.expected ?? null, actual: check.actual ?? null });
++      continue;
++    }
++    const ok = deepEqual(check.expected, check.actual);
++    checks.push({ name, status: ok ? "pass" : "fail", field: hasField ? check.field : undefined, expected: check.expected, actual: check.actual });
++  }
++  const substantive = checks.filter((c) => c.status !== "invalid").length;
++  if (checks.length === 0 || substantive === 0) {
++    if (checks.length === 0) invalidReasons.push("zero_checks");
++    return { status: "invalid", checks, invalidReasons: [...new Set(invalidReasons)] };
++  }
++  if (invalidReasons.length > 0) return { status: "invalid", checks, invalidReasons: [...new Set(invalidReasons)] };
++  const failed = checks.filter((c) => c.status === "fail");
++  return { status: failed.length === 0 ? "pass" : "fail", checks, invalidReasons: [] };
++}
+diff -ruN /workspace/.tmp/empty_dir/v225-enhanced-eval/run-v225.mjs tests/v225-enhanced-eval/run-v225.mjs
+--- /workspace/.tmp/empty_dir/v225-enhanced-eval/run-v225.mjs	1970-01-01 09:00:00.000000000 +0900
++++ tests/v225-enhanced-eval/run-v225.mjs	2026-12-26 19:50:46.707755871 +0900
+@@ -0,0 +1,124 @@
++#!/usr/bin/env node
++/**
++ * D-03 v2.2.5 강화 평가 실행기(합격 게이트).
++ *
++ * 사용: node run-v225.mjs <dist.mjs> <out.json> <label> [--no-gate] [--internal=<internal-bundle.mjs>]
++ *  - 기본은 **합격 게이트**다: FAIL·INVALID 가 하나라도 있으면 exit 1, 케이스 0건이면 exit 2.
++ *  - `--no-gate` 는 원시 증거 수집용(항상 exit 0, 결과 JSON 에 gateExitCode 기록).
++ *  - 증거 수집(관측)과 합격 판정을 분리한다: 케이스 정의·평가기(`evaluate-v225.mjs`)의 상태가
++ *    invalid/fail 이면 성공으로 전달되지 않는다.
++ */
++import { readFileSync, writeFileSync } from "node:fs";
++import { createHash } from "node:crypto";
++import { pathToFileURL } from "node:url";
++import { buildV225Cases } from "./cases-v225.mjs";
++import { evaluateChecks } from "./evaluate-v225.mjs";
++
++const [distPath, outPath, label = "v225", ...rest] = process.argv.slice(2);
++const noGate = rest.includes("--no-gate");
++const internalArg = rest.find((a) => a.startsWith("--internal="));
++const internalPath = internalArg ? internalArg.slice("--internal=".length) : null;
++if (!distPath || !outPath) {
++  console.error("usage: node run-v225.mjs <dist.mjs> <out.json> <label> [--no-gate] [--internal=path]");
++  process.exit(2);
++}
++
++const lib = await import(pathToFileURL(distPath).href);
++const internal = internalPath ? await import(pathToFileURL(internalPath).href) : null;
++const distSha256 = createHash("sha256").update(readFileSync(distPath)).digest("hex");
++
++function observe(doc) {
++  const parsed = lib.parseReportDocumentHtml(doc, null);
++  const s = parsed?.structured ?? {};
++  const recipients = Array.isArray(s.recipientDetails) ? s.recipientDetails : [];
++  return {
++    conv: s.conversionPrice ?? null,
++    shares: s.newShares ?? null,
++    issue: s.issuePrice ?? null,
++    funding: s.fundingAmount ?? null,
++    currency: s.currency ?? null,
++    exchangeRate: s.exchangeRate ?? null,
++    foreignAmount: s.foreignAmount ?? null,
++    round: s.issueRound ?? null,
++    name: s.exactIssuanceName ?? null,
++    recipientNames: recipients.map((r) => r?.name ?? null),
++    recipientAmounts: recipients.map((r) => r?.investmentAmount ?? null),
++    recipientShares: recipients.map((r) => r?.shares ?? null),
++    recipientRatios: recipients.map((r) => r?.investmentRatio ?? null),
++    subscribers: Array.isArray(s.subscribers) ? [...s.subscribers] : [],
++    alignIdempotent: null,
++  };
++}
++
++/** P08 — align(align(result)) == align(result). 동일 원문 재파싱이 아니라 내부 정렬기 2회 호출이다. */
++function alignIdempotence(doc, obs) {
++  if (!internal?.alignStructuredFields || !internal?.stripMarkup) return "unavailable";
++  try {
++    const structured = lib.parseReportDocumentHtml(doc, null)?.structured ?? {};
++    const documentText = internal.stripMarkup(doc);
++    const attribution = lib.analyzeDocumentSemantics(doc)?.attribution ?? { isCurrentDebtOnly: false, forbiddenSpans: [] };
++    const base = {
++      documentText,
++      rawDocument: doc,
++      mainDoc: doc,
++      plainStockProspectus: false,
++      coverSaysProspectus: true,
++      isEquityProspectus: false,
++      attribution,
++      currencyBinding: null,
++      decisions: null,
++    };
++    const a1 = internal.alignStructuredFields({ ...base, structured: structuredClone(structured) });
++    const a2 = internal.alignStructuredFields({ ...base, structured: structuredClone(a1) });
++    const pick = (x) => JSON.stringify([
++      x.fundingAmount ?? null, x.conversionPrice ?? null, x.newShares ?? null, x.issuePrice ?? null,
++      x.currency ?? null, x.exchangeRate ?? null, x.foreignAmount ?? null,
++      (x.recipientDetails ?? []).length,
++    ]);
++    return pick(a1) === pick(a2);
++  } catch (error) {
++    return `align-error:${String(error).slice(0, 120)}`;
++  }
++}
++
++const cases = buildV225Cases();
++const results = [];
++let pass = 0;
++let fail = 0;
++let invalid = 0;
++
++for (const c of cases) {
++  let observation = null;
++  try {
++    observation = observe(c.doc);
++    if (c.needsAlign) observation.alignIdempotent = alignIdempotence(c.doc, observation);
++  } catch (error) {
++    results.push({ id: c.id, group: c.group, status: "invalid", invalidReasons: [`observe_error:${String(error).slice(0, 160)}`], checks: [] });
++    invalid += 1;
++    continue;
++  }
++  const verdict = evaluateChecks(c.checks(observation), observation);
++  results.push({ id: c.id, group: c.group, goal: c.goal, status: verdict.status, checks: verdict.checks, invalidReasons: verdict.invalidReasons, observation });
++  if (verdict.status === "pass") pass += 1;
++  else if (verdict.status === "fail") fail += 1;
++  else invalid += 1;
++  console.log(`${verdict.status === "pass" ? "PASS" : verdict.status === "fail" ? "FAIL" : "INVALID"} ${c.id} ${c.group}${verdict.status === "fail" ? " | " + verdict.checks.filter((x) => x.status === "fail").map((x) => `${x.name}: expected ${JSON.stringify(x.expected)} got ${JSON.stringify(x.actual)}`).join(" ; ") : ""}`);
++}
++
++const gateExitCode = fail > 0 || invalid > 0 || cases.length === 0 ? 1 : 0;
++const out = {
++  label,
++  distSha256,
++  startedAt: new Date().toISOString(),
++  total: cases.length,
++  pass,
++  fail,
++  invalid,
++  gateExitCode,
++  rawChecks: results.reduce((n, r) => n + r.checks.length, 0),
++  substantiveChecks: results.reduce((n, r) => n + r.checks.filter((c) => c.status !== "invalid").length, 0),
++  results,
++};
++writeFileSync(outPath, JSON.stringify(out, null, 1));
++console.log(`SUMMARY ${label}: total=${cases.length} pass=${pass} fail=${fail} invalid=${invalid} dist=${distSha256.slice(0, 16)} gate=${gateExitCode}`);
++process.exit(noGate ? 0 : gateExitCode);
+diff -ruN /workspace/.tmp/empty_dir/v225-enhanced-eval/selftest-evaluator.mjs tests/v225-enhanced-eval/selftest-evaluator.mjs
+--- /workspace/.tmp/empty_dir/v225-enhanced-eval/selftest-evaluator.mjs	1970-01-01 09:00:00.000000000 +0900
++++ tests/v225-enhanced-eval/selftest-evaluator.mjs	2026-12-26 19:49:18.163753133 +0900
+@@ -0,0 +1,35 @@
++#!/usr/bin/env node
++/**
++ * EXT-V224-17 — 강화 평가기 메타테스트: 대조기 자체의 무검사 통과 허점 5종을 실제로 막는지 검증한다.
++ * 사용: node selftest-evaluator.mjs <out.json>
++ */
++import { writeFileSync } from "node:fs";
++import { evaluateChecks } from "./evaluate-v225.mjs";
++
++const obs = { conv: null, shares: null, funding: 1000 };
++const cases = [
++  { id: "META-01-empty-pair-array", checks: [{ name: "pair", expected: [], actual: [] }], wantStatus: "invalid", wantReason: "empty_pair_array" },
++  { id: "META-02-unknown-field", checks: [{ name: "typo", field: "fundingAmuont", expected: null, actual: undefined }], wantStatus: "invalid", wantReason: "unknown_field" },
++  { id: "META-03-empty-object-expectation", checks: [{ name: "obj", expected: {}, actual: { a: 1 } }], wantStatus: "invalid", wantReason: "empty_object_expectation" },
++  { id: "META-04-both-undefined", checks: [{ name: "undef", expected: undefined, actual: undefined }], wantStatus: "invalid", wantReason: "undefined_value" },
++  { id: "META-05-zero-checks", checks: [], wantStatus: "invalid", wantReason: "zero_checks" },
++  { id: "META-06-all-invalid-only", checks: [{ name: "u", expected: undefined, actual: 1 }], wantStatus: "invalid", wantReason: "undefined_value" },
++  { id: "META-07-field-missing-in-observation", checks: [{ name: "missing", field: "currency", expected: null, actual: null }], wantStatus: "invalid", wantReason: "field_missing_in_observation" },
++  { id: "META-08-real-pass", checks: [{ name: "funding", field: "funding", expected: 1000, actual: 1000 }], wantStatus: "pass" },
++  { id: "META-09-real-fail", checks: [{ name: "funding", field: "funding", expected: 2000, actual: 1000 }], wantStatus: "fail" },
++  { id: "META-10-null-vs-missing-distinguished", checks: [{ name: "conv", field: "conv", expected: null, actual: null }], wantStatus: "pass" },
++];
++
++let ok = 0;
++const rows = [];
++for (const c of cases) {
++  const verdict = evaluateChecks(c.checks, obs);
++  const reasonHit = !c.wantReason || verdict.invalidReasons.some((r) => r.includes(c.wantReason));
++  const pass = verdict.status === c.wantStatus && reasonHit;
++  if (pass) ok += 1;
++  rows.push({ id: c.id, want: c.wantStatus, got: verdict.status, reasons: verdict.invalidReasons, pass });
++  console.log(`${pass ? "PASS" : "FAIL"} ${c.id} want=${c.wantStatus} got=${verdict.status} ${verdict.invalidReasons.join(",")}`);
++}
++const summary = { total: cases.length, pass: ok, fail: cases.length - ok, rows };
++if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(summary, null, 1));
++process.exit(ok === cases.length ? 0 : 1);
+diff -ruN /workspace/.tmp/empty_dir/v225-mutation/fixtures.mjs tests/v225-mutation/fixtures.mjs
+--- /workspace/.tmp/empty_dir/v225-mutation/fixtures.mjs	1970-01-01 09:00:00.000000000 +0900
++++ tests/v225-mutation/fixtures.mjs	2026-12-26 20:19:28.863809118 +0900
+@@ -0,0 +1,57 @@
++/**
++ * v2.2.5 변이 시험 영구 픽스처 (EXT-V224-10 · V225-G04).
++ * 기존 미검출 변이 M1·M5·M9·M10 의 강화 픽스처 + M9C(실제로 차이를 낸 상세 회차 입력 원본 재구성) +
++ * 추가 변이용 픽스처를 영구 보존한다. 모두 합성 서식.
++ */
++const mk = (b) => `<DOCUMENT>${b}</DOCUMENT>`;
++const table = (rows) => `<TABLE>${rows.map((r) => `<TR>${r.map((c) => (/^<T[DH]/i.test(c) ? c : `<TD>${c}</TD>`)).join("")}</TR>`).join("")}</TABLE>`;
++const CB_HEAD = "<P>주요사항보고서(전환사채 발행 결정)</P>";
++const DEBT_TITLE = "<P>증권신고서(채무증권)</P>";
++const RIGHTS_TITLE = "<P>주요사항보고서(유상증자결정)</P>";
++const RATE = table([["기준환율등", "1,509.90"]]);
++const CORR = ["항 목", "정정사유", "정 정 전", "정 정 후"];
++const RIGHTS_HEAD = (shares = "1,000,000", price = "1,000", total = "1,000,000,000") => `${RIGHTS_TITLE}${table([["1. 신주의 종류와 수", "보통주식 (주)", shares], ["6. 신주 발행가액", "보통주식 (원)", price]])}${total ? `<P>모집 총액 : ${total}</P>` : ""}`;
++const RECIP_HEADER = ["제3자배정 대상자", "배정주식수(주)", "납입금액(원)"];
++
++export const FIXTURES = {
++  // M1 — 정정 후 금액과 같은 금액이 앞선 DR(USD) 절에도 존재: 정정 셀 원천으로만 결합(KRW 2T)해야 한다.
++  M1: { doc: mk(`<P>[기재정정] 주요사항보고서(전환사채 발행 결정)</P><P>정 정 신 고 ( 보고 )</P><P>1. 사채의 종류</P>${table([CORR, ["사채의 권면총액", "금액 변경", "1,500,000,000", "2,000,000,000"]])}${table([["사채의 종류", "제1회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "1,500,000,000"]])}<P>통화단위 : USD</P>${RATE}<P>4. 자금조달의 목적</P>${table([["운영자금(원)", "2,000,000,000"], ["합계(원)", "2,000,000,000"]])}`), assert: (s) => s.fundingAmount === 3_019_800_000_000 && s.currency === "USD" && s.exchangeRate === 1509.9 },
++  // M5 — 서로 다른 가격·수량 교차 조합 금지(B06)
++  M5: { doc: mk(`${DEBT_TITLE}<P>모집 또는 매출 증권의 종류 및 수 : 제10회 무기명식 이권부 무보증 전환사채</P><P>모집 또는 매출총액 : 20,000,000,000</P><P>1. 발행 조건</P><P>제1회 전환가액 5,000원, 제2회 전환가능주식수 4,000,000주</P>`), assert: (s) => !(s.conversionPrice === 5_000 && s.newShares === 4_000_000) && s.newShares === null },
++  // M9 — IND224-19: 상위 317·단일 상세 후보 316-1 자동 채택 금지
++  M9: { doc: mk(`${CB_HEAD}<TABLE><TR><TD ACODE="SEQ_NO">317</TD></TR></TABLE><P>과거 제316-1회 무기명식 무보증 전환사채를 인수하였다.</P>${table([["사채의 권면총액 (원)", "10,000,000,000"]])}${table([["회차", "전환가액(원)", "전환가능주식수(주)"], ["제317-1회", "10,000", "1,000,000"], ["제317-2회", "5,000", "2,000,000"]])}`), assert: (s) => s.conversionPrice === null && s.newShares === null && s.issueRound === "317회" && s.exactIssuanceName === "제317회 사채" },
++  // M9C — 같은 M9 변이(단일 상세 후보 자동 채택)를 **다른 경로**(괄호 회차 표기 `(제316-1회차)`)로 검출하는 입력.
++  //        v2.2.4 독립 재검수 원시 결과(mutation-recheck-indrev.json)의 M9C 출력 서명(무변이 null/null ·
++  //        M9 변이 10,000/1,000,000 · M1·M5·M10 변이 null/null, round 317회)과 같도록 재구성해 영구 보존한다.
++  M9C: { doc: mk(`${CB_HEAD}<TABLE><TR><TD ACODE="SEQ_NO">317</TD></TR></TABLE><P>당사는 (제316-1회차) 전환사채를 인수하였다.</P>${table([["사채의 권면총액 (원)", "10,000,000,000"]])}${table([["회차", "전환가액(원)", "전환가능주식수(주)"], ["제317-1회", "10,000", "1,000,000"], ["제317-2회", "5,000", "2,000,000"]])}`), assert: (s) => s.conversionPrice === null && s.newShares === null && s.issueRound === "317회" },
++  // M10 — 표지 금액 교체 시 FX 속성 잔류 금지
++  M10: { doc: mk(`${DEBT_TITLE}<P>모집 또는 매출 증권의 종류 및 수 : 기명식 보통주 2,000,000주</P><P>모집 또는 매출총액 : 20,000,000,000</P><P>1. 사채의 종류</P>${table([["사채의 종류", "제1회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "2,264,850,000,000 (원화 환산)"], ["외화금액", "1,500,000,000"], ["전환가액 (원)", "10,000"]])}<P>통화단위 : USD</P>${RATE}`), assert: (s) => s.fundingAmount === 20_000_000_000 && s.currency === "KRW" && s.exchangeRate === null && s.foreignAmount === null },
++  // M11 — 대소문자 <tr> 정정표에서 원천 위치를 못 찾을 때 offset 0(문서 처음)으로 되돌리는 회귀(M02)
++  M11: { doc: mk(`${RIGHTS_HEAD("2,000,000", "1,000", "2,000,000,000")}${table([RECIP_HEADER, ["가상투자조합", "1,000,000주 (1)", "1,000,000,000원 (1)"]])}`), assert: (s) => s.recipientDetails?.[0]?.shares === 1000000 && s.recipientDetails?.[0]?.investmentAmount === 1000000000 },
++  // M12 — REV224-M01: `권면총액` 접두 라벨 회귀(권면총액 : 2,000,000,000원 → 1.5B 유지)
++  M12: { doc: mk(`<P>[기재정정] 주요사항보고서(전환사채 발행 결정)</P><P>정 정 신 고 ( 보고 )</P>${table([["1. 정정대상 공시서류", "주요사항보고서(전환사채 발행 결정)"], ["2. 정정사유", "권면총액 변경"]])}${table([CORR, ["권면총액", "금액 변경", "1,500,000,000", "2,000,000,000"]])}<P>1. 사채의 종류</P>${table([["사채의 종류", "제1회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "1,500,000,000"]])}<P>4. 자금조달의 목적</P>${table([["운영자금(원)", "2,000,000,000"], ["합계(원)", "2,000,000,000"]])}`), assert: (s) => s.fundingAmount === 2_000_000_000 && s.currency === "KRW" },
++  // M13 — EXT-V224-06: 같은 금액 정정 원천이 호스트 절·DR(USD) 절에 갈리면 경합(첫 후보 자동 선택 금지)
++  M13: { doc: mk(`<P>[기재정정] 주요사항보고서(전환사채 발행 결정)</P><P>정 정 신 고 ( 보고 )</P>${table([["1. 정정대상 공시서류", "주요사항보고서(전환사채 발행 결정)"], ["2. 정정사유", "권면총액 변경"]])}${table([CORR, ["사채의 권면총액", "금액 변경", "1,500,000,000", "2,000,000,000"], ["사채의 권면총액", "금액 변경", "1,500,000,000", "3,000,000,000"]])}<P>참고: 정정 후 금액 3,000,000,000원 가능성 문구.</P><P>1. 사채의 종류</P>${table([["사채의 종류", "제1회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "1,500,000,000"]])}<P>4. 자금조달의 목적</P>${table([["운영자금(원)", "2,000,000,000"], ["합계(원)", "2,000,000,000"]])}`), assert: (s) => s.fundingAmount === 1_500_000_000 },
++  // M14 — EXT-V224-07: 정제에서 업무 부적격(not_in_source)으로 제외된 정정 항목은 조달금액 근거로 재소비하지 않는다
++  M14: { doc: mk(`<P>[기재정정] 주요사항보고서(전환사채 발행 결정)</P><P>정 정 신 고 ( 보고 )</P>${table([["1. 정정대상 공시서류", "주요사항보고서(전환사채 발행 결정)"], ["2. 정정사유", "권면총액 변경"]])}${table([CORR, ["교환대상 사채의 권면총액", "금액 변경", "1,500,000,000", "2,000,000,000"]])}<P>1. 사채의 종류</P>${table([["사채의 종류", "제1회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "1,500,000,000"]])}<P>4. 자금조달의 목적</P>${table([["운영자금(원)", "2,000,000,000"], ["합계(원)", "2,000,000,000"]])}`), assert: (s) => s.fundingAmount === 1_500_000_000 },
++  // M15 — EXT-V224-09: 표지 금액 교체 시 종속 FX 재판정(동일 외화 근거 아님 → KRW·null)
++  M15: { doc: mk(`${DEBT_TITLE}${table([["사채의 종류", "제1회 무보증사채"], ["사채의 권면총액 (원)", "100,000,000,000"]])}<P>모집 또는 매출 증권의 종류 및 수 : 기명식 보통주식 1,000,000주</P><P>8. 할인율 : 기준주가로 하여 할인율 5%를 적용합니다.</P>`), assert: (s) => s.issuePrice === null && s.newShares === null },
++  // M16 — EXT-V224-08: 같은 줄이라는 물리적 배치만으로 다른 회차의 가격·수량을 연결하지 않는다
++  M16: { doc: mk(`${DEBT_TITLE}<P>모집 또는 매출 증권의 종류 및 수 : 제10회 무기명식 이권부 무보증 전환사채</P><P>모집 또는 매출총액 : 20,000,000,000</P><P>1. 발행 조건</P><P>제1회 전환가액 5,000원, 제2회 전환가능주식수 4,000,000주</P>`), assert: (s) => s.newShares === null && !(s.conversionPrice === 5_000 && s.newShares === 4_000_000) },
++  // M17 — REV224-M05/P06: 라벨-값 단독 대상자에게 전체 배정 입증 없이 금액·비율 부여 금지
++  M17: { doc: mk(`${RIGHTS_HEAD("1,000,000", "1,000", "1,000,000,000")}${table([["제3자배정 대상자", "가상투자조합"]])}`), assert: (s) => (s.recipientDetails?.[0]?.investmentAmount ?? null) === null && (s.recipientDetails?.[0]?.investmentRatio ?? null) === null && s.recipientDetails?.[0]?.name === "가상투자조합" },
++  // M18 — REV224-m01: 복제표 판정은 무관한 표가 아니라 대상자 계보 표 단위다
++  M18: { doc: mk(`${RIGHTS_HEAD("2,000,000", "1,000", "1,000,000,000")}${table([RECIP_HEADER, ["가상투자조합", "1,000,000", "2,000,000,000"]])}${table([["회사의 개요", "가상회사 정보 기재 표"]])}${table([["회사의 개요", "가상회사 정보 기재 표"]])}${table([CORR, ["발행금액", "금액 변경", "1,000,000,000", "2,000,000,000"]])}`), assert: (s) => s.fundingAmount === 2_000_000_000 },
++  // M2 — 타 사건 절(교환대상 사채) 후보만 존재: 호스트 귀속 후보 없음 → 미확정(외부 후보로 채우지 않는다)
++  M2: { doc: mk(`${CB_HEAD}<P>2. 증권예탁증권(DR) 발행 결정</P><P>통화 : USD : US Dollar</P>${RATE}${table([["교환대상 사채의 권면총액 (원)", "260,000,000,000"]])}`), assert: (s) => s.fundingAmount === null },
++  // M3 — 정정 전후 금액은 같지만 통화 근거가 바뀐 서식: 같은 금액이어도 정정 셀 원천으로 다시 결합해야 한다
++  M3: { doc: mk(`<P>[기재정정] 주요사항보고서(전환사채 발행 결정)</P><P>정 정 신 고 ( 보고 )</P>${table([["1. 정정대상 공시서류", "주요사항보고서(전환사채 발행 결정)"], ["2. 정정사유", "권면총액 변경"]])}${table([CORR, ["사채의 권면총액", "금액 변경", "1,500,000,000", "1,500,000,000"]])}<P>1. 사채의 종류</P>${table([["사채의 종류", "제1회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "1,500,000,000"]])}<P>통화단위 : USD</P>${RATE}`), assert: (s) => s.fundingAmount === 1_500_000_000 && s.currency === "KRW" && s.exchangeRate === null },
++  // M4 — 회차 없는 두 적격 행 경합: 첫 행 자동 채택 금지(순서 무관 경합)
++  M4: { doc: mk(`${CB_HEAD}${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"], ["전환가액 (원)", "10,000"]])}${table([["전환가액(원)", "전환가능주식수(주)"], ["5,000", "2,000,000"], ["10,000", "1,000,000"]])}`), assert: (s) => s.conversionPrice === null && s.newShares === null },
++  // M6 — 발행가 칸 총액 오기 보정에서도 원문에 명시된 대상자 금액은 파생 재계산으로 덮어쓰지 않는다
++  M6: { doc: mk(`${RIGHTS_HEAD("1,000,000", "1,000", "1,000,000,000")}${table([RECIP_HEADER, ["가상투자조합", "1,000,000", "2,000,000,000"]])}`), assert: (s) => s.recipientDetails?.[0]?.investmentAmount === 2_000_000_000 },
++  // M7 — 복제된 대상자 표 두 벌의 합으로 정정 후 금액(8B)을 보강하지 않는다
++  M7: { doc: mk(`${RIGHTS_HEAD("2,000,000", "2,000", "4,000,000,000")}${table([RECIP_HEADER, ["가상투자조합", "2,000,000", "4,000,000,000"]])}${table([RECIP_HEADER, ["가상투자조합", "2,000,000", "4,000,000,000"]])}${table([CORR, ["발행금액", "금액 변경", "4,000,000,000", "8,000,000,000"]])}`), assert: (s) => s.fundingAmount === 4_000_000_000 },
++  // M8 — 비전환 회사채 신고서의 과거 전환사채 표 — 전환 조건 재생성 금지(비적용)
++  M8: { doc: mk(`${DEBT_TITLE}<P>모집 또는 매출 증권의 종류 및 수 : 제1회 무기명식 무보증 공모사채</P><P>모집 또는 매출총액 : 10,000,000,000</P><P>1. 사채의 종류</P>${table([["사채의 종류", "제1회 무기명식 무보증 공모사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}<P>[전환사채 발행 내역]</P>${table([["회차", "전환가액(원)", "전환가능주식수(주)"], ["제1회", "5,000", "2,000,000"]])}`), assert: (s) => s.conversionPrice === null && s.newShares === null },
++};
+diff -ruN /workspace/.tmp/empty_dir/v225-mutation/mutations-v225.mjs tests/v225-mutation/mutations-v225.mjs
+--- /workspace/.tmp/empty_dir/v225-mutation/mutations-v225.mjs	1970-01-01 09:00:00.000000000 +0900
++++ tests/v225-mutation/mutations-v225.mjs	2026-12-26 20:19:28.863809118 +0900
+@@ -0,0 +1,84 @@
++/**
++ * v2.2.5 영구 변이 18종 (EXT-V224-10 · V225-G04).
++ * M1~M10: v2.2.4 독립 재검수의 기존 변이(강화 픽스처로 재정의) · M9C: 상세 회차 자동 채택 변이의 **별도 입력 원본**
++ * M11~M18: v2.2.5 신규 구조(Q1·Q2) 변이 8종.
++ * 각 항목: { id, file(api-server 기준 상대 경로), find(정확히 1회), replace, fixture, note }
++ */
++export const MUTATIONS = [
++  { id: "M1", file: "src/dart-bot/parse/structured-fields/funding.ts",
++    find: "      resolvedFundingAmount = rebinding.fundingValue;",
++    replace: "      resolvedFundingAmount = correctedIssueAmount; // MUTATION M1: 정정 셀 원천의 통화 결합(환산) 결과 대신 글자 금액을 그대로 사용",
++    fixture: "M1", note: "정정 셀 원천의 통화 결합(환산값)을 쓰지 않고 정정 셀 글자 금액만 사용" },
++  { id: "M2", file: "src/dart-bot/parse/structured-fields/funding.ts",
++    find: "      const attributed = hostOnly;",
++    replace: "      const attributed = hostOnly.length > 0 ? hostOnly : headed; // MUTATION M2: 타 사건 절 후보 부활",
++    fixture: "M2", note: "호스트 귀속 후보가 없을 때 타 사건 절(교환대상 사채) 후보 채택" },
++  { id: "M3", file: "src/dart-bot/parse/structured-fields/funding.ts",
++    find: "    if (sameAsCurrent || corroborated) {",
++    replace: "    if (corroborated) { // MUTATION M3: 금액 동일성만으로 정정 셀 원천 결합 생략",
++    fixture: "M3", note: "정정 전후 금액이 같을 때 위치 재결합(통화 재검증) 생략" },
++  { id: "M4", file: "src/dart-bot/parse/structured-readers.ts",
++    find: "  if (diagnostics) {\n    // v2.2.5(P05/AC07): 표 조건 경합 사실과 경합 후보 수량 값을 판정으로 전달한다.",
++    replace: "  if (rowMatches.length >= 1) return { price: rowMatches[0]!.price, shares: rowMatches[0]!.shares }; // MUTATION M4: 경합 대신 첫 행 채택\n  if (diagnostics) {\n    // v2.2.5(P05/AC07): 표 조건 경합 사실과 경합 후보 수량 값을 판정으로 전달한다.",
++    fixture: "M4", note: "회차 없는 두 적격 행 경합에서 첫 행 자동 채택" },
++  { id: "M5", file: "src/dart-bot/parse/structured-align.ts",
++    find: "      if (!linked) continue;",
++    replace: "      if (!linked && false) continue; // MUTATION M5: TermLink 미검증 쌍도 연결",
++    fixture: "M5", note: "서로 다른 가격·수량 교차 조합으로 가상 조건 생성" },
++  { id: "M6", file: "src/dart-bot/parse/structured-readers.ts",
++    find: "      if (!derivedAmountIndexes.has(i)) continue;\n      const amount = recipients[i]!.investmentAmount;",
++    replace: "      const amount = recipients[i]!.investmentAmount; // MUTATION M6: 원문 명시 금액도 파생 상한 검사로 삭제",
++    fixture: "M6", note: "발행가 총액 오기 보정 상한 검사가 원문 명시 대상자 금액까지 삭제" },
++  { id: "M7", file: "src/dart-bot/parse/structured-fields/funding.ts",
++    find: "    const independentRecipientSum = duplicatedRecipientTableBlock\n      ? 0\n      : targetRecipients.recipientDetails.reduce(",
++    replace: "    const independentRecipientSum = duplicatedRecipientTableBlock\n      ? targetRecipients.recipientDetails.reduce((total, recipient) => total + (typeof recipient.investmentAmount === \"number\" ? recipient.investmentAmount : 0), 0) // MUTATION M7: 복제 표 합을 독립 보강으로 셈\n      : targetRecipients.recipientDetails.reduce(",
++    fixture: "M7", note: "복제된 대상자 표 두 벌의 합으로 정정 후 금액 보강" },
++  { id: "M8", file: "src/dart-bot/parse/structured-align.ts",
++    find: "  structured.conversionPrice = null;\n  structured.newShares = null;\n  structured.conversionPeriod = null;\n  structured.lowestAdjustmentPrice = null;",
++    replace: "  // MUTATION M8: 비전환 채무증권의 전환 조건 비적용 정리 제거",
++    fixture: "M8", note: "비전환 회사채의 과거 전환사채 표에서 전환 조건 재생성" },
++  { id: "M9", file: "src/dart-bot/parse/structured-context.ts",
++    find: "    if (consistentKeys.length === 1) return consistentKeys[0]!;\n    return null;",
++    replace: "    if (keys.length >= 1) return keys[0]!; // MUTATION M9: 상위 회차 대조 없이 상세 회차 후보 자동 채택\n    return null;",
++    fixture: "M9", note: "IND224-19 — 상위 317·단일 상세 후보(316-1) 자동 채택" },
++  { id: "M9C", file: "src/dart-bot/parse/structured-context.ts",
++    find: "    if (consistentKeys.length === 1) return consistentKeys[0]!;\n    return null;",
++    replace: "    if (keys.length >= 1) return keys[0]!; // MUTATION M9C: 상위 회차 대조 없이 상세 회차 후보 자동 채택(괄호 회차 입력)",
++    fixture: "M9C", note: "M9와 **다른 입력 원본**(괄호 회차 표기)으로 같은 변이 검출 — 원본 보존(재구성: v2.2.4 재검수 출력 서명 정합)" },
++  { id: "M10", file: "src/dart-bot/parse/structured-align.ts",
++    find: "        structured.currency = \"KRW\";\n        structured.exchangeRate = null;\n        structured.foreignAmount = null;",
++    replace: "        structured.currency = \"USD\"; // MUTATION M10: 표지 금액 교체 뒤 FX 재판정 결과를 KRW 대신 잔류 외화로",
++    fixture: "M10", note: "EXT-V224-09 — 표지 금액 교체 시 종속 FX 속성(KRW·환율 null) 재판정 결과 오염" },
++  { id: "M11", file: "src/dart-bot/parse/structured-readers.ts",
++    find: "      const stripped = raw.replace(/\\(\\s*[^)]*[가-힣%][^)]*\\s*\\)|\\(\\s*\\d+\\s*\\)|주\\s*\\d+\\s*\\)|\\[\\s*주\\s*\\d+\\s*\\]/g, \" \");",
++    replace: "      const stripped = raw; // MUTATION M11: 숫자 괄호 각주(1) 제거 생략",
++    fixture: "M11", note: "Q2(IND224-28) — 숫자만 있는 괄호 각주 `(1)` 을 제거하지 않아 숫자 토큰이 둘(수량·금액)로 읽혀 값 유실" },
++  { id: "M12", file: "src/dart-bot/parse/structured-fields/funding.ts",
++    find: "    if (/^(?:사채의)?권면(?:총액)?(?:\\(원\\))?$/.test(n) && /총액/.test(n)) return \"issue-principal\";\n    if (/^(?:사채의)?(?:권면(?:\\(전자등록\\))?|전자등록)총액(?:\\(원\\))?$/.test(n)) return \"issue-principal\";",
++    replace: "    if (n === \"사채의권면총액\") return \"issue-principal\"; // MUTATION M12: 접두 라벨(권면총액) 자격 상실",
++    fixture: "M12", note: "REV224-M01 — `권면총액` 정정 항목이 역할 판정에서 탈락" },
++  { id: "M13", file: "src/dart-bot/parse/structured-fields/funding.ts",
++    find: "    if (distinctValues.length > 1) {",
++    replace: "    if (false) { // MUTATION M13: 정정 후보 값이 갈려도 첫 값 채택(경합 판정 제거)",
++    fixture: "M13", note: "EXT-V224-06 — 정정 후보 값 상충(2B/3B)에서 경합 대신 첫 값 채택" },
++  { id: "M14", file: "src/dart-bot/parse/structured-fields/funding.ts",
++    find: "    if (/^(?:사채의)?권면(?:총액)?(?:\\(원\\))?$/.test(n) && /총액/.test(n)) return \"issue-principal\";",
++    replace: "    if (/권면.*총액/.test(n)) return \"issue-principal\"; // MUTATION M14: 타 역할 라벨(교환대상 사채의 권면총액)을 발행 권면으로 인정",
++    fixture: "M14", note: "Q1(P01) — 다른 사건 라벨(`교환대상 사채의 권면총액`)을 정정 조달금액 근거로 재소비" },
++  { id: "M15", file: "src/dart-bot/parse/structured-align.ts",
++    find: "  const coverUnitSupported = (unit: number): boolean =>\n    supportsCoverUnitPrice(unit, \"current-event\", \"current-security\", priceEvidence, documentText);",
++    replace: "  const coverUnitSupported = (unit: number): boolean =>\n    supportsCoverUnitPrice(unit, \"current-event\", \"current-security\", priceEvidence, documentText) || documentText.replace(/[^0-9]/g, \"\").includes(String(unit)); // MUTATION M15: 부분 문자열 숫자 일치로 표지 단가 채택",
++    fixture: "M15", note: "REV224-M03 — 100,000,000,000 안의 부분 문자열 100,000 을 표지 단가(발행가) 근거로 사용" },
++  { id: "M16", file: "src/dart-bot/parse/structured-align.ts",
++    find: "        linked = sameRound && sameKind && sameStage;",
++    replace: "        linked = true; // MUTATION M16: 같은 줄 배치만으로 다른 회차 가격·수량 연결",
++    fixture: "M16", note: "EXT-V224-08 — 같은 줄의 다른 회차 가격·수량을 TermLink 로 연결" },
++  { id: "M17", file: "src/dart-bot/parse/structured-readers.ts",
++    find: "      const provenFullAllocation = allocationCoversFunding;",
++    replace: "      const provenFullAllocation = true; // MUTATION M17: 전체 배정 입증 없이 총액·비율 부여",
++    fixture: "M17", note: "REV224-M05/P06 — 라벨-값 단독 대상자에게 전체 배정 입증 없이 총액·100% 부여" },
++  { id: "M18", file: "src/dart-bot/parse/structured-fields/funding.ts",
++    find: "        if (!names.some((name) => normalized.includes(name))) continue;",
++    replace: "        // MUTATION M18: 대상자 계보와 무관한 표까지 복제표 판정에 포함",
++    fixture: "M18", note: "REV224-m01 — 무관한 복제표(회사의 개요)를 이유로 대상자 합 보강 차단" },
++];
+diff -ruN /workspace/.tmp/empty_dir/v225-mutation/run-mutations.mjs tests/v225-mutation/run-mutations.mjs
+--- /workspace/.tmp/empty_dir/v225-mutation/run-mutations.mjs	1970-01-01 09:00:00.000000000 +0900
++++ tests/v225-mutation/run-mutations.mjs	2026-12-26 20:10:58.431793336 +0900
+@@ -0,0 +1,121 @@
++#!/usr/bin/env node
++/**
++ * v2.2.5 변이 실행기 — 2단계 증거(baseline PASS → 변이 FAIL) + 복구 지문.
++ *
++ * 사용: node run-mutations.mjs <mutation-build-tree/api-server> <baseline-dist.mjs> <out.json> [--check-only]
++ *  - 격리 작업 트리에서만 변이한다(원본 소스·빌드 트리 무변경). 각 변이는 try/finally 로 원복한다.
++ *  - 변이별 기록: 변이 id·파일·find/replace·원문 해시·변이 지점 sha·무변이 PASS(assert 결과)·변이 빌드 sha·
++ *    변이 PASS(=검출 실패 여부)·의도된 실패 단언(assert 반환 false)과 관측 요지.
++ *  - 끝에 원복 → 재빌드 → 지문이 기준 dist sha256 과 같은지 확인한다(복구 지문).
++ */
++import { readFileSync, writeFileSync, existsSync } from "node:fs";
++import { createHash } from "node:crypto";
++import { execFileSync } from "node:child_process";
++import { resolve } from "node:path";
++import { pathToFileURL } from "node:url";
++import { MUTATIONS } from "./mutations-v225.mjs";
++import { FIXTURES } from "./fixtures.mjs";
++
++const [treeArg, baseDistArg, outArg, ...flags] = process.argv.slice(2);
++const checkOnly = flags.includes("--check-only");
++if (!treeArg || !baseDistArg || !outArg) {
++  console.error("usage: node run-mutations.mjs <api-server-tree> <baseline-dist.mjs> <out.json> [--check-only]");
++  process.exit(2);
++}
++const tree = resolve(treeArg);
++const sha = (buf) => createHash("sha256").update(buf).digest("hex");
++const baselineSha = sha(readFileSync(baseDistArg));
++
++// 1) find 일치 검사 (변이 대상 문자열이 정확히 1회)
++const findErrors = [];
++for (const m of MUTATIONS) {
++  const path = resolve(tree, m.file);
++  const text = readFileSync(path, "utf8");
++  const count = text.split(m.find).length - 1;
++  if (count !== 1) findErrors.push({ id: m.id, file: m.file, count });
++}
++if (findErrors.length > 0) {
++  console.log("FIND_ERRORS", JSON.stringify(findErrors));
++  process.exit(3);
++}
++console.log(`find-check ok: ${MUTATIONS.length} mutations`);
++if (checkOnly) process.exit(0);
++
++const distPath = resolve(tree, "dist/dart-bot/dart-client.mjs");
++const build = () => execFileSync(process.execPath, ["./build.mjs"], { cwd: tree, stdio: "pipe" });
++const observe = async (doc) => {
++  const lib = await import(pathToFileURL(distPath).href + `?v=${Date.now()}_${Math.random()}`);
++  return lib.parseReportDocumentHtml(doc, null)?.structured ?? {};
++};
++const summarize = (s) => ({
++  fundingAmount: s.fundingAmount ?? null, currency: s.currency ?? null, exchangeRate: s.exchangeRate ?? null,
++  conversionPrice: s.conversionPrice ?? null, newShares: s.newShares ?? null, issuePrice: s.issuePrice ?? null,
++  issueRound: s.issueRound ?? null, exactIssuanceName: s.exactIssuanceName ?? null,
++  recipientDetails: (s.recipientDetails ?? []).map((r) => ({ name: r?.name ?? null, investmentAmount: r?.investmentAmount ?? null, investmentRatio: r?.investmentRatio ?? null })),
++});
++
++const out = { baselineDistSha256: baselineSha, startedAt: new Date().toISOString(), baseline: {}, mutations: [] };
++
++// 2) 무변이 기준선: 모든 픽스처 단언 PASS
++build();
++const builtBaseSha = sha(readFileSync(distPath));
++if (builtBaseSha !== baselineSha) {
++  console.log(`BASELINE_DIST_MISMATCH built=${builtBaseSha} given=${baselineSha}`);
++  process.exit(4);
++}
++for (const [id, f] of Object.entries(FIXTURES)) {
++  const s = await observe(f.doc);
++  const pass = (() => { try { return f.assert(s) === true; } catch { return false; } })();
++  out.baseline[id] = { pass, observed: summarize(s) };
++  console.log(`BASELINE ${pass ? "PASS" : "FAIL"} ${id}`);
++}
++const baselineFail = Object.entries(out.baseline).filter(([, v]) => !v.pass).map(([k]) => k);
++if (baselineFail.length > 0) {
++  writeFileSync(outArg, JSON.stringify(out, null, 1));
++  console.log(`BASELINE_FAILURES ${baselineFail.join(",")}`);
++  process.exit(5);
++}
++
++// 3) 변이별: 적용 → 빌드 → 단언 실패 확인 → 원복
++for (const m of MUTATIONS) {
++  const path = resolve(tree, m.file);
++  const original = readFileSync(path, "utf8");
++  const fixture = FIXTURES[m.fixture];
++  const record = { id: m.id, file: m.file, fixture: m.fixture, note: m.note, originalFileSha256: sha(original) };
++  try {
++    const start = original.indexOf(m.find);
++    const mutated = original.slice(0, start) + m.replace + original.slice(start + m.find.length);
++    record.mutationPointSha256 = sha(Buffer.from(mutated.slice(Math.max(0, start - 80), start + m.replace.length + 80)));
++    writeFileSync(path, mutated);
++    build();
++    record.mutatedDistSha256 = sha(readFileSync(distPath));
++    const s = await observe(fixture.doc);
++    const passed = (() => { try { return fixture.assert(s) === true; } catch (e) { return `error:${e}`; } })();
++    record.baselineAssertPass = true; // baseline 단계에서 PASS 확인됨
++    record.mutatedAssertPass = passed;
++    record.detected = passed === false; // 변이가 의도한 단언을 FAIL 시켜야 검출
++    record.intendedFailure = passed === false ? "assert returned false (mutation detected)" : `NOT detected (${passed})`;
++    record.mutatedObserved = summarize(s);
++    record.targetRootCause = m.note;
++  } catch (error) {
++    record.error = String(error).slice(0, 400);
++    record.detected = false;
++  } finally {
++    writeFileSync(path, original); // try/finally 원복
++    record.restoredFileSha256 = sha(readFileSync(path));
++    record.restoreOk = record.restoredFileSha256 === record.originalFileSha256;
++  }
++  out.mutations.push(record);
++  console.log(`${record.detected ? "DETECTED" : "MISSED"} ${m.id} fixture=${m.fixture} restore=${record.restoreOk} ${record.detected ? "" : (record.error ?? record.intendedFailure ?? "")}`);
++}
++
++// 4) 복구 지문: 원복 후 재빌드 지문 = 무변이 기준선 지문
++build();
++const restoredSha = sha(readFileSync(distPath));
++out.restoredDistSha256 = restoredSha;
++out.restoredFingerprintMatch = restoredSha === baselineSha;
++out.summary = { total: out.mutations.length, detected: out.mutations.filter((r) => r.detected).length, restoreAllOk: out.mutations.every((r) => r.restoreOk), restoredFingerprintMatch: out.restoredFingerprintMatch };
++out.finishedAt = new Date().toISOString();
++writeFileSync(outArg, JSON.stringify(out, null, 1));
++console.log(`SUMMARY ${JSON.stringify(out.summary)}`);
++process.exit(out.summary.detected === out.summary.total && out.summary.restoreAllOk && out.summary.restoredFingerprintMatch ? 0 : 1);
