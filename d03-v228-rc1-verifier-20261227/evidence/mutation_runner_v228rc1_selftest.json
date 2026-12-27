@@ -1,0 +1,445 @@
+{
+ "schema": "d03-v228rc1-mutation-runner-selftest-v1",
+ "ranAt": "2026-12-27T11:43:05.046Z",
+ "runner": {
+  "path": "/workspace/downloads/d03-v228-rc1-verifier-20261227/run-mutations-v228rc1.mjs",
+  "sha256": "a182adcaf51544d9978087374d170315bd6f00d422b58ba8c66b12d2fdf16785"
+ },
+ "verifier": {
+  "path": "/workspace/downloads/d03-v228-rc1-verifier-20261227/downstream_verifier_v228rc1.mjs",
+  "sha256": "51218f2046d4a2815af904347c2100afe1a07584177645a1c823a3e363295fd6"
+ },
+ "total": 40,
+ "pass": 40,
+ "fail": 0,
+ "m228_12sEvidence": {
+  "id": "M228-12S",
+  "kind": "verifier",
+  "semanticClass": "verifier-success-gate",
+  "distinguishesFrom": "M228-12 (product-chunk-contract)",
+  "file": "/workspace/downloads/d03-v228-rc1-verifier-20261227/downstream_verifier_v228rc1.mjs",
+  "note": "검수기 의미 변이 — strictSummaryOutcome 성공 판정을 chunks.length > 0 로 (오류 문자열·빈 요약을 정상 성공으로 오인)",
+  "originalFileSha256": "51218f2046d4a2815af904347c2100afe1a07584177645a1c823a3e363295fd6",
+  "mutatedFileSha256": "dc989f681381611ee5873a19b0088757b33cd30d67c28705169371bbec89501a",
+  "baselineAssertPass": true,
+  "mutatedAssertPass": false,
+  "detected": true,
+  "mutatedEvidence": {
+   "errorStringNaiveSuccess": true,
+   "emptySummaryNaiveSuccess": true,
+   "errorChunks": 1,
+   "emptyChunks": 1
+  },
+  "originalNeverModified": true,
+  "restoredFileSha256": "51218f2046d4a2815af904347c2100afe1a07584177645a1c823a3e363295fd6",
+  "restoreOk": true
+ },
+ "mutationClassification": {
+  "M228-12": {
+   "id": "M228-12",
+   "semanticClass": "product-chunk-contract",
+   "targetOwnership": "product (artifacts/api-server/src/dart-bot/telegram.ts)",
+   "mutationIntent": "빈 문자열을 빈 청크 배열로 처리하는 제품 청크 계약 변경",
+   "whatItProves": "제품 messageChunks(\"\") === [\"\"] 계약(PRF-07)이 변이로 깨질 때 대응 업무 단언이 FAIL",
+   "addressesAudit": "v8.23 §11.1 — v228 보고의 한계(원래 의도와 의미 불일치) 명시 대상"
+  },
+  "M228-12S": {
+   "id": "M228-12S",
+   "semanticClass": "verifier-success-gate",
+   "targetOwnership": "verifier (downstream_verifier_v228rc1.mjs strictSummaryOutcome)",
+   "mutationIntent": "검수기의 성공 판정을 strict 조건 대신 chunks.length > 0 로 바꿔 오류 문자열·빈 요약을 정상 성공으로 오인",
+   "whatItProves": "검수기 업무 단언이 오류 문자열·빈 요약을 성공으로 오인하지 않는다(PRF-07 판정측). 변이 시 단언이 FAIL 해야 killed",
+   "addressesAudit": "v8.23 §11.1 — 추가 변이(의미 변이) 필수 검증"
+  },
+  "distinction": "M228-12 는 제품 계약(빈 문자열도 1청크) 변이, M228-12S 는 검수기 판정(chunks.length>0 성공 오인) 변이 — 대상·의도·검출 단언이 다르다. 중복 아님."
+ },
+ "cases": [
+  {
+   "id": "TR-01",
+   "desc": "레지스트리 32종(19 기존 + 12 M228 + 1 M228-12S), ID 중복 0",
+   "pass": true,
+   "actual": [
+    32,
+    32,
+    true,
+    true
+   ]
+  },
+  {
+   "id": "TR-02",
+   "desc": "M228-12 = 제품 청크 계약 변이 / M228-12S = 검수기 의미 변이로 구분",
+   "pass": true,
+   "actual": [
+    "product-chunk-contract",
+    "product-chunk-contract",
+    "verifier-success-gate",
+    "verifier"
+   ]
+  },
+  {
+   "id": "TR-03",
+   "desc": "M228-12 vs M228-12S 구분 근거 문서화(대상·의도 상이, 중복 아님)",
+   "pass": true,
+   "actual": [
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "id": "TR-04",
+   "desc": "M228-12S 변이 지점(find)이 검수기 원본에서 정확히 1회 일치",
+   "pass": true,
+   "actual": 1
+  },
+  {
+   "id": "TR-05",
+   "desc": "M228-12S 기준선(무변이) 단언 PASS",
+   "pass": true,
+   "actual": true
+  },
+  {
+   "id": "TR-06",
+   "desc": "M228-12S 변이 후 단언 FAIL → killed(detected true)",
+   "pass": true,
+   "actual": [
+    false,
+    true
+   ]
+  },
+  {
+   "id": "TR-07",
+   "desc": "변이 상태에서 오류 문자열·빈 요약 모두 chunks.length>0 으로 성공 오인(의미 변이 입증)",
+   "pass": true,
+   "actual": [
+    true,
+    true,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "TR-08",
+   "desc": "검수기 원본 파일 무수정 — 변이 전후 sha 동일(restoreOk, originalNeverModified)",
+   "pass": true,
+   "actual": [
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "id": "TR-09",
+   "desc": "대조 — 무변이 strictSummaryOutcome: 오류·빈 false, 정상 true",
+   "pass": true,
+   "actual": [
+    false,
+    false,
+    true
+   ]
+  },
+  {
+   "id": "TR-10",
+   "desc": "변이 목록 지문 — 동일 목록 동일 해시, 변이 정의 변경 시 달라짐",
+   "pass": true,
+   "actual": [
+    true,
+    true
+   ]
+  },
+  {
+   "id": "TR-11",
+   "desc": "시험 정의 지문 결정성(동일 입력 2회 동일)",
+   "pass": true,
+   "actual": [
+    true,
+    true
+   ]
+  },
+  {
+   "id": "BD-01",
+   "desc": "compareBindings 동일 binding → match true",
+   "pass": true,
+   "actual": true
+  },
+  {
+   "id": "BD-02",
+   "desc": "binding 불일치 검출 — baselineDistSha256 변경 → mismatch=[baselineDistSha256]",
+   "pass": true,
+   "actual": [
+    false,
+    [
+     "baselineDistSha256"
+    ]
+   ]
+  },
+  {
+   "id": "BD-03",
+   "desc": "binding 불일치 검출 — productSourceFingerprint 변경 → mismatch=[productSourceFingerprint]",
+   "pass": true,
+   "actual": [
+    false,
+    [
+     "productSourceFingerprint"
+    ]
+   ]
+  },
+  {
+   "id": "BD-04",
+   "desc": "binding 불일치 검출 — testDefinitionFingerprint 변경 → mismatch=[testDefinitionFingerprint]",
+   "pass": true,
+   "actual": [
+    false,
+    [
+     "testDefinitionFingerprint"
+    ]
+   ]
+  },
+  {
+   "id": "BD-05",
+   "desc": "binding 불일치 검출 — mutationListFingerprint 변경 → mismatch=[mutationListFingerprint]",
+   "pass": true,
+   "actual": [
+    false,
+    [
+     "mutationListFingerprint"
+    ]
+   ]
+  },
+  {
+   "id": "BD-06",
+   "desc": "binding 불일치 검출 — envContract 변경 → mismatch=[envContract]",
+   "pass": true,
+   "actual": [
+    false,
+    [
+     "envContract"
+    ]
+   ]
+  },
+  {
+   "id": "BD-07",
+   "desc": "binding 불일치 검출 — verifierTargetSha256 변경 → mismatch=[verifierTargetSha256]",
+   "pass": true,
+   "actual": [
+    false,
+    [
+     "verifierTargetSha256"
+    ]
+   ]
+  },
+  {
+   "id": "BD-08",
+   "desc": "resume — 기존 결과 없음 → no-existing-output(재사용 없음)",
+   "pass": true,
+   "actual": [
+    false,
+    "no-existing-output"
+   ]
+  },
+  {
+   "id": "BD-09",
+   "desc": "resume — binding 없는 v228 구 결과는 재사용 거부(legacy-output-without-binding)",
+   "pass": true,
+   "actual": [
+    false,
+    "legacy-output-without-binding"
+   ]
+  },
+  {
+   "id": "BD-10",
+   "desc": "resume — binding 완전 일치 → 재사용 허용(binding-match)",
+   "pass": true,
+   "actual": [
+    true,
+    "binding-match",
+    1
+   ]
+  },
+  {
+   "id": "BD-11",
+   "desc": "resume — binding 불일치 → 재사용 거부(binding-mismatch, 필드 명시)",
+   "pass": true,
+   "actual": [
+    false,
+    "binding-mismatch",
+    [
+     "testDefinitionFingerprint"
+    ]
+   ]
+  },
+  {
+   "id": "BD-12",
+   "desc": "resume — 결과 파일 파손 → invalid-output-json 거부",
+   "pass": true,
+   "actual": [
+    false,
+    "invalid-output-json"
+   ]
+  },
+  {
+   "id": "ID-01",
+   "desc": "레지스트리 ID 정상 → ok",
+   "pass": true,
+   "actual": true
+  },
+  {
+   "id": "ID-02",
+   "desc": "레지스트리 중복 ID 검출",
+   "pass": true,
+   "actual": [
+    false,
+    "duplicate-registry-ids",
+    [
+     "M228-01"
+    ]
+   ]
+  },
+  {
+   "id": "ID-03",
+   "desc": "--ids 요청 중복 검출",
+   "pass": true,
+   "actual": [
+    false,
+    "duplicate-requested-ids",
+    [
+     "M228-12S"
+    ]
+   ]
+  },
+  {
+   "id": "ID-04",
+   "desc": "--ids 미등록 ID 검출",
+   "pass": true,
+   "actual": [
+    false,
+    "unregistered-mutation-ids",
+    [
+     "NO_SUCH_ID"
+    ]
+   ]
+  },
+  {
+   "id": "ID-05",
+   "desc": "결과 커버리지 — 전체 실행인데 누락 ID 있으면 실패(누락 목록 명시)",
+   "pass": true,
+   "actual": [
+    false,
+    31,
+    true
+   ]
+  },
+  {
+   "id": "ID-06",
+   "desc": "결과 커버리지 — 부분 실행은 누락 허용(중복·미등록은 여전히 실패)",
+   "pass": true,
+   "actual": [
+    true,
+    31
+   ]
+  },
+  {
+   "id": "ID-07",
+   "desc": "결과 커버리지 — 결과 중복 ID 검출",
+   "pass": true,
+   "actual": [
+    false,
+    [
+     "M228-01"
+    ]
+   ]
+  },
+  {
+   "id": "ID-08",
+   "desc": "결과 커버리지 — 결과 미등록 ID 검출",
+   "pass": true,
+   "actual": [
+    false,
+    [
+     "GHOST"
+    ]
+   ]
+  },
+  {
+   "id": "AUX-01",
+   "desc": "보조 번들 지문 동일 → match true",
+   "pass": true,
+   "actual": [
+    true,
+    []
+   ]
+  },
+  {
+   "id": "AUX-02",
+   "desc": "보조 번들 지문 불일치(inspector) → match false, 필드 명시",
+   "pass": true,
+   "actual": [
+    false,
+    [
+     "inspectorModelSha256"
+    ]
+   ]
+  },
+  {
+   "id": "AUX-03",
+   "desc": "기준선 지문 누락(null) → 복구 검증 불가 = match false",
+   "pass": true,
+   "actual": false
+  },
+  {
+   "id": "AUX-04",
+   "desc": "실제 API 공개변환 보조 번들 2회 재빌드 지문 동일",
+   "pass": true,
+   "actual": true
+  },
+  {
+   "id": "AUX-05",
+   "desc": "실제 웹 표시 모델 보조 번들 2회 재빌드 지문 동일",
+   "pass": true,
+   "actual": true
+  },
+  {
+   "id": "CLI-M01",
+   "desc": "CLI 미등록 변이 ID → exit 2 + unregistered-mutation-ids (tree 접근 전 거부)",
+   "pass": true,
+   "actual": [
+    2,
+    true,
+    false
+   ]
+  },
+  {
+   "id": "CLI-M02",
+   "desc": "CLI --ids 중복 → exit 2 + duplicate-requested-ids",
+   "pass": true,
+   "actual": [
+    2,
+    true,
+    false
+   ]
+  },
+  {
+   "id": "CLI-M03",
+   "desc": "CLI --resume legacy(binding 없는) 결과 → exit 6 RESUME_REFUSED legacy-output-without-binding, 파일 무수정",
+   "pass": true,
+   "actual": [
+    6,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "id": "CLI-M04",
+   "desc": "CLI --resume binding 불일치 → exit 6 RESUME_REFUSED binding-mismatch(baselineDistSha256), 결과 파일 무수정",
+   "pass": true,
+   "actual": [
+    6,
+    true,
+    true,
+    true,
+    true
+   ]
+  }
+ ]
+}
