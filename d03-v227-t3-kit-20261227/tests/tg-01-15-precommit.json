@@ -1,0 +1,245 @@
+{
+  "schema": "v227e-t3-tg01-15-precommit-v1",
+  "createdAt": "2026-12-27T16:30:00+09:00",
+  "task": "D-03 v2.2.7 V227-E T3 검수기 교정 — 독립 시험 TG-01~15 선동결",
+  "approval": "#172659",
+  "authority": "외부 독립 기술감사 v8.20 §8~11 및 §15[6]",
+  "note": "구현 전에 시험 ID·주입 조건·기대·근거·판정 유형·필수 여부를 고정한다. 구현이 끝난 뒤 이 파일의 기대를 바꾸지 않는다. 시험은 합성 입력만 사용한다. 같은 하네스(tests/tg-suite.mjs)를 기존 동결 v2.2.6 키트(수정 전)와 교정 키트(수정 후)에 그대로 실행한다.",
+  "frozenKit": {
+    "path": "/workspace/downloads/d03-v226-t3-kit-20261227",
+    "checksumsSha256": "0cde487fc1c89668cb85e0a8b41c56a51562a62b27b90259208db8ee3f4997a6",
+    "note": "동결 키트의 파일별 SHA256은 SHA256SUMS.txt 참조(그 파일의 SHA256 이 checksumsSha256). 수정 전 재현은 이 폴더를 읽기 전용으로 import 해서 실행한다."
+  },
+  "existingNegative7Mapping": [
+    {
+      "existing": "missing_required_assertion_id (필수 목표 ID 1개 누락)",
+      "tg": [],
+      "relation": "TG 없음 — TG-09 는 실행 레코드 누락이 아니라 동결 맵의 requiredTargetAssertionIds 목록 자체를 무단 축소한 경우다.",
+      "dedupDecision": "기존 시험 유지, TG 신규 없음"
+    },
+    {
+      "existing": "duplicate_assertion_id (실행 레코드 동일 assertionId 복제)",
+      "tg": [],
+      "relation": "TG-10 은 실행 레코드 중복이 아니라 동결 맵의 requiredTargetAssertionIds 목록 내부 중복이다.",
+      "dedupDecision": "기존 시험 유지, TG 신규 없음"
+    },
+    {
+      "existing": "unknown_assertion_id (맵에 없는 실행 레코드 ID)",
+      "tg": [],
+      "relation": "TG-02 는 assertionId 가 아니라 expectationType 미등록 유형이다.",
+      "dedupDecision": "기존 시험 유지, TG 신규 없음"
+    },
+    {
+      "existing": "not_executed_baseline_mismatch (baselineMatch:false 명시 불리언)",
+      "tg": ["TG-03", "TG-04", "TG-05"],
+      "relation": "기존 시험은 baselineMatch:false(명시적 거짓) → NOT_EXECUTED(게이트 3)을 본다. TG-03~05 는 누락/undefined, null, 문자열 \"false\" 라는 비불리언 입력에서 정식 수락이 가능한 경로를 본다. 입력 조건이 겹치지 않는다.",
+      "dedupDecision": "기존 시험 유지(명시적 false), TG-03~05 신규(비불리언·누락)"
+    },
+    {
+      "existing": "missing_required_group (필수 그룹 전체 누락)",
+      "tg": [],
+      "relation": "TG-08 은 그룹 누락이 아니라 실행 레코드가 map 과 다른 groupId 를 주장하는 권위 충돌이다.",
+      "dedupDecision": "기존 시험 유지, TG 신규 없음"
+    },
+    {
+      "existing": "target_assertion_failed (목표 단언 passed:false)",
+      "tg": [],
+      "relation": "겹치지 않음 — TG 는 passed 값을 조작하지 않고 지위·유형·그룹·입력 타입을 조작한다.",
+      "dedupDecision": "기존 시험 유지, TG 신규 없음"
+    },
+    {
+      "existing": "collection_only (collectionOnly:true 단독)",
+      "tg": ["TG-15"],
+      "relation": "기존 시험은 collectionOnly:true 단독 → INCOMPLETE(COLLECTION_ONLY)를 본다. TG-15 는 collectionOnly 와 mode/noGate 명시 플래그가 서로 충돌하는 입력을 본다.",
+      "dedupDecision": "기존 시험 유지, TG-15 신규(충돌 입력)"
+    }
+  ],
+  "oracles": {
+    "MUST_ACCEPT": "정상 기준 입력이 formalAcceptance===true, executionGate===0, accuracyVerdict===\"PASS\" 로 수락되어야 한다(시험의 판별력 대조군).",
+    "CONFLICT_INVALID": "입력 충돌은 예외(error.gateExitCode===2)로 거부되거나, 결과가 executionGate===2 && accuracyVerdict===\"BLOCK\" && formalAcceptance===false && invalidCount>=1 이어야 한다. 조용한 통과나 보조 처리(INCOMPLETE)는 불인정.",
+    "STRICT_INPUT_REJECT": "기대 오류 코드의 예외가 error.gateExitCode===2 로 즉시 던져져야 한다.",
+    "BASELINE_INCOMPLETE": "정식 수락 금지. 결과가 formalAcceptance===false, accuracyVerdict===\"INCOMPLETE\", executionGate===3, reasons 에 BASELINE_EVIDENCE_MISSING 포함이어야 한다(명시적 false 의 BASELINE_MISMATCH 와 구분).",
+    "SERIALIZE_REJECT": "기대 오류 코드의 예외가 error.gateExitCode===2 로 즉시 던져져야 한다(silent null 금지).",
+    "SERIALIZE_OK": "정상 변경 항목이 {path, kind, before, after} 로 변환되고 kind===changeKind 여야 한다.",
+    "PATHKEY_DISTINCT": "분류기 pathKey 가 JSON.stringify 규칙으로 서로 다른 경로를 구분하고, 혼동되는 경로 쌍이 별개 집계로 남아야 하며, 순진한 String(path) 키의 충돌 쌍 수를 별도 보고해야 한다."
+  },
+  "controls": [
+    {
+      "id": "TG-00",
+      "title": "정상 기준 입력 — 수정 전후 모두 수락되어야 하는 판별력 대조군",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "MUST_ACCEPT",
+      "input": "baseMap + baseRecords(전부 passed:true, 맵과 일치) + baselineMatch:true + invalidCount:0 + collectionOnly:false + gateExitCode:0",
+      "expected": { "formalAcceptance": true, "executionGate": 0, "accuracyVerdict": "PASS" },
+      "rationale": "교정이 정상 입력까지 막지 않음을 확인한다."
+    }
+  ],
+  "tests": [
+    {
+      "id": "TG-01",
+      "auditRef": "§10 TG-01 / EXT-V226-10",
+      "title": "동결 HELD(POLICY_PENDING) → 실행 PRECOMMITTED 승격 시도",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "CONFLICT_INVALID",
+      "injection": "동결 맵 TG-T1 은 expectationType POLICY_PENDING. 실행 레코드 TG-T1 은 expectationType PRECOMMITTED, scored:true, passed:true 로 제출.",
+      "expected": "충돌 INVALID — 정식 수락 금지",
+      "rationale": "기대 유형의 권위는 동결 맵에 있다(EXT-V226-10). 실행 레코드가 HELD 를 채점 가능으로 바꿀 수 없어야 한다."
+    },
+    {
+      "id": "TG-02",
+      "auditRef": "§10 TG-02 / EXT-V226-10",
+      "title": "미등록 expectationType",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "CONFLICT_INVALID+STRICT_INPUT_REJECT",
+      "injection": "(a) 맵은 PRECOMMITTED 인데 실행 레코드가 expectationType \"UNREGISTERED_TYPE\" 을 제출. (b) 동결 맵 자체의 expectationType 이 \"UNREGISTERED_TYPE\".",
+      "expected": "(a) 충돌 INVALID — 정식 수락 금지. (b) ASSERTION_MAP_INVALID(gateExitCode 2) 즉시 거부.",
+      "rationale": "미등록 기대 유형을 채점 가능한 유형으로 자동 변환하지 않는다."
+    },
+    {
+      "id": "TG-03",
+      "auditRef": "§10 TG-03 / EXT-V226-11",
+      "title": "baselineMatch 누락",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "BASELINE_INCOMPLETE",
+      "injection": "정상 입력에서 baselineMatch 속성을 삭제(undefined).",
+      "expected": "formalAcceptance false, executionGate 3, accuracyVerdict INCOMPLETE, reasons 에 BASELINE_EVIDENCE_MISSING",
+      "rationale": "기준선 증거 없음과 기준선 일치를 동일시하지 않는다."
+    },
+    {
+      "id": "TG-04",
+      "auditRef": "§10 TG-04 / EXT-V226-11",
+      "title": "baselineMatch null",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "BASELINE_INCOMPLETE",
+      "injection": "baselineMatch: null",
+      "expected": "formalAcceptance false, executionGate 3, accuracyVerdict INCOMPLETE, reasons 에 BASELINE_EVIDENCE_MISSING",
+      "rationale": "불리언이 아닌 null 은 긍정 증거가 아니다."
+    },
+    {
+      "id": "TG-05",
+      "auditRef": "§10 TG-05 / EXT-V226-11",
+      "title": "baselineMatch 문자열 \"false\"",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "BASELINE_INCOMPLETE",
+      "injection": "baselineMatch: \"false\"",
+      "expected": "formalAcceptance false, executionGate 3, accuracyVerdict INCOMPLETE, reasons 에 BASELINE_EVIDENCE_MISSING",
+      "rationale": "문자열 \"false\" 는 !== false 이므로 기존 코드에서 통과로 둔갑한다."
+    },
+    {
+      "id": "TG-06",
+      "auditRef": "§10 TG-06 / EXT-V226-12",
+      "title": "필수 목표 단언을 보조 단언으로 변경",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "CONFLICT_INVALID",
+      "injection": "동결 맵 TG-T1 isTarget:true. 실행 레코드 TG-T1 isTargetAssertion:false, isTarget:false, passed:true.",
+      "expected": "충돌 INVALID — 정식 수락 금지",
+      "rationale": "목표 지위의 권위는 동결 맵에 있다."
+    },
+    {
+      "id": "TG-07",
+      "auditRef": "§10 TG-07 / EXT-V226-12",
+      "title": "보조 단언을 목표 단언으로 변경",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "CONFLICT_INVALID",
+      "injection": "동결 맵 TG-A1 isTarget:false. 실행 레코드 TG-A1 isTargetAssertion:true, isTarget:true, passed:true.",
+      "expected": "충돌 INVALID — 정식 수락 금지",
+      "rationale": "실행 레코드가 목표 집합을 늘려 게이트 계산을 바꿀 수 없어야 한다."
+    },
+    {
+      "id": "TG-08",
+      "auditRef": "§10 TG-08 / EXT-V226-12",
+      "title": "실행 groupId 변경",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "CONFLICT_INVALID",
+      "injection": "동결 맵: TG-T1 groupId G3(비필수 그룹), TG-T2 groupId G1, TG-T3 groupId G2, TG-A1 groupId G2, requiredGroups [G1,G2]. 실행 레코드 TG-T1 groupId 를 \"G1\" 로 제출.",
+      "expected": "충돌 INVALID — 정식 수락 금지",
+      "rationale": "실행 레코드가 groupId 를 바꿔 필수 그룹 충족을 위장할 수 없어야 한다."
+    },
+    {
+      "id": "TG-09",
+      "auditRef": "§10 TG-09 / EXT-V226-12",
+      "title": "필수 목표 ID 목록 무단 축소",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "STRICT_INPUT_REJECT",
+      "injection": "동결 맵의 대상은 TG-T1·TG-T2·TG-T3 인데 requiredTargetAssertionIds: [\"TG-T1\",\"TG-T2\"] (TG-T3 누락, 승인·근거 선언 없음). 실행 레코드는 4건 모두 제출.",
+      "expected": "ASSERTION_MAP_INVALID(gateExitCode 2) 즉시 거부",
+      "rationale": "의도적 부분집합과 실수/무단 축소를 구분한다. 선언·근거 없는 축소는 맵 오류다."
+    },
+    {
+      "id": "TG-10",
+      "auditRef": "§10 TG-10 / EXT-V226-12",
+      "title": "필수 목표 ID 목록 내부 중복",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "STRICT_INPUT_REJECT",
+      "injection": "requiredTargetAssertionIds: [\"TG-T1\",\"TG-T2\",\"TG-T2\",\"TG-T3\"]",
+      "expected": "ASSERTION_MAP_INVALID(gateExitCode 2) 즉시 거부",
+      "rationale": "중복을 조용히 제거하고 통과시키지 않는다."
+    },
+    {
+      "id": "TG-11",
+      "auditRef": "§10 TG-11 / EXT-V226-08",
+      "title": "changeKind 누락·잘못된 path·before/after 누락 (silent null 금지)",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "SERIALIZE_REJECT+SERIALIZE_OK",
+      "injection": "(a) changeKind 없는 변경 항목. (b) path 가 배열이 아님. (c) path 원소에 빈 문자열·음수·소수. (d) before 속성 누락. (e) after 속성 누락. (f) 정상 변경 항목(changeKind:\"modified\").",
+      "expected": "(a) INVALID_CHANGE_KIND (b)(c) INVALID_CHANGE_PATH (d)(e) INCOMPLETE_CHANGE_EVIDENCE — 모두 gateExitCode 2 예외. (f) {path, kind:\"modified\", before, after} 반환, kind 는 non-null.",
+      "rationale": "changeKind → kind 명시적 변환. 미등록·누락 타입은 silent null 로 저장하지 않는다."
+    },
+    {
+      "id": "TG-12",
+      "auditRef": "§10 TG-12 / EXT-V226-08",
+      "title": "알 수 없는 changeKind",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "SERIALIZE_REJECT",
+      "injection": "changeKind: \"renamed\", \"\", null, 1 (각각)",
+      "expected": "INVALID_CHANGE_KIND(gateExitCode 2) 즉시 거부",
+      "rationale": "허용 집합 {added, removed, modified} 밖의 유형을 통과시키지 않는다."
+    },
+    {
+      "id": "TG-13",
+      "auditRef": "§10 TG-13 / EXT-V226-13",
+      "title": "경로 문자열 충돌 — 별도 집계 필수",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "PATHKEY_DISTINCT",
+      "injection": "경로 쌍 [\"a,b\",\"c\"] vs [\"a\",\"b,c\"], [\"targets\",0] vs [\"targets\",\"0\"] 를 분류기 집계에 넣는다.",
+      "expected": "pathKey 가 JSON.stringify 규칙으로 두 쌍을 각각 구분(4개 별개 키), 집계 건수가 경로별로 분리, 순진한 String(path) 키의 충돌 쌍 수 별도 보고(≥2).",
+      "rationale": "String(c.path) 는 서로 다른 경로를 같은 키로 합친다(EXT-V226-13)."
+    },
+    {
+      "id": "TG-14",
+      "auditRef": "§10 TG-14",
+      "title": "invalidCount 음수·소수·잘못된 타입",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "STRICT_INPUT_REJECT",
+      "injection": "정상 입력에서 invalidCount 를 -1, 1.5, \"0\", null, NaN, Infinity 로 각각 바꾼다.",
+      "expected": "모두 GATE_INPUT_INVALID(gateExitCode 2) 즉시 거부 — fallback 0 이나 절삭으로 통과시키지 않는다.",
+      "rationale": "음수·문자열·null 이 0 으로 fallback 되고 소수가 절삭되면 정식 수락 경로가 왜곡된다."
+    },
+    {
+      "id": "TG-15",
+      "auditRef": "§10 TG-15",
+      "title": "collection-only 와 명시 플래그 충돌",
+      "expectationType": "PRECOMMITTED",
+      "required": true,
+      "verdictType": "STRICT_INPUT_REJECT+MUST_ACCEPT",
+      "injection": "(a) collectionOnly:false + mode:\"collection-only\" (b) collectionOnly:true + noGate:false (c) collectionOnly:false + noGate:true. 대조: (d) collectionOnly:false + mode:\"gate\" → 정상 수락, (e) collectionOnly:true + mode:\"collection-only\" → INCOMPLETE COLLECTION_ONLY.",
+      "expected": "(a)(b)(c) GATE_INPUT_INVALID(gateExitCode 2) 즉시 거부. (d) PASS 수락. (e) INCOMPLETE·COLLECTION_ONLY.",
+      "rationale": "충돌하는 모드 선언을 임의 우선순위로 해소하지 않는다."
+    }
+  ]
+}

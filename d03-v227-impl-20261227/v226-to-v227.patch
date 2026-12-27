@@ -1,0 +1,2411 @@
+diff --git a/artifacts/api-server/src/dart-bot/dart-client.ts b/artifacts/api-server/src/dart-bot/dart-client.ts
+index 339e876..9ac14dc 100644
+--- a/artifacts/api-server/src/dart-bot/dart-client.ts
++++ b/artifacts/api-server/src/dart-bot/dart-client.ts
+@@ -1850,7 +1850,7 @@ export type FetchedReportDocument = {
+ };
+ 
+ 
+-function extractStructuredFields(document: string): {
++function extractStructuredFields(document: string, receiptNo: string | null = null): {
+   structured: FetchedReportDocument["structured"];
+   form: ReportForm;
+   producedValues: boolean;
+@@ -1872,7 +1872,7 @@ function extractStructuredFields(document: string): {
+ } {
+   // P2-4 Stage C(2026-12-06): 2,555줄 몸통을 ① 컨텍스트 → ③ 형식별 추출기(등록표) → ③ 조립 →
+   // ④ 정렬로 나눴다. 아래 네 줄이 파이프라인 전체이며, 각 단계는 `parse/` 모듈이 소유한다.
+-  const { state, form } = runStructuredExtractors(buildStructuredContext(document));
++  const { state, form } = runStructuredExtractors(buildStructuredContext(document, receiptNo));
+   const structured = assembleStructuredFields(state);
+   const aligned = alignStructuredFields({
+     structured,
+@@ -2896,7 +2896,7 @@ function documentResultInternal(
+   meta: DocumentResultMeta,
+ ): { doc: FetchedReportDocument; attribution: DocumentAttribution } {
+   const text = stripMarkup(document);
+-  const { structured, form, producedValues, attribution, disclosed, conversionBasis, detailedRoundKey, internalDecisions } = extractStructuredFields(document);
++  const { structured, form, producedValues, attribution, disclosed, conversionBasis, detailedRoundKey, internalDecisions } = extractStructuredFields(document, meta.receiptNo ?? null);
+   applyStructuredPostGuards(structured, text, { form, producedValues, attribution, conversionBasis, detailedRoundKey });
+   // v2.2.6(조건①): 내부 판정을 최종 structured 객체에(WeakMap, 공개 필드 아님) 붙인다.
+   // 원문 불완전(부분 수신·첨부만) 여부를 함께 남겨 저장 계층이 "복원 허용"과 "복원 금지"를 가른다.
+diff --git a/artifacts/api-server/src/dart-bot/parse/amount-evidence.ts b/artifacts/api-server/src/dart-bot/parse/amount-evidence.ts
+new file mode 100644
+index 0000000..66410ff
+--- /dev/null
++++ b/artifacts/api-server/src/dart-bot/parse/amount-evidence.ts
+@@ -0,0 +1,278 @@
++/**
++ * v2.2.7(V227-B) — **금액 단위 근거(AmountEvidence)** 내부 모듈.
++ *
++ * 왜 —
++ *   v2.2.6 대상자 리더(`extractTargetRecipients`)의 `numericCellValue` 는 셀에서 숫자 토큰만 꺼내
++ *   `Number` 로 바꿨다. 그래서 `370.0억원` 은 `370`(원)이 됐다 — 숫자는 정확히 읽었지만 **단위 근거**를
++ *   버렸기 때문에 금융정보는 1억 배 틀린 값이다(EXT-V226-09). 같은 결함은 대상자 표의 금액 칸을
++ *   숫자 토큰으로만 읽는 모든 경로에 있다.
++ *
++ * 계약(v8.20 §4.2) —
++ *   1. 셀·열(머리글)·표(`(단위: …)` 행)·구획(표 제목)의 단위 근거를 **구별**해 읽는다.
++ *   2. 상충하는 단위(셀이 억원인데 열 머리글이 백만원 등)는 임의로 고르지 않는다 — `conflicting`.
++ *   3. 원화 환산은 **한 번만** 한다(셀 단위가 있으면 표 단위를 다시 곱하지 않는다).
++ *   4. 단위 근거가 없거나 지원하지 않는 단위(만원·조원 등)면 **미확정**으로 보류한다(0원으로 만들지 않는다).
++ *   5. 주식수(`…주`)·비율(`…%`)은 금액으로 채택하지 않는다 — 주식수/금액 단위 체계 분리.
++ *   6. 명시 금액(`EXPLICIT`)과 주식수×발행가 산출 금액(`SHARES_X_PRICE`)은 출처를 구분한다.
++ *   7. 소수·정밀도는 `bigint` 로 정확히 계산하고, 공개 숫자형(Number)은 안전 정수 범위 안일 때만 낸다.
++ *
++ * 내부 전용 모듈이다 — 공개 `structured` 필드·타입을 만들지 않는다.
++ */
++import { normalizeText } from "./normalize";
++import { PRICE_AMOUNT_TOL } from "./threshold-contracts";
++
++export type AmountUnit = "KRW" | "THOUSAND_KRW" | "MILLION_KRW" | "HUNDRED_MILLION_KRW" | "UNKNOWN";
++export type AmountUnitSource = "CELL" | "COLUMN_HEADER" | "TABLE_HEADER" | "SECTION" | "UNKNOWN";
++export type AmountOrigin = "EXPLICIT" | "SHARES_X_PRICE" | "UNRESOLVED";
++
++export interface AmountEvidence {
++  /** 원문 금액 칸의 글자 그대로(또는 산출 금액의 산식 설명). */
++  readonly rawText: string;
++  readonly unit: AmountUnit;
++  readonly unitSource: AmountUnitSource;
++  /** 정확한 원화 값(정밀 연산용). 미확정·충돌·정밀도 초과면 null. */
++  readonly normalizedKRW: bigint | null;
++  /** 공개 숫자형 계약용 값 — 안전 정수 범위(2^53-1) 안일 때만. */
++  readonly safeNumber: number | null;
++  readonly origin: AmountOrigin;
++  /** 셀 단위와 열·표·구획 단위가 서로 다르다. */
++  readonly conflicting: boolean;
++  /** 안전 정수 범위를 넘어 Number 로 옮기면 손실이 난다. */
++  readonly precisionLoss: boolean;
++  readonly reason: string;
++}
++
++export const MAX_SAFE_KRW = 9007199254740991n;
++
++const UNIT_MULTIPLIER: Record<Exclude<AmountUnit, "UNKNOWN">, bigint> = {
++  KRW: 1n,
++  THOUSAND_KRW: 1_000n,
++  MILLION_KRW: 1_000_000n,
++  HUNDRED_MILLION_KRW: 100_000_000n,
++};
++
++export function unitMultiplier(unit: AmountUnit): bigint | null {
++  return unit === "UNKNOWN" ? null : UNIT_MULTIPLIER[unit];
++}
++
++const UNIT_TOKEN = "(백만원|천만원|만원|천원|억원|조원|백만|천만|억|천|만|조|원)";
++const UNIT_AT_END = new RegExp(`${UNIT_TOKEN}\\s*$`);
++const UNIT_IN_PARENS = new RegExp(`\\(\\s*${UNIT_TOKEN}\\s*\\)`, "g");
++const UNIT_DECLARED = new RegExp(`단위\\s*[:：]?\\s*${UNIT_TOKEN}`, "g");
++
++function unitTokenToUnit(token: string): AmountUnit {
++  if (token.startsWith("백만")) return "MILLION_KRW";
++  if (token.startsWith("천만")) return "UNKNOWN";
++  if (token.startsWith("만")) return "UNKNOWN";
++  if (token.startsWith("천")) return "THOUSAND_KRW";
++  if (token.startsWith("조")) return "UNKNOWN";
++  if (token.startsWith("억")) return "HUNDRED_MILLION_KRW";
++  if (token === "원") return "KRW";
++  return "UNKNOWN";
++}
++
++/**
++ * 금액 **셀** 끝의 단위 표기(`370.0억원`·`1억원`·`100 (원)`·`10천원`) → 단위. 없으면 null.
++ * 셀 본문 단어 안의 글자(`원금`·`지원` 등)는 단위가 아니다 — 숫자 뒤 꼬리/괄호만 본다.
++ */
++export function detectCellUnit(text: string | null | undefined): AmountUnit | null {
++  const compact = normalizeText(text ?? "").replace(/\s+/g, "");
++  if (!compact) return null;
++  const paren = [...compact.matchAll(UNIT_IN_PARENS)].map((m) => unitTokenToUnit(m[1]!));
++  const withoutParen = compact.replace(UNIT_IN_PARENS, "");
++  const tail = withoutParen.match(UNIT_AT_END);
++  const units = [...new Set([...(tail ? [unitTokenToUnit(tail[1]!)] : []), ...paren])];
++  if (units.length === 0) return null;
++  if (units.length > 1) return "UNKNOWN";
++  return units[0]!;
++}
++
++/**
++ * **문맥**(열 머리글·표 단위 행·구획 제목)의 단위 표기를 찾는다.
++ *  · `(단위: 백만원)` 선언, 괄호 단위 `납입금액(원)`·`금액 (억원)`, 문맥 끝 단위(`금액 원`)만 인정한다.
++ *  · 일반 단어 안의 `원`/`만` 글자(예: `지원금`, `만기`)는 보지 않는다.
++ * 반환: 찾은 단위들(중복 제거) — 둘 이상 다른 단위가 한 문맥에 있으면 호출부가 충돌로 본다.
++ */
++export function detectAmountUnits(text: string | null | undefined): AmountUnit[] {
++  const source = normalizeText(text ?? "");
++  if (!source) return [];
++  const compact = source.replace(/\s+/g, "");
++  const declared = [...compact.matchAll(UNIT_DECLARED)].map((m) => unitTokenToUnit(m[1]!));
++  if (declared.length > 0) return [...new Set(declared)];
++  const paren = [...source.matchAll(UNIT_IN_PARENS)].map((m) => unitTokenToUnit(m[1]!));
++  if (paren.length > 0) return [...new Set(paren)];
++  const tail = source.trim().replace(/\s+/g, "").match(UNIT_AT_END);
++  if (tail) return [unitTokenToUnit(tail[1]!)];
++  return [];
++}
++
++/** 문맥(열 머리글·표 단위 행·구획 제목)에서 단위 하나를 판정한다 — 충돌·미지원이면 UNKNOWN. */
++export function unitOfContext(text: string | null | undefined): { unit: AmountUnit; conflicted: boolean; found: boolean } {
++  const units = detectAmountUnits(text);
++  if (units.length === 0) return { unit: "UNKNOWN", conflicted: false, found: false };
++  if (units.length > 1) return { unit: "UNKNOWN", conflicted: true, found: true };
++  return { unit: units[0]!, conflicted: false, found: true };
++}
++
++function emptyEvidence(rawText: string, reason: string, unit: AmountUnit = "UNKNOWN", unitSource: AmountUnitSource = "UNKNOWN"): AmountEvidence {
++  return {
++    rawText,
++    unit,
++    unitSource,
++    normalizedKRW: null,
++    safeNumber: null,
++    origin: "UNRESOLVED",
++    conflicting: false,
++    precisionLoss: false,
++    reason,
++  };
++}
++
++export interface AmountCellContext {
++  /** 금액 열 머리글 셀 원문(예: `발행권면(전자등록)총액(원)`). */
++  readonly columnHeader?: string | null;
++  /** 표 안의 단위 행(`(단위: 백만원)`) 원문. */
++  readonly tableUnitText?: string | null;
++  /** 표 제목·구획 머리글 원문. */
++  readonly sectionText?: string | null;
++}
++
++/**
++ * 금액 셀 하나를 **근거와 함께** 읽는다.
++ * 숫자 토큰은 정확히 하나여야 하고(주석 괄호·각주 접미는 걷어낸다), 단위는 셀 → 열 → 표 → 구획
++ * 우선으로 하나만 적용한다. 서로 다른 단위가 함께 주장되면 충돌로 보류한다.
++ */
++export function parseAmountCell(rawText: string | null | undefined, context: AmountCellContext = {}): AmountEvidence {
++  const raw = String(rawText ?? "");
++  const text = normalizeText(raw);
++  if (!text || /^[-－–—]+$/.test(text)) return emptyEvidence(raw, "blank");
++
++  // 주석 괄호(`(주1)`·`(1)`·`주 1)`)와 단위 표기를 걷어낸 숫자 본문.
++  const withoutFootnotes = text
++    .replace(/\(\s*[^)]*[가-힣%][^)]*\)/g, " ")
++    .replace(/\(\s*\d+\s*\)/g, " ")
++    .replace(/주\s*\d+\s*\)/g, " ")
++    .replace(/\[\s*주\s*\d+\s*\]/g, " ");
++
++  // 주식수·비율 단위는 금액이 아니다(AMT-09).
++  if (/(?:^|[\d,])\s*주\s*$/.test(withoutFootnotes.trim())) return emptyEvidence(raw, "shares-unit-not-amount");
++  if (/%\s*$/.test(withoutFootnotes.trim())) return emptyEvidence(raw, "ratio-not-amount");
++
++  const cellUnit = detectCellUnit(withoutFootnotes);
++  const cellUnits: AmountUnit[] = cellUnit === null ? [] : [cellUnit];
++  const numericText = withoutFootnotes
++    .replace(/\(\s*(?:백만원|천만원|만원|천원|억원|조원|백만|천만|억|천|만|조|원)\s*\)/g, " ")
++    .replace(/백만원|천만원|만원|천원|억원|조원|백만|천만|억|천|만|조|원/g, " ")
++    .replace(/[()\s\u00a0]/g, "");
++  const tokens = numericText.match(/-?\d[\d,]*(?:\.\d+)?/g) ?? [];
++  if (tokens.length !== 1) return emptyEvidence(raw, tokens.length === 0 ? "no-number" : "ambiguous-number-tokens");
++  // 숫자·소수점·쉼표만 남아야 한다.
++  if (!/^-?\d[\d,]*(?:\.\d+)?$/.test(numericText)) return emptyEvidence(raw, "non-numeric-cell");
++
++  // 단위 결정: 셀 단위 > 열 머리글 > 표 단위 행 > 구획 제목.
++  const column = unitOfContext(context.columnHeader ?? "");
++  const table = unitOfContext(context.tableUnitText ?? "");
++  const section = unitOfContext(context.sectionText ?? "");
++  const contextClaims: Array<{ unit: AmountUnit; source: AmountUnitSource; conflicted: boolean }> = [];
++  if (column.found) contextClaims.push({ unit: column.unit, source: "COLUMN_HEADER", conflicted: column.conflicted });
++  if (table.found) contextClaims.push({ unit: table.unit, source: "TABLE_HEADER", conflicted: table.conflicted });
++  if (section.found) contextClaims.push({ unit: section.unit, source: "SECTION", conflicted: section.conflicted });
++
++  let unit: AmountUnit = "UNKNOWN";
++  let unitSource: AmountUnitSource = "UNKNOWN";
++  let conflicting = false;
++
++  const distinctContextUnits = [...new Set(contextClaims.map((claim) => claim.unit))];
++  if (contextClaims.some((claim) => claim.conflicted) || distinctContextUnits.length > 1) {
++    conflicting = true;
++  }
++
++  if (cellUnits.length > 0) {
++    if (cellUnits.length > 1) conflicting = true;
++    const cellUnit = cellUnits[0]!;
++    if (distinctContextUnits.length > 0 && distinctContextUnits[0] !== cellUnit) conflicting = true;
++    if (contextClaims.some((claim) => claim.conflicted)) conflicting = true;
++    unit = conflicting ? "UNKNOWN" : cellUnit;
++    unitSource = "CELL";
++  } else if (distinctContextUnits.length === 1 && !conflicting) {
++    const claim = contextClaims.find((entry) => entry.unit === distinctContextUnits[0])!;
++    unit = claim.unit;
++    unitSource = claim.source;
++  }
++
++  if (conflicting) {
++    return { ...emptyEvidence(raw, "unit-conflict", "UNKNOWN", unitSource), conflicting: true, origin: "EXPLICIT" };
++  }
++  if (unit === "UNKNOWN") {
++    return emptyEvidence(raw, cellUnits.length > 0 || unitSource !== "UNKNOWN" ? "unsupported-unit" : "unit-evidence-insufficient", "UNKNOWN", unitSource);
++  }
++
++  // bigint 정확 환산: digits × multiplier ÷ 10^scale.
++  const cleanDigits = tokens[0]!.replace(/,/g, "");
++  const negative = cleanDigits.startsWith("-");
++  const unsigned = negative ? cleanDigits.slice(1) : cleanDigits;
++  const [intPart, fracPart = ""] = unsigned.split(".");
++  const scale = fracPart.length;
++  const numerator = BigInt(`${intPart}${fracPart}` || "0") * UNIT_MULTIPLIER[unit as Exclude<AmountUnit, "UNKNOWN">];
++  const divisor = 10n ** BigInt(scale);
++  if (numerator % divisor !== 0n) {
++    // 원 단위 미만의 소수 — 반올림하지 않고 보류한다.
++    return emptyEvidence(raw, "non-integer-krw", unit, unitSource);
++  }
++  const normalized = (negative ? -numerator : numerator) / divisor;
++  if (normalized < 0n) return emptyEvidence(raw, "negative-amount", unit, unitSource);
++  const precisionLoss = normalized > MAX_SAFE_KRW;
++  return {
++    rawText: raw,
++    unit,
++    unitSource,
++    normalizedKRW: normalized,
++    safeNumber: precisionLoss ? null : Number(normalized),
++    origin: "EXPLICIT",
++    conflicting: false,
++    precisionLoss,
++    reason: precisionLoss ? "precision-exceeded" : "amount-ok",
++  };
++}
++
++/** 주식수×발행가액으로 만든 산출 금액의 근거 — 명시 금액과 출처를 분리한다(AMT-09·AMT-10). */
++export function derivedAmountEvidence(shares: number, unitPrice: number): AmountEvidence {
++  const raw = `shares×price:${shares}×${unitPrice}`;
++  if (!Number.isFinite(shares) || !Number.isFinite(unitPrice) || shares <= 0 || unitPrice <= 0) {
++    return emptyEvidence(raw, "derived-input-invalid");
++  }
++  if (!Number.isSafeInteger(shares) || !Number.isSafeInteger(unitPrice)) {
++    return { ...emptyEvidence(raw, "precision-exceeded"), origin: "SHARES_X_PRICE", unit: "KRW", precisionLoss: true };
++  }
++  const exact = BigInt(shares) * BigInt(unitPrice);
++  const precisionLoss = exact > MAX_SAFE_KRW;
++  return {
++    rawText: raw,
++    unit: "KRW",
++    unitSource: "UNKNOWN",
++    normalizedKRW: exact,
++    safeNumber: precisionLoss ? null : Number(exact),
++    origin: "SHARES_X_PRICE",
++    conflicting: false,
++    precisionLoss,
++    reason: precisionLoss ? "precision-exceeded" : "amount-ok",
++  };
++}
++
++/**
++ * 명시 금액과 산출 금액(주식수×발행가)이 같은 사실을 가리키는지 대조한다.
++ * 둘이 1% 안이면 일치, 밖이면 `amountConflict` — **금액 충돌은 투자자 신원을 지우지 않는다**.
++ */
++export function amountsDisagree(explicitKRW: bigint | null, derivedKRW: bigint | null): boolean {
++  if (explicitKRW === null || derivedKRW === null || explicitKRW <= 0n || derivedKRW <= 0n) return false;
++  const diff = explicitKRW > derivedKRW ? explicitKRW - derivedKRW : derivedKRW - explicitKRW;
++  const threshold = (explicitKRW * BigInt(Math.round(PRICE_AMOUNT_TOL * 10_000))) / 10_000n;
++  const floor = threshold > 1n ? threshold : 1n;
++  return diff > floor;
++}
++
++/** AmountEvidence → 공개 숫자형(계약: `number | null`). 미확정·충돌·정밀도 초과는 null. */
++export function amountNumber(evidence: AmountEvidence | null | undefined): number | null {
++  if (!evidence) return null;
++  return evidence.safeNumber ?? null;
++}
+diff --git a/artifacts/api-server/src/dart-bot/parse/event-identity.ts b/artifacts/api-server/src/dart-bot/parse/event-identity.ts
+new file mode 100644
+index 0000000..dc01508
+--- /dev/null
++++ b/artifacts/api-server/src/dart-bot/parse/event-identity.ts
+@@ -0,0 +1,170 @@
++/**
++ * v2.2.7(V227-D) — **사건 정체성(EventIdentity)** 내부 모듈.
++ *
++ * 왜 —
++ *   v2.2.6 `deriveScopeIdentity` 는 `event:<업무사건>:<회차>:<서식>`·`security:<대상증권>:<회차>` 만 썼다.
++ *   그래서 ① 회차가 "없어서 모른다(UNKNOWN)"와 "회차 개념이 없다(NOT_APPLICABLE)"와 "여러 회차가
++ *   섞였다(MIXED)"가 모두 `no-round` 로 뭉개졌고, ② `mixed`(주식+사채)는 어느 성분인지 구분이 없었으며,
++ *   ③ 정정 전/후·과거/현재 시점 구분이 없었고, ④ 문서를 식별하는 값(documentId)이 없어 다른 문서의
++ *   같은 서식 사건도 같은 eventId 로 통과했다(EXT-V226-07). 값이 둘 다 null 인 것과 같은 사실인 것은
++ *   다르다 — 미확정끼리 같은 사건으로 취급하지 않는다.
++ *
++ * 계약(v8.20 §6.1) —
++ *   · `round` 는 `KNOWN(value)` · `NOT_APPLICABLE` · `UNKNOWN` · `MIXED` 네 상태를 구별한다.
++ *   · `instrument` (CB·BW·EB·EQUITY·OTHER·UNKNOWN)와 `temporalRole` (CURRENT·BEFORE·AFTER·HISTORICAL·
++ *     UNKNOWN)을 사건 정체성의 일부로 둔다.
++ *   · `documentId` 는 접수번호가 있으면 그것, 없으면 문서 원문의 지문이다 — 없으면 문서 스코프를
++ *     입증하지 못한다(scopeProven("document") = false).
++ *   · 정정 전(BEFORE)과 정정 후(AFTER)는 서로 다른 사건 정체성이다.
++ *
++ * 내부 전용 — 공개 `structured` 계약에는 노출하지 않는다.
++ */
++import { createHash } from "node:crypto";
++
++export type Instrument = "CB" | "BW" | "EB" | "EQUITY" | "OTHER" | "UNKNOWN";
++
++export type RoundState =
++  | { readonly state: "KNOWN"; readonly value: string }
++  | { readonly state: "NOT_APPLICABLE" }
++  | { readonly state: "UNKNOWN" }
++  | { readonly state: "MIXED" };
++
++export type TemporalRole = "CURRENT" | "BEFORE" | "AFTER" | "HISTORICAL" | "UNKNOWN";
++
++export interface EventIdentity {
++  readonly documentId: string | null;
++  readonly instrument: Instrument;
++  readonly round: RoundState;
++  readonly temporalRole: TemporalRole;
++  readonly sectionId: string | null;
++  readonly eventAnchor: string | null;
++}
++
++/** 회차 개념이 있는 서식 — 사채 발행(전환사채·신주인수권부사채·교환사채·채무증권 신고서). */
++const ROUND_BEARING_FORMS = new Set(["cb", "bw", "eb", "bond_prospectus"]);
++/** 회차 개념이 명시적으로 없는 서식 — 지분증권(유상증자·지분증권 신고서)·합병·소각 등. */
++const NO_ROUND_FORMS = new Set([
++  "rights_issue", "equity_prospectus", "merger", "share_merge", "share_split", "cancellation",
++  "capital_reduction", "bonus_issue", "rights_detachment", "trading_suspension", "designation",
++  "treasury_acquire", "treasury_sale", "withdrawal", "borrowing",
++]);
++
++export function documentFingerprint(documentText: string | null | undefined): string | null {
++  const text = String(documentText ?? "");
++  if (text.trim().length === 0) return null;
++  return `sha256:${createHash("sha256").update(text, "utf8").digest("hex").slice(0, 16)}`;
++}
++
++export function detectInstrument(input: {
++  form?: string | null;
++  targetSecurity?: string | null;
++  coverText?: string | null;
++  bondName?: string | null;
++}): Instrument {
++  const form = String(input.form ?? "");
++  if (form === "cb") return "CB";
++  if (form === "bw") return "BW";
++  if (form === "eb") return "EB";
++  if (form === "rights_issue" || form === "equity_prospectus") return "EQUITY";
++  const corpus = `${input.coverText ?? ""} ${input.bondName ?? ""}`.replace(/\s+/g, "");
++  if (/신주인수권부사채/.test(corpus)) return "BW";
++  if (/교환사채/.test(corpus)) return "EB";
++  if (/전환사채/.test(corpus)) return "CB";
++  if (form === "bond_prospectus") {
++    if (input.targetSecurity === "share") return "EQUITY";
++    return /사채/.test(corpus) ? "OTHER" : "UNKNOWN";
++  }
++  if (input.targetSecurity === "share" || input.targetSecurity === "equity") return "EQUITY";
++  if (form === "other" || form === "") return "UNKNOWN";
++  return "OTHER";
++}
++
++export function deriveRoundState(input: {
++  form?: string | null;
++  issueRound?: string | null;
++  detailedRoundKey?: string | null;
++  /** 현재 사건 구역에서 관측된 서로 다른 회차 후보 수(2 이상이면 MIXED). */
++  distinctRoundCandidates?: number;
++}): RoundState {
++  const detailed = input.detailedRoundKey && /^\d+-\d+$/.test(input.detailedRoundKey) ? input.detailedRoundKey : null;
++  if (detailed) return { state: "KNOWN", value: detailed };
++  if (input.issueRound && String(input.issueRound).trim().length > 0) return { state: "KNOWN", value: String(input.issueRound).trim() };
++  const form = String(input.form ?? "");
++  if ((input.distinctRoundCandidates ?? 0) >= 2) return { state: "MIXED" };
++  if (NO_ROUND_FORMS.has(form)) return { state: "NOT_APPLICABLE" };
++  if (ROUND_BEARING_FORMS.has(form)) return { state: "UNKNOWN" };
++  return { state: "UNKNOWN" };
++}
++
++/** 회차 상태를 식별자 조각으로 — 세 미확정 상태를 서로 다른 문자열로 둔다. */
++export function roundStateToken(round: RoundState): string {
++  switch (round.state) {
++    case "KNOWN":
++      return round.value;
++    case "NOT_APPLICABLE":
++      return "no-round";
++    case "MIXED":
++      return "mixed-round";
++    case "UNKNOWN":
++    default:
++      return "unknown-round";
++  }
++}
++
++export function deriveEventIdentity(input: {
++  receiptNo?: string | null;
++  documentText?: string | null;
++  form?: string | null;
++  attribution?: { targetSecurity?: string | null; coverSecuritiesText?: string | null } | null;
++  issueRound?: string | null;
++  detailedRoundKey?: string | null;
++  distinctRoundCandidates?: number;
++  temporalRole?: TemporalRole;
++  sectionId?: string | null;
++  eventAnchor?: string | null;
++  bondName?: string | null;
++}): EventIdentity {
++  const receipt = input.receiptNo && String(input.receiptNo).trim().length > 0 ? String(input.receiptNo).trim() : null;
++  const documentId = receipt ?? documentFingerprint(input.documentText ?? null);
++  const instrument = detectInstrument({
++    form: input.form ?? null,
++    targetSecurity: input.attribution?.targetSecurity ?? null,
++    coverText: input.attribution?.coverSecuritiesText ?? null,
++    bondName: input.bondName ?? null,
++  });
++  const round = deriveRoundState({
++    form: input.form ?? null,
++    issueRound: input.issueRound ?? null,
++    detailedRoundKey: input.detailedRoundKey ?? null,
++    distinctRoundCandidates: input.distinctRoundCandidates,
++  });
++  return {
++    documentId,
++    instrument,
++    round,
++    temporalRole: input.temporalRole ?? "CURRENT",
++    sectionId: input.sectionId ?? null,
++    eventAnchor: input.eventAnchor ?? null,
++  };
++}
++
++/**
++ * 증권 성분 식별자 — `mixed`(주식+사채)를 하나의 `mixed` 로 뭉개지 않는다.
++ *  · bond 단독 → `bond`, share 단독 → `share`
++ *  · mixed → 실제 성분(`bond+share` / `bond` / `share` / `unknown`)을 밝힌다.
++ */
++export function instrumentComponentOf(input: {
++  targetSecurity?: string | null;
++  hasBondStructure?: boolean;
++  hasRightsIssueStructure?: boolean;
++}): string {
++  const target = String(input.targetSecurity ?? "");
++  if (target === "bond") return "bond";
++  if (target === "share") return "share";
++  const bond = input.hasBondStructure === true;
++  const share = input.hasRightsIssueStructure === true;
++  if (bond && share) return "bond+share";
++  if (bond) return "bond";
++  if (share) return "share";
++  return target === "mixed" ? "mixed-unknown" : "unknown";
++}
+diff --git a/artifacts/api-server/src/dart-bot/parse/internal-decisions.ts b/artifacts/api-server/src/dart-bot/parse/internal-decisions.ts
+index 219a69d..7df9dfa 100644
+--- a/artifacts/api-server/src/dart-bot/parse/internal-decisions.ts
++++ b/artifacts/api-server/src/dart-bot/parse/internal-decisions.ts
+@@ -41,17 +41,73 @@ export interface InternalFieldDecisions {
+ 
+ const registry = new WeakMap<object, InternalFieldDecisions>();
+ 
++/**
++ * v2.2.7(V227-D) — 판정 근거가 **객체 복사·map·재조립·저장 전 변환**에서 조용히 사라지던 경로(INT-02) 교정.
++ *
++ * WeakMap 은 객체 아이덴티티 키라 `{...structured}` 얕은 복사본에서 판정이 사라졌고, 저장 병합
++ * (`applyStructuredFields`)은 "판정 없음 = 종전 병합"으로 읽어 저장된 오염값(conversionPrice 999999)을
++ * 그대로 남겼다. 그래서 판정 객체를 **열거 가능한 심볼 속성**(`Symbol.for`)으로도 붙인다:
++ *   · `JSON.stringify`·`Object.keys`·공개 64키 목록·전개 연산자(string 키) — **심볼은 보이지 않는다**(공개 계약 불변).
++ *   · `{...structured}`·`Object.assign`·배열 `map` 안의 전개 — **심볼이 함께 복사된다**(판정 유지).
++ *   · `JSON.parse(JSON.stringify(x))` — 심볼이 빠진다 → 중전에 문서화된 "직렬화된 구조화 JSON = 판정 없음" 계약 유지.
++ * 조회는 WeakMap → 심볼 속성 순이다. 심볼로 찾은 복사본도 WeakMap 에 등록해 다음 조회를 빠르게 한다.
++ */
++const DECISIONS_SYMBOL = Symbol.for("pickle.dart-bot.internalDecisions.v227");
++
++/** 필드 재조립(`Object.fromEntries(Object.entries(s))`)도 중첩 배열·객체 **참조는 유지**한다 —
++ *  항상 존재하는 배열(`invariants`·`recipientDetails`)에도 같은 심볼을 붙여 재조립 경로의 근거 소실도 막는다. */
++const CARRIER_KEYS = ["invariants", "recipientDetails", "subscribers"] as const;
++
++function stamp(target: unknown, decisions: InternalFieldDecisions, enumerable: boolean): void {
++  if (!target || typeof target !== "object") return;
++  try {
++    Object.defineProperty(target, DECISIONS_SYMBOL, {
++      value: decisions,
++      enumerable,
++      configurable: true,
++      writable: true,
++    });
++  } catch {
++    // 동결·비확장 객체에는 붙이지 못한다 — WeakMap 경로만 쓴다.
++  }
++}
++
+ export function attachInternalDecisions(
+   structured: object | null | undefined,
+   decisions: InternalFieldDecisions,
+ ): void {
+   if (!structured || typeof structured !== "object") return;
+   registry.set(structured, decisions);
++  // 최상위는 열거 가능 심볼 — 전개(`{...structured}`)·Object.assign 이 복사한다(공개 문자열 키·JSON 불변).
++  stamp(structured, decisions, true);
++  // 중첩 캐리어 배열은 **비열거** 심볼 — 재조립(Object.entries)이 참조를 그대로 넘길 때 이어받되,
++  // 배열의 엄격 동등 비교(assert.deepStrictEqual)에서는 보이지 않는다.
++  for (const key of CARRIER_KEYS) {
++    const carrier = (structured as Record<string, unknown>)[key];
++    if (carrier && typeof carrier === "object") stamp(carrier, decisions, false);
++  }
+ }
+ 
+ export function internalDecisionsOf(structured: object | null | undefined): InternalFieldDecisions | null {
+   if (!structured || typeof structured !== "object") return null;
+-  return registry.get(structured) ?? null;
++  const direct = registry.get(structured);
++  if (direct) return direct;
++  const own = (structured as Record<symbol, unknown>)[DECISIONS_SYMBOL];
++  if (own && typeof own === "object") {
++    registry.set(structured, own as InternalFieldDecisions);
++    return own as InternalFieldDecisions;
++  }
++  // 필드 재조립 — 중첩 배열 참조에 붙은 판정을 이어받는다.
++  for (const key of CARRIER_KEYS) {
++    const carrier = (structured as Record<string, unknown>)[key];
++    if (!carrier || typeof carrier !== "object") continue;
++    const carried = (carrier as Record<symbol, unknown>)[DECISIONS_SYMBOL];
++    if (carried && typeof carried === "object") {
++      registry.set(structured, carried as InternalFieldDecisions);
++      return carried as InternalFieldDecisions;
++    }
++  }
++  return null;
+ }
+ 
+ /**
+diff --git a/artifacts/api-server/src/dart-bot/parse/scope-identity.ts b/artifacts/api-server/src/dart-bot/parse/scope-identity.ts
+index f83c575..385b43b 100644
+--- a/artifacts/api-server/src/dart-bot/parse/scope-identity.ts
++++ b/artifacts/api-server/src/dart-bot/parse/scope-identity.ts
+@@ -1,81 +1,144 @@
+ /**
+- * v2.2.6(U-R1d) — 사건·증권 **귀속 식별자**(내부 전용).
++ * v2.2.6(U-R1d) → v2.2.7(V227-D) — 사건·증권 **귀속 식별자**(내부 전용).
+  *
+  * 왜 —
+- *   v2.2.5 는 `decisionContext(issueRound, null)` 처럼 호출부 값이 비면 `"current-event"` /
+- *   `"current-security"` 라는 고정 문자열을 만들어 근거 trace 와 판정 스코프를 비교했다. 고정값은
+- *   실제 사건·증권 식별자가 아니어서 "같은 사건·같은 증권의 근거인가"를 입증하지 못했다
+- *   (EXT-V225-02). 값이 비어 있으면 `null === null` 이 참이 되는 것과 같은 문제다.
++ *   v2.2.5 는 호출부 값이 비면 `"current-event"` / `"current-security"` 고정 문자열을 만들어 근거 trace 와
++ *   판정 스코프를 비교했다(EXT-V225-02). v2.2.6 은 그 고정값을 없앴지만 식별자가
++ *   `event:<업무사건>:<회차>:<서식>`·`security:<대상증권>:<회차>` 뿐이라 다음이 같은 스코프로 통과했다
++ *   (EXT-V226-07):
++ *     · 회차 없음(NOT_APPLICABLE) / 회차 미확정(UNKNOWN) / 복수 회차 혼합(MIXED) — 모두 `no-round`
++ *     · `mixed`(주식+사채) 단일 `security:mixed:3` — 어느 성분인지 구분 없음
++ *     · 정정 전(BEFORE)/정정 후(AFTER)/과거 인용(HISTORICAL)/현재(CURRENT) 시점 구분 없음
++ *     · 문서 식별자 없음 — 다른 문서의 같은 서식·undetermined 문서도 같은 eventId 로 통과
++ *     · 문서 스코프는 `scopeProven(document)=true` 항상 참
+  *
+- * 계약 —
+- *   · 식별자는 문서 귀속 판정(`DocumentAttribution`: 현재 업무 사건·대상 증권)과 회차 정체성
+- *     (`detailedRoundKey` 우선, 없으면 요약 회차)으로만 만든다. 상수 기본값을 만들지 않는다.
+- *   · 스코프가 입증되지 않으면(`eventProven`/`securityProven` false) 판정기는 `resolved`를
++ * 계약(v8.20 §6.1) —
++ *   · 식별자는 문서 정체성(`documentId`)·증권 종류(`instrument`)·회차 상태(`round`)·시점(`temporalRole`)
++ *     ·증권 성분(`instrumentComponent`)으로만 만든다. 상수 기본값을 만들지 않는다.
++ *   · 스코프가 입증되지 않으면(`eventProven`/`securityProven`/`documentProven` false) 판정기는 `resolved`를
+  *     거부한다 — 근거 없는 확정을 내리지 않는다.
+  *   · 공개 `structured` 계약에는 노출하지 않는다(내부 판정·trace 전용).
+  */
+ import type { DocumentAttribution } from "./document-attribution";
++import {
++  deriveEventIdentity,
++  instrumentComponentOf,
++  roundStateToken,
++  type Instrument,
++  type RoundState,
++  type TemporalRole,
++} from "./event-identity";
+ 
+ /** 업무 필드가 요구하는 귀속 수준 — 문서 전체/특정 사건/특정 증권/특정 배정. */
+ export type ScopeKind = "document" | "event" | "security" | "allocation";
+ 
+ export interface ScopeIdentity {
+-  /** 실제 사건 식별자(예: `event:debt_issuance:317:cb`). */
++  /** 실제 사건 식별자(문서·증권종류·회차상태·시점·서식 포함). */
+   readonly eventId: string;
+-  /** 실제 대상 증권 식별자(예: `security:bond:317`). */
++  /** 실제 대상 증권 식별자(증권 종류·성분·회차상태·시점 포함). */
+   readonly securityId: string;
+   readonly eventProven: boolean;
+   readonly securityProven: boolean;
++  /** 문서 스코프 입증 — 문서 식별자(documentId)가 있을 때만 참. */
++  readonly documentProven: boolean;
++  readonly documentId: string | null;
++  readonly instrument: Instrument;
++  readonly instrumentComponent: string;
++  readonly roundState: RoundState["state"];
++  readonly temporalRole: TemporalRole;
+   /** 회차 정체성 — 상세 회차(`317-1`)가 있으면 우선, 없으면 요약 회차(`317`). */
+   readonly roundKey: string | null;
+   readonly roundSource: "detailed" | "summary" | null;
+   readonly businessEvent: string;
+   readonly targetSecurity: string;
++  /** 배정 식별자(배정 스코프 판정에서 trace evidenceId 와 함께 비교한다). */
++  readonly allocationId: string | null;
+ }
+ 
+ export function deriveScopeIdentity(input: {
+-  attribution?: Pick<DocumentAttribution, "currentBusinessEvent" | "targetSecurity"> | null;
++  attribution?: Pick<DocumentAttribution, "currentBusinessEvent" | "targetSecurity" | "coverSecuritiesText" | "hasCurrentBondStructure" | "hasCurrentRightsIssueStructure"> | null;
+   issueRound?: string | null;
+   detailedRoundKey?: string | null;
+   form?: string | null;
++  /** 접수번호(문서 식별자) — 있으면 이것, 없으면 documentText 지문을 쓴다. */
++  receiptNo?: string | null;
++  documentText?: string | null;
++  /** 현재 사건 구역에서 관측된 서로 다른 회차 후보 수(2 이상이면 MIXED). */
++  distinctRoundCandidates?: number;
++  temporalRole?: TemporalRole;
++  sectionId?: string | null;
++  eventAnchor?: string | null;
++  bondName?: string | null;
++  allocationId?: string | null;
+ }): ScopeIdentity {
+   const businessEvent = input.attribution?.currentBusinessEvent ?? "undetermined";
+   const targetSecurity = input.attribution?.targetSecurity ?? "undetermined";
++  const identity = deriveEventIdentity({
++    receiptNo: input.receiptNo ?? null,
++    documentText: input.documentText ?? null,
++    form: input.form ?? null,
++    attribution: input.attribution ?? null,
++    issueRound: input.issueRound ?? null,
++    detailedRoundKey: input.detailedRoundKey ?? null,
++    distinctRoundCandidates: input.distinctRoundCandidates,
++    temporalRole: input.temporalRole,
++    sectionId: input.sectionId ?? null,
++    eventAnchor: input.eventAnchor ?? null,
++    bondName: input.bondName ?? null,
++  });
+   const detailed = input.detailedRoundKey && /^\d+-\d+$/.test(input.detailedRoundKey) ? input.detailedRoundKey : null;
+   const summary = input.issueRound ? (String(input.issueRound).match(/(\d{1,6})/)?.[1] ?? null) : null;
+   const roundKey = detailed ?? summary;
+   const roundSource: ScopeIdentity["roundSource"] = detailed ? "detailed" : summary ? "summary" : null;
+   const eventProven = businessEvent !== "undetermined";
+   const securityProven = targetSecurity === "bond" || targetSecurity === "share" || targetSecurity === "mixed";
+-  const roundPart = roundKey ?? "no-round";
++  const documentProven = identity.documentId !== null;
++  const component = instrumentComponentOf({
++    targetSecurity,
++    hasBondStructure: input.attribution?.hasCurrentBondStructure,
++    hasRightsIssueStructure: input.attribution?.hasCurrentRightsIssueStructure,
++  });
++  const roundPart = roundStateToken(identity.round);
++  const temporal = identity.temporalRole;
++  const docPart = identity.documentId ?? "nodoc";
+   const formPart = input.form ? `:${input.form}` : "";
++  const sectionPart = identity.sectionId ? `:${identity.sectionId}` : "";
+   return {
+-    eventId: `event:${businessEvent}:${roundPart}${formPart}`,
+-    securityId: `security:${targetSecurity}:${roundPart}`,
++    eventId: `event:${docPart}:${businessEvent}:${identity.instrument}:${roundPart}:${temporal}${formPart}${sectionPart}`,
++    securityId: `security:${docPart}:${targetSecurity}:${component}:${roundPart}:${temporal}${sectionPart}`,
+     eventProven,
+     securityProven,
++    documentProven,
++    documentId: identity.documentId,
++    instrument: identity.instrument,
++    instrumentComponent: component,
++    roundState: identity.round.state,
++    temporalRole: temporal,
+     roundKey,
+     roundSource,
+     businessEvent,
+     targetSecurity,
++    allocationId: input.allocationId ?? null,
+   };
+ }
+ 
+ /**
+  * 스코프 입증 충분성 — `makeDecision` 이 `resolved` 를 허용하기 전에 확인한다.
+- *  · document  : 문서 전체 필드(공모총액 등) — 문서 스코프 식별자만 있으면 된다.
+- *  · event     : 특정 사건 필드(유상증자 조달금액 등) — 현재 업무 사건 입증 필요.
+- *  · security  : 특정 증권 필드(전환가액·전환주식수 등) — 사건·대상 증권 모두 입증 필요.
+- *  · allocation: 특정 배정 필드 — security 와 같음(배정 식별자는 trace evidenceId 가 나른다).
++ *  · document  : 문서 전체 필드(공모총액 등) — 문서 식별자(documentId)가 있어야 입증된다.
++ *  · event     : 특정 사건 필드(유상증자 조달금액 등) — 문서 식별 + 현재 업무 사건 입증 필요.
++ *  · security  : 특정 증권 필드(전환가액·전환주식수 등) — 문서·사건·대상 증권 모두 입증 필요.
++ *  · allocation: 특정 배정 필드 — security 와 같고, 배정 식별자가 있어야 한다.
+  */
+-export function scopeProven(scope: { eventProven: boolean; securityProven: boolean }, kind: ScopeKind): boolean {
++export function scopeProven(scope: { eventProven: boolean; securityProven: boolean; documentProven?: boolean; allocationId?: string | null }, kind: ScopeKind): boolean {
++  const documentOk = scope.documentProven !== false;
+   switch (kind) {
+     case "document":
+-      return true;
++      return documentOk;
+     case "event":
+-      return scope.eventProven;
++      return documentOk && scope.eventProven;
+     case "security":
++      return documentOk && scope.eventProven && scope.securityProven;
+     case "allocation":
+-      return scope.eventProven && scope.securityProven;
++      return documentOk && scope.eventProven && scope.securityProven && typeof scope.allocationId === "string" && scope.allocationId.trim().length > 0;
+   }
+ }
+diff --git a/artifacts/api-server/src/dart-bot/parse/structured-context.ts b/artifacts/api-server/src/dart-bot/parse/structured-context.ts
+index cc16de1..557c0e0 100644
+--- a/artifacts/api-server/src/dart-bot/parse/structured-context.ts
++++ b/artifacts/api-server/src/dart-bot/parse/structured-context.ts
+@@ -35,7 +35,7 @@ import {
+   tableValueAfterLabel,
+ } from "./structured-readers";
+ 
+-export function buildStructuredContext(document: string) {
++export function buildStructuredContext(document: string, receiptNo: string | null = null) {
+   const mainDoc = isolateReportBody(document);
+   const roundNumber = codedValue(mainDoc, "SEQ_NO");
+   const bondType = codedValue(mainDoc, "PL_KND");
+@@ -340,11 +340,20 @@ export function buildStructuredContext(document: string) {
+   // (루멘스바이오스 20261021000431: SEQ_NO 7회인데 표 첫 행 `4회`로 저장).
+   const resolvedIssueRound = issueRound ?? priceAdjustment.issueRound;
+   // v2.2.6(U-R1d): 실제 사건·증권 스코프 식별자(내부 판정 전용) — 귀속 판정 + 회차 정체성(상세 우선).
++  // v2.2.7(V227-D): 사건 정체성 — 문서 식별자(접수번호 또는 원문 지문)·증권 종류·회차 상태(없음/미확정/혼합)
++  // ·시점(정정 문서는 정정 후 AFTER)을 스코프 식별자에 넣는다. 미확정끼리 같은 사건으로 취급하지 않는다.
++  const distinctRoundCandidates = new Set(bodyBondNameCandidates.filter((candidate) => candidate.context !== "past").map((candidate) => candidate.digits)).size;
++  const isCorrectionDocument = /정정/.test(documentHeaderTitle(documentText) ?? "") || /정\s*정\s*신\s*고\s*\(\s*보\s*고\s*\)/.test(documentText);
+   const scopeIdentity = deriveScopeIdentity({
+     attribution,
+     issueRound: resolvedIssueRound ?? null,
+     detailedRoundKey,
+     form: attribution.declaredForm,
++    receiptNo,
++    documentText,
++    distinctRoundCandidates,
++    temporalRole: isCorrectionDocument ? "AFTER" : "CURRENT",
++    bondName: exactIssuanceName,
+   });
+   const adjustmentTerms = codedValue(mainDoc, "EXE_REG");
+   const adjustmentBasis = tableCellsAfterLabel(mainDoc, /최저\s*(?:전환|행사|교환)?\s*조정가액\s*근거/)
+diff --git a/artifacts/api-server/src/dart-bot/parse/structured-decisions.ts b/artifacts/api-server/src/dart-bot/parse/structured-decisions.ts
+index eb47b41..9760f0f 100644
+--- a/artifacts/api-server/src/dart-bot/parse/structured-decisions.ts
++++ b/artifacts/api-server/src/dart-bot/parse/structured-decisions.ts
+@@ -97,6 +97,10 @@ export interface DecisionContext {
+   readonly scopeKind: ScopeKind;
+   readonly eventProven: boolean;
+   readonly securityProven: boolean;
++  /** v2.2.7(V227-D): 문서 식별자(documentId) 입증 여부 — 없으면 문서 스코프도 입증되지 않는다. */
++  readonly documentProven?: boolean;
++  /** v2.2.7(V227-D): 배정 스코프 판정의 배정 식별자(trace evidenceId 와 함께 비교). */
++  readonly allocationId?: string | null;
+   readonly roundKey: string | null;
+ }
+ 
+@@ -112,6 +116,8 @@ export function decisionContext(scope: ScopeIdentity, scopeKind: ScopeKind = "se
+     scopeKind,
+     eventProven: scope.eventProven,
+     securityProven: scope.securityProven,
++    documentProven: scope.documentProven,
++    allocationId: scope.allocationId ?? null,
+     roundKey: scope.roundKey,
+   };
+ }
+@@ -136,15 +142,19 @@ function verifyResolvedEligibility<T>(
+   const requiredScope: ScopeKind = policy?.requiredScope ?? ctx.scopeKind;
+   if (!scopeProven(ctx, requiredScope)) {
+     // 스코프 미입증 — null ID 끼리의 일치나 숫자 동일성만으로 같은 사건·증권이라 확정하지 않는다.
+-    const missing = !ctx.eventProven && !ctx.securityProven ? "event+security"
+-      : !ctx.eventProven ? "event" : "security";
++    const missing = ctx.documentProven === false ? "document"
++      : !ctx.eventProven && !ctx.securityProven ? "event+security"
++      : !ctx.eventProven ? "event" : !ctx.securityProven ? "security" : "allocation";
+     return { status: "undetermined", reason: `scope-unproven:${missing}`, source: "scope" };
+   }
+   const sameScope = traces.filter((trace) =>
+     trace.eventId === ctx.eventId
+     && trace.securityId === ctx.securityId
+     && trace.evidenceId.trim().length > 0
+-    && (!policy || policy.roles.includes(trace.role)));
++    && (!policy || policy.roles.includes(trace.role))
++    // 배정 스코프(requiredScope=allocation)는 배정 식별자를 trace evidenceId 에서 확인한다 —
++    // 다른 배정의 trace 가 같은 eventId·securityId 로 섞이는 것을 막는다.
++    && (requiredScope !== "allocation" || !ctx.allocationId || trace.evidenceId.includes(ctx.allocationId)));
+   const eligible = sameScope.filter((trace) => trace.eligibility === "eligible" && traceIsWellFormed(trace));
+   const matched = eligible.filter((trace) => trace.value === value);
+   const others = eligible.filter((trace) => trace.value !== value);
+diff --git a/artifacts/api-server/src/dart-bot/parse/structured-fields/funding.ts b/artifacts/api-server/src/dart-bot/parse/structured-fields/funding.ts
+index 5899e66..5b9df27 100644
+--- a/artifacts/api-server/src/dart-bot/parse/structured-fields/funding.ts
++++ b/artifacts/api-server/src/dart-bot/parse/structured-fields/funding.ts
+@@ -1151,19 +1151,43 @@ export function resolveFundingAmounts(state: StructuredContext & IssuancePrices
+   // v2.2.6(U-R2a·조건③) — 대상자 배정 판정은 **단일기**(resolveTargetAllocation) 한 번만 실행한다.
+   // 표 전체 삭제를 폐지하고 행별 판정(오염 행만 제외·복제표 1벌 정규화·경합 보존)으로 바꾼다.
+   const allocationRowTableIds = (targetRecipients as { rowTableIds?: number[] }).rowTableIds ?? [];
+-  const allocationTables = (targetRecipients as { tableMeta?: Array<{ tableId: number; signature: string; blockKey: string; section: string }> }).tableMeta ?? [];
++  const allocationTables = (targetRecipients as { tableMeta?: Array<{ tableId: number; signature: string; blockKey: string; section: string; eventId?: string }> }).tableMeta ?? [];
+   const derivedAmountSet = new Set<number>((targetRecipients as { derivedAmountIndexes?: number[] }).derivedAmountIndexes ?? []);
+   const allocationProvenSetForJudge = new Set<number>((targetRecipients as { allocationProvenIndexes?: number[] }).allocationProvenIndexes ?? []);
++  // v2.2.7(V227-C): 리더가 수집한 행별 금액·배정 증거를 판정기에 그대로 넘긴다 —
++  // allocationProven·derivedAmount·금액 출처(EXPLICIT/SHARES_X_PRICE)·금액 충돌이 판정에 소비된다.
++  const rowEvidenceList = (targetRecipients as {
++    rowEvidence?: Array<{
++      index: number; tableId: number; explicitKRW: string | null; derivedKRW: string | null;
++      amountOrigin: "EXPLICIT" | "SHARES_X_PRICE" | "NONE"; amountStatus: string; amountReason: string;
++      amountConflict: boolean; allocationProven: boolean;
++    }>;
++  }).rowEvidence ?? [];
++  const AMOUNT_HELD_STATUSES = new Set([
++    "unit-evidence-insufficient", "unit-conflict", "unsupported-unit", "precision-exceeded",
++    "shares-unit-not-amount", "non-integer-krw", "ambiguous-number-tokens", "non-numeric-cell", "ratio-not-amount",
++  ]);
+   const recipientAllocation = resolveTargetAllocation({
+-    rows: targetRecipients.recipientDetails.map((recipient, index) => ({
+-      index,
+-      name: recipient.name,
+-      amount: recipient.investmentAmount,
+-      shares: recipient.shares ?? null,
+-      tableId: allocationRowTableIds[index] ?? -1,
+-      derivedAmount: derivedAmountSet.has(index),
+-      allocationProven: allocationProvenSetForJudge.has(index),
+-    })),
++    rows: targetRecipients.recipientDetails.map((recipient, index) => {
++      const evidence = rowEvidenceList[index];
++      return {
++        index,
++        name: recipient.name,
++        amount: recipient.investmentAmount,
++        shares: recipient.shares ?? null,
++        tableId: allocationRowTableIds[index] ?? -1,
++        derivedAmount: derivedAmountSet.has(index),
++        allocationProven: allocationProvenSetForJudge.has(index),
++        ...(evidence
++          ? {
++            amountOrigin: evidence.allocationProven ? "FUNDING_DERIVED" as const : evidence.amountOrigin,
++            amountConflict: evidence.amountConflict,
++            amountHeld: AMOUNT_HELD_STATUSES.has(evidence.amountStatus),
++            amountReason: evidence.amountReason,
++          }
++          : {}),
++      };
++    }),
+     tables: allocationTables,
+     fundingAmount: resolvedFundingAmount,
+     documentText,
+diff --git a/artifacts/api-server/src/dart-bot/parse/structured-readers.ts b/artifacts/api-server/src/dart-bot/parse/structured-readers.ts
+index 559eef3..f14e1ee 100644
+--- a/artifacts/api-server/src/dart-bot/parse/structured-readers.ts
++++ b/artifacts/api-server/src/dart-bot/parse/structured-readers.ts
+@@ -20,6 +20,24 @@ import type { CorporateOwnerLink, ExtractedDisclosure } from "../types";
+ import type { FetchedReportDocument } from "../dart-client";
+ import { guardScaledAmount } from "./amount-guard";
+ import { DERIVED_AMOUNT_CAP, DERIVED_UNIT_PRICE_ROUNDING, FUNDS_TABLE_MATCH_TOL, PRICE_AMOUNT_ABS_TOL, PRICE_AMOUNT_TOL, STATED_TOTAL_PREF } from "./threshold-contracts";
++import { amountsDisagree, derivedAmountEvidence, parseAmountCell, type AmountEvidence, type AmountCellContext } from "./amount-evidence";
++import {
++  collectContinuationEvidence,
++  columnRolesFromHeader,
++  decideBoundary,
++  extractSectionIdentity,
++  findAllocationHeaderInRow,
++  isCorrectionHeaderRow,
++  isFundingHeaderRow,
++  isHeaderLikeRow,
++  isOwnershipHeaderRow,
++  isRecipientDetailHeaderRow,
++  isStrongAllocationHeaderCell,
++  isWeakAllocationHeaderCell,
++  type BoundaryDecision,
++  type TableEvidence,
++  type TableRole,
++} from "./table-role-boundary";
+ 
+ export function compactDateValue(value: string | null | undefined): string | null {
+   if (!value) return null;
+@@ -935,8 +953,31 @@ export function extractTargetRecipients(
+   derivedAmountIndexes?: number[];
+   /** v2.2.6(U-R2a): 행별 소속 표 id(내부 — 공개 형태 아님). */
+   rowTableIds?: number[];
+-  /** v2.2.6(U-R2a): 표별 서명·블록·절 문맥(내부 — 판정기 입력). */
+-  tableMeta?: Array<{ tableId: number; signature: string; blockKey: string; section: string }>;
++  /** v2.2.6(U-R2a) → v2.2.7: 표별 서명(행 순서 무관)·블록·구획(제목)·사건 앵커(내부 — 판정기 입력). */
++  tableMeta?: Array<{ tableId: number; signature: string; blockKey: string; section: string; eventId?: string }>;
++  /** v2.2.7(V227-B/C): 행별 금액·배정 증거(내부 전용 — 공개 형태 아님). */
++  rowEvidence?: Array<{
++    index: number;
++    tableId: number;
++    explicitKRW: string | null;
++    derivedKRW: string | null;
++    amountOrigin: "EXPLICIT" | "SHARES_X_PRICE" | "NONE";
++    amountStatus: string;
++    amountReason: string;
++    amountConflict: boolean;
++    allocationProven: boolean;
++  }>;
++  /** v2.2.7(V227-A): 표별 역할·경계 판정 기록(내부 전용). */
++  tableBoundaryLog?: Array<{
++    tableId: number;
++    role: TableRole;
++    decision: BoundaryDecision | "HEADER";
++    explicitHeader: boolean;
++    continuationEvidence: string[];
++    conflictingEvidence: string[];
++    eventId: string | null;
++    sectionId: string | null;
++  }>;
+ } {
+   const recipients: Array<{
+     name: string;
+@@ -959,78 +1000,100 @@ export function extractTargetRecipients(
+   const subscribers: string[] = [];
+   /** v2.2.6(U-R2a): 대상자 행별 소속 표 id — 복제표 판정 입력. */
+   const recipientTableIds: number[] = [];
++  /** v2.2.7(V227-B/C): 행별 금액·배정 증거. */
++  const rowEvidence: NonNullable<ReturnType<typeof extractTargetRecipients>["rowEvidence"]> = [];
++  const tableBoundaryLog: NonNullable<ReturnType<typeof extractTargetRecipients>["tableBoundaryLog"]> = [];
+ 
+   /**
+-   * v2.2.5(EXT-V224-13): 행마다 **속한 표의 식별자**를 함께 보존한다 — 대상자 표의 경계를 넘어
+-   * 뒤따르는 정정표·참고표의 행이 대상자로 유입되지 않게 하려면 행 소속(표)이 필요하다.
++   * v2.2.5(EXT-V224-13) → v2.2.7(V227-A): 표 단위 토큰화. 행마다 **속한 표(tableId)** 를 함께 보존하고,
++   * 표마다 블록 서명(공백 제거)·앞선 제목 글(heading)·첫 평면 행 위치를 남긴다.
+    */
+   const rows: string[][] = [];
+   const rowTableIds: number[] = [];
+-  /** v2.2.6(U-R2a): 표 블록 서명·절 문맥 — 복제표 판정(same-fact/unresolved)의 근거. */
+-  const tableBlockKeys = new Map<number, string>();
+-  const tableSections = new Map<number, string>();
++  interface TokenizedTable { id: number; rows: string[][]; blockKey: string; headingText: string; sectionText: string; firstFlatRowIndex: number; }
++  const tables: TokenizedTable[] = [];
+   {
+     const tokenRe = /<TABLE\b[^>]*>|<\/TABLE>|<TR\b[^>]*>([\s\S]*?)<\/TR>/gi;
+-    const tableStack: number[] = [];
+-    let nextTableId = 0;
+-    let lastTableSection = "";
++    const stack: number[] = [];
++    /** 제목만 담은 표(`【…】`·`[ … 내역]`)의 제목 글 — 바로 뒤 표의 구획 제목으로 이어진다. */
++    let pendingTitle: string | null = null;
+     for (let m = tokenRe.exec(document); m; m = tokenRe.exec(document)) {
+       const token = m[0];
+       if (/^<TABLE\b/i.test(token)) {
+-        const tableId = nextTableId;
+-        tableStack.push(tableId);
+-        nextTableId += 1;
+-        // 표 블록 서명(공백 제거)과 표 앞 절 문맥(직전 표 뒤~이 표 앞의 제목 글)을 표마다 남긴다.
++        const id = tables.length;
+         const close = document.indexOf("</TABLE>", m.index + token.length);
+         const rawBlock = close >= 0 ? document.slice(m.index, close + 8) : document.slice(m.index);
+-        tableBlockKeys.set(tableId, rawBlock.replace(/\s+/g, ""));
+         const before = document.slice(0, m.index);
+         const lastClose = before.lastIndexOf("</TABLE>");
+-        const headingText = stripMarkup(lastClose >= 0 ? before.slice(lastClose + 8) : before).replace(/\s+/g, " ").trim().slice(-80);
+-        const section = headingText.length > 0 ? headingText : lastTableSection;
+-        tableSections.set(tableId, section);
+-        lastTableSection = section;
++        const ownHeading = stripMarkup(lastClose >= 0 ? before.slice(lastClose + 8) : before).replace(/\s+/g, " ").trim();
++        const headingText = ownHeading.length > 0 ? ownHeading : (pendingTitle ?? "");
++        // v2.2.7(V227-C·AL-04): 표 블록 서명은 **행 순서 무관** — `<TR>` 조각을 정규화해 정렬한 뒤 잇는다.
++        // 행 순서만 반전된 복제표가 다른 블록으로 보여 이중 집계되던 결함을 없앤다.
++        const trSegments = [...rawBlock.matchAll(/<TR\b[^>]*>[\s\S]*?<\/TR>/gi)].map((seg) => seg[0].replace(/\s+/g, "")).sort();
++        tables.push({
++          id,
++          rows: [],
++          blockKey: trSegments.length > 0 ? trSegments.join("") : rawBlock.replace(/\s+/g, ""),
++          headingText: headingText.slice(-160),
++          sectionText: headingText.slice(-80),
++          firstFlatRowIndex: rows.length,
++        });
++        pendingTitle = null;
++        stack.push(id);
++        continue;
++      }
++      if (/^<\/TABLE/i.test(token)) {
++        stack.pop();
++        // 방금 닫힌 표가 제목만 담은 표였으면 그 제목을 다음 표 구획 제목으로 넘긴다.
++        const closedId = tables.length - 1;
++        const closed = closedId >= 0 ? tables[closedId] : null;
++        if (stack.length === 0 && closed && closed.rows.length > 0 && closed.rows.length <= 1) {
++          const cells = closed.rows[0]!.map((cell) => cell.trim()).filter((cell) => cell.length > 0);
++          if (cells.length === 1 && /^[\[【〈〔][^\]】〉〕]{2,80}[\]】〉〕]$/.test(cells[0]!)) pendingTitle = cells[0]!;
++        }
+         continue;
+       }
+-      if (/^<\/TABLE/i.test(token)) { tableStack.pop(); continue; }
+       const cells = [...(m[1] ?? "").matchAll(/<(?:TD|TH|TE|TU)\b[^>]*>([\s\S]*?)<\/(?:TD|TH|TE|TU)>/gi)]
+         .map((cell) => stripMarkup(cell[1]).trim());
+       rows.push(cells);
+-      rowTableIds.push(tableStack.at(-1) ?? -1);
++      const tableId = stack.at(-1) ?? -1;
++      rowTableIds.push(tableId);
++      if (tableId >= 0 && tables[tableId]) tables[tableId]!.rows.push(cells);
+     }
+   }
+-  /** 다른 역할 표의 머리글 행(정정표 등) — 대상자 데이터 행이 아니다. 특정 문자열이 아니라 열 역할 구성으로 판한다. */
+-  const isForeignRoleHeaderRow = (cells: string[]): boolean => {
+-    const compact = cells.map((cell) => cell.replace(/\s+/g, ""));
+-    const hasBefore = compact.some((cell) => /^(?:정정|변경)?전$/.test(cell));
+-    const hasAfter = compact.some((cell) => /^(?:정정|변경)?후$/.test(cell));
+-    const hasReason = compact.some((cell) => /^(?:정정)?(?:사유|이유)$/.test(cell));
+-    const hasItem = compact.some((cell) => /^(?:(?:정정|변경))?(?:항목|사항|구분)$/.test(cell));
+-    return (hasBefore && hasAfter) || (hasItem && (hasReason || hasBefore || hasAfter));
+-  };
+ 
+-  let headerIdx = -1;
+-  let nameCol = -1;
+-  let relCol = -1;
+-  let amtCol = -1;
+-  let sharesCol = -1;
++  /** 표 안의 단위 선언 행(`(단위: 백만원)` 등) 원문. */
++  const findTableUnitText = (table: TokenizedTable): string | null => {
++    for (const r of table.rows) {
++      for (const cell of r) {
++        if (/단위\s*[:：]/.test(cell)) return cell;
++      }
++    }
++    return null;
++  };
+ 
+   /**
+    * 표 머리글 후보를 **우선순위**로 고른다. 문서에는 대상자 표가 여럿이고, 매도청구권(콜옵션) 계약의
+    * `인 수 인 | 금액`(의무보유 대상 금액) 표가 본문 앞에 먼저 나온다. 예전에는 첫 머리글을 그대로 써서
+    * 의무보유 금액이 투자금액으로 저장됐다(LB세미콘 20251020000284: 163억 vs 조달 600억).
+    * `발행대상자명`·`배정대상자`(강한 머리글)가 있으면 그것을, 없으면 `인수인`(약한 머리글)을 쓴다.
++   * v2.2.7(V227-A): 정정표(정정 전/후·사유 열)로 시작하는 표는 표 역할이 다르므로 머리글 후보에서 뺀다.
+    */
+-  const isStrongHeaderCell = (norm: string) => /^(?:(?:제?3자)?(?:발행|배정)대상자(?:명)?)$/.test(norm);
+-  const isWeakHeaderCell = (norm: string) => /^(?:인수인(?:명)?)$/.test(norm);
+-  let strongHeader: { idx: number; nameCol: number } | null = null;
+-  let weakHeader: { idx: number; nameCol: number } | null = null;
+-  for (let idx = 0; idx < rows.length; idx++) {
+-    const r = rows[idx];
+-    for (let c = 0; c < r.length; c++) {
+-      const norm = r[c].replace(/\s+/g, "");
+-      if (!strongHeader && isStrongHeaderCell(norm)) strongHeader = { idx, nameCol: c };
+-      if (!weakHeader && isWeakHeaderCell(norm) && !options.prospectus) weakHeader = { idx, nameCol: c };
++  const isStrongHeaderCell = (norm: string) => isStrongAllocationHeaderCell(norm);
++  const isWeakHeaderCell = (norm: string) => isWeakAllocationHeaderCell(norm);
++  let strongHeader: { tableIdx: number; rowIdx: number; nameCol: number } | null = null;
++  let weakHeader: { tableIdx: number; rowIdx: number; nameCol: number } | null = null;
++  for (let t = 0; t < tables.length; t += 1) {
++    const table = tables[t]!;
++    if (table.rows.length === 0) continue;
++    if (isCorrectionHeaderRow(table.rows[0] ?? [])) continue;
++    for (let r = 0; r < table.rows.length; r += 1) {
++      const cells = table.rows[r]!;
++      for (let c = 0; c < cells.length; c += 1) {
++        const norm = (cells[c] ?? "").replace(/\s+/g, "");
++        if (!strongHeader && isStrongHeaderCell(norm)) strongHeader = { tableIdx: t, rowIdx: r, nameCol: c };
++        if (!weakHeader && isWeakHeaderCell(norm) && !options.prospectus) weakHeader = { tableIdx: t, rowIdx: r, nameCol: c };
++      }
+     }
+   }
+   /**
+@@ -1042,7 +1105,7 @@ export function extractTargetRecipients(
+    */
+   const weakMeetsFunding = (() => {
+     if (!weakHeader || !strongHeader || defaultAmount === null || defaultAmount <= 0) return false;
+-    const header = rows[weakHeader.idx] ?? [];
++    const header = tables[weakHeader.tableIdx]!.rows[weakHeader.rowIdx] ?? [];
+     let amtCol = -1;
+     header.forEach((cell, c) => {
+       const norm = cell.replace(/\s+/g, "");
+@@ -1051,7 +1114,8 @@ export function extractTargetRecipients(
+     });
+     if (amtCol < 0) return false;
+     let sum = 0;
+-    for (let i = weakHeader.idx + 1; i < rows.length; i += 1) {
++    const start = tables[weakHeader.tableIdx]!.firstFlatRowIndex + weakHeader.rowIdx + 1;
++    for (let i = start; i < rows.length; i += 1) {
+       const r = rows[i] ?? [];
+       const first = r.find((cell) => cell.length > 0) ?? "";
+       if (/^【|^※|^\[|^\(?단위/.test(first)) break;
+@@ -1062,104 +1126,120 @@ export function extractTargetRecipients(
+     }
+     return sum > 0 && Math.abs(sum - defaultAmount) / defaultAmount <= FUNDS_TABLE_MATCH_TOL;
+   })();
+-  if (strongHeader && weakHeader && !weakMeetsFunding) {
+-    headerIdx = strongHeader.idx;
+-    nameCol = strongHeader.nameCol;
+-  } else if (weakHeader) {
+-    headerIdx = weakHeader.idx;
+-    nameCol = weakHeader.nameCol;
+-  } else if (strongHeader) {
+-    headerIdx = strongHeader.idx;
+-    nameCol = strongHeader.nameCol;
++  let header: { tableIdx: number; rowIdx: number; nameCol: number } | null = null;
++  if (strongHeader && weakHeader && !weakMeetsFunding) header = strongHeader;
++  else if (weakHeader) header = weakHeader;
++  else if (strongHeader) header = strongHeader;
++
++  interface ColumnContract {
++    nameCol: number;
++    relCol: number;
++    amtCol: number;
++    sharesCol: number;
++    width: number;
++    headerCellLabels: Set<string>;
++    columnRoles: readonly string[];
+   }
+-  if (headerIdx >= 0) {
+-    const r = rows[headerIdx] ?? [];
+-    {
+-      for (let c = 0; c < r.length; c++) {
+-        const norm = r[c].replace(/\s+/g, "");
+-        if (/관계/.test(norm)) {
+-          relCol = c;
+-        } else if (/배정\s*주식수|주식수\s*\(?주\)?|^주식수$/.test(norm)) {
+-          sharesCol = c;
+-        } else if (/총액|배정금액|발행권면|권면액|권면\s*금액|금액|투자금액/.test(norm)) {
+-          // `인수인 | 사채 권면액(원) | 채권최고액(원)` 처럼 금액 열 이름이 '권면액'인 표가 있다.
+-          // 종전에는 '권면액'을 금액 열로 보지 않아 이름만 남고 금액이 비었다(아이엘 20251023000367).
+-          // 채권최고액(담보 한도)은 금액 열이 아니다 — '권면액'과 '최고액'을 구분한다.
+-          if (/최고액|담보/.test(norm) && amtCol < 0) continue;
+-          if (amtCol < 0 || !/최고액|담보/.test(norm)) amtCol = c;
+-        }
++  /** 머리글 행 하나에서 열 계약(이름·관계·금액·주식수 열)을 만든다. */
++  const contractFromHeaderRow = (headerRow: string[], nameCol: number): ColumnContract => {
++    let relCol = -1;
++    let amtCol = -1;
++    let sharesCol = -1;
++    for (let c = 0; c < headerRow.length; c++) {
++      const norm = headerRow[c].replace(/\s+/g, "");
++      if (/관계/.test(norm)) {
++        relCol = c;
++      } else if (/배정\s*주식수|주식수\s*\(?주\)?|^주식수$/.test(norm)) {
++        sharesCol = c;
++      } else if (/총액|배정금액|발행권면|권면액|권면\s*금액|금액|투자금액/.test(norm)) {
++        // `인수인 | 사채 권면액(원) | 채권최고액(원)` 처럼 금액 열 이름이 '권면액'인 표가 있다.
++        // 채권최고액(담보 한도)은 금액 열이 아니다 — '권면액'과 '최고액'을 구분한다.
++        if (/최고액|담보/.test(norm) && amtCol < 0) continue;
++        if (amtCol < 0 || !/최고액|담보/.test(norm)) amtCol = c;
+       }
+     }
+-  }
++    return {
++      nameCol,
++      relCol,
++      amtCol,
++      sharesCol,
++      width: headerRow.length,
++      headerCellLabels: new Set(headerRow.map((cell) => cell.replace(/\s+/g, "")).filter((cell) => cell.length > 0)),
++      columnRoles: columnRolesFromHeader(headerRow),
++    };
++  };
++
++  if (header) {
++    const headerTable = tables[header.tableIdx]!;
++    const headerRow = headerTable.rows[header.rowIdx] ?? [];
++    let contract = contractFromHeaderRow(headerRow, header.nameCol);
++    let unitContext: AmountCellContext = {
++      columnHeader: contract.amtCol >= 0 ? (headerRow[contract.amtCol] ?? null) : null,
++      tableUnitText: findTableUnitText(headerTable),
++      sectionText: headerTable.headingText,
++    };
++    const headerSection = extractSectionIdentity(headerTable.headingText, null);
++    const headerEvidence: TableEvidence = {
++      tableId: headerTable.id,
++      role: "ALLOCATION",
++      sectionId: headerSection.sectionId,
++      eventId: headerSection.eventId,
++      columnRoles: contract.columnRoles,
++      explicitHeader: true,
++      continuationEvidence: [],
++      conflictingEvidence: [],
++    };
++    tableBoundaryLog.push({
++      tableId: headerTable.id,
++      role: "ALLOCATION",
++      decision: "HEADER",
++      explicitHeader: true,
++      continuationEvidence: [],
++      conflictingEvidence: [],
++      eventId: headerEvidence.eventId,
++      sectionId: headerEvidence.sectionId,
++    });
+ 
+-  if (headerIdx >= 0 && nameCol >= 0) {
+-    const isHeaderOrBlankLabel = (value: string): boolean => isRecipientHeaderLabel(value);
+     /**
+-     * v2.2.4(P03/R10): 대상자 표의 금액·주식수 칸은 **단일 숫자 토큰**일 때만 값이다 —
+-     * 주석(`(주1)`·각주)·회차·비율이 섞인 칸의 숫자를 이어 붙여 금액을 만들지 않는다.
++     * v2.2.4(P03/R10) → v2.2.7(V227-B): 금액 칸은 **단위 근거를 함께** 읽는다.
++     * 숫자 토큰 하나만 있는 칸이 금액 후보이고, 단위(셀 끝 표기·열 머리글·표 단위 행·구획 제목)가
++     * 확인돼야 원화로 환산한다. 단위 근거가 없거나 상충하면 0원이 아니라 **미확정(null)** 이다.
+      */
+-    const numericCellValue = (raw: string | undefined): number | null => {
++    const numericCellValueForShares = (raw: string | undefined): number | null => {
+       if (!raw) return null;
+-      // v2.2.5(Q2): 숫자만 있는 괄호 주석(`(1)`·`(2)`)도 각주 표기다 — 걷어낸 뒤 단일 숫자 토큰일 때만 값이다.
+-      const stripped = raw.replace(/\(\s*[^)]*[가-힣%][^)]*\s*\)|\(\s*\d+\s*\)|주\s*\d+\s*\)|\[\s*주\s*\d+\s*\]/g, " ");
++      const stripped = raw.replace(/\(\s*[^)]*[가-힣%][^)]*\)|\(\s*\d+\s*\)|주\s*\d+\s*\)|\[\s*주\s*\d+\s*\]/g, " ");
+       const tokens = stripped.match(/\d[\d,]*(?:\.\d+)?/g) ?? [];
+       if (tokens.length !== 1) return null;
+       const value = Number(tokens[0]!.replace(/,/g, ""));
+       return Number.isFinite(value) && value > 0 ? value : null;
+     };
+-    // 같은 표의 머리글 행 칸(반복 머리글 포함)은 데이터 행의 이름이 아니다 — 열 역할 구분.
+-    const headerCellLabels = new Set((rows[headerIdx] ?? []).map((cell) => cell.replace(/\s+/g, "")).filter((cell) => cell.length > 0));
+-    const headerTableId = rowTableIds[headerIdx];
+-    let blockedTableId = -999999;
+-    for (let rowIndex = headerIdx + 1; rowIndex < rows.length; rowIndex += 1) {
+-      const r = rows[rowIndex]!;
+-      // v2.2.5(EXT-V224-13): 대상자 표가 페이지·블록 경계로 여러 <TABLE> 로 나뉜 서식은 ** 같은 구조의 연속 표**로
+-      // 이어 받는다. 다만 뒤따르는 표가 다른 역할 표(정정표 등 — 정정 전/후·사유 열)면 거기서 대상자 구획이 끝난다
+-      // (`항 목` 같은 정정표 머리글이 투자자로 유입되는 경로의 구조적 차단).
+-      if (headerTableId !== undefined && rowTableIds[rowIndex] !== headerTableId) {
+-        const newTableId = rowTableIds[rowIndex];
+-        if (newTableId !== blockedTableId) {
+-          const tableFirstRow = rows[rowIndex] ?? [];
+-          const tableRows = rows.filter((_, idx) => rowTableIds[idx] === newTableId);
+-          const foreignTable = isForeignRoleHeaderRow(tableFirstRow)
+-            || tableRows.some((cells) => isForeignRoleHeaderRow(cells))
+-            || tableFirstRow.some((cell) => /정정\s*사유|정\s*정\s*전|정\s*정\s*후|변경\s*전|변경\s*후/.test(cell.replace(/\s+/g, " ")));
+-          if (foreignTable) { blockedTableId = newTableId; break; }
+-        }
+-      }
+-      // 같은 표 안의 다른 역할 머리글(정정 전/후·사유 열)도 대상자 구획의 끝이다.
+-      if (isForeignRoleHeaderRow(r)) break;
+-      if (!r || r.length <= nameCol) continue;
+-      const rawName = r[nameCol]?.trim();
++
++    const pushRecipientFromRow = (r: string[], _rowIndex: number, tableId: number): "continue" | "break" => {
++      if (!r || r.length <= contract.nameCol) return "continue";
++      const rawName = r[contract.nameCol]?.trim();
+       // 표 머리글 보조행(이름 칸은 비고 관계·성명 등 머리글만 있는 행)은 건너뛴다.
+       if (!rawName && recipients.length === 0 && r.some((cell) => /관계|구분|성명|명칭|주식수|금액/.test(cell))) {
+-        continue;
++        return "continue";
+       }
+       if (
+         !rawName
+         || rawName === "-"
+         || /총\s*계|합\s*계|소\s*계|^계$|선정경위|약칭|주석|^【|^\[|법인\s*또는\s*단체|재무사항|자금\s*용도|사용\s*목적|구체적\s*사용|운영\s*자금|시설\s*자금|기타\s*자금|채무\s*상환|타법인|^\'\d{2}년|^\d{4}년|^구분$|^본건\s*펀드|^펀드\s*\d+|^비고$|^주\s*\d+\)?/.test(rawName)
+-      ) break;
++      ) return "break";
+       // 표 머리글 줄(회사 또는 최대주주와의 관계 등)과 정정 빈값(정 정 전)은 대상자가 아니다.
+-      // v2.2.2(K3): 이름 칸에 다른 열의 역할 라벨(주식수·금액·사유·일자 등)이나 머리글 칸이 들어온 행은
+-      // 머리글·역할 라벨이므로 데이터 행에서 건너된다(전체 표 거부가 아니라 이 행만 배제 — 혼합 표의 정상 행 보존).
+-      if (isHeaderOrBlankLabel(rawName)) continue;
+-      if (isRecipientRoleLabel(rawName, headerCellLabels)) continue;
++      if (isRecipientHeaderLabel(rawName)) return "continue";
++      if (isRecipientRoleLabel(rawName, contract.headerCellLabels)) return "continue";
+       // 표 줄바꿈·연결 기호만 남은 칸(`" + "`)은 대상자 이름이 아니다(2026-11-22 삼보산업).
+-      // 다만 `○○○`처럼 이름을 가린 표기는 대상자다 — 빼면 그 배정금액이 합계에서 사라진다
+-      // (엔케이젠바이오텍코리아 20230908000520: ○○○ 10행 20억).
+-      if (!/[0-9A-Za-z가-힣○●◯]/.test(rawName)) continue;
+-      if (recipients.length > 0 && amtCol >= 0 && (!r[amtCol] || !/\d/.test(r[amtCol])) && r.length < 4) {
+-        break;
++      // 다만 `○○○`처럼 이름을 가린 표기는 대상자다.
++      if (!/[0-9A-Za-z가-힣○●◯]/.test(rawName)) return "continue";
++      if (recipients.length > 0 && contract.amtCol >= 0 && (!r[contract.amtCol] || !/\d/.test(r[contract.amtCol])) && r.length < 4) {
++        return "break";
+       }
+-      const rel = relCol >= 0 && r[relCol] ? r[relCol].trim() : null;
+-      if (rel && /세부내역|'\d{2}년/.test(rel)) break;
+-      const relationshipValue = rel && !isHeaderOrBlankLabel(rel) ? rel : null;
++      const rel = contract.relCol >= 0 && r[contract.relCol] ? r[contract.relCol].trim() : null;
++      if (rel && /세부내역|'\d{2}년/.test(rel)) return "break";
++      const relationshipValue = rel && !isRecipientHeaderLabel(rel) ? rel : null;
+       // 괄호 안 `…지위에서` 설명을 지우면 집합투자업자·신탁업자 두 법인이 붙어 버린다
+-      // (셀리버리 20210930000583: "밸류시스템자산운용 주식회사 중소기업은행"). 지위 설명 앞의
+-      // 첫 법인만 대상자 이름이다.
+-      // 지위 설명이 **이름 앞**에 오는 서식도 있다("(본건 펀드1의 …지위에서) 에스피자산운용 (…지위에서) 삼성증권").
+-      // 조각으로 나눠 첫 번째 비어 있지 않은 법인명을 쓴다.
++      // (셀리버리 20210930000583). 지위 설명 앞의 첫 법인만 대상자 이름이다.
+       const qualifierSegments = rawName
+         .split(/\s*\([^)]*(?:신탁업자|수탁자|집합투자업자|투자일임업자|일임업자|투자업자|업무집행자|업무집행사원|지위에서|지위로|본건\s*펀드|대신하여|투자자를\s*대신)[^)]*\)/i)
+         .map((segment) => segment.trim())
+@@ -1172,25 +1252,27 @@ export function extractTargetRecipients(
+         .trim();
+       const finalName = cleanName || rawName;
+       // v2.2.2(K3): 자격 괄호 제거 뒤에도 역할 라벨이면 이름이 아니다.
+-      if (isRecipientRoleLabel(finalName, headerCellLabels)) continue;
+-      /**
+-       * 표 칸이 밀려 **문장 조각**이 이름이 된 행은 건너뛴다 — 이름에 표 구분자(`|`)나 공시 서식명이
+-       * 섞인다(SK 20261201000380: `유상증자결정 | 자회사인`, 관계 칸은 `에스케이온(주)`).
+-       */
+-      if (/\|/.test(finalName) || /(?:유상증자결정|증권신고서|자회사인|합병\s*관련)\s*$/.test(finalName)) continue;
+-      const parsedAmt = amtCol >= 0 ? numericCellValue(r[amtCol]) : null;
+-      const investmentAmount = parsedAmt;
+-
+-      // 배정주식수만 적힌 표(금액 열 없음) — 발행가액을 곱해 금액을 채우고 그 사실을 shares로 남긴다.
+-      const parsedShares = sharesCol >= 0 ? numericCellValue(r[sharesCol]) : null;
+-      const shares = parsedShares;
+-      const derivedAmount = investmentAmount === null && shares !== null && issuePrice !== null && issuePrice > 0
+-        ? Math.round(shares * issuePrice)
++      if (isRecipientRoleLabel(finalName, contract.headerCellLabels)) return "continue";
++      // 표 칸이 밀려 **문장 조각**이 이름이 된 행은 건너뛴다(SK 20261201000380).
++      if (/\|/.test(finalName) || /(?:유상증자결정|증권신고서|자회사인|합병\s*관련)\s*$/.test(finalName)) return "continue";
++
++      // v2.2.7(V227-B): 명시 금액 — 단위 근거와 함께.
++      const amountEvidence: AmountEvidence | null = contract.amtCol >= 0 && r[contract.amtCol] !== undefined
++        ? parseAmountCell(r[contract.amtCol], unitContext)
+         : null;
+-      // 같은 이름이 여러 행으로 나뉜 표(한 증권사가 여러 펀드의 신탁업자로 참여 — 엔케이젠바이오텍코리아
+-      // 20230908000520: NH투자증권 7행, 아스플로 케이비증권 펀드1/펀드2)는 원문 행을 그대로 보존한다
+-      // (배치 3 D-016·D-032). 이름 병합은 행 수를 줄여 원문 대조를 깨뜨렸고 합계는 행 분리로도 불변이다.
+-      // 자격 괄호의 펀드 구분은 fundLabel로 남겨 표시 children에서 구분한다.
++      const explicitKRW = amountEvidence?.origin === "EXPLICIT" ? amountEvidence.normalizedKRW : null;
++      const investmentAmount = amountEvidence?.origin === "EXPLICIT" ? amountEvidence.safeNumber : null;
++
++      // 배정주식수 — 주식수 칸은 금액과 단위 체계가 다르다(주 단위 숫자 그대로).
++      const shares = contract.sharesCol >= 0 ? numericCellValueForShares(r[contract.sharesCol]) : null;
++      // 배정주식수×발행가액 산출 금액 — 명시 금액과 **출처를 분리**한다(SHARES_X_PRICE).
++      const derivedEvidence = shares !== null && issuePrice !== null && issuePrice > 0
++        ? derivedAmountEvidence(shares, issuePrice)
++        : null;
++      const derivedKRW = derivedEvidence?.normalizedKRW ?? null;
++      const amountConflict = amountsDisagree(explicitKRW, derivedKRW);
++      const derivedAmount = investmentAmount === null ? (derivedEvidence?.safeNumber ?? null) : null;
++
+       const fundLabel = rawName.match(/본건\s*펀드\s*\d+/)?.[0].replace(/\s+/g, " ") ?? null;
+       recipients.push({
+         name: finalName,
+@@ -1202,12 +1284,142 @@ export function extractTargetRecipients(
+         ...(fundLabel ? { fundLabel } : {}),
+         ...(shares !== null ? { shares } : {}),
+       });
+-      if (investmentAmount === null && derivedAmount !== null) derivedAmountIndexes.add(recipients.length - 1);
+-      recipientTableIds.push(rowTableIds[rowIndex] ?? -1);
++      const recipientIndex = recipients.length - 1;
++      if (investmentAmount === null && derivedAmount !== null) derivedAmountIndexes.add(recipientIndex);
++      recipientTableIds.push(tableId);
++      rowEvidence.push({
++        index: recipientIndex,
++        tableId,
++        explicitKRW: explicitKRW !== null ? explicitKRW.toString() : null,
++        derivedKRW: derivedKRW !== null ? derivedKRW.toString() : null,
++        amountOrigin: investmentAmount !== null ? "EXPLICIT" : derivedAmount !== null ? "SHARES_X_PRICE" : "NONE",
++        amountStatus: amountConflict ? "conflict" : (amountEvidence?.reason ?? "none"),
++        amountReason: amountConflict ? "explicit-derived-amount-conflict" : (amountEvidence?.reason ?? "no-amount-column"),
++        amountConflict,
++        allocationProven: false,
++      });
+       if (!subscribers.includes(finalName)) {
+         subscribers.push(finalName);
+       }
++      return "continue";
++    };
++
++    /** 한 표의 데이터 행을 읽는다(반환: 이 표에서 구획이 끝났는가 — break를 만났는지). */
++    const readTableRows = (table: TokenizedTable, startRow: number, tableId: number): void => {
++      for (let rowIndex = startRow; rowIndex < table.rows.length; rowIndex += 1) {
++        const r = table.rows[rowIndex]!;
++        // 같은 표 안의 다른 역할 머리글(정정 전/후·사유 열)도 대상자 구획의 끝이다.
++        if (isCorrectionHeaderRow(r)) break;
++        // 반복 머리글 행은 데이터가 아니다.
++        if (rowIndex !== header?.rowIdx || table.id !== headerTable.id) {
++          const alloc = findAllocationHeaderInRow(r, options);
++          if (alloc.isAllocationHeader) continue;
++        }
++        const outcome = pushRecipientFromRow(r, rowIndex, tableId);
++        if (outcome === "break") break;
++      }
++    };
++
++    // 이어서 읽을 수 있는지는 **표 경계 판정**이 정한다 — 다른 역할임이 밝혀지지 않았기 때문에 잇지 않는다.
++    readTableRows(headerTable, header.rowIdx + 1, headerTable.id);
++    let previousEvidence: TableEvidence = headerEvidence;
++    let unresolvedTableIds: number[] = [];
++
++    for (let t = header.tableIdx + 1; t < tables.length; t += 1) {
++      const table = tables[t]!;
++      if (table.rows.length === 0) continue;
++      const firstRow = table.rows[0] ?? [];
++      const section = extractSectionIdentity(table.headingText, previousEvidence.sectionId);
++      let explicitHeader = false;
++      let role: TableRole = "UNKNOWN";
++      let tableHeaderRowIdx = -1;
++      let tableNameCol = -1;
++      const conflictingEvidence: string[] = [];
++
++      if (isCorrectionHeaderRow(firstRow)) {
++        explicitHeader = true; role = "CORRECTION"; tableHeaderRowIdx = 0; conflictingEvidence.push("correction-table-header");
++      } else {
++        const scanLimit = Math.min(table.rows.length, 3);
++        for (let r = 0; r < scanLimit; r += 1) {
++          const row = table.rows[r]!;
++          const alloc = findAllocationHeaderInRow(row, options);
++          if (alloc.isAllocationHeader) { explicitHeader = true; role = "ALLOCATION"; tableHeaderRowIdx = r; tableNameCol = alloc.nameCol; break; }
++          if (isCorrectionHeaderRow(row)) { explicitHeader = true; role = "CORRECTION"; tableHeaderRowIdx = r; conflictingEvidence.push("correction-table-header"); break; }
++          if (isRecipientDetailHeaderRow(row)) { explicitHeader = true; role = "RECIPIENT_DETAIL"; tableHeaderRowIdx = r; break; }
++          if (isOwnershipHeaderRow(row)) { explicitHeader = true; role = "OWNERSHIP"; tableHeaderRowIdx = r; break; }
++          if (isFundingHeaderRow(row)) { explicitHeader = true; role = "FUNDING"; tableHeaderRowIdx = r; break; }
++          if (isHeaderLikeRow(row, options)) { explicitHeader = true; role = "OTHER"; tableHeaderRowIdx = r; break; }
++        }
++      }
++
++      // 연속 후보(명시 머리글 없는 표) — 직전 계약의 열 모양과 맞는 데이터 행이 있는지 본다.
++      const dataRow = table.rows.find((row) => row.filter((cell) => cell.trim().length > 0).length >= 2) ?? [];
++      const nameCell = contract.nameCol >= 0 ? (dataRow[contract.nameCol] ?? "").trim() : "";
++      const nameLooksLikeData = nameCell.length > 0 && nameCell !== "-"
++        && !isRecipientHeaderLabel(nameCell) && !isRecipientRoleLabel(nameCell, contract.headerCellLabels)
++        && /[0-9A-Za-z가-힣○●◯]/.test(nameCell);
++      const amountCellLooksLikeData = contract.amtCol < 0 || /\d/.test(dataRow[contract.amtCol] ?? "");
++      const shapeMatches = !explicitHeader && dataRow.length === contract.width && nameLooksLikeData && amountCellLooksLikeData;
++      const sameSection = section.sectionId !== null && previousEvidence.sectionId !== null && section.sectionId === previousEvidence.sectionId;
++      if (!explicitHeader && shapeMatches) role = "ALLOCATION_CONTINUATION";
++      const continuationEvidence = collectContinuationEvidence({
++        previous: previousEvidence,
++        previousWidth: contract.width,
++        nextWidth: dataRow.length,
++        shapeMatches,
++        hasExplicitHeader: explicitHeader,
++        sameSection,
++        repeatedHeaderMatches: false,
++      });
++
++      const evidence: TableEvidence = {
++        tableId: table.id,
++        role,
++        sectionId: section.sectionId,
++        eventId: section.eventId,
++        columnRoles: explicitHeader ? columnRolesFromHeader(table.rows[tableHeaderRowIdx] ?? []) : contract.columnRoles,
++        explicitHeader,
++        continuationEvidence,
++        conflictingEvidence,
++      };
++      const decision = decideBoundary(previousEvidence, evidence);
++      tableBoundaryLog.push({
++        tableId: table.id,
++        role,
++        decision,
++        explicitHeader,
++        continuationEvidence,
++        conflictingEvidence,
++        eventId: evidence.eventId,
++        sectionId: evidence.sectionId,
++      });
++
++      if (decision === "CONTINUE") {
++        // 페이지 분할 연속 — 열 계약과 단위 문맥을 승계한다(AMT-12: 연속성이 입증됐을 때만 승계).
++        const ownUnit = findTableUnitText(table);
++        if (ownUnit) unitContext = { ...unitContext, tableUnitText: ownUnit };
++        readTableRows(table, 0, table.id);
++        previousEvidence = evidence;
++      } else if (decision === "START_NEW") {
++        const newHeaderRow = table.rows[tableHeaderRowIdx] ?? [];
++        contract = contractFromHeaderRow(newHeaderRow, tableNameCol >= 0 ? tableNameCol : contract.nameCol);
++        unitContext = {
++          columnHeader: contract.amtCol >= 0 ? (newHeaderRow[contract.amtCol] ?? null) : null,
++          tableUnitText: findTableUnitText(table),
++          sectionText: table.headingText,
++        };
++        readTableRows(table, tableHeaderRowIdx + 1, table.id);
++        previousEvidence = evidence;
++      } else if (decision === "UNRESOLVED") {
++        // 미확정 표는 승격하지 않는다(행을 읽지 않는다). 다만 뒤의 정상 대상자 표 탐색을 막지 않는다.
++        unresolvedTableIds.push(table.id);
++        continue;
++      } else {
++        // SEPARATE — 다른 역할·다른 사건 표. 여기서 대상자 구획을 닫는다.
++        break;
++      }
+     }
++    void unresolvedTableIds;
+   }
+ 
+   // v2.2.6(U-R2a) — 표 선택·합계·복제 판정은 여기서 **삭제하지 않는다**. 판정은 `resolveTargetAllocation`
+@@ -1276,7 +1488,6 @@ export function extractTargetRecipients(
+ 
+           if (candName) {
+             // 비밀유지·기재생략 표기는 **그 대상자 행(과 이어지는 칸)에 있을 때만** 붙인다.
+-            // 문서 전체를 검색하던 규칙 때문에 엉뚱한 조합에 붙고 정작 생략된 펀드에는 빠졌다(프로티나 2번 피드백).
+             let scopeText = dataRow.join(" ");
+             for (let k = idx + offset + 1; k < rows.length; k++) {
+               const firstCell = (rows[k][0] ?? "").trim();
+@@ -1287,7 +1498,6 @@ export function extractTargetRecipients(
+             let shValue: string | null = null;
+ 
+             if (shName && /기재\s*생략|비밀유지/.test(shName)) {
+-              // 최대출자자 칸 자체가 "규약상 비밀유지의무로 기재생략"인 경우 — 이름으로 쓰지 않는다.
+               const gpSuffix = gpName
+                 ? ` · 업무집행자: ${gpName}${gpPct ? ` (${gpPct}%)` : ""}`
+                 : "";
+@@ -1303,7 +1513,6 @@ export function extractTargetRecipients(
+                 : "";
+               shValue = `규약상 비밀유지의무로 기재생략${gpSuffix}`;
+             } else if (hasOmissionNoteForRecipient(candName) && /조합|신탁|펀드/.test(candName)) {
+-              // 원문이 조합원 정보를 비밀유지로 생략했다면 업무집행자 이름을 최대출자자로 쓰지 않는다.
+               const gpSuffix = gpName
+                 ? ` · 업무집행자: ${gpName}${gpPct ? ` (${gpPct}%)` : ""}`
+                 : "";
+@@ -1334,8 +1543,8 @@ export function extractTargetRecipients(
+ 
+   /**
+    * 발행가 칸에 **주당 가액이 아니라 총액**을 적은 서식이 있다(한주에이알티 20211222000538: 978,000,000원).
+-   * 그러면 `배정주식수 × 발행가`로 만든 대상자별 금액이 1,000배 넘게 부풀어 오른다
+-   * (666,000주 × 978,000,000 = 651조). 조달금액 ÷ 전체 배정주식수로 단가를 되돌려 다시 계산한다.
++   * 그러면 `배정주식수 × 발행가`로 만든 대상자별 금액이 1,000배 넘게 부풀어 오른다. 조달금액 ÷ 전체
++   * 배정주식수로 단가를 되돌려 다시 계산한다. 원문에 **명시된** 금액은 파생 재계산으로 덮어쓰지 않는다.
+    */
+   const totalRecipientShares = recipients.reduce((total, recipient) => total + (recipient.shares ?? 0), 0);
+   if (issuePrice !== null && issuePrice > 0 && defaultAmount !== null && defaultAmount > 0 && totalRecipientShares > 0
+@@ -1346,8 +1555,6 @@ export function extractTargetRecipients(
+       for (let i = 0; i < recipients.length; i += 1) {
+         const recipient = recipients[i]!;
+         if (!recipient.shares) continue;
+-        // v2.2.4(P03/N4·P06): 원문에 **명시된** 금액은 파생 재계산으로 덮어쓰지 않는다 —
+-        // 발행가 칸이 총액으로 오기된 경우에도 다시 계산할 수 있는 것은 파생 금액뿐이다.
+         if (!derivedAmountIndexes.has(i)) continue;
+         const derived = recipient.shares * issuePrice;
+         if (recipient.investmentAmount !== null && Math.abs(recipient.investmentAmount - derived) > Math.max(1, derived * PRICE_AMOUNT_ABS_TOL)) continue;
+@@ -1367,14 +1574,16 @@ export function extractTargetRecipients(
+       if (typeof amount === "number" && amount > defaultAmount * DERIVED_AMOUNT_CAP) recipients[i]!.investmentAmount = null;
+     }
+   }
+-  // v2.2.4(P03/P06): 단독 대상자에게 총액을 자동 부여하려면 **전체 배정이 입증**돼야 한다 —
+-  // 배정표에 합계 행이 있고 그 합이 조달금액과 맞거나, 배정표의 명시·파생 금액 합이 조달금액과 맞을 때만.
++  // v2.2.4(P03/P06): 단독 대상자에게 총액을 자동 부여하려면 **전체 배정이 입증**돼야 한다 — 배정표에 합계
++  // 행이 있고 그 합이 조달금액과 맞거나, 배정표의 명시·파생 금액 합이 조달금액과 맞을 때만.
+   // 근거 없는 `대상자 한 명 = 전액` 폴백을 금지한다(부분 배정표의 대상자에게 총액을 주지 않는다).
+   const allocationCoversFunding = (() => {
+     if (defaultAmount === null || defaultAmount <= 0) return false;
+     const near = (value: number): boolean => value > 0 && Math.abs(value - defaultAmount) / defaultAmount <= PRICE_AMOUNT_ABS_TOL;
+-    if (headerIdx >= 0) {
+-      for (const r of rows.slice(headerIdx + 1)) {
++    if (header) {
++      const start = tables[header.tableIdx]!.firstFlatRowIndex + header.rowIdx + 1;
++      const amtCol = contractFromHeaderRow(tables[header.tableIdx]!.rows[header.rowIdx] ?? [], header.nameCol).amtCol;
++      for (const r of rows.slice(start)) {
+         if (!r) continue;
+         const first = (r.find((cell) => cell.trim().length > 0) ?? "").trim();
+         if (!/^(?:총\s*계|합\s*계|소\s*계|계)$/.test(first.replace(/\s+/g, " "))) continue;
+@@ -1397,6 +1606,12 @@ export function extractTargetRecipients(
+     recipients[0].investmentAmount = defaultAmount;
+     recipients[0].investmentRatio = 100;
+     allocationProvenIndexes.push(0);
++    const evidence = rowEvidence[0];
++    if (evidence) {
++      evidence.amountOrigin = "SHARES_X_PRICE";
++      evidence.allocationProven = true;
++      evidence.explicitKRW = String(defaultAmount);
++    }
+   }
+ 
+   if (recipients.length === 0) {
+@@ -1422,7 +1637,7 @@ export function extractTargetRecipients(
+       });
+       if (provenFullAllocation) allocationProvenIndexes.push(0);
+       recipientTableIds.push(-1);
+-      subscribers.push(targetName);
++      subscriberPush(targetName);
+     }
+   }
+ 
+@@ -1431,7 +1646,7 @@ export function extractTargetRecipients(
+     for (const cell of tableCells) {
+       const trimmed = cell.trim();
+       if (trimmed && trimmed.length > 1 && trimmed.length < 40 && !/^\d+$/.test(trimmed) && !/성명|명칭|관계|주식수|금액/.test(trimmed) && !isRecipientRoleLabel(trimmed)) {
+-        subscribers.push(trimmed);
++        subscriberPush(trimmed);
+       }
+     }
+   }
+@@ -1459,7 +1674,9 @@ export function extractTargetRecipients(
+     }
+   }
+ 
+-  // v2.2.6(U-R2a): 표별 정규화 서명(행 튜플) — 복제표 분류 입력.
++  // v2.2.6(U-R2a) → v2.2.7(V227-C): 표별 서명 — 행 **순서 무관**(정렬된 행 튜플)으로 정규화해
++  // 행 순서만 반전된 복제표도 같은 사실 후보로 본다(AL-04). 구획은 80자 창이 아니라 표 앞 제목
++  // 식별자(sectionId)와 사건 앵커(eventId)다(V227-D).
+   const tableMeta = (() => {
+     const grouped = new Map<number, typeof recipients>();
+     for (let i = 0; i < recipients.length; i += 1) {
+@@ -1468,12 +1685,19 @@ export function extractTargetRecipients(
+       list.push(recipients[i]!);
+       grouped.set(id, list);
+     }
+-    return [...grouped.entries()].map(([tableId, list]) => ({
+-      tableId,
+-      signature: list.map((rec) => `${String(rec.name ?? "").replace(/\s+/g, "")}|${rec.shares ?? ""}|${rec.investmentAmount ?? ""}`).join(";"),
+-      blockKey: tableBlockKeys.get(tableId) ?? "",
+-      section: tableSections.get(tableId) ?? "",
+-    }));
++    return [...grouped.entries()].map(([tableId, list]) => {
++      const tuples = list.map((rec) => `${String(rec.name ?? "").replace(/\s+/g, "")}|${rec.shares ?? ""}|${rec.investmentAmount ?? ""}`).sort();
++      const source = tables.find((entry) => entry.id === tableId);
++      const identity = source ? extractSectionIdentity(source.headingText, null) : { sectionId: null, eventId: null };
++      const log = tableBoundaryLog.find((entry) => entry.tableId === tableId);
++      return {
++        tableId,
++        signature: tuples.join(";"),
++        blockKey: source?.blockKey ?? "",
++        section: log?.sectionId ?? identity.sectionId ?? "",
++        eventId: log?.eventId ?? identity.eventId ?? "",
++      };
++    });
+   })();
+   return {
+     subscribers,
+@@ -1484,7 +1708,12 @@ export function extractTargetRecipients(
+     derivedAmountIndexes: [...derivedAmountIndexes],
+     rowTableIds: recipientTableIds,
+     tableMeta,
++    rowEvidence,
++    tableBoundaryLog,
+   };
++  function subscriberPush(name: string): void {
++    if (!subscribers.includes(name)) subscribers.push(name);
++  }
+ }
+ 
+ /**
+diff --git a/artifacts/api-server/src/dart-bot/parse/table-role-boundary.ts b/artifacts/api-server/src/dart-bot/parse/table-role-boundary.ts
+new file mode 100644
+index 0000000..a6aec9f
+--- /dev/null
++++ b/artifacts/api-server/src/dart-bot/parse/table-role-boundary.ts
+@@ -0,0 +1,186 @@
++/**
++ * v2.2.7(V227-A) — **표 역할·표 경계(Table Role Boundary)** 내부 모듈.
++ *
++ * 왜 —
++ *   v2.2.6 대상자 리더는 "다른 역할 표임이 밝혀지지 않으면 같은 대상자 표로 이어 읽는다"였다.
++ *   그래서 하이퍼코퍼레이션 `20260513000874` 에서 표 222(제3자배정 대상자 변동내역)의 열 위치로
++ *   뒤따르는 다른 스키마 표(225 제이케이 유상증자 내역·228 조합 기본정보)의 행을 계속 읽어,
++ *   이름·수량·금액이 열 한 칸씩 밀린 오염 3행이 투자자로 살아남았다(EXT-V226-01).
++ *   원인은 문자열 필터가 아니라 **표 구획의 경계를 부정 조건에만 의존**한 구조다.
++ *
++ * 계약(v8.20 §3.2) —
++ *   · 대상자 표의 연속(`CONTINUE`)은 **연속성의 긍정적 근거**(열 역할 호환·명시 머리글 없음·같은 구획·
++ *     데이터 행 구조)가 있을 때만 인정한다. 근거가 없으면 `UNRESOLVED`(증거는 보존하되 승격하지 않는다).
++ *   · 다른 역할 표·정정표·상세표·다른 사건 표는 `SEPARATE` — 그 표의 행을 기존 열 계약으로 읽지 않는다.
++ *   · 명시 머리글이 있는 대상자 표는 `START_NEW` — 표 자신의 열 계약으로 새로 읽는다(페이지 분할 반복
++ *     머리글도 여기로 자연히 처리된다).
++ *   · `UNRESOLVED` 표는 승격하지 않을 뿐, **뒤의 정상 대상자 표 탐색을 막지 않는다**.
++ *
++ * 내부 전용이다 — 공개 `structured` 필드·계약을 바꾸지 않는다.
++ */
++
++export type TableRole =
++  | "ALLOCATION"
++  | "ALLOCATION_CONTINUATION"
++  | "RECIPIENT_DETAIL"
++  | "OWNERSHIP"
++  | "CORRECTION"
++  | "FUNDING"
++  | "OTHER"
++  | "UNKNOWN";
++
++export type BoundaryDecision = "START_NEW" | "CONTINUE" | "SEPARATE" | "UNRESOLVED";
++
++export interface TableEvidence {
++  readonly tableId: number;
++  readonly role: TableRole;
++  readonly sectionId: string | null;
++  readonly eventId: string | null;
++  readonly columnRoles: readonly string[];
++  readonly explicitHeader: boolean;
++  readonly continuationEvidence: readonly string[];
++  readonly conflictingEvidence: readonly string[];
++}
++
++const compact = (value: string | null | undefined): string => String(value ?? "").replace(/\s+/g, "");
++
++/** 강한 대상자 머리글(`제3자배정 대상자`·`발행대상자명`·`배정대상자` 등). */
++export const isStrongAllocationHeaderCell = (norm: string): boolean => /^(?:(?:제?3자)?(?:발행|배정)대상자(?:명)?)$/.test(norm);
++/** 약한 대상자 머리글(`인수인`·`인수인명`). */
++export const isWeakAllocationHeaderCell = (norm: string): boolean => /^(?:인수인(?:명)?)$/.test(norm);
++
++export interface AllocationHeaderInfo {
++  /** 이 행이 대상자 표의 명시 머리글인가. */
++  readonly isAllocationHeader: boolean;
++  readonly strong: boolean;
++  /** 머리글이 확인한 대상자 이름 열. */
++  readonly nameCol: number;
++}
++
++/** 표 머리글 행에서 대상자 이름 역할 열을 찾는다. 공모 신고서의 `인수인` 표는 대상자 표가 아니다. */
++export function findAllocationHeaderInRow(cells: readonly string[], options: { prospectus?: boolean }): AllocationHeaderInfo {
++  let strongCol = -1;
++  let weakCol = -1;
++  for (let c = 0; c < cells.length; c += 1) {
++    const norm = compact(cells[c]);
++    if (strongCol < 0 && isStrongAllocationHeaderCell(norm)) strongCol = c;
++    if (weakCol < 0 && isWeakAllocationHeaderCell(norm)) weakCol = c;
++  }
++  if (strongCol >= 0) return { isAllocationHeader: true, strong: true, nameCol: strongCol };
++  if (weakCol >= 0 && options.prospectus !== true) return { isAllocationHeader: true, strong: false, nameCol: weakCol };
++  return { isAllocationHeader: false, strong: false, nameCol: -1 };
++}
++
++/** 정정표 머리글(정정 전/후·사유·항목 열) — 대상자 표가 아니라 다른 역할 표다. */
++export function isCorrectionHeaderRow(cells: readonly string[]): boolean {
++  const norm = cells.map((cell) => compact(cell));
++  const hasBefore = norm.some((cell) => /^(?:정정|변경)?전$/.test(cell));
++  const hasAfter = norm.some((cell) => /^(?:정정|변경)?후$/.test(cell));
++  const hasReason = norm.some((cell) => /^(?:정정)?(?:사유|이유)$/.test(cell));
++  const hasItem = norm.some((cell) => /^(?:(?:정정|변경))?(?:항목|사항|구분)$/.test(cell));
++  return (hasBefore && hasAfter) || (hasItem && (hasReason || hasBefore || hasAfter));
++}
++
++/** 상세표(최대주주·출자자·조합 기본정보 등) 머리글. */
++export function isRecipientDetailHeaderRow(cells: readonly string[]): boolean {
++  const norm = cells.map((cell) => compact(cell)).join("|");
++  return /최대주주|최대출자자|출자자수|대표이사|업무집행자|업무집행조합원|대표조합원/.test(norm)
++    || (/(?:^|\|)성명(?:\||$)/.test(norm) && /지분/.test(norm));
++}
++
++/** 지분·주주 현황표 머리글. */
++export function isOwnershipHeaderRow(cells: readonly string[]): boolean {
++  const norm = cells.map((cell) => compact(cell)).join("|");
++  return /지분율|소유주식수|보유주식수|주주명|변동일/.test(norm) && /주주|지분|소유|보유/.test(norm);
++}
++
++/** 자금조달·사용 내역표 머리글. */
++export function isFundingHeaderRow(cells: readonly string[]): boolean {
++  const norm = cells.map((cell) => compact(cell)).join("|");
++  return /자금조달|조달내역|자금의?사용|사용내역|자금용도/.test(norm);
++}
++
++/** 셀 하나가 머리글(열 제목) 어휘인가 — 열 역할 구성 판정에 쓰는 일반 어휘. */
++const HEADER_LABEL_RE = /^(?:구분|항목|일자|날짜|기간|비고|내용|종류|형태|명칭|성명|법인명|기관명|대상자(?:명)?|발행대상자(?:명)?|배정대상자(?:명)?|제?3자배정대상자|인수인(?:명)?|주식수(?:\(주\))?|수량|금액(?:\([^)]*\))?|배정주식수(?:\(주\))?|발행가액(?:\(원\))?|주당가액|액면가액|납입(?:예정)?금액(?:\([^)]*\))?|납입(?:예정)?일(?:자)?|납입금액(?:\([^)]*\))?|인수금액(?:\([^)]*\))?|인수대가|인수수수료|회사(?:또는최대주주)?와의관계|최대주주(?:등)?와의관계|관계|선정경위|사유|비율|지분율?(?:\(%\))?|소유주식수|보유주식수|최대주주\(최대출자자\)|최대출자자|출자자수(?:\(명\))?|대표이사(?:\(대표조합원\))?|업무집행자(?:\(업무집행조합원\))?|후|정정전|정정후|정정사유|행사(?:비율|가액).*)$/;
++
++/** 머리글 행 후보인가 — 역할 라벨 어휘 셀이 둘 이상이거나 대상자 머리글을 품은 행. */
++export function isHeaderLikeRow(cells: readonly string[], options: { prospectus?: boolean }): boolean {
++  if (findAllocationHeaderInRow(cells, options).isAllocationHeader) return true;
++  if (isCorrectionHeaderRow(cells)) return true;
++  const hits = cells.filter((cell) => HEADER_LABEL_RE.test(compact(cell))).length;
++  return hits >= 2;
++}
++
++/** 열 역할 이름 — 머리글 행의 각 셀을 역할 어휘로 분류한다. */
++export function columnRolesFromHeader(cells: readonly string[]): string[] {
++  return cells.map((cell) => {
++    const norm = compact(cell);
++    if (/대상자|인수인/.test(norm)) return "NAME";
++    if (/관계/.test(norm)) return "RELATIONSHIP";
++    if (/주식수|수량/.test(norm)) return "SHARES";
++    if (/발행가액|주당|액면/.test(norm)) return "PRICE";
++    if (/금액|대가|수수료|권면/.test(norm)) return "AMOUNT";
++    if (/사유|선정경위/.test(norm)) return "REASON";
++    if (/일자|날짜|일|기간/.test(norm)) return "DATE";
++    if (/비고/.test(norm)) return "NOTE";
++    if (/비율|지분/.test(norm)) return "RATIO";
++    return "OTHER";
++  });
++}
++
++/** 표 앞 제목 글에서 구획 식별자(각괄호 제목 우선)와 사건 앵커를 뽑는다. */
++export function extractSectionIdentity(headingText: string | null | undefined, fallbackSection: string | null): { sectionId: string | null; eventId: string | null } {
++  const text = String(headingText ?? "").replace(/\s+/g, " ").trim();
++  if (text.length === 0) {
++    return { sectionId: fallbackSection ? compact(fallbackSection).slice(0, 80) : null, eventId: null };
++  }
++  const bracketMatches = [...text.matchAll(/[\[【〈〔]([^\]】〉〕]{2,80})[\]】〉〕]/g)];
++  const bracketTitle = bracketMatches.length > 0 ? bracketMatches[bracketMatches.length - 1]![1]!.trim() : null;
++  // 각괄호 제목이 있으면 그것이 표 제목이다. 없으면 표 앞 제목 글(마지막 80자)을 구획 제목으로 쓴다.
++  const title = compact(bracketTitle ?? text.slice(-80));
++  if (title.length === 0) return { sectionId: fallbackSection ? compact(fallbackSection).slice(0, 80) : null, eventId: null };
++  return { sectionId: title.slice(0, 80), eventId: title.slice(0, 80) };
++}
++
++/**
++ * 외부 참조 구현(v8.20 §3.2) 그대로의 경계 판정 — 순서가 계약이다.
++ *  1) 다음 표에 상충 근거(정정표·다른 역할 머리글 등) → SEPARATE
++ *  2) 두 표의 사건 앵커가 서로 다른 값으로 확정 → SEPARATE
++ *  3) 다음 표에 명시 머리글 → 대상자 표(ALLOCATION)면 START_NEW, 아니면 SEPARATE
++ *  4) 직전 구획이 대상자 표가 아님 → SEPARATE
++ *  5) 다음 표가 연속 후보(ALLOCATION_CONTINUATION)가 아님 → UNRESOLVED
++ *  6) 연속성 긍정 근거 없음 → UNRESOLVED
++ *  7) 그 밖 → CONTINUE
++ */
++export function decideBoundary(previous: TableEvidence, next: TableEvidence): BoundaryDecision {
++  if (next.conflictingEvidence.length > 0) return "SEPARATE";
++  if (previous.eventId !== null && next.eventId !== null && previous.eventId !== next.eventId) return "SEPARATE";
++  if (next.explicitHeader) return next.role === "ALLOCATION" ? "START_NEW" : "SEPARATE";
++  if (previous.role !== "ALLOCATION" && previous.role !== "ALLOCATION_CONTINUATION") return "SEPARATE";
++  if (next.role !== "ALLOCATION_CONTINUATION") return "UNRESOLVED";
++  if (next.continuationEvidence.length === 0) return "UNRESOLVED";
++  return "CONTINUE";
++}
++
++/** 연속 후보 표의 긍정 근거를 모은다 — 근거 없이 "다른 역할이 아님"만으로 잇지 않는다. */
++export function collectContinuationEvidence(input: {
++  previous: TableEvidence;
++  previousWidth: number;
++  nextWidth: number;
++  /** 다음 표 첫 데이터 행이 직전 계약의 이름 열·금액/주식수 열 모양과 맞는가. */
++  shapeMatches: boolean;
++  hasExplicitHeader: boolean;
++  sameSection: boolean;
++  /** 머리글 행이 직전 머리글과 같은 셈(반복 머리글)과 같은 열 역할을 갖는가. */
++  repeatedHeaderMatches: boolean;
++}): string[] {
++  const evidence: string[] = [];
++  const previousIsAllocation = input.previous.role === "ALLOCATION" || input.previous.role === "ALLOCATION_CONTINUATION";
++  if (!previousIsAllocation) return evidence;
++  if (input.sameSection) evidence.push("same-section");
++  if (input.repeatedHeaderMatches) evidence.push("repeated-header-matches");
++  if (input.shapeMatches) evidence.push("column-role-shape-matches");
++  if (input.nextWidth === input.previousWidth && input.nextWidth > 0) evidence.push("same-column-count");
++  if (input.hasExplicitHeader) evidence.push("explicit-header");
++  return evidence;
++}
+diff --git a/artifacts/api-server/src/dart-bot/parse/target-allocation.ts b/artifacts/api-server/src/dart-bot/parse/target-allocation.ts
+index 208892f..7c5cd05 100644
+--- a/artifacts/api-server/src/dart-bot/parse/target-allocation.ts
++++ b/artifacts/api-server/src/dart-bot/parse/target-allocation.ts
+@@ -1,32 +1,45 @@
+ /**
+- * v2.2.6(U-R2a·v8.18 조건 ③) — **대상자 배정 판정 단일기**.
++ * v2.2.6(U-R2a·v8.18 조건③) → v2.2.7(V227-C·v8.20 §5) — **대상자 배정 판정 단일기**.
+  *
+- * 왜 —
+- *   v2.2.5 는 "대상자 표가 이 공시의 배정 표가 아니다"를 세 곳에서 따로 판정·삭제했다:
+- *   ① `structured-readers.ts` recipientTableMismatch — 합계가 조달금액의 1% 미만·3배 초과면
+- *      **표 전체 삭제**(정상 행까지 사라짐),
+- *   ② `funding.ts` recipientAllocationConflict — 같은 규칙을 한 번 더 적용하고 소비처 0(관측 불가),
+- *   ③ `extracted-store-guards.ts` sanitizeRecipients — 저장 직전 비율 검사로 다시 전체 삭제.
+- *   그리고 같은 대상자 표가 문서에 복제되면 표 블록이 동일하다는 사실만으로 "같은 원천의 반복"이라
+- *   단정했다(복제 2~3회 → 같은 행이 2~3개로 늘고 합계가 2~3배).
++ * v2.2.6 에서 드러난 구조 결함(EXT-V226-02~05)과 교정 —
++ *   ① `allocationProven`·`derivedAmount` 를 선언만 하고 판정에서 읽지 않았다(EXT-02).
++ *      → 이제 행마다 **신원 판정 지위**(identity)와 **금액 판정 지위**(amountStatus)를 분리해 기록하고,
++ *        금액 출처(명시 EXPLICIT / 주식수×발행가 SHARES_X_PRICE / 조달금액 파생 FUNDING_DERIVED)를
++ *        판정 결과(amountStatus·reasonCodes)에 반영한다.
++ *   ② 합계가 조달금액과 맞는 **가장 큰 부분집합**을 정답으로 삼아 정상 A 를 버리고 오염 B+C 를
++ *      남겼다(EXT-03: 정상 10억 vs 오염 6억+4억). → 합계 대사는 **제외 권한이 아니라 진단**이다.
++ *      대사 결과는 `reconciliation`·`conflictKind` 로 남기되 어떤 행도 지우거나 승격하지 않는다.
++ *   ③ 16행 초과면 부분집합 탐색을 멈추고 전원 valid 로 승격했다(EXT-04: 15·16·17행 반전). → 계산
++ *      한계(16행 상한)를 판정에서 제거한다. 행 수는 업무 지위를 바꾸지 않는다(AL-02).
++ *   ④ 표 앞 80자 창·행 순서에 의존한 복제표 판정(EXT-05). → 구획·사건 식별자는 표 제목에서 독립
++ *      필드로 받고(`section`·`eventId`), 행 서명은 순서 무관(정렬)으로 정규화한다(AL-03·AL-04·AL-05).
++ *   ⑤ 조달금액 불일치만으로 정상 투자자를 지우지 않는다 — 투자자 **신원**은 보존하고 금액만
++ *      별도 보류(`keep-identity-hold-amount`)로 남긴다(AL-10). 조달금액이 미확정이어도 배정 증거는
++ *      무효화하지 않는다(AL-11). 식별 불가능한 복수 조합을 임의 확정하지 않는다(AL-12).
+  *
+- * 판정 원칙(v8.18 조건 ③·P-2·P-4·P-7) —
+- *   · 복제표는 `same-fact` / `distinct-facts` / `unresolved` 로 **구분**한다.
+- *     - same-fact  : 공백을 제거한 표 블록이 같고 **같은 절 문맥**에서 반복 → 같은 사실의 복제 → 1벌만 남긴다.
+- *     - distinct-facts: 행 구성·금액 분할이 다른 별도 배정(같은 이름·같은 금액이어도 다른 표·다른 서명) → 둘 다 보존한다.
+- *     - unresolved : 같은 행 튜플이지만 블록이 다르거나(각주·공백 차이) 절 문맥이 다르다 → 병합·이중합산 금지
+- *                    (행은 보존하되 `conflict` 로 남기고 합계를 근거로 쓰지 않는다).
+- *   · 표 단위 전량 삭제 대신 **행별 판정**: 라벨·머리글 오염 행은 그 행만 제외하고 정상 행은 보존한다.
+- *   · 합계 경합(1% 미만·3배 초과 — 임계는 `threshold-contracts.ts`, 값 불변)이면 정상으로 **입증된 행**
+- *     (합계가 조달금액과 일치하는 부분집합)은 남기고 `conflict` 로 기록한다. 입증 부분집합이 없으면
+- *     행을 지우지 않고 `conflict` 로 남긴다(빈 배열로 은폐하지 않는다).
+- *   · 경합 상태는 **비공개 내부 판정**(`internalDecisions.recipientAllocation`)으로만 전달한다 — 공개
+- *     `invariants`·새 공개 필드를 만들지 않는다(P-3).
++ * 상태(v8.20 §5.3 참조 구현 응용) —
++ *   `valid` · `duplicate`(근거 있는 같은 사실의 복제 → 1벌만) · `contaminated`(신원 배제) ·
++ *   `hold`(신원 미입증) · `hold-duplicate`(중복 관계 미확정 — 지우지 않되 합계 근거로 쓰지 않음) ·
++ *   `keep-identity-hold-amount`(신원 입증·금액 보류).
++ *
++ * 경합·보류 상태는 **비공개 내부 판정**(`internalDecisions.recipientAllocation`)으로만 전달한다 —
++ * 공개 `invariants`·새 공개 필드를 만들지 않는다(P-3).
+  */
+ import { isRecipientHeaderLabel, isRecipientRoleLabel } from "./structured-readers";
+-import { PRICE_AMOUNT_TOL, RECIPIENT_SUM_MAX_MULTIPLE, RECIPIENT_SUM_MIN_RATIO } from "./threshold-contracts";
++import { PRICE_AMOUNT_TOL } from "./threshold-contracts";
++
++export type AllocationRowDisposition =
++  | "valid"
++  | "duplicate"
++  | "contaminated"
++  | "hold"
++  | "hold-duplicate"
++  | "keep-identity-hold-amount";
+ 
+-export type AllocationRowDisposition = "valid" | "duplicate" | "contaminated" | "conflict-excluded";
++export type AllocationIdentityStatus = "VALID" | "CONTAMINATED" | "UNPROVEN";
++export type AllocationAmountStatus = "CONFIRMED" | "DERIVED" | "CONFLICT" | "HELD" | "ABSENT";
++export type AllocationReconciliation = "match" | "mismatch" | "not-computable" | "not-attempted";
++export type AllocationAmountOrigin = "EXPLICIT" | "SHARES_X_PRICE" | "FUNDING_DERIVED" | "NONE";
+ 
+ export interface AllocationInputRow {
+   readonly index: number;
+@@ -34,18 +47,31 @@ export interface AllocationInputRow {
+   readonly amount: number | null;
+   readonly shares: number | null;
+   readonly tableId: number;
++  /** 배정주식수×발행가로 만든 파생 금액인가. */
+   readonly derivedAmount: boolean;
++  /** 조달금액 전체 배정 입증으로 총액을 부여받은 행인가(금액 출처 파생). */
+   readonly allocationProven: boolean;
++  /** v2.2.7(V227-C): 리더가 판정한 신원 증거 — 없으면 라벨 판별로만 본다. */
++  readonly identityProof?: "PROVEN" | "DISPROVEN" | "UNRESOLVED";
++  /** v2.2.7(V227-C): 금액 출처. */
++  readonly amountOrigin?: AllocationAmountOrigin;
++  /** v2.2.7(V227-C): 명시 금액과 산출 금액이 충돌한다. */
++  readonly amountConflict?: boolean;
++  /** v2.2.7(V227-C): 금액 보류(단위 근거 미확정·상충·정밀도 초과 등). */
++  readonly amountHeld?: boolean;
++  readonly amountReason?: string;
+ }
+ 
+ export interface AllocationTableMeta {
+   readonly tableId: number;
+-  /** 행 튜플 서명(순서 포함) — 이름·주식수·금액. */
++  /** 행 튜플 서명(행 **순서 무관** — 정렬됨). */
+   readonly signature: string;
+   /** 원문 표 블록 서명(공백 제거). */
+   readonly blockKey: string;
+-  /** 표 앞 절 문맥(마지막 제목 조각). */
++  /** 표 앞 제목 구획 식별자(80자 창 아님 — 제목·각괄호 제목). */
+   readonly section: string;
++  /** 사건 앵커(다른 사건 표는 같은 사실이 아니다). */
++  readonly eventId?: string;
+ }
+ 
+ export interface AllocationRowDecision {
+@@ -53,6 +79,10 @@ export interface AllocationRowDecision {
+   readonly name: string;
+   readonly disposition: AllocationRowDisposition;
+   readonly reason: string;
++  readonly identity: AllocationIdentityStatus;
++  readonly amountStatus: AllocationAmountStatus;
++  readonly amountOrigin: AllocationAmountOrigin;
++  readonly reasonCodes: readonly string[];
+ }
+ 
+ export interface DuplicateTableGroup {
+@@ -65,7 +95,7 @@ export interface DuplicateTableGroup {
+ }
+ 
+ export interface RecipientAllocationDecision {
+-  readonly status: "resolved" | "absent" | "excluded" | "conflict";
++  readonly status: "resolved" | "absent" | "excluded" | "conflict" | "held";
+   readonly reason: string;
+   readonly rowDecisions: readonly AllocationRowDecision[];
+   readonly keptIndexes: readonly number[];
+@@ -76,6 +106,8 @@ export interface RecipientAllocationDecision {
+   readonly totalAmount: number | null;
+   readonly fundingReference: number | null;
+   readonly conflictKind: "aggregate-sum" | "duplicate-table" | null;
++  /** 조달금액과의 대사 — 진단일 뿐 어떤 행의 지위도 바꾸지 않는다. */
++  readonly reconciliation: AllocationReconciliation;
+   readonly evidenceIds: readonly string[];
+ }
+ 
+@@ -84,26 +116,6 @@ const isPartialRecipientList = (documentText: string): boolean => {
+   return /상위\s*\d+\s*(?:명|개사?|곳)[^0-9]{0,40}만\s*기재|전체\s*대상자는?\s*기재하지\s*않|일부(?:만|\s*대상자만)\s*기재|기재\s*외에[^.]{0,80}(?:다수|그\s*밖)|기재\s*부분은?[^.]{0,60}만\s*기재/.test(plainDocument);
+ };
+ 
+-/** 합계가 조달금액과 맞는 **가장 큰 부분집합**(행 인덱스 목록) — 없으면 null. */
+-function provenSubset(rows: readonly AllocationInputRow[], funding: number): number[] | null {
+-  const candidates = rows.filter((row) => typeof row.amount === "number" && row.amount > 0);
+-  if (candidates.length === 0 || candidates.length > 16) return null;
+-  const n = candidates.length;
+-  let best: number[] | null = null;
+-  let tie = false;
+-  for (let mask = 1; mask < (1 << n); mask += 1) {
+-    let sum = 0;
+-    let count = 0;
+-    for (let bit = 0; bit < n; bit += 1) {
+-      if (mask & (1 << bit)) { sum += candidates[bit]!.amount ?? 0; count += 1; }
+-    }
+-    if (Math.abs(sum - funding) / funding > PRICE_AMOUNT_TOL) continue;
+-    if (best === null || count > best.length) { best = candidates.filter((_, bit) => mask & (1 << bit)).map((row) => row.index); tie = false; }
+-    else if (count === best.length) tie = true;
+-  }
+-  return tie ? null : best;
+-}
+-
+ export function resolveTargetAllocation(input: {
+   rows: readonly AllocationInputRow[];
+   tables: readonly AllocationTableMeta[];
+@@ -112,7 +124,7 @@ export function resolveTargetAllocation(input: {
+ }): RecipientAllocationDecision {
+   const rows = [...input.rows];
+   const tableMeta = new Map(input.tables.map((meta) => [meta.tableId, meta]));
+-  const disposition = new Map<number, { disposition: AllocationRowDisposition; reason: string }>();
++  const decisions = new Map<number, { disposition: AllocationRowDisposition; reason: string; identity: AllocationIdentityStatus; amountStatus: AllocationAmountStatus; amountOrigin: AllocationAmountOrigin; reasonCodes: string[] }>();
+   const duplicateGroups: DuplicateTableGroup[] = [];
+   let tableNormalized = false;
+ 
+@@ -120,19 +132,65 @@ export function resolveTargetAllocation(input: {
+     return {
+       status: "absent", reason: "no-recipient-rows", rowDecisions: [], keptIndexes: [], excludedIndexes: [],
+       duplicateGroups: [], tableNormalized: false, rejected: false, totalAmount: null,
+-      fundingReference: input.fundingAmount, conflictKind: null, evidenceIds: [],
++      fundingReference: input.fundingAmount, conflictKind: null, reconciliation: "not-computable", evidenceIds: [],
+     };
+   }
+ 
+-  // ① 행별 오염(라벨·머리글) — 그 행만 제외한다(표 전체 삭제 금지).
++  const amountOriginOf = (row: AllocationInputRow): AllocationAmountOrigin => {
++    if (row.amountOrigin) return row.amountOrigin;
++    if (row.allocationProven) return "FUNDING_DERIVED";
++    if (row.derivedAmount) return "SHARES_X_PRICE";
++    if (row.amount !== null) return "EXPLICIT";
++    return "NONE";
++  };
++
++  // ① 신원 판정 — 업무 증거(리더의 identityProof) 우선, 없으면 머리글·역할 라벨 판별.
+   for (const row of rows) {
+-    if (isRecipientHeaderLabel(row.name) || isRecipientRoleLabel(row.name)) {
+-      disposition.set(row.index, { disposition: "contaminated", reason: "recipient-label-or-header-row" });
++    const origin = amountOriginOf(row);
++    const labelLike = isRecipientHeaderLabel(row.name) || isRecipientRoleLabel(row.name);
++    const identity: AllocationIdentityStatus = row.identityProof === "DISPROVEN" || labelLike
++      ? "CONTAMINATED"
++      : row.identityProof === "UNRESOLVED" ? "UNPROVEN" : "VALID";
++    const codes: string[] = [];
++    let disposition: AllocationRowDisposition;
++    if (identity === "CONTAMINATED") {
++      disposition = "contaminated";
++      codes.push("identity-disproven-by-role-label-or-evidence");
++    } else if (identity === "UNPROVEN") {
++      disposition = "hold";
++      codes.push("identity-unproven");
++    } else {
++      disposition = "valid";
++      codes.push("identity-proven");
++    }
++    // 금액 판정 지위 — 신원과 분리한다(조달금액 불일치·금액 오류로 신원을 지우지 않는다).
++    let amountStatus: AllocationAmountStatus;
++    if (row.amountConflict) {
++      amountStatus = "CONFLICT";
++      codes.push("amount-conflict-explicit-vs-derived");
++    } else if (row.amountHeld) {
++      amountStatus = "HELD";
++      codes.push(row.amountReason ?? "amount-held");
++    } else if (row.amount === null) {
++      amountStatus = origin === "NONE" ? "ABSENT" : "HELD";
++      if (origin !== "NONE") codes.push(row.amountReason ?? "amount-unavailable");
++    } else if (origin === "SHARES_X_PRICE" || origin === "FUNDING_DERIVED") {
++      amountStatus = "DERIVED";
++      codes.push(origin === "SHARES_X_PRICE" ? "amount-derived-shares-x-price" : "amount-derived-from-funding-proof");
++    } else {
++      amountStatus = "CONFIRMED";
++      codes.push("amount-explicit");
++    }
++    if (identity === "VALID" && (amountStatus === "CONFLICT" || (amountStatus === "HELD" && row.amountHeld))) {
++      // 금액 오류는 투자자 신원을 지우지 않는다 — 신원 보존·금액 별도 보류(AL-10).
++      disposition = "keep-identity-hold-amount";
++      codes.push("identity-kept-amount-held");
+     }
++    decisions.set(row.index, { disposition, reason: codes[codes.length - 1]!, identity, amountStatus, amountOrigin: origin, reasonCodes: codes });
+   }
+ 
+-  // ② 복제표 분류 — 행 튜플 서명으로 묶고, 블록·절 문맥으로 same-fact/unresolved 를 가른다.
+-  const tableIds = [...new Set(rows.filter((row) => !disposition.has(row.index)).map((row) => row.tableId))];
++  // ② 복제표 분류 — 행 튜플 서명(행 순서 무관)·표 블록·구획·사건 앵커로 same-fact/unresolved 를 가른다.
++  const tableIds = [...new Set(rows.filter((row) => !decisions.has(row.index) || decisions.get(row.index)!.disposition !== "contaminated").map((row) => row.tableId))];
+   const bySignature = new Map<string, number[]>();
+   for (const tableId of tableIds) {
+     const signature = tableMeta.get(tableId)?.signature ?? "";
+@@ -142,19 +200,20 @@ export function resolveTargetAllocation(input: {
+     bySignature.set(signature, list);
+   }
+   const dropTableIds = new Set<number>();
++  const unresolvedDuplicateTableIds = new Set<number>();
+   for (const [signature, ids] of bySignature) {
+     if (ids.length < 2) continue;
+     const metas = ids.map((id) => tableMeta.get(id)!);
+     const blocks = new Set(metas.map((meta) => meta.blockKey));
+-    const sections = new Set(metas.map((meta) => meta.section));
++    const sections = new Set(metas.map((meta) => `${meta.section ?? ""}|${meta.eventId ?? ""}`));
+     let classification: DuplicateTableGroup["classification"];
+     let reason: string;
+     if (blocks.size === 1 && sections.size === 1) {
+       classification = "same-fact";
+-      reason = "identical-table-block-same-section";
++      reason = "identical-table-block-same-section-and-event";
+     } else if (blocks.size === 1) {
+       classification = "unresolved";
+-      reason = "identical-block-different-section";
++      reason = "identical-block-different-section-or-event";
+     } else {
+       classification = "unresolved";
+       reason = "same-rows-different-block";
+@@ -164,18 +223,25 @@ export function resolveTargetAllocation(input: {
+     if (classification === "same-fact") {
+       tableNormalized = true;
+       for (const id of ids) if (id !== keptTableId) dropTableIds.add(id);
++    } else {
++      for (const id of ids) unresolvedDuplicateTableIds.add(id);
+     }
+   }
+   for (const row of rows) {
+-    if (disposition.has(row.index)) continue;
++    const decided = decisions.get(row.index)!;
++    if (decided.disposition === "contaminated" || decided.disposition === "hold") continue;
+     if (dropTableIds.has(row.tableId)) {
+-      disposition.set(row.index, { disposition: "duplicate", reason: "duplicate-table-same-fact" });
++      decisions.set(row.index, { ...decided, disposition: "duplicate", reason: "duplicate-table-same-fact", reasonCodes: [...decided.reasonCodes, "duplicate-table-same-fact"] });
++    } else if (unresolvedDuplicateTableIds.has(row.tableId) && decided.disposition === "valid") {
++      // 중복 관계 미확정 — 지우지 않는다(병합·이중합산 금지). 합계 근거로도 쓰지 않는다.
++      decisions.set(row.index, { ...decided, disposition: "hold-duplicate", reason: "duplicate-relationship-unresolved", reasonCodes: [...decided.reasonCodes, "duplicate-relationship-unresolved"] });
+     }
+   }
+-  // 같은 (이름·금액)이 서명이 다른 표에 다시 나오는 경우 — 별도 배정으로 **보존**한다.
++  // 같은 (이름·금액)이 서명이 다른 표에 다시 나오는 경우 — 별도 배정으로 **보존**한다(합치지 않는다).
+   const nameAmountTables = new Map<string, Set<number>>();
+   for (const row of rows) {
+-    if (disposition.has(row.index) || row.amount === null) continue;
++    const decided = decisions.get(row.index)!;
++    if (decided.disposition === "contaminated" || decided.disposition === "hold" || row.amount === null) continue;
+     const key = `${row.name.replace(/\s+/g, "")}|${row.amount}`;
+     const set = nameAmountTables.get(key) ?? new Set<number>();
+     set.add(row.tableId);
+@@ -184,64 +250,70 @@ export function resolveTargetAllocation(input: {
+   for (const [key, ids] of nameAmountTables) {
+     if (ids.size < 2) continue;
+     const list = [...ids];
+-    if (list.every((id) => tableMeta.get(id)?.signature && bySignature.get(tableMeta.get(id)!.signature)?.length && bySignature.get(tableMeta.get(id)!.signature)!.length > 1)) continue;
+     const signature = `name-amount:${key}`;
+     if (duplicateGroups.some((group) => group.signature === signature)) continue;
+     duplicateGroups.push({ signature, tableIds: list, occurrences: list.length, classification: "distinct-facts", reason: "same-name-amount-different-table-signature", keptTableId: null });
+   }
+-  for (const group of duplicateGroups) {
+-    if (group.classification === "distinct-facts") {
+-      duplicateGroups.splice(duplicateGroups.indexOf(group), 1);
+-      duplicateGroups.push({ ...group });
+-    }
+-  }
+ 
+-  const remaining = rows.filter((row) => !disposition.has(row.index));
+-  const unresolvedDuplicate = duplicateGroups.some((group) => group.classification === "unresolved");
++  const keptIndexes = rows
++    .filter((row) => {
++      const disposition = decisions.get(row.index)!.disposition;
++      return disposition === "valid" || disposition === "keep-identity-hold-amount" || disposition === "hold-duplicate";
++    })
++    .map((row) => row.index);
++  const excludedIndexes = rows.filter((row) => !keptIndexes.includes(row.index)).map((row) => row.index);
++
++  // ③ 조달금액 대사 — **진단**이다. 어떤 행도 제외하거나 승격하지 않는다(EXT-03·EXT-04 교정).
+   const recipientListPartial = isPartialRecipientList(input.documentText);
+   const funding = input.fundingAmount;
+-
+-  // ③ 집계 경합 — 합계가 조달금액과 자릿수부터 다르면 표 전체를 비우지 않는다.
+-  let conflictKind: RecipientAllocationDecision["conflictKind"] = unresolvedDuplicate ? "duplicate-table" : null;
+-  if (funding !== null && funding >= 100_000_000 && !recipientListPartial) {
+-    const amounts = remaining
+-      .map((row) => row.amount)
+-      .filter((value): value is number => typeof value === "number" && value > 0);
+-    if (amounts.length >= 3) {
+-      const sum = amounts.reduce((total, value) => total + value, 0);
+-      if (sum < funding * RECIPIENT_SUM_MIN_RATIO || sum > funding * RECIPIENT_SUM_MAX_MULTIPLE) {
+-        conflictKind = "aggregate-sum";
+-        const subset = provenSubset(remaining, funding);
+-        if (subset !== null) {
+-          const keep = new Set(subset);
+-          for (const row of remaining) {
+-            if (typeof row.amount === "number" && row.amount > 0 && !keep.has(row.index)) {
+-              disposition.set(row.index, { disposition: "conflict-excluded", reason: "aggregate-sum-not-corroborated" });
+-            }
+-          }
+-        }
+-      }
+-    }
++  const keptRows = rows.filter((row) => keptIndexes.includes(row.index));
++  const reconciledRows = keptRows.filter((row) => decisions.get(row.index)!.disposition === "valid");
++  const allAmountsKnown = reconciledRows.length > 0 && reconciledRows.every((row) => typeof row.amount === "number");
++  let reconciliation: AllocationReconciliation = "not-computable";
++  let totalAmount: number | null = null;
++  if (funding === null || funding <= 0) {
++    reconciliation = "not-computable";
++  } else if (recipientListPartial) {
++    reconciliation = "not-attempted";
++  } else if (!allAmountsKnown) {
++    reconciliation = "not-computable";
++    totalAmount = null;
++  } else {
++    totalAmount = reconciledRows.reduce((total, row) => total + (row.amount ?? 0), 0);
++    reconciliation = Math.abs(totalAmount - funding) / funding <= PRICE_AMOUNT_TOL ? "match" : "mismatch";
+   }
+ 
+-  const rowDecisions: AllocationRowDecision[] = rows.map((row) => {
+-    const decided = disposition.get(row.index);
+-    return { index: row.index, name: row.name, disposition: decided?.disposition ?? "valid", reason: decided?.reason ?? "valid-row" };
++  const unresolvedDuplicate = duplicateGroups.some((group) => group.classification === "unresolved");
++  const conflictKind: RecipientAllocationDecision["conflictKind"] = unresolvedDuplicate
++    ? "duplicate-table"
++    : reconciliation === "mismatch" ? "aggregate-sum" : null;
++  const anyHeld = rows.some((row) => {
++    const disposition = decisions.get(row.index)!.disposition;
++    return disposition === "hold" || disposition === "hold-duplicate" || disposition === "keep-identity-hold-amount";
+   });
+-  const keptIndexes = rowDecisions.filter((decision) => decision.disposition === "valid").map((decision) => decision.index);
+-  const excludedIndexes = rowDecisions.filter((decision) => decision.disposition !== "valid").map((decision) => decision.index);
+-  const totalAmount = keptIndexes.length > 0
+-    && rowDecisions.filter((decision) => decision.disposition === "valid").every((decision) => typeof rows.find((row) => row.index === decision.index)?.amount === "number")
+-    ? keptIndexes.reduce((total, index) => total + (rows.find((row) => row.index === index)?.amount ?? 0), 0)
+-    : null;
+   const rejected = keptIndexes.length === 0;
+   const status: RecipientAllocationDecision["status"] = conflictKind !== null
+     ? "conflict"
+-    : rejected ? "excluded" : "resolved";
++    : rejected ? "excluded"
++      : anyHeld ? "held" : "resolved";
++
++  const rowDecisions: AllocationRowDecision[] = rows.map((row) => {
++    const decided = decisions.get(row.index)!;
++    return {
++      index: row.index,
++      name: row.name,
++      disposition: decided.disposition,
++      reason: decided.reason,
++      identity: decided.identity,
++      amountStatus: decided.amountStatus,
++      amountOrigin: decided.amountOrigin,
++      reasonCodes: decided.reasonCodes,
++    };
++  });
+   const evidenceIds = keptIndexes.map((index) => `recipient:${index}:table:${rows.find((row) => row.index === index)?.tableId ?? -1}`);
+   return {
+     status,
+-    reason: conflictKind ?? (rejected ? "no-valid-recipient-rows" : "recipient-allocation-valid"),
++    reason: conflictKind ?? (rejected ? "no-valid-recipient-rows" : anyHeld ? "recipient-allocation-held" : "recipient-allocation-valid"),
+     rowDecisions,
+     keptIndexes,
+     excludedIndexes,
+@@ -251,6 +323,7 @@ export function resolveTargetAllocation(input: {
+     totalAmount,
+     fundingReference: funding,
+     conflictKind,
++    reconciliation,
+     evidenceIds,
+   };
+ }
+diff --git a/artifacts/api-server/test/d03-v227-structural-correction.test.mjs b/artifacts/api-server/test/d03-v227-structural-correction.test.mjs
+new file mode 100644
+index 0000000..7435d07
+--- /dev/null
++++ b/artifacts/api-server/test/d03-v227-structural-correction.test.mjs
+@@ -0,0 +1,154 @@
++/**
++ * D-03 v2.2.7(V227-A~D) 구조 교정 회귀 시험 — 공개 계약 결과로 확인한다.
++ *
++ * 선동결 시험 정의·결과는 `/workspace/downloads/d03-v227-impl-20261227/tests/` 에 있다
++ * (`frozen-spec.json`·`frozen-spec-v2.json`, AMT-01~12·AL-01~12·TBL-01~08·EV-01~08·CPY-01~05).
++ * 이 파일은 그 기대 중 **공개 structured 로 관측 가능한 핵심**을 저장소 시험 스위트에도 고정한다.
++ *
++ * 사용: node --test test/d03-v227-structural-correction.test.mjs (dist 빌드 후)
++ */
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import path from "node:path";
++import test from "node:test";
++import { fileURLToPath } from "node:url";
++
++process.env.DATABASE_URL ||= "postgres://golden:golden@127.0.0.1:5432/golden";
++const { parseDocumentZip, parseReportDocumentHtml, extractTargetRecipients } = await import("../dist/dart-bot/dart-client.mjs");
++const { emptyExtracted, applyParsedStructuredToExtracted } = await import("../dist/dart-bot/service.mjs");
++
++const here = path.dirname(fileURLToPath(import.meta.url));
++const root = path.resolve(here, "../../..");
++const mk = (b) => `<DOCUMENT>${b}</DOCUMENT>`;
++const table = (rows) => `<TABLE>${rows.map((r) => `<TR>${r.map((c) => `<TD>${c}</TD>`).join("")}</TR>`).join("")}</TABLE>`;
++const recip = (header, rows) => table([header, ...rows]);
++const HDR = (unit) => ["제3자배정 대상자", "배정주식수(주)", `납입금액(${unit})`];
++const RIGHTS_HEAD = (shares, price, funding) =>
++  `<P>주요사항보고서(유상증자결정)</P>${table([["1. 신주의 종류와 수", "보통주식 (주)", String(shares)], ["6. 신주 발행가액", "보통주식 (원)", String(price)]])}<P>모집 총액 : ${funding}</P>`;
++
++/* ── V227-B 금액 단위 근거 ───────────────────────────────────────────── */
++
++test("v227 B — 셀·열 머리글 단위(원·천원·백만원·억원·소수)를 원화로 한 번만 환산한다", () => {
++  const cases = [
++    ["원", "10", 10],
++    ["천원", "10", 10_000],
++    ["백만원", "10", 10_000_000],
++    ["억원", "10", 1_000_000_000],
++    ["억원", "0.75", 75_000_000],
++  ];
++  for (const [unit, cell, expected] of cases) {
++    const r = extractTargetRecipients(recip(HDR(unit), [["가상투자조합", "1,000", cell]]), null, null, {});
++    assert.equal(r.recipientDetails[0].investmentAmount, expected, `${unit} ${cell}`);
++  }
++  // 셀 단위가 열 단위와 같으면 중복 환산하지 않는다.
++  const same = extractTargetRecipients(recip(HDR("억원"), [["가상투자조합", "1,000", "1억원"]]), null, null, {});
++  assert.equal(same.recipientDetails[0].investmentAmount, 100_000_000);
++});
++
++test("v227 B — 상충 단위·단위 근거 없음·주식수 문자열·정밀도 초과는 금액을 0원이 아니라 미확정(null)으로 보류한다", () => {
++  const conflict = extractTargetRecipients(recip(HDR("백만원"), [["가상투자조합", "1,000", "1억원"]]), null, null, {});
++  assert.equal(conflict.recipientDetails[0].investmentAmount, null);
++  const noUnit = extractTargetRecipients(recip(["제3자배정 대상자", "배정주식수(주)", "납입금액"], [["가상투자조합", "1,000", "10"]]), null, null, {});
++  assert.equal(noUnit.recipientDetails[0].investmentAmount, null);
++  const sharesUnit = extractTargetRecipients(recip(HDR("원"), [["가상투자조합", "1,000", "10,000주"]]), null, null, {});
++  assert.equal(sharesUnit.recipientDetails[0].investmentAmount, null);
++  const tooBig = extractTargetRecipients(recip(HDR("원"), [["가상투자조합", "1,000", "90,071,992,547,409,931"]]), null, null, {});
++  assert.equal(tooBig.recipientDetails[0].investmentAmount, null);
++});
++
++test("v227 B — 페이지 분할 연속 표에는 단위를 승계하고(연속성 입증 표만), 명시 금액과 주식수×발행가 충돌은 신원을 지우지 않는다", () => {
++  const split = recip(HDR("억원"), [["가상투자조합", "1,000", "10"]]) + recip(HDR("억원"), [["나상투자조합", "2,000", "20"]]);
++  const r = extractTargetRecipients(split, null, null, {});
++  assert.deepEqual(r.recipientDetails.map((x) => x.investmentAmount), [1_000_000_000, 2_000_000_000]);
++
++  const html = mk(`${RIGHTS_HEAD(1000000, 1000, "1,000,000,000")}${recip(HDR("원"), [["가상투자조합", "1,000,000", "500,000,000"]])}`);
++  const parsed = parseReportDocumentHtml(html, null);
++  assert.equal(parsed.structured.recipientDetails.length, 1, "투자자 신원 보존");
++  assert.equal(parsed.structured.recipientDetails[0].investmentAmount, 500_000_000, "명시 금액 보존(충돌은 금액 보류로 별도 기록)");
++});
++
++/* ── V227-A 표 역할·표 경계 ─────────────────────────────────────────── */
++
++test("v227 A — 하이퍼코퍼레이션 20260513000874: 정상 7행 보존·오염 3행 배제·subscribers 3항목·억원 환산", () => {
++  const zip = readFileSync(path.join(root, "tests/fixtures/parse/docs/20260513000874.zip"));
++  const text = parseDocumentZip(zip, "20260513000874");
++  const s = parseReportDocumentHtml(text, "20260513000874").structured;
++  assert.equal(s.recipientDetails.length, 7);
++  assert.deepEqual(
++    s.recipientDetails.map((r) => r.investmentAmount),
++    [37_000_000_000, 37_000_000_000, 35_000_000_000, 29_600_000_000, 29_600_000_000, 15_000_000_000, 15_000_000_000],
++  );
++  assert.deepEqual(s.subscribers, ["FANATIC STRATEGIC HOLDINGS PTE. LTD.", "씨사이드투자조합", "제이케이(JK)신기술투자조합제12호"]);
++  for (const bad of ["13,335,216주", "대표이사(대표조합원)", "(주)제이케이벤처스"]) {
++    assert.ok(!s.subscribers.includes(bad), `오염 이름 배제: ${bad}`);
++  }
++});
++
++test("v227 A — 다른 역할 표(상세표·정정표)의 행은 기존 열 계약으로 읽지 않고, 미확정 표 뒤의 정상 표는 계속 탐색한다", () => {
++  const detail = table([["명 칭", "출자자수(명)", "대표이사(대표조합원)", "업무집행자(업무집행조합원)", "최대주주(최대출자자)"], ["가상조합", "3", "(주)제이케이벤처스", "(주)엑스큐어", "(주)엑스큐어"]]);
++  const p1 = parseReportDocumentHtml(mk(`${RIGHTS_HEAD(1000000, 1000, "1,000,000,000")}${recip(HDR("원"), [["정상투자조합", "1,000", "1,000,000,000"]])}${detail}`), null);
++  assert.deepEqual(p1.structured.recipientDetails.map((r) => r.name), ["정상투자조합"]);
++
++  const correction = table([["항 목", "정정사유", "정 정 전", "정 정 후"], ["제3자배정 대상자", "대상자 변경", "㈜가나다", "㈜라마바"]]);
++  const p2 = parseReportDocumentHtml(mk(`${RIGHTS_HEAD(1000000, 1000, "1,000,000,000")}${recip(HDR("원"), [["정상투자조합", "1,000", "1,000,000,000"]])}${correction}`), null);
++  assert.deepEqual(p2.structured.recipientDetails.map((r) => r.name), ["정상투자조합"]);
++
++  const r = extractTargetRecipients(recip(HDR("억원"), [["가상투자조합", "1,000", "10"]]) + table([["비 고", "자료 제공"]]) + recip(HDR("억원"), [["나상투자조합", "2,000", "20"]]), null, null, {});
++  assert.deepEqual(r.recipientDetails.map((x) => x.name), ["가상투자조합", "나상투자조합"]);
++  assert.deepEqual(r.recipientDetails.map((x) => x.investmentAmount), [1_000_000_000, 2_000_000_000]);
++
++  const mismatched = extractTargetRecipients(recip(HDR("원"), [["가상투자조합", "1,000", "1,000,000,000"]]) + table([["가상펀드1", "1", "2", "3", "4"], ["가상펀드2", "1", "2", "3", "4"]]), null, null, {});
++  assert.deepEqual(mismatched.recipientDetails.map((x) => x.name), ["가상투자조합"]);
++});
++
++/* ── V227-C 배정 판정(요약) ─────────────────────────────────────────── */
++
++test("v227 C — 조달금액과 합계가 맞지 않아도 정상 투자자 행을 지우지 않는다(대사는 진단)", () => {
++  const html = mk(`${RIGHTS_HEAD(10000000, 1000, "10,000,000,000")}${recip(HDR("원"), [["정상투자조합", "1,000", "3,000,000,000"], ["가상투자조합", "1,000", "4,000,000,000"]])}`);
++  const s = parseReportDocumentHtml(html, null).structured;
++  assert.deepEqual(s.recipientDetails.map((r) => r.name), ["정상투자조합", "가상투자조합"]);
++  assert.deepEqual(s.recipientDetails.map((r) => r.investmentAmount), [3_000_000_000, 4_000_000_000]);
++});
++
++test("v227 C — 같은 사실의 복제표(같은 구획·같은 블록)는 1벌로 정규화하고, 다른 사건 제목의 표는 SEPARATE로 구분해 읽지 않는다", () => {
++  const t = recip(HDR("원"), [["가상투자조합", "1,000", "1,000,000,000"], ["나상투자조합", "2,000", "2,000,000,000"]]);
++  const dupHtml = mk(`<P>[제3자배정 대상자 변동내역]</P>${t}<P>[제3자배정 대상자 변동내역] 가나다</P>${t}`);
++  const dup = parseReportDocumentHtml(dupHtml, null).structured;
++  assert.equal(dup.recipientDetails.length, 2, "복제표 1벌 정규화");
++  const separate = parseReportDocumentHtml(mk(`<P>[제3자배정 대상자 변동내역]</P>${t}<P>[별도 사건 제3자배정 내역]</P>${t}`), null).structured;
++  assert.equal(separate.recipientDetails.length, 2, "다른 사건 제목 표는 이 사건 배정으로 채택하지 않는다");
++});
++
++/* ── V227-D 판정 근거 보존 ──────────────────────────────────────────── */
++
++test("v227 D — 얕은 복사·map·Object.assign 복사본에서도 판정 근거가 저장 계층까지 유지된다(공개 키·직렬화 불변)", () => {
++  const html = mk(`<P>주요사항보고서(전환사채권발행결정)</P>${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"], ["전환가액 (원)", "5,000"]])}`);
++  const parsed = parseReportDocumentHtml(html, null);
++  const s = parsed.structured;
++  assert.equal(Object.keys(s).length, 64);
++  const copies = [{ ...s }, { ...s, recipientDetails: (s.recipientDetails ?? []).map((r) => ({ ...r })) }, Object.assign({}, s), Object.fromEntries(Object.entries(s))];
++  for (const copy of copies) {
++    assert.equal(JSON.stringify(copy), JSON.stringify(s), "복사본 직렬화는 원본과 같다(내부 메타데이터 비노출)");
++    const stored = JSON.parse(JSON.stringify(emptyExtracted));
++    stored.conversionPrice = 999999;
++    applyParsedStructuredToExtracted(stored, copy, "dart_zip");
++    assert.equal(stored.conversionPrice, 5000, "복사본의 resolved 판정이 저장값을 새 확정값으로 바꾼다");
++  }
++  // JSON 직렬화 경로는 종전 계약(판정 없음 → 종전 병합) 유지.
++  const jsonCopy = JSON.parse(JSON.stringify(s));
++  const stored = JSON.parse(JSON.stringify(emptyExtracted));
++  stored.conversionPrice = 999999;
++  applyParsedStructuredToExtracted(stored, jsonCopy, "dart_zip");
++  assert.equal(stored.conversionPrice, 999999);
++});
++
++test("v227 D — 하이퍼코퍼레이션 저장 병합 결과: 오염 3행 없는 7행·3항목이 저장 예정 객체에 들어간다", () => {
++  const zip = readFileSync(path.join(root, "tests/fixtures/parse/docs/20260513000874.zip"));
++  const text = parseDocumentZip(zip, "20260513000874");
++  const parsed = parseReportDocumentHtml(text, "20260513000874");
++  const stored = JSON.parse(JSON.stringify(emptyExtracted));
++  applyParsedStructuredToExtracted(stored, { ...parsed.structured }, "dart_zip");
++  assert.equal(stored.recipientDetails.length, 7);
++  assert.deepEqual(stored.subscribers, ["FANATIC STRATEGIC HOLDINGS PTE. LTD.", "씨사이드투자조합", "제이케이(JK)신기술투자조합제12호"]);
++  assert.deepEqual(stored.recipientDetails.map((r) => r.investmentAmount), [37_000_000_000, 37_000_000_000, 35_000_000_000, 29_600_000_000, 29_600_000_000, 15_000_000_000, 15_000_000_000]);
++});
