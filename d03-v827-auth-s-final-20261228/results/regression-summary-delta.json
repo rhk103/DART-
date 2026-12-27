@@ -1,0 +1,116 @@
+{
+ "schema": "d03-v827-auth-s-regression-v1",
+ "candidate": "RC2+Δ+AUTH 동결 후보(d87a322d…/4e62c1a3…) → v827 AUTH-S 회차 출처 게이트 최소 델타(6파일, 255줄)",
+ "fullNodeTest": {
+  "tests": 1289,
+  "pass": 1228,
+  "fail": 59,
+  "skipped": 2,
+  "candidate": {
+   "tests": 1289,
+   "pass": 1228,
+   "fail": 59,
+   "skipped": 2
+  },
+  "failureSetIdentical": true,
+  "newFailures": [],
+  "disappearedFailures": [],
+  "note": "실패 테스트 이름 집합 59개 동일(전수 비교). node --test --experimental-strip-types test/*.test.mjs (DATABASE_URL 미설정 = DB 미연결 54건 기존 환경 차단 유지)."
+ },
+ "specSuites": {
+  "rc1Frozen39": {
+   "total": 39,
+   "pass": 38,
+   "fail": 1,
+   "failedIds": [
+    "REP-05"
+   ],
+   "note": "동결 REP-05 원본 기대와의 충돌 1건 — 후보와 동일(frozen observe-auth 재실행 결과 동일: AUTH-01 3/3·AUTH-02 2/2·AUTH-03 2/2·AUTH-04 4/4·B05 4/4·A04c 1/1·REP-05A 1/1·REP-05B 2/2·REP-05 원본 기대충돌)"
+  },
+  "rc2Safety16": {
+   "total": 16,
+   "pass": 16,
+   "fail": 0
+  },
+  "v228Suite": {
+   "frozenV821": {
+    "total": 34,
+    "pass": 30,
+    "fail": 3,
+    "other": 1,
+    "failedIds": [
+     "CONT-01",
+     "CONT-03",
+     "CONT-06"
+    ],
+    "otherIds": [
+     "CONT-07"
+    ]
+   },
+   "frozenV228": {
+    "total": 8,
+    "pass": 8,
+    "fail": 0,
+    "other": 0,
+    "failedIds": [],
+    "otherIds": []
+   },
+   "bluemtec": {
+    "total": 6,
+    "pass": 5,
+    "fail": 0,
+    "other": 1,
+    "failedIds": [],
+    "otherIds": [
+     "R3-original"
+    ]
+   },
+   "grid": {
+    "total": 8,
+    "pass": 8,
+    "fail": 0,
+    "other": 0,
+    "failedIds": [],
+    "otherIds": []
+   },
+   "note": "후보(v228-suite-on-cand.json)와 완전 동일"
+  }
+ },
+ "publicOutputDiff": {
+  "golden63": {
+   "docsTotal": 63,
+   "docsObserved": 63,
+   "changedDocs": 0,
+   "keyOrderSame": true,
+   "keyCounts": [
+    64,
+    65
+   ],
+   "compared": [
+    "d03-v228-rc2-impl-20261227/dist-v228-rc2.mjs(d87a322d…)",
+    "delta dart-client dist(8b21e1b3…)"
+   ],
+   "evidence": "results/golden63-on-delta.json"
+  },
+  "cohort33": {
+   "receipts": 33,
+   "identicalAllFields": true,
+   "evidence": "results/cohort33-on-delta-diff.json"
+  },
+  "note": "공개 structured 출력 변화 0 — 델타는 내부 판정(roundProvenance) 추가만 하고 공개 계약·회차 결정 값은 바꾸지 않는다."
+ },
+ "mutations": {
+  "authorityGate": {
+   "mutationId": "AUTH-S-MUT-01",
+   "semanticClass": "incoming-round-body-provenance-gate-disabled",
+   "detected": true,
+   "restoreOk": true,
+   "restoredDistFingerprintMatch": true,
+   "evidence": "results/authority-mutation-delta.json"
+  }
+ },
+ "reproducibility": {
+  "reconstruction": "v226 트리 사본 + v226→v227→v228→RC1→RC2 패치 + RC2-to-cand.patch(=RC2+Δ+AUTH 소스) = 동결 후보 소스(service e3a9d1d2…·authority 34fb724d… 일치) → auth-s-to-delta.patch 적용 = 델타 소스(6파일)",
+  "build": "cd artifacts/api-server && npx tsc -p tsconfig.json --noEmit(0) && node ./build.mjs → dist(dart-client 8b21e1b3…·service 9549d1ed…)"
+ }
+}
