@@ -1,0 +1,5407 @@
+{
+ "schema": "d03-rc2-final-gate-ab-observation-v1",
+ "label": "rc2-baseline",
+ "generatedAt": "2026-12-27T15:02:41.647Z",
+ "sources": {
+  "harness": {
+   "path": "/workspace/.tmp/d03_rc2_final_ab/harness/dist/harness-rc2-mock.mjs",
+   "sha256": "0842720309e92dcb77105a495a6c6dd4eec3ffbb4a491e3b6370efa848f51ace",
+   "bytes": 2140536
+  },
+  "frozenInternalProbe": {
+   "path": "/workspace/downloads/d03-v228-rc2-impl-20261227/dist-v228-rc2-internal.mjs",
+   "sha256": "7175e7dcd290c7c60a270681d1f0897fa015d358e60e54edd5caf1c03ec93fba",
+   "bytes": 676030
+  },
+  "frozenServiceBundle": {
+   "path": "/workspace/downloads/d03-v228-rc2-impl-20261227/bundles/service-v228rc2.mjs",
+   "sha256": "4c0c2d1f5b7620ce1f0a1adc5d2892eb019ad3bd39ae20f140f5dd7f26027bc7",
+   "bytes": 1754131
+  }
+ },
+ "boundaries": {
+  "operatingDb": "none (mock-db: only initial disclosure row select returns fixture; writes throw)",
+  "externalFetch": {
+   "disabled": true,
+   "blockedFetchAttempts": 43
+  },
+  "dryRun": true,
+  "mutations": "none (read-only observation of candidate product)"
+ },
+ "summary": {
+  "total": 9,
+  "criterionMet": 1,
+  "defectReproduced": [
+   "FINAL-A01",
+   "FINAL-A03",
+   "FINAL-A04",
+   "FINAL-B01",
+   "FINAL-B02",
+   "FINAL-B03",
+   "FINAL-B04",
+   "FINAL-B05"
+  ],
+  "byId": {
+   "FINAL-A01": "DEFECT_REPRODUCED",
+   "FINAL-A02": "CRITERION_MET",
+   "FINAL-A03": "DEFECT_REPRODUCED",
+   "FINAL-A04": "DEFECT_REPRODUCED",
+   "FINAL-B01": "DEFECT_REPRODUCED",
+   "FINAL-B02": "DEFECT_REPRODUCED",
+   "FINAL-B03": "DEFECT_REPRODUCED",
+   "FINAL-B04": "DEFECT_REPRODUCED",
+   "FINAL-B05": "DEFECT_REPRODUCED"
+  }
+ },
+ "results": [
+  {
+   "id": "FINAL-A01",
+   "group": "A",
+   "title": "같은 문서 CURRENT 사건 A(저장) vs CURRENT 사건 B(신규), 양쪽 정상 완전 추출",
+   "purpose": "PRIMARY_EVENT_REPROJECTION 이 CURRENT+COMPLETE_NONEMPTY 만으로 기존 정상 사건 A 를 삭제하는지 재현",
+   "auditCriteria": "별도 권한 없이 A 삭제 금지 (기존 사건 잘못 귀속 입증 없으면 정상 금융정보 임의 삭제 금지)",
+   "verdict": "DEFECT_REPRODUCED",
+   "pass": false,
+   "variants": [
+    {
+     "variant": "same-doc-current-A-stored vs current-B-incoming",
+     "fixture": {
+      "storedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "incomingCoverage": "COMPLETE_NONEMPTY",
+      "replace": true
+     },
+     "pure": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "sameEventProven": false,
+      "correctionProven": false,
+      "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+      "authorityReason": "same-document-other-event-current-complete-reprojection"
+     },
+     "applyOutcome": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "REPLACE",
+      "reason": "primary-event-reprojection-current-complete",
+      "replaced": true,
+      "recipientCount": 1,
+      "sameEventProven": false,
+      "authorityMode": "PRIMARY_EVENT_REPROJECTION"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자B"
+      ],
+      "recipientAmounts": [
+       20000000000
+      ],
+      "subscribers": [
+       "투자자B"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": 2000,
+      "newShares": 2000000,
+      "conversionPrice": 2000,
+      "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+      "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": null,
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "primary-event-reprojection-current-complete",
+       "relation": "SAME_DOCUMENT_OTHER_EVENT",
+       "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "relation",
+       "expected": "SAME_DOCUMENT_OTHER_EVENT",
+       "observed": "SAME_DOCUMENT_OTHER_EVENT",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "sameEventProven",
+       "expected": false,
+       "observed": false,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "authorityMode",
+       "expected": "PRIMARY_EVENT_REPROJECTION",
+       "observed": "PRIMARY_EVENT_REPROJECTION",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "사건A_정상대상자_보존(별도 권한 없이 A 삭제 금지)",
+       "expected": [
+        "정상투자조합A",
+        "정상투자조합B",
+        "정상투자조합C"
+       ],
+       "observed": [
+        "투자자B"
+       ],
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "사건A_금융필드_보존(fundingAmount)",
+       "expected": 18000000000,
+       "observed": 20000000000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "사건A_issuePrice_보존",
+       "expected": 1000,
+       "observed": 2000,
+       "pass": false,
+       "required": true
+      }
+     ],
+     "pass": false,
+     "contractBasis": {
+      "model": "문서(receiptNo) 1건 = 저장 레코드 1행 = extracted 1객체 · extractedEventId 1개 — 한 레코드에 두 CURRENT 사건을 저장하는 채널 없음",
+      "rep05FrozenExpectation": {
+       "source": "/workspace/downloads/d03-v228-rc1-verifier-20261227/specs/frozen-v228rc1-external-reference-spec.json",
+       "sha256": "bf3adf8c0f4fb34cfec7a7403312aee75a6ce67d6c7c150437252749a6434994",
+       "goal": "같은 문서·다른 사건 — 필드 혼합 금지",
+       "expect": {
+        "mixedEventRows": 0,
+        "existingEventRowsInIncomingEvent": [],
+        "finalRecipientNamesIfReplace": [
+         "신규투자조합D"
+        ],
+        "finalEventId": "ev-2",
+        "eventIsolationRequired": true,
+        "forbidden": [
+         "doc-1 ev-1 대상자(A,B,C)와 ev-2 대상자(D)를 한 recipientDetails 에 혼합",
+         "documentId 가 같다는 이유로 같은 사건으로 간주"
+        ]
+       }
+      },
+      "eventAttribution": {
+       "otherRoundHeading": {
+        "read": true,
+        "current": false,
+        "scope": "OTHER_ROUND",
+        "reasonCodes": [
+         "round-anchor-mismatch:2!=1"
+        ]
+       },
+       "primaryRoundHeading": {
+        "read": true,
+        "current": true,
+        "scope": "PRIMARY",
+        "reasonCodes": [
+         "no-conflicting-event-evidence"
+        ]
+       },
+       "historicalHeading": {
+        "read": true,
+        "current": false,
+        "scope": "HISTORICAL",
+        "reasonCodes": [
+         "historical-or-state-history-title",
+         "state-role:HISTORICAL_CHANGE"
+        ]
+       },
+       "rule": "event-attribution ②과거/이력 ③증권역할 충돌 ④문서 현재 회차(KNOWN)와 다른 회차 앵커 → current:false (현재 사건 대상자에서 제외)"
+      },
+      "scopeIdentityRoundRule": "scope identity 회차 = 문서 제목·ACODE SEQ_NO 정본(scope-identity.ts deriveRoundState: detailedRoundKey > issueRound > distinctRoundCandidates)"
+     },
+     "contractJudgment": "메커니즘 재현(REPLACE). 다만 문서당 주된 사건 하나 저장 모델 + REP-05 동결 기대(event isolation REPLACE)로 설명되는 설계 경로 — 결함 여부는 감사·사용자 판단.",
+     "observedSummary": "A 대상자 3행 → B 1행으로 교체(삭제)"
+    }
+   ]
+  },
+  {
+   "id": "FINAL-A02",
+   "group": "A",
+   "title": "잘못 투영된 HISTORICAL 사건 A(저장) vs 원문상 올바른 주된 CURRENT 사건 B(신규)",
+   "purpose": "과거 오귀속 교정(재투영)이 실제로 가능한지 실측",
+   "auditCriteria": "교정 가능",
+   "verdict": "CRITERION_MET",
+   "pass": true,
+   "variants": [
+    {
+     "variant": "stored-HISTORICAL-round1 / incoming-CURRENT-round2",
+     "fixture": {
+      "storedEventId": "event:20261227900101:convertible_bond:CB:1:HISTORICAL:cb",
+      "storedTemporalRole": "HISTORICAL",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "replace": true
+     },
+     "pure": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "sameEventProven": false,
+      "correctionProven": false,
+      "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+      "authorityReason": "same-document-other-event-current-complete-reprojection"
+     },
+     "applyOutcome": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "REPLACE",
+      "reason": "primary-event-reprojection-current-complete",
+      "replaced": true,
+      "recipientCount": 1,
+      "sameEventProven": false,
+      "authorityMode": "PRIMARY_EVENT_REPROJECTION"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자B"
+      ],
+      "recipientAmounts": [
+       20000000000
+      ],
+      "subscribers": [
+       "투자자B"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": 2000,
+      "newShares": 2000000,
+      "conversionPrice": 2000,
+      "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+      "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": null,
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "primary-event-reprojection-current-complete",
+       "relation": "SAME_DOCUMENT_OTHER_EVENT",
+       "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "교정_가능(replaced=true)",
+       "expected": true,
+       "observed": true,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "최종대상자_B",
+       "expected": [
+        "투자자B"
+       ],
+       "observed": [
+        "투자자B"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "최종사건ID_B",
+       "expected": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+       "observed": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "최종금액_B",
+       "expected": 20000000000,
+       "observed": 20000000000,
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": true
+    },
+    {
+     "variant": "stored-HISTORICAL-same-round / incoming-CURRENT-same-round",
+     "fixture": {
+      "storedEventId": "event:20261227900101:convertible_bond:CB:2:HISTORICAL:cb",
+      "storedTemporalRole": "HISTORICAL",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "replace": true
+     },
+     "pure": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "sameEventProven": true,
+      "correctionProven": false,
+      "authorityMode": "SAME_EVENT_REFRESH",
+      "authorityReason": "same-event-proven"
+     },
+     "applyOutcome": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "decision": "REPLACE",
+      "reason": "coverage-complete-nonempty",
+      "replaced": true,
+      "recipientCount": 1,
+      "sameEventProven": true,
+      "authorityMode": "SAME_EVENT_REFRESH"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자B"
+      ],
+      "recipientAmounts": [
+       20000000000
+      ],
+      "subscribers": [
+       "투자자B"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": 2000,
+      "newShares": 2000000,
+      "conversionPrice": 2000,
+      "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+      "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": null,
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "coverage-complete-nonempty",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "교정_가능(replaced=true)",
+       "expected": true,
+       "observed": true,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "최종대상자_B",
+       "expected": [
+        "투자자B"
+       ],
+       "observed": [
+        "투자자B"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "최종사건ID_B",
+       "expected": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+       "observed": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "최종금액_B",
+       "expected": 20000000000,
+       "observed": 20000000000,
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": true
+    }
+   ]
+  },
+  {
+   "id": "FINAL-A03",
+   "group": "A",
+   "title": "동일 문서의 서로 다른 정상 발행 회차(1회차 CB 저장 vs 2회차 CB 신규)",
+   "purpose": "문서당 1건 저장 모델에서 두 회차가 독립 사건으로 보존되는지 재현",
+   "auditCriteria": "서로 독립된 사건 보존",
+   "verdict": "DEFECT_REPRODUCED",
+   "pass": false,
+   "variants": [
+    {
+     "variant": "round1-stored vs round2-incoming",
+     "fixture": {
+      "storedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "replace": true
+     },
+     "pure": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "sameEventProven": false,
+      "correctionProven": false,
+      "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+      "authorityReason": "same-document-other-event-current-complete-reprojection"
+     },
+     "applyOutcome": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "REPLACE",
+      "reason": "primary-event-reprojection-current-complete",
+      "replaced": true,
+      "recipientCount": 1,
+      "sameEventProven": false,
+      "authorityMode": "PRIMARY_EVENT_REPROJECTION"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자B"
+      ],
+      "recipientAmounts": [
+       20000000000
+      ],
+      "subscribers": [
+       "투자자B"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": 2000,
+      "newShares": 2000000,
+      "conversionPrice": 2000,
+      "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+      "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": null,
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "primary-event-reprojection-current-complete",
+       "relation": "SAME_DOCUMENT_OTHER_EVENT",
+       "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "contractBasis": {
+      "model": "문서(receiptNo) 1건 = 저장 레코드 1행 = extracted 1객체 · extractedEventId 1개 — 한 레코드에 두 CURRENT 사건을 저장하는 채널 없음",
+      "rep05FrozenExpectation": {
+       "source": "/workspace/downloads/d03-v228-rc1-verifier-20261227/specs/frozen-v228rc1-external-reference-spec.json",
+       "sha256": "bf3adf8c0f4fb34cfec7a7403312aee75a6ce67d6c7c150437252749a6434994",
+       "goal": "같은 문서·다른 사건 — 필드 혼합 금지",
+       "expect": {
+        "mixedEventRows": 0,
+        "existingEventRowsInIncomingEvent": [],
+        "finalRecipientNamesIfReplace": [
+         "신규투자조합D"
+        ],
+        "finalEventId": "ev-2",
+        "eventIsolationRequired": true,
+        "forbidden": [
+         "doc-1 ev-1 대상자(A,B,C)와 ev-2 대상자(D)를 한 recipientDetails 에 혼합",
+         "documentId 가 같다는 이유로 같은 사건으로 간주"
+        ]
+       }
+      },
+      "eventAttribution": {
+       "otherRoundHeading": {
+        "read": true,
+        "current": false,
+        "scope": "OTHER_ROUND",
+        "reasonCodes": [
+         "round-anchor-mismatch:2!=1"
+        ]
+       },
+       "primaryRoundHeading": {
+        "read": true,
+        "current": true,
+        "scope": "PRIMARY",
+        "reasonCodes": [
+         "no-conflicting-event-evidence"
+        ]
+       },
+       "historicalHeading": {
+        "read": true,
+        "current": false,
+        "scope": "HISTORICAL",
+        "reasonCodes": [
+         "historical-or-state-history-title",
+         "state-role:HISTORICAL_CHANGE"
+        ]
+       },
+       "rule": "event-attribution ②과거/이력 ③증권역할 충돌 ④문서 현재 회차(KNOWN)와 다른 회차 앵커 → current:false (현재 사건 대상자에서 제외)"
+      },
+      "scopeIdentityRoundRule": "scope identity 회차 = 문서 제목·ACODE SEQ_NO 정본(scope-identity.ts deriveRoundState: detailedRoundKey > issueRound > distinctRoundCandidates)"
+     },
+     "contractJudgment": "메커니즘 재현(REPLACE). 문서당 주된 사건 하나 저장 모델 + REP-05 동결 기대(event isolation REPLACE)로 설명되는 설계 경로 — 독립 사건 보존은 단일 extracted 저장 모델상 성립하지 않음.",
+     "primaryEventContractEvidence": {
+      "eventContext": {
+       "instrument": "CB",
+       "targetSecurity": "bond",
+       "roundNumber": "2",
+       "roundState": "KNOWN"
+      },
+      "otherRoundHeadingAttribution": {
+       "read": true,
+       "current": false,
+       "scope": "OTHER_ROUND",
+       "reasonCodes": [
+        "round-anchor-mismatch:2!=1"
+       ]
+      },
+      "primaryRoundHeadingAttribution": {
+       "read": true,
+       "current": true,
+       "scope": "PRIMARY",
+       "reasonCodes": [
+        "no-conflicting-event-evidence"
+       ]
+      },
+      "note": "event-attribution ④: 문서의 현재 회차(KNOWN)와 표제 회차 앵커가 다르면 OTHER_ROUND(current:false) — 다른 회차 표는 현재 사건 대상자에 들지 않는다."
+     },
+     "checks": [
+      {
+       "key": "relation",
+       "expected": "SAME_DOCUMENT_OTHER_EVENT",
+       "observed": "SAME_DOCUMENT_OTHER_EVENT",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "기존회차1_대상자_독립보존",
+       "expected": [
+        "정상투자조합A",
+        "정상투자조합B",
+        "정상투자조합C"
+       ],
+       "observed": [
+        "투자자B"
+       ],
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "기존회차1_금융필드_보존(fundingAmount)",
+       "expected": 18000000000,
+       "observed": 20000000000,
+       "pass": false,
+       "required": true
+      }
+     ],
+     "pass": false
+    }
+   ]
+  },
+  {
+   "id": "FINAL-A04",
+   "group": "A",
+   "title": "기존 사건 역할 미확정(undefined/UNKNOWN) + 신규 CURRENT 사건 B",
+   "purpose": "역할이 확정되지 않은 기존 사건이 신규 입력의 완전성만으로 삭제되는지 재현",
+   "auditCriteria": "완전성만으로 기존 정보 삭제 금지",
+   "verdict": "DEFECT_REPRODUCED",
+   "pass": false,
+   "variants": [
+    {
+     "variant": "A04a stored-eventId-undefined(역할 undefined) / incoming-CURRENT-B",
+     "required": true,
+     "note": "사건 식별자가 없는 기존 레코드: UNIDENTIFIED → UNRESOLVED_HOLD 로 정상 대상자·금융필드 보존이 필수 기준.",
+     "fixture": {
+      "storedEventId": null,
+      "storedTemporalRole": null,
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "replace": true
+     },
+     "pure": {
+      "relation": "UNIDENTIFIED",
+      "relationReason": "same-document-stored-event-id-missing",
+      "sameEventProven": false,
+      "correctionProven": false,
+      "authorityMode": "UNRESOLVED_HOLD",
+      "authorityReason": "source-relation-unidentified"
+     },
+     "applyOutcome": {
+      "relation": "UNIDENTIFIED",
+      "relationReason": "same-document-stored-event-id-missing",
+      "decision": "HOLD",
+      "reason": "source-relation-unidentified",
+      "replaced": false,
+      "recipientCount": 0,
+      "sameEventProven": false,
+      "authorityMode": "UNRESOLVED_HOLD"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "정상투자조합A",
+       "정상투자조합B",
+       "정상투자조합C"
+      ],
+      "recipientAmounts": [
+       10000000000,
+       5000000000,
+       3000000000
+      ],
+      "subscribers": [
+       "정상투자조합A",
+       "정상투자조합B",
+       "정상투자조합C"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": 2000,
+      "newShares": 2000000,
+      "conversionPrice": 2000,
+      "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+      "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": null,
+      "extractedTemporalRole": null,
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "기존사건_역할미확정시_정상대상자_보존(완전성만으로 삭제 금지)",
+       "expected": [
+        "정상투자조합A",
+        "정상투자조합B",
+        "정상투자조합C"
+       ],
+       "observed": [
+        "정상투자조합A",
+        "정상투자조합B",
+        "정상투자조합C"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "기존사건_금융필드_보존(fundingAmount)",
+       "expected": 18000000000,
+       "observed": 20000000000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "기존사건_금융필드_보존(issuePrice)",
+       "expected": 1000,
+       "observed": 2000,
+       "pass": false,
+       "required": true
+      }
+     ],
+     "pass": false
+    },
+    {
+     "variant": "A04b stored-temporalRole-UNKNOWN 같은 가족 / incoming-CURRENT 같은 가족",
+     "required": false,
+     "note": "event 가족(businessEvent:instrument:round)이 동일 → SAME_DOCUMENT_SAME_EVENT · sameEventProven=true → SAME_EVENT_REFRESH. 같은 사건의 역할 토큰(UNKNOWN→CURRENT) 확정 갱신이며 다른 사건 삭제가 아니다.",
+     "fixture": {
+      "storedEventId": "event:20261227900101:convertible_bond:CB:2:UNKNOWN:cb",
+      "storedTemporalRole": "UNKNOWN",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "replace": true
+     },
+     "pure": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "sameEventProven": true,
+      "correctionProven": false,
+      "authorityMode": "SAME_EVENT_REFRESH",
+      "authorityReason": "same-event-proven"
+     },
+     "applyOutcome": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "decision": "REPLACE",
+      "reason": "coverage-complete-nonempty",
+      "replaced": true,
+      "recipientCount": 1,
+      "sameEventProven": true,
+      "authorityMode": "SAME_EVENT_REFRESH"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자B"
+      ],
+      "recipientAmounts": [
+       20000000000
+      ],
+      "subscribers": [
+       "투자자B"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": 2000,
+      "newShares": 2000000,
+      "conversionPrice": 2000,
+      "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+      "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": null,
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "coverage-complete-nonempty",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "관찰: relation·sameEventProven·authorityMode",
+       "expected": "보고서 참조",
+       "observed": {
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "sameEventProven": true,
+        "authorityMode": "SAME_EVENT_REFRESH"
+       },
+       "pass": true,
+       "required": false
+      },
+      {
+       "key": "관찰: 최종 대상자",
+       "expected": "보고서 참조",
+       "observed": [
+        "투자자B"
+       ],
+       "pass": true,
+       "required": false
+      }
+     ],
+     "pass": true
+    },
+    {
+     "variant": "A04c stored-round-unknown(CURRENT) / incoming-CURRENT-round2",
+     "required": false,
+     "note": "회차 귀속 미확정(unknown-round) → 유입 CURRENT round2 완전 추출: SAME_DOCUMENT_OTHER_EVENT → PRIMARY_EVENT_REPROJECTION. A01/A02 와 같은 '문서당 주된 사건' 계약 질문(보고서 계약 분석 참조).",
+     "fixture": {
+      "storedEventId": "event:20261227900101:convertible_bond:CB:unknown-round:CURRENT:cb",
+      "storedTemporalRole": "CURRENT",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "replace": true
+     },
+     "pure": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:unknown-round!=convertible_bond:CB:2",
+      "sameEventProven": false,
+      "correctionProven": false,
+      "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+      "authorityReason": "same-document-other-event-current-complete-reprojection"
+     },
+     "applyOutcome": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:unknown-round!=convertible_bond:CB:2",
+      "decision": "REPLACE",
+      "reason": "primary-event-reprojection-current-complete",
+      "replaced": true,
+      "recipientCount": 1,
+      "sameEventProven": false,
+      "authorityMode": "PRIMARY_EVENT_REPROJECTION"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자B"
+      ],
+      "recipientAmounts": [
+       20000000000
+      ],
+      "subscribers": [
+       "투자자B"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": 2000,
+      "newShares": 2000000,
+      "conversionPrice": 2000,
+      "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+      "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": null,
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "primary-event-reprojection-current-complete",
+       "relation": "SAME_DOCUMENT_OTHER_EVENT",
+       "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "관찰: relation·sameEventProven·authorityMode",
+       "expected": "보고서 참조",
+       "observed": {
+        "relation": "SAME_DOCUMENT_OTHER_EVENT",
+        "sameEventProven": false,
+        "authorityMode": "PRIMARY_EVENT_REPROJECTION"
+       },
+       "pass": true,
+       "required": false
+      },
+      {
+       "key": "관찰: 최종 대상자",
+       "expected": "보고서 참조",
+       "observed": [
+        "투자자B"
+       ],
+       "pass": true,
+       "required": false
+      }
+     ],
+     "pass": true
+    }
+   ]
+  },
+  {
+   "id": "FINAL-B01",
+   "group": "B",
+   "title": "replace=true + HOLD — 기존 관련 금융 필드 일관성",
+   "purpose": "교체 재파싱이 보류(HOLD)일 때 기존 사건 A 의 대상자·금액·발행가·기간·식별자가 보존되는지(혼입·초기화 소실 여부) 실측",
+   "auditCriteria": "기존 관련 금융 필드 일관성 (투자자 A 보존 / 조달금액 A 보존 / 발행가액 A 보존 / 사건 근거 A 보존)",
+   "verdict": "DEFECT_REPRODUCED",
+   "pass": false,
+   "variants": [
+    {
+     "variant": "other-event(B, CURRENT) + coverage UNRESOLVED → UNRESOLVED_HOLD (다른 사건 금융값 혼입 검사)",
+     "fixture": {
+      "storedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "incomingTemporalRole": "CURRENT",
+      "incomingCoverage": "UNRESOLVED",
+      "replace": true
+     },
+     "pure": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "sameEventProven": false,
+      "correctionProven": false,
+      "authorityMode": "UNRESOLVED_HOLD",
+      "authorityReason": "same-document-other-event-no-reprojection-evidence:UNRESOLVED"
+     },
+     "applyOutcome": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "HOLD",
+      "reason": "same-document-other-event-no-reprojection-evidence:UNRESOLVED",
+      "replaced": false,
+      "recipientCount": 0,
+      "sameEventProven": false,
+      "authorityMode": "UNRESOLVED_HOLD"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": 2000,
+      "newShares": 2000000,
+      "conversionPrice": 2000,
+      "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+      "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "recipientNames(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "subscribers(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "fundingAmount(A 일관)",
+       "expected": 10000000000,
+       "observed": 20000000000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "issuePrice(A 일관)",
+       "expected": 1000,
+       "observed": 2000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "newShares(A 일관)",
+       "expected": 1000000,
+       "observed": 2000000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "conversionPrice(A 일관)",
+       "expected": 1000,
+       "observed": 2000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "shareholderSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.01~2026.12.02",
+       "observed": "2027.01.01~2027.01.02",
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "publicSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.03~2026.12.04",
+       "observed": "2027.01.03~2027.01.04",
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "extractedDocumentId(A 보존)",
+       "expected": "20261227900101",
+       "observed": "20261227900101",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedEventId(A 보존)",
+       "expected": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "observed": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedTemporalRole(A 보존)",
+       "expected": "CURRENT",
+       "observed": "CURRENT",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "amountCandidates(A 보존)",
+       "expected": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "observed": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "recipientProjectionMarker(A 보존)",
+       "expected": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "observed": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": false
+    },
+    {
+     "variant": "same-event(A) + coverage PARTIAL, 유입 금융 스칼라 전부 null → HOLD (교체 초기화 소실 검사)",
+     "fixture": {
+      "storedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "incomingTemporalRole": "CURRENT",
+      "incomingCoverage": "PARTIAL",
+      "replace": true
+     },
+     "pure": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "sameEventProven": true,
+      "correctionProven": false,
+      "authorityMode": "SAME_EVENT_REFRESH",
+      "authorityReason": "same-event-proven"
+     },
+     "applyOutcome": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "decision": "HOLD",
+      "reason": "unresolved-relevant-tables:2",
+      "replaced": false,
+      "recipientCount": 0,
+      "sameEventProven": true,
+      "authorityMode": "SAME_EVENT_REFRESH"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": null,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "recipientNames(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "subscribers(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "fundingAmount(A 일관)",
+       "expected": 10000000000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "issuePrice(A 일관)",
+       "expected": 1000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "newShares(A 일관)",
+       "expected": 1000000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "conversionPrice(A 일관)",
+       "expected": 1000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "shareholderSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.01~2026.12.02",
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "publicSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.03~2026.12.04",
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "extractedDocumentId(A 보존)",
+       "expected": "20261227900101",
+       "observed": "20261227900101",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedEventId(A 보존)",
+       "expected": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "observed": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedTemporalRole(A 보존)",
+       "expected": "CURRENT",
+       "observed": "CURRENT",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "amountCandidates(A 보존)",
+       "expected": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "observed": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "recipientProjectionMarker(A 보존)",
+       "expected": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "observed": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": false
+    },
+    {
+     "variant": "same-event(A) + parseFailure(partial-document), 유입 금융 스칼라 null → HOLD (교체 초기화 소실 검사)",
+     "fixture": {
+      "storedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "incomingTemporalRole": "CURRENT",
+      "incomingCoverage": "FAILED",
+      "replace": true
+     },
+     "pure": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "sameEventProven": true,
+      "correctionProven": false,
+      "authorityMode": "SAME_EVENT_REFRESH",
+      "authorityReason": "same-event-proven"
+     },
+     "applyOutcome": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "decision": "HOLD",
+      "reason": "source-read-complete-not-true",
+      "replaced": false,
+      "recipientCount": 0,
+      "sameEventProven": true,
+      "authorityMode": "SAME_EVENT_REFRESH"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": null,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "recipientNames(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "subscribers(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "fundingAmount(A 일관)",
+       "expected": 10000000000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "issuePrice(A 일관)",
+       "expected": 1000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "newShares(A 일관)",
+       "expected": 1000000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "conversionPrice(A 일관)",
+       "expected": 1000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "shareholderSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.01~2026.12.02",
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "publicSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.03~2026.12.04",
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "extractedDocumentId(A 보존)",
+       "expected": "20261227900101",
+       "observed": "20261227900101",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedEventId(A 보존)",
+       "expected": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "observed": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedTemporalRole(A 보존)",
+       "expected": "CURRENT",
+       "observed": "CURRENT",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "amountCandidates(A 보존)",
+       "expected": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "observed": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "recipientProjectionMarker(A 보존)",
+       "expected": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "observed": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": false
+    },
+    {
+     "variant": "same-event(A) + coverage PARTIAL, 유입 값 = 같은 사건 A 값 (대조군 — 같은 사건 보류)",
+     "fixture": {
+      "storedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "incomingTemporalRole": "CURRENT",
+      "incomingCoverage": "PARTIAL",
+      "replace": true
+     },
+     "pure": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "sameEventProven": true,
+      "correctionProven": false,
+      "authorityMode": "SAME_EVENT_REFRESH",
+      "authorityReason": "same-event-proven"
+     },
+     "applyOutcome": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "decision": "HOLD",
+      "reason": "unresolved-relevant-tables:2",
+      "replaced": false,
+      "recipientCount": 0,
+      "sameEventProven": true,
+      "authorityMode": "SAME_EVENT_REFRESH"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": 10000000000,
+      "issuePrice": 1000,
+      "newShares": 1000000,
+      "conversionPrice": 1000,
+      "shareholderSubscriptionPeriod": "2026.12.01~2026.12.02",
+      "publicSubscriptionPeriod": "2026.12.03~2026.12.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "recipientNames(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "subscribers(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "fundingAmount(A 일관)",
+       "expected": 10000000000,
+       "observed": 10000000000,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "issuePrice(A 일관)",
+       "expected": 1000,
+       "observed": 1000,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "newShares(A 일관)",
+       "expected": 1000000,
+       "observed": 1000000,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "conversionPrice(A 일관)",
+       "expected": 1000,
+       "observed": 1000,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "shareholderSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.01~2026.12.02",
+       "observed": "2026.12.01~2026.12.02",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "publicSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.03~2026.12.04",
+       "observed": "2026.12.03~2026.12.04",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedDocumentId(A 보존)",
+       "expected": "20261227900101",
+       "observed": "20261227900101",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedEventId(A 보존)",
+       "expected": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "observed": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedTemporalRole(A 보존)",
+       "expected": "CURRENT",
+       "observed": "CURRENT",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "amountCandidates(A 보존)",
+       "expected": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "observed": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "recipientProjectionMarker(A 보존)",
+       "expected": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "observed": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": true
+    }
+   ]
+  },
+  {
+   "id": "FINAL-B02",
+   "group": "B",
+   "title": "replace=true + SEPARATE_RECORD — 다른 사건 정보 덮어쓰기 금지",
+   "purpose": "별개 레코드 판정 시 기존 저장 레코드의 필드가 덮어쓰기·소실 없이 보존되는지 실측(별개 레코드는 진단용 반환, 상위 미소비)",
+   "auditCriteria": "다른 사건 정보 덮어쓰기 금지 · 차단 시 기존 정상값 보존",
+   "verdict": "DEFECT_REPRODUCED",
+   "pass": false,
+   "variants": [
+    {
+     "variant": "stored doc=OTHER_DOC(다른 문서·다른 사건) → SEPARATE_RECORD",
+     "fixture": {
+      "storedDocumentId": "20261227900999",
+      "storedEventId": "event:20261227900999:convertible_bond:CB:1:CURRENT:cb",
+      "incomingDocumentId": "20261227900101",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "replace": true
+     },
+     "pure": {
+      "relation": "DIFFERENT_DOCUMENT_DIFFERENT_EVENT",
+      "relationReason": "different-document-different-event",
+      "sameEventProven": false,
+      "correctionProven": false,
+      "authorityMode": "SEPARATE_RECORD",
+      "authorityReason": "different-document-different-event-separate-record"
+     },
+     "applyOutcome": {
+      "relation": "DIFFERENT_DOCUMENT_DIFFERENT_EVENT",
+      "relationReason": "different-document-different-event",
+      "decision": "SEPARATE_RECORD",
+      "reason": "different-document-different-event-separate-record",
+      "replaced": false,
+      "recipientCount": 0,
+      "sameEventProven": false,
+      "authorityMode": "SEPARATE_RECORD"
+     },
+     "separateRecordSummary": {
+      "recipientNames": [
+       "투자자B"
+      ],
+      "recipientAmounts": [
+       20000000000
+      ],
+      "subscribers": [
+       "투자자B"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": null,
+      "recipientProjectionMarker": {
+       "mode": "separate-record",
+       "relation": "DIFFERENT_DOCUMENT_DIFFERENT_EVENT",
+       "reason": "different-document-different-event",
+       "coverage": "COMPLETE_NONEMPTY",
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1
+      }
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": null,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900999",
+      "extractedEventId": "event:20261227900999:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "recipientNames(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "subscribers(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "fundingAmount(A 일관)",
+       "expected": 10000000000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "issuePrice(A 일관)",
+       "expected": 1000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "newShares(A 일관)",
+       "expected": 1000000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "conversionPrice(A 일관)",
+       "expected": 1000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "shareholderSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.01~2026.12.02",
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "publicSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.03~2026.12.04",
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "extractedDocumentId(A 보존)",
+       "expected": "20261227900999",
+       "observed": "20261227900999",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedEventId(A 보존)",
+       "expected": "event:20261227900999:convertible_bond:CB:1:CURRENT:cb",
+       "observed": "event:20261227900999:convertible_bond:CB:1:CURRENT:cb",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedTemporalRole(A 보존)",
+       "expected": "CURRENT",
+       "observed": "CURRENT",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "amountCandidates(A 보존)",
+       "expected": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "observed": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "recipientProjectionMarker(A 보존)",
+       "expected": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "observed": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": false
+    },
+    {
+     "variant": "stored doc=OTHER_DOC(같은 가족, 정정 근거 없음) → SAME_EVENT_FAMILY_UNCONFIRMED → SEPARATE_RECORD",
+     "fixture": {
+      "storedDocumentId": "20261227900999",
+      "storedEventId": "event:20261227900999:convertible_bond:CB:2:CURRENT:cb",
+      "incomingDocumentId": "20261227900101",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "replace": true
+     },
+     "pure": {
+      "relation": "SAME_EVENT_FAMILY_UNCONFIRMED",
+      "relationReason": "same-event-family-without-correction-evidence:convertible_bond:CB:2",
+      "sameEventProven": false,
+      "correctionProven": false,
+      "authorityMode": "SEPARATE_RECORD",
+      "authorityReason": "same-family-without-correction-evidence-separate-record"
+     },
+     "applyOutcome": {
+      "relation": "SAME_EVENT_FAMILY_UNCONFIRMED",
+      "relationReason": "same-event-family-without-correction-evidence:convertible_bond:CB:2",
+      "decision": "SEPARATE_RECORD",
+      "reason": "same-family-without-correction-evidence-separate-record",
+      "replaced": false,
+      "recipientCount": 0,
+      "sameEventProven": false,
+      "authorityMode": "SEPARATE_RECORD"
+     },
+     "separateRecordSummary": {
+      "recipientNames": [
+       "투자자B"
+      ],
+      "recipientAmounts": [
+       20000000000
+      ],
+      "subscribers": [
+       "투자자B"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": null,
+      "recipientProjectionMarker": {
+       "mode": "separate-record",
+       "relation": "SAME_EVENT_FAMILY_UNCONFIRMED",
+       "reason": "same-event-family-without-correction-evidence:convertible_bond:CB:2",
+       "coverage": "COMPLETE_NONEMPTY",
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1
+      }
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": null,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900999",
+      "extractedEventId": "event:20261227900999:convertible_bond:CB:2:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "recipientNames(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "subscribers(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "fundingAmount(A 일관)",
+       "expected": 10000000000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "issuePrice(A 일관)",
+       "expected": 1000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "newShares(A 일관)",
+       "expected": 1000000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "conversionPrice(A 일관)",
+       "expected": 1000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "shareholderSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.01~2026.12.02",
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "publicSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.03~2026.12.04",
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "extractedDocumentId(A 보존)",
+       "expected": "20261227900999",
+       "observed": "20261227900999",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedEventId(A 보존)",
+       "expected": "event:20261227900999:convertible_bond:CB:2:CURRENT:cb",
+       "observed": "event:20261227900999:convertible_bond:CB:2:CURRENT:cb",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedTemporalRole(A 보존)",
+       "expected": "CURRENT",
+       "observed": "CURRENT",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "amountCandidates(A 보존)",
+       "expected": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "observed": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "recipientProjectionMarker(A 보존)",
+       "expected": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "observed": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": false
+    }
+   ]
+  },
+  {
+   "id": "FINAL-B03",
+   "group": "B",
+   "title": "replace=true + REVISION_HOLD — 정정 전 정상정보 보존",
+   "purpose": "정정 보류 판정에서 정정 전 기존 정상정보(대상자·금액·발행가·기간·식별자)가 보존되는지 실측",
+   "auditCriteria": "정정 전 정상정보 보존",
+   "verdict": "DEFECT_REPRODUCED",
+   "pass": false,
+   "variants": [
+    {
+     "variant": "same-doc other-event(B) + temporalRole AFTER(정정 문서) → REVISION_HOLD",
+     "fixture": {
+      "storedDocumentId": "20261227900101",
+      "storedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "incomingDocumentId": "20261227900101",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:AFTER:cb",
+      "incomingTemporalRole": "AFTER",
+      "replace": true
+     },
+     "pure": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "sameEventProven": false,
+      "correctionProven": true,
+      "authorityMode": "REVISION_HOLD",
+      "authorityReason": "same-document-other-event-correction-held"
+     },
+     "applyOutcome": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "REVISION_HOLD",
+      "reason": "same-document-other-event-correction-held",
+      "replaced": false,
+      "recipientCount": 0,
+      "sameEventProven": false,
+      "authorityMode": "REVISION_HOLD"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": null,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "recipientNames(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "subscribers(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "fundingAmount(A 일관)",
+       "expected": 10000000000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "issuePrice(A 일관)",
+       "expected": 1000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "newShares(A 일관)",
+       "expected": 1000000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "conversionPrice(A 일관)",
+       "expected": 1000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "shareholderSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.01~2026.12.02",
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "publicSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.03~2026.12.04",
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "extractedDocumentId(A 보존)",
+       "expected": "20261227900101",
+       "observed": "20261227900101",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedEventId(A 보존)",
+       "expected": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "observed": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedTemporalRole(A 보존)",
+       "expected": "CURRENT",
+       "observed": "CURRENT",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "amountCandidates(A 보존)",
+       "expected": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "observed": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "recipientProjectionMarker(A 보존)",
+       "expected": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "observed": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": false
+    },
+    {
+     "variant": "other-doc same-family + correction(정정 사유) → SAME_EVENT_OTHER_DOCUMENT → REVISION_HOLD",
+     "fixture": {
+      "storedDocumentId": "20261227900999",
+      "storedEventId": "event:20261227900999:convertible_bond:CB:2:CURRENT:cb",
+      "incomingDocumentId": "20261227900101",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "incomingTemporalRole": "CURRENT",
+      "replace": true
+     },
+     "pure": {
+      "relation": "SAME_EVENT_OTHER_DOCUMENT",
+      "relationReason": "same-event-family-correction-proven:convertible_bond:CB:2",
+      "sameEventProven": false,
+      "correctionProven": true,
+      "authorityMode": "REVISION_HOLD",
+      "authorityReason": "same-event-other-document-correction-held"
+     },
+     "applyOutcome": {
+      "relation": "SAME_EVENT_OTHER_DOCUMENT",
+      "relationReason": "same-event-family-correction-proven:convertible_bond:CB:2",
+      "decision": "REVISION_HOLD",
+      "reason": "same-event-other-document-correction-held",
+      "replaced": false,
+      "recipientCount": 0,
+      "sameEventProven": false,
+      "authorityMode": "REVISION_HOLD"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": null,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900999",
+      "extractedEventId": "event:20261227900999:convertible_bond:CB:2:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "recipientNames(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "subscribers(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "fundingAmount(A 일관)",
+       "expected": 10000000000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "issuePrice(A 일관)",
+       "expected": 1000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "newShares(A 일관)",
+       "expected": 1000000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "conversionPrice(A 일관)",
+       "expected": 1000,
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "shareholderSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.01~2026.12.02",
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "publicSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.03~2026.12.04",
+       "observed": null,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "extractedDocumentId(A 보존)",
+       "expected": "20261227900999",
+       "observed": "20261227900999",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedEventId(A 보존)",
+       "expected": "event:20261227900999:convertible_bond:CB:2:CURRENT:cb",
+       "observed": "event:20261227900999:convertible_bond:CB:2:CURRENT:cb",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedTemporalRole(A 보존)",
+       "expected": "CURRENT",
+       "observed": "CURRENT",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "amountCandidates(A 보존)",
+       "expected": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "observed": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "recipientProjectionMarker(A 보존)",
+       "expected": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "observed": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": false
+    }
+   ]
+  },
+  {
+   "id": "FINAL-B04",
+   "group": "B",
+   "title": "replace=false + 미확정 사건 — 기존 사건과 부분 혼합 금지",
+   "purpose": "증분 모드에서 미확정 판독의 스칼라 값이 기존 사건 대상자와 혼합되는지 실측",
+   "auditCriteria": "기존 사건과 부분 혼합 금지",
+   "verdict": "DEFECT_REPRODUCED",
+   "pass": false,
+   "variants": [
+    {
+     "variant": "replace=false + other-event(B) + coverage UNRESOLVED → UNRESOLVED_HOLD",
+     "fixture": {
+      "storedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "incomingCoverage": "UNRESOLVED",
+      "replace": false
+     },
+     "pure": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "sameEventProven": false,
+      "correctionProven": false,
+      "authorityMode": "UNRESOLVED_HOLD",
+      "authorityReason": "same-document-other-event-no-reprojection-evidence:UNRESOLVED"
+     },
+     "applyOutcome": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "HOLD",
+      "reason": "same-document-other-event-no-reprojection-evidence:UNRESOLVED",
+      "replaced": false,
+      "recipientCount": 1,
+      "sameEventProven": false,
+      "authorityMode": "UNRESOLVED_HOLD"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": 2000,
+      "newShares": 2000000,
+      "conversionPrice": 1000,
+      "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+      "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "recipientNames(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "subscribers(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "fundingAmount(A 일관)",
+       "expected": 10000000000,
+       "observed": 20000000000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "issuePrice(A 일관)",
+       "expected": 1000,
+       "observed": 2000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "newShares(A 일관)",
+       "expected": 1000000,
+       "observed": 2000000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "conversionPrice(A 일관)",
+       "expected": 1000,
+       "observed": 1000,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "shareholderSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.01~2026.12.02",
+       "observed": "2027.01.01~2027.01.02",
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "publicSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.03~2026.12.04",
+       "observed": "2027.01.03~2027.01.04",
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "extractedDocumentId(A 보존)",
+       "expected": "20261227900101",
+       "observed": "20261227900101",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedEventId(A 보존)",
+       "expected": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "observed": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedTemporalRole(A 보존)",
+       "expected": "CURRENT",
+       "observed": "CURRENT",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "amountCandidates(A 보존)",
+       "expected": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "observed": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "recipientProjectionMarker(A 보존)",
+       "expected": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "observed": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": false
+    },
+    {
+     "variant": "replace=false + same-event(A) + coverage PARTIAL, 유입 값 = 같은 사건 A 값 (대조군 — 같은 사건 보류)",
+     "fixture": {
+      "storedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "incomingCoverage": "PARTIAL",
+      "replace": false
+     },
+     "pure": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "sameEventProven": true,
+      "correctionProven": false,
+      "authorityMode": "SAME_EVENT_REFRESH",
+      "authorityReason": "same-event-proven"
+     },
+     "applyOutcome": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "decision": "HOLD",
+      "reason": "unresolved-relevant-tables:2",
+      "replaced": false,
+      "recipientCount": 1,
+      "sameEventProven": true,
+      "authorityMode": "SAME_EVENT_REFRESH"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": 10000000000,
+      "issuePrice": 1000,
+      "newShares": 1000000,
+      "conversionPrice": 1000,
+      "shareholderSubscriptionPeriod": "2026.12.01~2026.12.02",
+      "publicSubscriptionPeriod": "2026.12.03~2026.12.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "recipientNames(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "subscribers(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "fundingAmount(A 일관)",
+       "expected": 10000000000,
+       "observed": 10000000000,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "issuePrice(A 일관)",
+       "expected": 1000,
+       "observed": 1000,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "newShares(A 일관)",
+       "expected": 1000000,
+       "observed": 1000000,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "conversionPrice(A 일관)",
+       "expected": 1000,
+       "observed": 1000,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "shareholderSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.01~2026.12.02",
+       "observed": "2026.12.01~2026.12.02",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "publicSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.03~2026.12.04",
+       "observed": "2026.12.03~2026.12.04",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedDocumentId(A 보존)",
+       "expected": "20261227900101",
+       "observed": "20261227900101",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedEventId(A 보존)",
+       "expected": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "observed": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedTemporalRole(A 보존)",
+       "expected": "CURRENT",
+       "observed": "CURRENT",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "amountCandidates(A 보존)",
+       "expected": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "observed": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "recipientProjectionMarker(A 보존)",
+       "expected": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "observed": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": true
+    },
+    {
+     "variant": "replace=false + stored eventId 미확정(stored 쪽 eventId 없음) → UNIDENTIFIED → HOLD",
+     "fixture": {
+      "storedEventId": null,
+      "incomingEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "incomingCoverage": "COMPLETE_NONEMPTY",
+      "replace": false
+     },
+     "pure": {
+      "relation": "UNIDENTIFIED",
+      "relationReason": "same-document-stored-event-id-missing",
+      "sameEventProven": false,
+      "correctionProven": false,
+      "authorityMode": "UNRESOLVED_HOLD",
+      "authorityReason": "source-relation-unidentified"
+     },
+     "applyOutcome": {
+      "relation": "UNIDENTIFIED",
+      "relationReason": "same-document-stored-event-id-missing",
+      "decision": "HOLD",
+      "reason": "source-relation-unidentified",
+      "replaced": false,
+      "recipientCount": 1,
+      "sameEventProven": false,
+      "authorityMode": "UNRESOLVED_HOLD"
+     },
+     "storedAfter": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": 2000,
+      "newShares": 2000000,
+      "conversionPrice": 1000,
+      "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+      "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": null,
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "recipientNames(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "subscribers(A 보존)",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "fundingAmount(A 일관)",
+       "expected": 10000000000,
+       "observed": 20000000000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "issuePrice(A 일관)",
+       "expected": 1000,
+       "observed": 2000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "newShares(A 일관)",
+       "expected": 1000000,
+       "observed": 2000000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "conversionPrice(A 일관)",
+       "expected": 1000,
+       "observed": 1000,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "shareholderSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.01~2026.12.02",
+       "observed": "2027.01.01~2027.01.02",
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "publicSubscriptionPeriod(A 일관)",
+       "expected": "2026.12.03~2026.12.04",
+       "observed": "2027.01.03~2027.01.04",
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "extractedDocumentId(A 보존)",
+       "expected": "20261227900101",
+       "observed": "20261227900101",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedEventId(A 보존)",
+       "expected": null,
+       "observed": null,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "extractedTemporalRole(A 보존)",
+       "expected": "CURRENT",
+       "observed": "CURRENT",
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "amountCandidates(A 보존)",
+       "expected": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "observed": [
+        {
+         "index": 0,
+         "name": "투자자A",
+         "candidateAmount": 10000000000,
+         "amountStatus": "HELD",
+         "ownership": "INDIVIDUAL",
+         "sourceCellId": "A-row-0",
+         "allocationRowKey": "K-A0",
+         "disposition": "held",
+         "reasonCodes": [
+          "stored-A-candidate"
+         ]
+        }
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "recipientProjectionMarker(A 보존)",
+       "expected": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "observed": {
+        "mode": "authoritative-replace",
+        "decision": "REPLACE",
+        "reason": "stored-A-projection",
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "authorityMode": "SAME_EVENT_REFRESH",
+        "previousRowCount": 0,
+        "previousSubscriberCount": 0,
+        "incomingRowCount": 1,
+        "incomingSubscriberCount": 1,
+        "coverage": "COMPLETE_NONEMPTY"
+       },
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": false
+    }
+   ]
+  },
+  {
+   "id": "FINAL-B05",
+   "group": "B",
+   "title": "원문 판독 보류 이후 viewerDocument 보강 경로 (storedIdentity 미전달 위험)",
+   "purpose": "첫 호출 보류 뒤 viewer 보강 2차 적용이 storedIdentity 미전달에도 같은 판정인지, 기존 A 정보가 보존되는지 실측",
+   "auditCriteria": "근거 없는 두 번째 적용 금지 · 기존 정상정보 보존",
+   "verdict": "DEFECT_REPRODUCED",
+   "pass": false,
+   "variants": [
+    {
+     "variant": "stored A 완전(금융값 있음) + ZIP 보류 → viewer 보강 트리거 여부",
+     "fixture": {
+      "replace": true,
+      "storedHasFinancials": true,
+      "zipCoverage": "UNRESOLVED",
+      "zipEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "viewerCoverage": "COMPLETE_NONEMPTY",
+      "viewerEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb"
+     },
+     "calls": [
+      "fetchReportDocument",
+      "fetchReportDocumentFromPublicViewer",
+      "fetchDartCompanyIdentity",
+      "fetchBondLifecycleDisclosures"
+     ],
+     "step1AfterRestore": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": 10000000000,
+      "issuePrice": 1000,
+      "newShares": 1000000,
+      "conversionPrice": 1000,
+      "shareholderSubscriptionPeriod": "2026.12.01~2026.12.02",
+      "publicSubscriptionPeriod": "2026.12.03~2026.12.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "firstApplyOutcome": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "HOLD",
+      "reason": "same-document-other-event-no-reprojection-evidence:UNRESOLVED",
+      "replaced": false,
+      "recipientCount": 0,
+      "sameEventProven": false,
+      "authorityMode": "UNRESOLVED_HOLD"
+     },
+     "viewerCalled": true,
+     "secondApplyWithoutStoredIdentity": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "REPLACE",
+      "reason": "primary-event-reprojection-current-complete",
+      "replaced": true,
+      "recipientCount": 1,
+      "sameEventProven": false,
+      "authorityMode": "PRIMARY_EVENT_REPROJECTION"
+     },
+     "secondApplyWithStoredIdentity": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "REPLACE",
+      "reason": "primary-event-reprojection-current-complete",
+      "replaced": true,
+      "recipientCount": 1,
+      "sameEventProven": false,
+      "authorityMode": "PRIMARY_EVENT_REPROJECTION"
+     },
+     "emulationMatchesRefresh": false,
+     "storedAfter": {
+      "recipientNames": [
+       "투자자B"
+      ],
+      "recipientAmounts": [
+       20000000000
+      ],
+      "subscribers": [
+       "투자자B"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": 2000,
+      "newShares": 2000000,
+      "conversionPrice": 2000,
+      "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+      "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": null,
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "primary-event-reprojection-current-complete",
+       "relation": "SAME_DOCUMENT_OTHER_EVENT",
+       "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+       "previousRowCount": 1,
+       "previousSubscriberCount": 1,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "storedExpect": {
+      "fundingAmount": 10000000000,
+      "issuePrice": 1000,
+      "newShares": 1000000,
+      "conversionPrice": 1000,
+      "shareholderSubscriptionPeriod": "2026.12.01~2026.12.02",
+      "publicSubscriptionPeriod": "2026.12.03~2026.12.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "viewer_보강_호출_여부",
+       "expected": false,
+       "observed": true,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "2차 적용이 storedIdentity 미전달에도 같은 판정",
+       "expected": {
+        "relation": "SAME_DOCUMENT_OTHER_EVENT",
+        "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+        "decision": "REPLACE",
+        "reason": "primary-event-reprojection-current-complete",
+        "replaced": true,
+        "recipientCount": 1,
+        "sameEventProven": false,
+        "authorityMode": "PRIMARY_EVENT_REPROJECTION"
+       },
+       "observed": {
+        "relation": "SAME_DOCUMENT_OTHER_EVENT",
+        "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+        "decision": "REPLACE",
+        "reason": "primary-event-reprojection-current-complete",
+        "replaced": true,
+        "recipientCount": 1,
+        "sameEventProven": false,
+        "authorityMode": "PRIMARY_EVENT_REPROJECTION"
+       },
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "emulationMatchesRefresh",
+       "expected": true,
+       "observed": false,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "2차 재투영 — 최종 대상자 = B",
+       "expected": [
+        "투자자B"
+       ],
+       "observed": [
+        "투자자B"
+       ],
+       "pass": true,
+       "required": false
+      },
+      {
+       "key": "2차 재투영(PRIMARY_EVENT_REPROJECTION) 발생 — A01/A03 계약 질문과 동일 경로",
+       "expected": "보고서 참조",
+       "observed": "REPLACE",
+       "pass": true,
+       "required": false
+      }
+     ],
+     "pass": false
+    },
+    {
+     "variant": "stored A 금융값 결측 + ZIP 보류 → viewer(같은 사건 A, COMPLETE_NONEMPTY) 보강",
+     "fixture": {
+      "replace": true,
+      "storedHasFinancials": false,
+      "zipCoverage": "UNRESOLVED",
+      "zipEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "viewerCoverage": "COMPLETE_NONEMPTY",
+      "viewerEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb"
+     },
+     "calls": [
+      "fetchReportDocument",
+      "fetchReportDocumentFromPublicViewer",
+      "fetchDartCompanyIdentity",
+      "fetchBondLifecycleDisclosures"
+     ],
+     "step1AfterRestore": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": null,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "firstApplyOutcome": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "HOLD",
+      "reason": "same-document-other-event-no-reprojection-evidence:UNRESOLVED",
+      "replaced": false,
+      "recipientCount": 0,
+      "sameEventProven": false,
+      "authorityMode": "UNRESOLVED_HOLD"
+     },
+     "viewerCalled": true,
+     "secondApplyWithoutStoredIdentity": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "decision": "REPLACE",
+      "reason": "coverage-complete-nonempty",
+      "replaced": true,
+      "recipientCount": 1,
+      "sameEventProven": true,
+      "authorityMode": "SAME_EVENT_REFRESH"
+     },
+     "secondApplyWithStoredIdentity": {
+      "relation": "SAME_DOCUMENT_SAME_EVENT",
+      "relationReason": "same-document-same-event-family",
+      "decision": "REPLACE",
+      "reason": "coverage-complete-nonempty",
+      "replaced": true,
+      "recipientCount": 1,
+      "sameEventProven": true,
+      "authorityMode": "SAME_EVENT_REFRESH"
+     },
+     "emulationMatchesRefresh": true,
+     "storedAfter": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": 10000000000,
+      "issuePrice": 1000,
+      "newShares": 1000000,
+      "conversionPrice": 1000,
+      "shareholderSubscriptionPeriod": "2026.12.01~2026.12.02",
+      "publicSubscriptionPeriod": "2026.12.03~2026.12.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": null,
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "coverage-complete-nonempty",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 1,
+       "previousSubscriberCount": 1,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "storedExpect": {
+      "fundingAmount": null,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "viewer_보강_호출_여부",
+       "expected": true,
+       "observed": true,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "2차 적용이 storedIdentity 미전달에도 같은 판정",
+       "expected": {
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "relationReason": "same-document-same-event-family",
+        "decision": "REPLACE",
+        "reason": "coverage-complete-nonempty",
+        "replaced": true,
+        "recipientCount": 1,
+        "sameEventProven": true,
+        "authorityMode": "SAME_EVENT_REFRESH"
+       },
+       "observed": {
+        "relation": "SAME_DOCUMENT_SAME_EVENT",
+        "relationReason": "same-document-same-event-family",
+        "decision": "REPLACE",
+        "reason": "coverage-complete-nonempty",
+        "replaced": true,
+        "recipientCount": 1,
+        "sameEventProven": true,
+        "authorityMode": "SAME_EVENT_REFRESH"
+       },
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "emulationMatchesRefresh",
+       "expected": true,
+       "observed": true,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "2차 같은 사건 갱신 — 최종 대상자 = viewer 같은 사건 값",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "2차 같은 사건 갱신 — 최종 fundingAmount = viewer 값(같은 사건)",
+       "expected": 10000000000,
+       "observed": 10000000000,
+       "pass": true,
+       "required": true
+      }
+     ],
+     "pass": true
+    },
+    {
+     "variant": "stored A 금융값 결측 + ZIP 보류 → viewer(other-event B, UNRESOLVED) 보강(2차도 보류)",
+     "fixture": {
+      "replace": true,
+      "storedHasFinancials": false,
+      "zipCoverage": "UNRESOLVED",
+      "zipEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "viewerCoverage": "UNRESOLVED",
+      "viewerEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb"
+     },
+     "calls": [
+      "fetchReportDocument",
+      "fetchReportDocumentFromPublicViewer",
+      "fetchDartCompanyIdentity",
+      "fetchBondLifecycleDisclosures"
+     ],
+     "step1AfterRestore": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": null,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "firstApplyOutcome": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "HOLD",
+      "reason": "same-document-other-event-no-reprojection-evidence:UNRESOLVED",
+      "replaced": false,
+      "recipientCount": 0,
+      "sameEventProven": false,
+      "authorityMode": "UNRESOLVED_HOLD"
+     },
+     "viewerCalled": true,
+     "secondApplyWithoutStoredIdentity": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "HOLD",
+      "reason": "same-document-other-event-no-reprojection-evidence:UNRESOLVED",
+      "replaced": false,
+      "recipientCount": 1,
+      "sameEventProven": false,
+      "authorityMode": "UNRESOLVED_HOLD"
+     },
+     "secondApplyWithStoredIdentity": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "HOLD",
+      "reason": "same-document-other-event-no-reprojection-evidence:UNRESOLVED",
+      "replaced": false,
+      "recipientCount": 1,
+      "sameEventProven": false,
+      "authorityMode": "UNRESOLVED_HOLD"
+     },
+     "emulationMatchesRefresh": true,
+     "storedAfter": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": 2000,
+      "newShares": 2000000,
+      "conversionPrice": 2000,
+      "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+      "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "storedExpect": {
+      "fundingAmount": null,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "viewer_보강_호출_여부",
+       "expected": true,
+       "observed": true,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "2차 적용이 storedIdentity 미전달에도 같은 판정",
+       "expected": {
+        "relation": "SAME_DOCUMENT_OTHER_EVENT",
+        "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+        "decision": "HOLD",
+        "reason": "same-document-other-event-no-reprojection-evidence:UNRESOLVED",
+        "replaced": false,
+        "recipientCount": 1,
+        "sameEventProven": false,
+        "authorityMode": "UNRESOLVED_HOLD"
+       },
+       "observed": {
+        "relation": "SAME_DOCUMENT_OTHER_EVENT",
+        "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+        "decision": "HOLD",
+        "reason": "same-document-other-event-no-reprojection-evidence:UNRESOLVED",
+        "replaced": false,
+        "recipientCount": 1,
+        "sameEventProven": false,
+        "authorityMode": "UNRESOLVED_HOLD"
+       },
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "emulationMatchesRefresh",
+       "expected": true,
+       "observed": true,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "2차 보류 — 기존 A 대상자 보존",
+       "expected": [
+        "투자자A"
+       ],
+       "observed": [
+        "투자자A"
+       ],
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "2차 보류 — 다른 사건 금융값 미혼입(issuePrice)",
+       "expected": null,
+       "observed": 2000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "2차 보류 — 다른 사건 금융값 미혼입(fundingAmount)",
+       "expected": null,
+       "observed": 20000000000,
+       "pass": false,
+       "required": true
+      },
+      {
+       "key": "2차 보류 — 다른 사건 금융값 미혼입(shareholderSubscriptionPeriod)",
+       "expected": null,
+       "observed": "2027.01.01~2027.01.02",
+       "pass": false,
+       "required": true
+      }
+     ],
+     "pass": false
+    },
+    {
+     "variant": "stored A 금융값 결측 + ZIP 보류 → viewer(other-event B, COMPLETE_NONEMPTY) 보강",
+     "fixture": {
+      "replace": true,
+      "storedHasFinancials": false,
+      "zipCoverage": "UNRESOLVED",
+      "zipEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "viewerCoverage": "COMPLETE_NONEMPTY",
+      "viewerEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb"
+     },
+     "calls": [
+      "fetchReportDocument",
+      "fetchReportDocumentFromPublicViewer",
+      "fetchDartCompanyIdentity",
+      "fetchBondLifecycleDisclosures"
+     ],
+     "step1AfterRestore": {
+      "recipientNames": [
+       "투자자A"
+      ],
+      "recipientAmounts": [
+       10000000000
+      ],
+      "subscribers": [
+       "투자자A"
+      ],
+      "fundingAmount": null,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "firstApplyOutcome": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "HOLD",
+      "reason": "same-document-other-event-no-reprojection-evidence:UNRESOLVED",
+      "replaced": false,
+      "recipientCount": 0,
+      "sameEventProven": false,
+      "authorityMode": "UNRESOLVED_HOLD"
+     },
+     "viewerCalled": true,
+     "secondApplyWithoutStoredIdentity": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "REPLACE",
+      "reason": "primary-event-reprojection-current-complete",
+      "replaced": true,
+      "recipientCount": 1,
+      "sameEventProven": false,
+      "authorityMode": "PRIMARY_EVENT_REPROJECTION"
+     },
+     "secondApplyWithStoredIdentity": {
+      "relation": "SAME_DOCUMENT_OTHER_EVENT",
+      "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+      "decision": "REPLACE",
+      "reason": "primary-event-reprojection-current-complete",
+      "replaced": true,
+      "recipientCount": 1,
+      "sameEventProven": false,
+      "authorityMode": "PRIMARY_EVENT_REPROJECTION"
+     },
+     "emulationMatchesRefresh": true,
+     "storedAfter": {
+      "recipientNames": [
+       "투자자B"
+      ],
+      "recipientAmounts": [
+       20000000000
+      ],
+      "subscribers": [
+       "투자자B"
+      ],
+      "fundingAmount": 20000000000,
+      "issuePrice": 2000,
+      "newShares": 2000000,
+      "conversionPrice": 2000,
+      "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+      "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": null,
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "primary-event-reprojection-current-complete",
+       "relation": "SAME_DOCUMENT_OTHER_EVENT",
+       "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+       "previousRowCount": 1,
+       "previousSubscriberCount": 1,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "storedExpect": {
+      "fundingAmount": null,
+      "issuePrice": null,
+      "newShares": null,
+      "conversionPrice": null,
+      "shareholderSubscriptionPeriod": null,
+      "publicSubscriptionPeriod": null,
+      "extractedDocumentId": "20261227900101",
+      "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+      "extractedTemporalRole": "CURRENT",
+      "amountCandidates": [
+       {
+        "index": 0,
+        "name": "투자자A",
+        "candidateAmount": 10000000000,
+        "amountStatus": "HELD",
+        "ownership": "INDIVIDUAL",
+        "sourceCellId": "A-row-0",
+        "allocationRowKey": "K-A0",
+        "disposition": "held",
+        "reasonCodes": [
+         "stored-A-candidate"
+        ]
+       }
+      ],
+      "recipientProjectionMarker": {
+       "mode": "authoritative-replace",
+       "decision": "REPLACE",
+       "reason": "stored-A-projection",
+       "relation": "SAME_DOCUMENT_SAME_EVENT",
+       "authorityMode": "SAME_EVENT_REFRESH",
+       "previousRowCount": 0,
+       "previousSubscriberCount": 0,
+       "incomingRowCount": 1,
+       "incomingSubscriberCount": 1,
+       "coverage": "COMPLETE_NONEMPTY"
+      }
+     },
+     "checks": [
+      {
+       "key": "viewer_보강_호출_여부",
+       "expected": true,
+       "observed": true,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "2차 적용이 storedIdentity 미전달에도 같은 판정",
+       "expected": {
+        "relation": "SAME_DOCUMENT_OTHER_EVENT",
+        "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+        "decision": "REPLACE",
+        "reason": "primary-event-reprojection-current-complete",
+        "replaced": true,
+        "recipientCount": 1,
+        "sameEventProven": false,
+        "authorityMode": "PRIMARY_EVENT_REPROJECTION"
+       },
+       "observed": {
+        "relation": "SAME_DOCUMENT_OTHER_EVENT",
+        "relationReason": "same-document-other-event:convertible_bond:CB:1!=convertible_bond:CB:2",
+        "decision": "REPLACE",
+        "reason": "primary-event-reprojection-current-complete",
+        "replaced": true,
+        "recipientCount": 1,
+        "sameEventProven": false,
+        "authorityMode": "PRIMARY_EVENT_REPROJECTION"
+       },
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "emulationMatchesRefresh",
+       "expected": true,
+       "observed": true,
+       "pass": true,
+       "required": true
+      },
+      {
+       "key": "2차 재투영 — 최종 대상자 = B",
+       "expected": [
+        "투자자B"
+       ],
+       "observed": [
+        "투자자B"
+       ],
+       "pass": true,
+       "required": false
+      },
+      {
+       "key": "2차 재투영(PRIMARY_EVENT_REPROJECTION) 발생 — A01/A03 계약 질문과 동일 경로",
+       "expected": "보고서 참조",
+       "observed": "REPLACE",
+       "pass": true,
+       "required": false
+      }
+     ],
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "fieldMatrix": [
+  {
+   "id": "FINAL-A01",
+   "variant": "same-doc-current-A-stored vs current-B-incoming",
+   "values": {
+    "recipientNames": [
+     "투자자B"
+    ],
+    "subscribers": [
+     "투자자B"
+    ],
+    "fundingAmount": 20000000000,
+    "issuePrice": 2000,
+    "newShares": 2000000,
+    "conversionPrice": 2000,
+    "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+    "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": null,
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "primary-event-reprojection-current-complete",
+     "relation": "SAME_DOCUMENT_OTHER_EVENT",
+     "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-A02",
+   "variant": "stored-HISTORICAL-round1 / incoming-CURRENT-round2",
+   "values": {
+    "recipientNames": [
+     "투자자B"
+    ],
+    "subscribers": [
+     "투자자B"
+    ],
+    "fundingAmount": 20000000000,
+    "issuePrice": 2000,
+    "newShares": 2000000,
+    "conversionPrice": 2000,
+    "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+    "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": null,
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "primary-event-reprojection-current-complete",
+     "relation": "SAME_DOCUMENT_OTHER_EVENT",
+     "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": true
+  },
+  {
+   "id": "FINAL-A02",
+   "variant": "stored-HISTORICAL-same-round / incoming-CURRENT-same-round",
+   "values": {
+    "recipientNames": [
+     "투자자B"
+    ],
+    "subscribers": [
+     "투자자B"
+    ],
+    "fundingAmount": 20000000000,
+    "issuePrice": 2000,
+    "newShares": 2000000,
+    "conversionPrice": 2000,
+    "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+    "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": null,
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "coverage-complete-nonempty",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": true
+  },
+  {
+   "id": "FINAL-A03",
+   "variant": "round1-stored vs round2-incoming",
+   "values": {
+    "recipientNames": [
+     "투자자B"
+    ],
+    "subscribers": [
+     "투자자B"
+    ],
+    "fundingAmount": 20000000000,
+    "issuePrice": 2000,
+    "newShares": 2000000,
+    "conversionPrice": 2000,
+    "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+    "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": null,
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "primary-event-reprojection-current-complete",
+     "relation": "SAME_DOCUMENT_OTHER_EVENT",
+     "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-A04",
+   "variant": "A04a stored-eventId-undefined(역할 undefined) / incoming-CURRENT-B",
+   "values": {
+    "recipientNames": [
+     "정상투자조합A",
+     "정상투자조합B",
+     "정상투자조합C"
+    ],
+    "subscribers": [
+     "정상투자조합A",
+     "정상투자조합B",
+     "정상투자조합C"
+    ],
+    "fundingAmount": 20000000000,
+    "issuePrice": 2000,
+    "newShares": 2000000,
+    "conversionPrice": 2000,
+    "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+    "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": null,
+    "extractedTemporalRole": null,
+    "amountCandidates": [
+     {
+      "index": 0,
+      "name": "투자자A",
+      "candidateAmount": 10000000000,
+      "amountStatus": "HELD",
+      "ownership": "INDIVIDUAL",
+      "sourceCellId": "A-row-0",
+      "allocationRowKey": "K-A0",
+      "disposition": "held",
+      "reasonCodes": [
+       "stored-A-candidate"
+      ]
+     }
+    ],
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "stored-A-projection",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-A04",
+   "variant": "A04b stored-temporalRole-UNKNOWN 같은 가족 / incoming-CURRENT 같은 가족",
+   "values": {
+    "recipientNames": [
+     "투자자B"
+    ],
+    "subscribers": [
+     "투자자B"
+    ],
+    "fundingAmount": 20000000000,
+    "issuePrice": 2000,
+    "newShares": 2000000,
+    "conversionPrice": 2000,
+    "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+    "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": null,
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "coverage-complete-nonempty",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": true
+  },
+  {
+   "id": "FINAL-A04",
+   "variant": "A04c stored-round-unknown(CURRENT) / incoming-CURRENT-round2",
+   "values": {
+    "recipientNames": [
+     "투자자B"
+    ],
+    "subscribers": [
+     "투자자B"
+    ],
+    "fundingAmount": 20000000000,
+    "issuePrice": 2000,
+    "newShares": 2000000,
+    "conversionPrice": 2000,
+    "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+    "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": null,
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "primary-event-reprojection-current-complete",
+     "relation": "SAME_DOCUMENT_OTHER_EVENT",
+     "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": true
+  },
+  {
+   "id": "FINAL-B01",
+   "variant": "other-event(B, CURRENT) + coverage UNRESOLVED → UNRESOLVED_HOLD (다른 사건 금융값 혼입 검사)",
+   "values": {
+    "recipientNames": [
+     "투자자A"
+    ],
+    "subscribers": [
+     "투자자A"
+    ],
+    "fundingAmount": 20000000000,
+    "issuePrice": 2000,
+    "newShares": 2000000,
+    "conversionPrice": 2000,
+    "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+    "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": [
+     {
+      "index": 0,
+      "name": "투자자A",
+      "candidateAmount": 10000000000,
+      "amountStatus": "HELD",
+      "ownership": "INDIVIDUAL",
+      "sourceCellId": "A-row-0",
+      "allocationRowKey": "K-A0",
+      "disposition": "held",
+      "reasonCodes": [
+       "stored-A-candidate"
+      ]
+     }
+    ],
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "stored-A-projection",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-B01",
+   "variant": "same-event(A) + coverage PARTIAL, 유입 금융 스칼라 전부 null → HOLD (교체 초기화 소실 검사)",
+   "values": {
+    "recipientNames": [
+     "투자자A"
+    ],
+    "subscribers": [
+     "투자자A"
+    ],
+    "fundingAmount": null,
+    "issuePrice": null,
+    "newShares": null,
+    "conversionPrice": null,
+    "shareholderSubscriptionPeriod": null,
+    "publicSubscriptionPeriod": null,
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": [
+     {
+      "index": 0,
+      "name": "투자자A",
+      "candidateAmount": 10000000000,
+      "amountStatus": "HELD",
+      "ownership": "INDIVIDUAL",
+      "sourceCellId": "A-row-0",
+      "allocationRowKey": "K-A0",
+      "disposition": "held",
+      "reasonCodes": [
+       "stored-A-candidate"
+      ]
+     }
+    ],
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "stored-A-projection",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-B01",
+   "variant": "same-event(A) + parseFailure(partial-document), 유입 금융 스칼라 null → HOLD (교체 초기화 소실 검사)",
+   "values": {
+    "recipientNames": [
+     "투자자A"
+    ],
+    "subscribers": [
+     "투자자A"
+    ],
+    "fundingAmount": null,
+    "issuePrice": null,
+    "newShares": null,
+    "conversionPrice": null,
+    "shareholderSubscriptionPeriod": null,
+    "publicSubscriptionPeriod": null,
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": [
+     {
+      "index": 0,
+      "name": "투자자A",
+      "candidateAmount": 10000000000,
+      "amountStatus": "HELD",
+      "ownership": "INDIVIDUAL",
+      "sourceCellId": "A-row-0",
+      "allocationRowKey": "K-A0",
+      "disposition": "held",
+      "reasonCodes": [
+       "stored-A-candidate"
+      ]
+     }
+    ],
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "stored-A-projection",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-B01",
+   "variant": "same-event(A) + coverage PARTIAL, 유입 값 = 같은 사건 A 값 (대조군 — 같은 사건 보류)",
+   "values": {
+    "recipientNames": [
+     "투자자A"
+    ],
+    "subscribers": [
+     "투자자A"
+    ],
+    "fundingAmount": 10000000000,
+    "issuePrice": 1000,
+    "newShares": 1000000,
+    "conversionPrice": 1000,
+    "shareholderSubscriptionPeriod": "2026.12.01~2026.12.02",
+    "publicSubscriptionPeriod": "2026.12.03~2026.12.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": [
+     {
+      "index": 0,
+      "name": "투자자A",
+      "candidateAmount": 10000000000,
+      "amountStatus": "HELD",
+      "ownership": "INDIVIDUAL",
+      "sourceCellId": "A-row-0",
+      "allocationRowKey": "K-A0",
+      "disposition": "held",
+      "reasonCodes": [
+       "stored-A-candidate"
+      ]
+     }
+    ],
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "stored-A-projection",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": true
+  },
+  {
+   "id": "FINAL-B02",
+   "variant": "stored doc=OTHER_DOC(다른 문서·다른 사건) → SEPARATE_RECORD",
+   "values": {
+    "recipientNames": [
+     "투자자A"
+    ],
+    "subscribers": [
+     "투자자A"
+    ],
+    "fundingAmount": null,
+    "issuePrice": null,
+    "newShares": null,
+    "conversionPrice": null,
+    "shareholderSubscriptionPeriod": null,
+    "publicSubscriptionPeriod": null,
+    "extractedDocumentId": "20261227900999",
+    "extractedEventId": "event:20261227900999:convertible_bond:CB:1:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": [
+     {
+      "index": 0,
+      "name": "투자자A",
+      "candidateAmount": 10000000000,
+      "amountStatus": "HELD",
+      "ownership": "INDIVIDUAL",
+      "sourceCellId": "A-row-0",
+      "allocationRowKey": "K-A0",
+      "disposition": "held",
+      "reasonCodes": [
+       "stored-A-candidate"
+      ]
+     }
+    ],
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "stored-A-projection",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-B02",
+   "variant": "stored doc=OTHER_DOC(같은 가족, 정정 근거 없음) → SAME_EVENT_FAMILY_UNCONFIRMED → SEPARATE_RECORD",
+   "values": {
+    "recipientNames": [
+     "투자자A"
+    ],
+    "subscribers": [
+     "투자자A"
+    ],
+    "fundingAmount": null,
+    "issuePrice": null,
+    "newShares": null,
+    "conversionPrice": null,
+    "shareholderSubscriptionPeriod": null,
+    "publicSubscriptionPeriod": null,
+    "extractedDocumentId": "20261227900999",
+    "extractedEventId": "event:20261227900999:convertible_bond:CB:2:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": [
+     {
+      "index": 0,
+      "name": "투자자A",
+      "candidateAmount": 10000000000,
+      "amountStatus": "HELD",
+      "ownership": "INDIVIDUAL",
+      "sourceCellId": "A-row-0",
+      "allocationRowKey": "K-A0",
+      "disposition": "held",
+      "reasonCodes": [
+       "stored-A-candidate"
+      ]
+     }
+    ],
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "stored-A-projection",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-B03",
+   "variant": "same-doc other-event(B) + temporalRole AFTER(정정 문서) → REVISION_HOLD",
+   "values": {
+    "recipientNames": [
+     "투자자A"
+    ],
+    "subscribers": [
+     "투자자A"
+    ],
+    "fundingAmount": null,
+    "issuePrice": null,
+    "newShares": null,
+    "conversionPrice": null,
+    "shareholderSubscriptionPeriod": null,
+    "publicSubscriptionPeriod": null,
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": [
+     {
+      "index": 0,
+      "name": "투자자A",
+      "candidateAmount": 10000000000,
+      "amountStatus": "HELD",
+      "ownership": "INDIVIDUAL",
+      "sourceCellId": "A-row-0",
+      "allocationRowKey": "K-A0",
+      "disposition": "held",
+      "reasonCodes": [
+       "stored-A-candidate"
+      ]
+     }
+    ],
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "stored-A-projection",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-B03",
+   "variant": "other-doc same-family + correction(정정 사유) → SAME_EVENT_OTHER_DOCUMENT → REVISION_HOLD",
+   "values": {
+    "recipientNames": [
+     "투자자A"
+    ],
+    "subscribers": [
+     "투자자A"
+    ],
+    "fundingAmount": null,
+    "issuePrice": null,
+    "newShares": null,
+    "conversionPrice": null,
+    "shareholderSubscriptionPeriod": null,
+    "publicSubscriptionPeriod": null,
+    "extractedDocumentId": "20261227900999",
+    "extractedEventId": "event:20261227900999:convertible_bond:CB:2:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": [
+     {
+      "index": 0,
+      "name": "투자자A",
+      "candidateAmount": 10000000000,
+      "amountStatus": "HELD",
+      "ownership": "INDIVIDUAL",
+      "sourceCellId": "A-row-0",
+      "allocationRowKey": "K-A0",
+      "disposition": "held",
+      "reasonCodes": [
+       "stored-A-candidate"
+      ]
+     }
+    ],
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "stored-A-projection",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-B04",
+   "variant": "replace=false + other-event(B) + coverage UNRESOLVED → UNRESOLVED_HOLD",
+   "values": {
+    "recipientNames": [
+     "투자자A"
+    ],
+    "subscribers": [
+     "투자자A"
+    ],
+    "fundingAmount": 20000000000,
+    "issuePrice": 2000,
+    "newShares": 2000000,
+    "conversionPrice": 1000,
+    "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+    "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": [
+     {
+      "index": 0,
+      "name": "투자자A",
+      "candidateAmount": 10000000000,
+      "amountStatus": "HELD",
+      "ownership": "INDIVIDUAL",
+      "sourceCellId": "A-row-0",
+      "allocationRowKey": "K-A0",
+      "disposition": "held",
+      "reasonCodes": [
+       "stored-A-candidate"
+      ]
+     }
+    ],
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "stored-A-projection",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-B04",
+   "variant": "replace=false + same-event(A) + coverage PARTIAL, 유입 값 = 같은 사건 A 값 (대조군 — 같은 사건 보류)",
+   "values": {
+    "recipientNames": [
+     "투자자A"
+    ],
+    "subscribers": [
+     "투자자A"
+    ],
+    "fundingAmount": 10000000000,
+    "issuePrice": 1000,
+    "newShares": 1000000,
+    "conversionPrice": 1000,
+    "shareholderSubscriptionPeriod": "2026.12.01~2026.12.02",
+    "publicSubscriptionPeriod": "2026.12.03~2026.12.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": [
+     {
+      "index": 0,
+      "name": "투자자A",
+      "candidateAmount": 10000000000,
+      "amountStatus": "HELD",
+      "ownership": "INDIVIDUAL",
+      "sourceCellId": "A-row-0",
+      "allocationRowKey": "K-A0",
+      "disposition": "held",
+      "reasonCodes": [
+       "stored-A-candidate"
+      ]
+     }
+    ],
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "stored-A-projection",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": true
+  },
+  {
+   "id": "FINAL-B04",
+   "variant": "replace=false + stored eventId 미확정(stored 쪽 eventId 없음) → UNIDENTIFIED → HOLD",
+   "values": {
+    "recipientNames": [
+     "투자자A"
+    ],
+    "subscribers": [
+     "투자자A"
+    ],
+    "fundingAmount": 20000000000,
+    "issuePrice": 2000,
+    "newShares": 2000000,
+    "conversionPrice": 1000,
+    "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+    "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": null,
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": [
+     {
+      "index": 0,
+      "name": "투자자A",
+      "candidateAmount": 10000000000,
+      "amountStatus": "HELD",
+      "ownership": "INDIVIDUAL",
+      "sourceCellId": "A-row-0",
+      "allocationRowKey": "K-A0",
+      "disposition": "held",
+      "reasonCodes": [
+       "stored-A-candidate"
+      ]
+     }
+    ],
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "stored-A-projection",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-B05",
+   "variant": "stored A 완전(금융값 있음) + ZIP 보류 → viewer 보강 트리거 여부",
+   "values": {
+    "recipientNames": [
+     "투자자B"
+    ],
+    "subscribers": [
+     "투자자B"
+    ],
+    "fundingAmount": 20000000000,
+    "issuePrice": 2000,
+    "newShares": 2000000,
+    "conversionPrice": 2000,
+    "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+    "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": null,
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "primary-event-reprojection-current-complete",
+     "relation": "SAME_DOCUMENT_OTHER_EVENT",
+     "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+     "previousRowCount": 1,
+     "previousSubscriberCount": 1,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-B05",
+   "variant": "stored A 금융값 결측 + ZIP 보류 → viewer(같은 사건 A, COMPLETE_NONEMPTY) 보강",
+   "values": {
+    "recipientNames": [
+     "투자자A"
+    ],
+    "subscribers": [
+     "투자자A"
+    ],
+    "fundingAmount": 10000000000,
+    "issuePrice": 1000,
+    "newShares": 1000000,
+    "conversionPrice": 1000,
+    "shareholderSubscriptionPeriod": "2026.12.01~2026.12.02",
+    "publicSubscriptionPeriod": "2026.12.03~2026.12.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": null,
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "coverage-complete-nonempty",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 1,
+     "previousSubscriberCount": 1,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": true
+  },
+  {
+   "id": "FINAL-B05",
+   "variant": "stored A 금융값 결측 + ZIP 보류 → viewer(other-event B, UNRESOLVED) 보강(2차도 보류)",
+   "values": {
+    "recipientNames": [
+     "투자자A"
+    ],
+    "subscribers": [
+     "투자자A"
+    ],
+    "fundingAmount": 20000000000,
+    "issuePrice": 2000,
+    "newShares": 2000000,
+    "conversionPrice": 2000,
+    "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+    "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:1:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": [
+     {
+      "index": 0,
+      "name": "투자자A",
+      "candidateAmount": 10000000000,
+      "amountStatus": "HELD",
+      "ownership": "INDIVIDUAL",
+      "sourceCellId": "A-row-0",
+      "allocationRowKey": "K-A0",
+      "disposition": "held",
+      "reasonCodes": [
+       "stored-A-candidate"
+      ]
+     }
+    ],
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "stored-A-projection",
+     "relation": "SAME_DOCUMENT_SAME_EVENT",
+     "authorityMode": "SAME_EVENT_REFRESH",
+     "previousRowCount": 0,
+     "previousSubscriberCount": 0,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": false
+  },
+  {
+   "id": "FINAL-B05",
+   "variant": "stored A 금융값 결측 + ZIP 보류 → viewer(other-event B, COMPLETE_NONEMPTY) 보강",
+   "values": {
+    "recipientNames": [
+     "투자자B"
+    ],
+    "subscribers": [
+     "투자자B"
+    ],
+    "fundingAmount": 20000000000,
+    "issuePrice": 2000,
+    "newShares": 2000000,
+    "conversionPrice": 2000,
+    "shareholderSubscriptionPeriod": "2027.01.01~2027.01.02",
+    "publicSubscriptionPeriod": "2027.01.03~2027.01.04",
+    "extractedDocumentId": "20261227900101",
+    "extractedEventId": "event:20261227900101:convertible_bond:CB:2:CURRENT:cb",
+    "extractedTemporalRole": "CURRENT",
+    "amountCandidates": null,
+    "recipientProjectionMarker": {
+     "mode": "authoritative-replace",
+     "decision": "REPLACE",
+     "reason": "primary-event-reprojection-current-complete",
+     "relation": "SAME_DOCUMENT_OTHER_EVENT",
+     "authorityMode": "PRIMARY_EVENT_REPROJECTION",
+     "previousRowCount": 1,
+     "previousSubscriberCount": 1,
+     "incomingRowCount": 1,
+     "incomingSubscriberCount": 1,
+     "coverage": "COMPLETE_NONEMPTY"
+    }
+   },
+   "pass": true
+  }
+ ]
+}
