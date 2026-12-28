@@ -1,0 +1,2718 @@
+{
+  "summary": {
+    "schema": "d03-p1b-scanner-unit-test-results-v1",
+    "generatedAt": "2026-12-28 KST",
+    "mode": "synthetic unit verification (in-memory SQLite JSON1 simulator; no operating DB access)",
+    "contractVersion": "d03-p0b-page-contract-v2",
+    "bankAccess": "NONE (no network, no operating DB, no temp PostgreSQL used)",
+    "total": 30,
+    "passed": 30,
+    "failed": 0,
+    "allPassed": true,
+    "failedIds": [],
+    "pg18Link": "pg18_link/run_pg18_verify.sh (for P1-C isolated PostgreSQL 18)"
+  },
+  "results": [
+    {
+      "testId": "T01",
+      "name": "최초 페이지 후보 0건 → 다음 페이지 정상 진행",
+      "auditRequirement": "P0-B 합격기준: 첫 페이지 후보 0건",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "scanned total == 45",
+          "pass": true,
+          "detail": {
+            "actual": 45,
+            "expected": 45
+          }
+        },
+        {
+          "assertion": "data pages == 5",
+          "pass": true,
+          "detail": {
+            "actual": 5,
+            "expected": 5
+          }
+        },
+        {
+          "assertion": "pages incl terminal == 6",
+          "pass": true,
+          "detail": {
+            "actual": 6,
+            "expected": 6
+          }
+        },
+        {
+          "assertion": "page1 findings 0",
+          "pass": true,
+          "detail": {
+            "actual": 0,
+            "expected": 0
+          }
+        },
+        {
+          "assertion": "findings after zero pages all found",
+          "pass": true,
+          "detail": {
+            "actual": [
+              21,
+              32,
+              45
+            ],
+            "expected": [
+              21,
+              32,
+              45
+            ]
+          }
+        },
+        {
+          "assertion": "verdict COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        }
+      ],
+      "evidence": {
+        "pages": [
+          {
+            "seq": 1,
+            "cursorBefore": 0,
+            "cursorAfter": 10,
+            "scannedCount": 10,
+            "findings": {
+              "Q-K00-01": 0,
+              "Q-K00-02": 0,
+              "Q-SIM-A": 0,
+              "Q-SIM-B": 0
+            }
+          },
+          {
+            "seq": 2,
+            "cursorBefore": 10,
+            "cursorAfter": 20,
+            "scannedCount": 10,
+            "findings": {
+              "Q-K00-01": 0,
+              "Q-K00-02": 0,
+              "Q-SIM-A": 0,
+              "Q-SIM-B": 0
+            }
+          },
+          {
+            "seq": 3,
+            "cursorBefore": 20,
+            "cursorAfter": 30,
+            "scannedCount": 10,
+            "findings": {
+              "Q-K00-01": 0,
+              "Q-K00-02": 0,
+              "Q-SIM-A": 0,
+              "Q-SIM-B": 1
+            }
+          },
+          {
+            "seq": 4,
+            "cursorBefore": 30,
+            "cursorAfter": 40,
+            "scannedCount": 10,
+            "findings": {
+              "Q-K00-01": 0,
+              "Q-K00-02": 0,
+              "Q-SIM-A": 0,
+              "Q-SIM-B": 1
+            }
+          },
+          {
+            "seq": 5,
+            "cursorBefore": 40,
+            "cursorAfter": 45,
+            "scannedCount": 5,
+            "findings": {
+              "Q-K00-01": 0,
+              "Q-K00-02": 0,
+              "Q-SIM-A": 0,
+              "Q-SIM-B": 1
+            }
+          },
+          {
+            "seq": 6,
+            "cursorBefore": 45,
+            "cursorAfter": null,
+            "scannedCount": 0,
+            "findings": {
+              "Q-K00-01": 0,
+              "Q-K00-02": 0,
+              "Q-SIM-A": 0,
+              "Q-SIM-B": 0
+            }
+          }
+        ]
+      },
+      "error": null,
+      "elapsedMs": 5.9
+    },
+    {
+      "testId": "T02",
+      "name": "중간 페이지 후보 0건 → 다음 페이지 정상 진행",
+      "auditRequirement": "P0-B 합격기준: 중간 페이지 후보 0건",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "scanned total == 45",
+          "pass": true,
+          "detail": {
+            "actual": 45,
+            "expected": 45
+          }
+        },
+        {
+          "assertion": "page findings = [1,0,0,1,0] (중간 0건 페이지 통과)",
+          "pass": true,
+          "detail": {
+            "actual": [
+              1,
+              0,
+              0,
+              1,
+              0
+            ],
+            "expected": [
+              1,
+              0,
+              0,
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "assertion": "findings before+after zero pages",
+          "pass": true,
+          "detail": {
+            "actual": [
+              5,
+              35
+            ],
+            "expected": [
+              5,
+              35
+            ]
+          }
+        },
+        {
+          "assertion": "verdict COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        }
+      ],
+      "evidence": {},
+      "error": null,
+      "elapsedMs": 5.5
+    },
+    {
+      "testId": "T03",
+      "name": "마지막 페이지에만 후보 존재 → 누락 없이 검출",
+      "auditRequirement": "P0-B 합격기준: 마지막 페이지에만 후보",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "scanned total == 45",
+          "pass": true,
+          "detail": {
+            "actual": 45,
+            "expected": 45
+          }
+        },
+        {
+          "assertion": "last-page findings found",
+          "pass": true,
+          "detail": {
+            "actual": [
+              44,
+              45
+            ],
+            "expected": [
+              44,
+              45
+            ]
+          }
+        },
+        {
+          "assertion": "verdict COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        }
+      ],
+      "evidence": {},
+      "error": null,
+      "elapsedMs": 6.7
+    },
+    {
+      "testId": "T04",
+      "name": "희소·불연속 ID 전체 진행",
+      "auditRequirement": "P0-B 합격기준: 희소·불연속 ID",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "sparse ids all scanned",
+          "pass": true,
+          "detail": {
+            "actual": 13,
+            "expected": 13
+          }
+        },
+        {
+          "assertion": "sparse findings all found",
+          "pass": true,
+          "detail": {
+            "actual": [
+              2,
+              1001,
+              50000,
+              999999,
+              1200000
+            ],
+            "expected": [
+              2,
+              1001,
+              50000,
+              999999,
+              1200000
+            ]
+          }
+        },
+        {
+          "assertion": "fixed upper == max id",
+          "pass": true,
+          "detail": {
+            "actual": 1200000,
+            "expected": 1200000
+          }
+        },
+        {
+          "assertion": "verdict COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        },
+        {
+          "assertion": "page counts [4,4,4,1]",
+          "pass": true,
+          "detail": {
+            "actual": [
+              4,
+              4,
+              4,
+              1
+            ],
+            "expected": [
+              4,
+              4,
+              4,
+              1
+            ]
+          }
+        }
+      ],
+      "evidence": {
+        "ids": [
+          1,
+          2,
+          7,
+          1000,
+          1001,
+          1002,
+          50000,
+          499999,
+          500000,
+          750000,
+          999999,
+          1000000,
+          1200000
+        ]
+      },
+      "error": null,
+      "elapsedMs": 5.6
+    },
+    {
+      "testId": "T05",
+      "name": "후보 2,000건 초과(원본 500행→후보 2,500건) → 원본 기준 커서 진행",
+      "auditRequirement": "P0-B 합격기준·EXT-P0B-01: 후보 2,000건 초과",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "one data page",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "scanned_count == 500 (source rows)",
+          "pass": true,
+          "detail": {
+            "actual": 500,
+            "expected": 500
+          }
+        },
+        {
+          "assertion": "finding_total == 2500 (> page_size)",
+          "pass": true,
+          "detail": {
+            "actual": 2500,
+            "expected": 2500
+          }
+        },
+        {
+          "assertion": "cursor advanced to scanned_max_id=500, independent of 2500 findings",
+          "pass": true,
+          "detail": {
+            "actual": 500,
+            "expected": 500
+          }
+        },
+        {
+          "assertion": "all 2500 findings kept",
+          "pass": true,
+          "detail": {
+            "actual": 2500,
+            "expected": 2500
+          }
+        },
+        {
+          "assertion": "finding uids unique",
+          "pass": true,
+          "detail": {
+            "actual": 2500,
+            "expected": 2500
+          }
+        },
+        {
+          "assertion": "verdict COMPLETE (not truncated: 2500 <= 5000)",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        },
+        {
+          "assertion": "no resplit events",
+          "pass": true,
+          "detail": {
+            "actual": [],
+            "expected": []
+          }
+        }
+      ],
+      "evidence": {
+        "dataPage": {
+          "scanned": 500,
+          "findingTotal": 2500,
+          "cursorAfter": 500
+        }
+      },
+      "error": null,
+      "elapsedMs": 44.0
+    },
+    {
+      "testId": "T06",
+      "name": "후보 5,000건 초과(7,000건) → 절단 탐지·재분할로 전건 회수",
+      "auditRequirement": "P0-B 합격기준·EXT-P0B-03: 후보 5,000건 초과",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "resplit event recorded",
+          "pass": true,
+          "detail": [
+            {
+              "scope": "main",
+              "cursorBefore": 0,
+              "oldPageSize": 2000,
+              "newPageSize": 1000,
+              "truncatedQueries": [
+                "Q-SIM-A"
+              ],
+              "findingTotals": {
+                "Q-SIM-A": 7000
+              }
+            },
+            {
+              "scope": "main",
+              "cursorBefore": 0,
+              "oldPageSize": 1000,
+              "newPageSize": 500,
+              "truncatedQueries": [
+                "Q-SIM-A"
+              ],
+              "findingTotals": {
+                "Q-SIM-A": 6000
+              }
+            }
+          ]
+        },
+        {
+          "assertion": "resplit oldPageSize=2000",
+          "pass": true,
+          "detail": {
+            "actual": 2000,
+            "expected": 2000
+          }
+        },
+        {
+          "assertion": "resplit newPageSize=1000",
+          "pass": true,
+          "detail": {
+            "actual": 1000,
+            "expected": 1000
+          }
+        },
+        {
+          "assertion": "truncation finding_total=7000",
+          "pass": true,
+          "detail": {
+            "actual": 7000,
+            "expected": 7000
+          }
+        },
+        {
+          "assertion": "all 7000 findings recovered after resplit (no truncation)",
+          "pass": true,
+          "detail": {
+            "actual": 7000,
+            "expected": 7000
+          }
+        },
+        {
+          "assertion": "each of rows 1..1000 has exactly 6 findings",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "assertion": "each of rows 1001..2000 has exactly 1 finding",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "assertion": "scanned total 2000 (all source rows once)",
+          "pass": true,
+          "detail": {
+            "actual": 2000,
+            "expected": 2000
+          }
+        },
+        {
+          "assertion": "no duplicate finding uid",
+          "pass": true,
+          "detail": {
+            "actual": 7000,
+            "expected": 7000
+          }
+        },
+        {
+          "assertion": "verdict COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        }
+      ],
+      "evidence": {
+        "resplitEvents": [
+          {
+            "scope": "main",
+            "cursorBefore": 0,
+            "oldPageSize": 2000,
+            "newPageSize": 1000,
+            "truncatedQueries": [
+              "Q-SIM-A"
+            ],
+            "findingTotals": {
+              "Q-SIM-A": 7000
+            }
+          },
+          {
+            "scope": "main",
+            "cursorBefore": 0,
+            "oldPageSize": 1000,
+            "newPageSize": 500,
+            "truncatedQueries": [
+              "Q-SIM-A"
+            ],
+            "findingTotals": {
+              "Q-SIM-A": 6000
+            }
+          }
+        ],
+        "findingsTotal": 7000,
+        "pages": [
+          {
+            "seq": 1,
+            "size": 500,
+            "scanned": 500,
+            "cursorAfter": 500
+          },
+          {
+            "seq": 2,
+            "size": 2000,
+            "scanned": 1500,
+            "cursorAfter": 2000
+          },
+          {
+            "seq": 3,
+            "size": 2000,
+            "scanned": 0,
+            "cursorAfter": null
+          }
+        ]
+      },
+      "error": null,
+      "elapsedMs": 360.5
+    },
+    {
+      "testId": "T07a",
+      "name": "단일 공시가 상한 초과(5,200건) → 단일 공시 승격 상한으로 회수",
+      "auditRequirement": "EXT-P0B-03: 단일 공시 상한 초과 별도 처리",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "all 5200 findings recovered via single-source elevated cap",
+          "pass": true,
+          "detail": {
+            "actual": 5200,
+            "expected": 5200
+          }
+        },
+        {
+          "assertion": "singleSourceEvent recorded",
+          "pass": true,
+          "detail": [
+            {
+              "scope": "main",
+              "cursorBefore": 0,
+              "id": 0,
+              "queries": [
+                "Q-SIM-A"
+              ],
+              "findingTotals": {
+                "Q-SIM-A": 5200
+              }
+            }
+          ]
+        },
+        {
+          "assertion": "event findingTotal=5200",
+          "pass": true,
+          "detail": {
+            "actual": 5200,
+            "expected": 5200
+          }
+        },
+        {
+          "assertion": "verdict COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        }
+      ],
+      "evidence": {
+        "singleSourceEvents": [
+          {
+            "scope": "main",
+            "cursorBefore": 0,
+            "id": 0,
+            "queries": [
+              "Q-SIM-A"
+            ],
+            "findingTotals": {
+              "Q-SIM-A": 5200
+            }
+          }
+        ]
+      },
+      "error": null,
+      "elapsedMs": 117.3
+    },
+    {
+      "testId": "T07b",
+      "name": "단일 공시가 승격 상한도 초과 → SINGLE_SOURCE_OVER_CAP·미완료",
+      "auditRequirement": "EXT-P0B-03: 절단 미확인 COMPLETE 금지",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "aborted SINGLE_SOURCE_OVER_CAP",
+          "pass": true,
+          "detail": {
+            "actual": "SINGLE_SOURCE_OVER_CAP",
+            "expected": "SINGLE_SOURCE_OVER_CAP"
+          }
+        },
+        {
+          "assertion": "verdict INCOMPLETE (not complete)",
+          "pass": true,
+          "detail": {
+            "actual": "INCOMPLETE",
+            "expected": "INCOMPLETE"
+          }
+        },
+        {
+          "assertion": "pointInTimeComplete False",
+          "pass": true,
+          "detail": {
+            "actual": false,
+            "expected": false
+          }
+        }
+      ],
+      "evidence": {
+        "aborted": {
+          "reason": "SINGLE_SOURCE_OVER_CAP",
+          "cursor": 0,
+          "scope": "main",
+          "queries": [
+            "Q-SIM-A"
+          ],
+          "findingTotals": {
+            "Q-SIM-A": 300
+          },
+          "singleSourceFindingCap": 200
+        }
+      },
+      "error": null,
+      "elapsedMs": 6.0
+    },
+    {
+      "testId": "T08",
+      "name": "동일 공시 다중 finding → 개별 근거 보존",
+      "auditRequirement": "P0-B 합격기준: 동일 공시 다중 finding",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "3 gateIssues findings kept for id=1",
+          "pass": true,
+          "detail": {
+            "actual": 3,
+            "expected": 3
+          }
+        },
+        {
+          "assertion": "distinct issue_index 0,1,2",
+          "pass": true,
+          "detail": {
+            "actual": [
+              0,
+              1,
+              2
+            ],
+            "expected": [
+              0,
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "assertion": "1 funding finding for id=1",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "4 unique finding uids",
+          "pass": true,
+          "detail": {
+            "actual": 4,
+            "expected": 4
+          }
+        },
+        {
+          "assertion": "verdict COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        }
+      ],
+      "evidence": {
+        "findings": [
+          {
+            "uid": "main:Q-SIM-A:p1:1",
+            "payload": {
+              "id": 1,
+              "receipt_no": "R00000001",
+              "title": "유상증자 결정",
+              "issue_index": 0,
+              "issue_code": "g0",
+              "issue_severity": "hold"
+            }
+          },
+          {
+            "uid": "main:Q-SIM-A:p1:2",
+            "payload": {
+              "id": 1,
+              "receipt_no": "R00000001",
+              "title": "유상증자 결정",
+              "issue_index": 1,
+              "issue_code": "g1",
+              "issue_severity": "hold"
+            }
+          },
+          {
+            "uid": "main:Q-SIM-A:p1:3",
+            "payload": {
+              "id": 1,
+              "receipt_no": "R00000001",
+              "title": "유상증자 결정",
+              "issue_index": 2,
+              "issue_code": "g2",
+              "issue_severity": "hold"
+            }
+          },
+          {
+            "uid": "main:Q-SIM-B:p1:1",
+            "payload": {
+              "id": 1,
+              "receipt_no": "R00000001",
+              "title": "유상증자 결정",
+              "funding_amount_metric": 1000.0
+            }
+          }
+        ]
+      },
+      "error": null,
+      "elapsedMs": 3.0
+    },
+    {
+      "testId": "T09a",
+      "name": "JSON null·비객체·빈 객체·미지 객체·구조 이상 → 별도 집계/분류(누락 0)",
+      "auditRequirement": "P0-B 합격기준·EXT-P0B-05: 잘못된 JSON 형상",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "all 11 rows scanned (SQL NULL·비객체 포함)",
+          "pass": true,
+          "detail": {
+            "actual": 11,
+            "expected": 11
+          }
+        },
+        {
+          "assertion": "verdict COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        },
+        {
+          "assertion": "census shape_class for 8 비정상 형상",
+          "pass": true,
+          "detail": {
+            "actual": {
+              "1": "sql_null",
+              "2": "json_null",
+              "3": "json_array",
+              "4": "json_string",
+              "5": "json_number",
+              "6": "json_boolean",
+              "7": "object_empty",
+              "8": "object_unknown_keys"
+            },
+            "expected": {
+              "1": "sql_null",
+              "2": "json_null",
+              "3": "json_array",
+              "4": "json_string",
+              "5": "json_number",
+              "6": "json_boolean",
+              "7": "object_empty",
+              "8": "object_unknown_keys"
+            }
+          }
+        },
+        {
+          "assertion": "page 1: shape sum == scanned_count",
+          "pass": true,
+          "detail": {
+            "actual": 5,
+            "expected": 5
+          }
+        },
+        {
+          "assertion": "page 2: shape sum == scanned_count",
+          "pass": true,
+          "detail": {
+            "actual": 5,
+            "expected": 5
+          }
+        },
+        {
+          "assertion": "page 3: shape sum == scanned_count",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "page 4: shape sum == scanned_count",
+          "pass": true,
+          "detail": {
+            "actual": 0,
+            "expected": 0
+          }
+        },
+        {
+          "assertion": "sql_null_rows=1",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "json_null_rows=1",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "json_array_rows=1",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "json_string_rows=1",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "json_number_rows=1",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "json_boolean_rows=1",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "object_empty_rows=1",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "object_unknown_keys_rows=1",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "anomaly id10 fundingAmount string",
+          "pass": true,
+          "detail": [
+            [
+              10,
+              "fundingAmount",
+              "number",
+              "string"
+            ],
+            [
+              11,
+              "gateIssues",
+              "array",
+              "string"
+            ]
+          ]
+        },
+        {
+          "assertion": "anomaly id11 gateIssues string",
+          "pass": true,
+          "detail": [
+            [
+              10,
+              "fundingAmount",
+              "number",
+              "string"
+            ],
+            [
+              11,
+              "gateIssues",
+              "array",
+              "string"
+            ]
+          ]
+        },
+        {
+          "assertion": "rule findings only from numeric u0 fields (none here)",
+          "pass": true,
+          "detail": {
+            "actual": [],
+            "expected": []
+          }
+        },
+        {
+          "assertion": "reconciliation ok (미분류 0)",
+          "pass": true,
+          "detail": {
+            "actual": true,
+            "expected": true
+          }
+        }
+      ],
+      "evidence": {
+        "censusClasses": {
+          "1": "sql_null",
+          "2": "json_null",
+          "3": "json_array",
+          "4": "json_string",
+          "5": "json_number",
+          "6": "json_boolean",
+          "7": "object_empty",
+          "8": "object_unknown_keys"
+        },
+        "shapeTotals": {
+          "sql_null_rows": 1,
+          "json_null_rows": 1,
+          "json_array_rows": 1,
+          "json_string_rows": 1,
+          "json_number_rows": 1,
+          "json_boolean_rows": 1,
+          "object_empty_rows": 1,
+          "object_unknown_keys_rows": 1,
+          "object_known_rows": 3
+        },
+        "anomalies": [
+          {
+            "id": 10,
+            "field": "fundingAmount",
+            "expected": "number",
+            "actual": "string"
+          },
+          {
+            "id": 11,
+            "field": "gateIssues",
+            "expected": "array",
+            "actual": "string"
+          }
+        ]
+      },
+      "error": null,
+      "elapsedMs": 3.6
+    },
+    {
+      "testId": "T09b",
+      "name": "page 에 구 object 필터를 넣은 쿼리 → PAGE_META_MISMATCH 로 차단",
+      "auditRequirement": "EXT-P0B-01/05: 모든 페이지형 SQL 동일 경계 강제",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "old-style object filter rejected by PAGE_META_MISMATCH",
+          "pass": true,
+          "detail": {
+            "actual": "PAGE_META_MISMATCH",
+            "expected": "PAGE_META_MISMATCH"
+          }
+        },
+        {
+          "assertion": "verdict INCOMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "INCOMPLETE",
+            "expected": "INCOMPLETE"
+          }
+        }
+      ],
+      "evidence": {
+        "aborted": {
+          "reason": "PAGE_META_MISMATCH",
+          "detail": "Q-SIM-OLD meta=(2, 1, 3) != ref=(3, 1, 3)",
+          "cursor": 0,
+          "scope": "main",
+          "pageSize": 10
+        }
+      },
+      "error": null,
+      "elapsedMs": 1.5
+    },
+    {
+      "testId": "T10a",
+      "name": "페이지 타임아웃 → 500 으로 재시도, 완료 오판·중복 0",
+      "auditRequirement": "P0-B 합격기준: 타임아웃·재시도",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "1 retry event",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "failed page_size=2000",
+          "pass": true,
+          "detail": {
+            "actual": 2000,
+            "expected": 2000
+          }
+        },
+        {
+          "assertion": "retry page_size=500",
+          "pass": true,
+          "detail": {
+            "actual": 500,
+            "expected": 500
+          }
+        },
+        {
+          "assertion": "first accepted page at page_size=500",
+          "pass": true,
+          "detail": {
+            "actual": 500,
+            "expected": 500
+          }
+        },
+        {
+          "assertion": "next page back to base page_size=2000",
+          "pass": true,
+          "detail": {
+            "actual": 2000,
+            "expected": 2000
+          }
+        },
+        {
+          "assertion": "all 700 rows scanned exactly once",
+          "pass": true,
+          "detail": {
+            "actual": 700,
+            "expected": 700
+          }
+        },
+        {
+          "assertion": "all 14 findings, no duplicate",
+          "pass": true,
+          "detail": {
+            "actual": [
+              50,
+              100,
+              150,
+              200,
+              250,
+              300,
+              350,
+              400,
+              450,
+              500,
+              550,
+              600,
+              650,
+              700
+            ],
+            "expected": [
+              50,
+              100,
+              150,
+              200,
+              250,
+              300,
+              350,
+              400,
+              450,
+              500,
+              550,
+              600,
+              650,
+              700
+            ]
+          }
+        },
+        {
+          "assertion": "finding uids unique after retry",
+          "pass": true,
+          "detail": {
+            "actual": 14,
+            "expected": 14
+          }
+        },
+        {
+          "assertion": "verdict COMPLETE after retry",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        }
+      ],
+      "evidence": {
+        "retryEvents": [
+          {
+            "scope": "main",
+            "cursorBefore": 0,
+            "failedPageSize": 2000,
+            "nextPageSize": 500,
+            "queryId": "Q-SIM-A",
+            "attempt": 1,
+            "reason": "QUERY_TIMEOUT"
+          }
+        ],
+        "pages": [
+          [
+            500,
+            500,
+            500
+          ],
+          [
+            2000,
+            200,
+            700
+          ]
+        ]
+      },
+      "error": null,
+      "elapsedMs": 33.2
+    },
+    {
+      "testId": "T10b",
+      "name": "타임아웃 반복 → 2회 제한 후 INCOMPLETE, 부분 커밋 0",
+      "auditRequirement": "P0-B 합격기준: 타임아웃·재시도",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "aborted PAGE_TIMEOUT",
+          "pass": true,
+          "detail": {
+            "actual": "PAGE_TIMEOUT",
+            "expected": "PAGE_TIMEOUT"
+          }
+        },
+        {
+          "assertion": "retries limited to 2 (500 → 100)",
+          "pass": true,
+          "detail": {
+            "actual": 2,
+            "expected": 2
+          }
+        },
+        {
+          "assertion": "retry sizes [500,100]",
+          "pass": true,
+          "detail": {
+            "actual": [
+              500,
+              100
+            ],
+            "expected": [
+              500,
+              100
+            ]
+          }
+        },
+        {
+          "assertion": "verdict INCOMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "INCOMPLETE",
+            "expected": "INCOMPLETE"
+          }
+        },
+        {
+          "assertion": "no page committed",
+          "pass": true,
+          "detail": {
+            "actual": 0,
+            "expected": 0
+          }
+        },
+        {
+          "assertion": "no findings from aborted page",
+          "pass": true,
+          "detail": {
+            "actual": 0,
+            "expected": 0
+          }
+        },
+        {
+          "assertion": "discarded statements counted",
+          "pass": true,
+          "detail": {
+            "pagesCommitted": 0,
+            "dataPages": 0,
+            "terminalPages": 0,
+            "scannedCountTotal": 0,
+            "findingsTotal": 0,
+            "findingsKept": 0,
+            "findingsSuperseded": 0,
+            "statementsExecuted": 9,
+            "attemptStatementsDiscarded": 9,
+            "recheckScannedCountTotal": 0
+          }
+        }
+      ],
+      "evidence": {
+        "retryEvents": [
+          {
+            "scope": "main",
+            "cursorBefore": 0,
+            "failedPageSize": 2000,
+            "nextPageSize": 500,
+            "queryId": "Q-SIM-A",
+            "attempt": 1,
+            "reason": "QUERY_TIMEOUT"
+          },
+          {
+            "scope": "main",
+            "cursorBefore": 0,
+            "failedPageSize": 500,
+            "nextPageSize": 100,
+            "queryId": "Q-SIM-A",
+            "attempt": 2,
+            "reason": "QUERY_TIMEOUT"
+          }
+        ],
+        "totals": {
+          "pagesCommitted": 0,
+          "dataPages": 0,
+          "terminalPages": 0,
+          "scannedCountTotal": 0,
+          "findingsTotal": 0,
+          "findingsKept": 0,
+          "findingsSuperseded": 0,
+          "statementsExecuted": 9,
+          "attemptStatementsDiscarded": 9,
+          "recheckScannedCountTotal": 0
+        }
+      },
+      "error": null,
+      "elapsedMs": 22.0
+    },
+    {
+      "testId": "T11",
+      "name": "조사 중 신규 행(id>upper) → 고정 상한 준수·경계 밖 기록",
+      "auditRequirement": "P0-B 합격기준: 조사 도중 신규 행",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "fixedUpperId stays 30",
+          "pass": true,
+          "detail": {
+            "actual": 30,
+            "expected": 30
+          }
+        },
+        {
+          "assertion": "scanned 30 rows at start population",
+          "pass": true,
+          "detail": {
+            "actual": 30,
+            "expected": 30
+          }
+        },
+        {
+          "assertion": "new row id=31 beyond upper not scanned",
+          "pass": true,
+          "detail": {
+            "actual": [
+              5
+            ],
+            "expected": [
+              5
+            ]
+          }
+        },
+        {
+          "assertion": "postUpperRows=1 recorded",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "postUpperMinId=31",
+          "pass": true,
+          "detail": {
+            "actual": 31,
+            "expected": 31
+          }
+        },
+        {
+          "assertion": "verdict COMPLETE (snapshot bounded by upper)",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        }
+      ],
+      "evidence": {
+        "postUpper": {
+          "postUpperRows": 1,
+          "postUpperScanUniverseRows": 1,
+          "postUpperMinId": 31,
+          "postUpperMaxId": 31,
+          "queriedAt": "2026-12-28T10:00:05.000000"
+        }
+      },
+      "error": null,
+      "elapsedMs": 13.1
+    },
+    {
+      "testId": "T12a",
+      "name": "조사 중 기존 행 변경 → 변경 감지·재확인·이전 finding supersede",
+      "auditRequirement": "P0-B 합격기준: 조사 도중 기존 행 변경",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "initial change check detected changed id=5",
+          "pass": true,
+          "detail": {
+            "actual": [
+              5
+            ],
+            "expected": [
+              5
+            ]
+          }
+        },
+        {
+          "assertion": "1 recheck round executed",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "recheck ids [5]",
+          "pass": true,
+          "detail": {
+            "actual": [
+              5
+            ],
+            "expected": [
+              5
+            ]
+          }
+        },
+        {
+          "assertion": "old findings for id=5 superseded",
+          "pass": true,
+          "detail": {
+            "round": 1,
+            "scope": "recheck_round_1",
+            "recheckIds": [
+              5
+            ],
+            "startedAt": "2026-12-28T10:00:03.000000",
+            "aborted": null,
+            "supersededFindings": 1,
+            "pages": 2,
+            "scannedTotal": 1,
+            "postRecheckChangeCheck": {
+              "marker_source": "extracted_updated_at",
+              "since": "2026-12-28T10:00:03.000000",
+              "checked_at": "2026-12-28T10:00:03.000000",
+              "marker_present_rows": 30,
+              "extracted_updated_rows": 30,
+              "population_rows": 30,
+              "finding_total": 0,
+              "truncated": false,
+              "changed_ids": [],
+              "available": true
+            }
+          }
+        },
+        {
+          "assertion": "kept findings reflect updated content (2 gate issues)",
+          "pass": true,
+          "detail": {
+            "actual": 2,
+            "expected": 2
+          }
+        },
+        {
+          "assertion": "1 old + 2 new stored, 1 superseded",
+          "pass": true,
+          "detail": {
+            "actual": 3,
+            "expected": 3
+          }
+        },
+        {
+          "assertion": "findingsSuperseded == 1",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "verdict POINT_IN_TIME_RECONCILED",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_RECONCILED",
+            "expected": "POINT_IN_TIME_RECONCILED"
+          }
+        },
+        {
+          "assertion": "not POINT_IN_TIME_COMPLETE (drift reconciled)",
+          "pass": true,
+          "detail": {
+            "actual": false,
+            "expected": false
+          }
+        },
+        {
+          "assertion": "reconciliation ok",
+          "pass": true,
+          "detail": {
+            "actual": true,
+            "expected": true
+          }
+        }
+      ],
+      "evidence": {
+        "changeCheck": {
+          "marker_source": "extracted_updated_at",
+          "since": "2026-12-28T10:00:03.000000",
+          "checked_at": "2026-12-28T10:00:03.000000",
+          "marker_present_rows": 30,
+          "extracted_updated_rows": 30,
+          "population_rows": 30,
+          "finding_total": 0,
+          "truncated": false,
+          "changed_ids": [],
+          "available": true
+        },
+        "recheckRounds": [
+          {
+            "round": 1,
+            "scope": "recheck_round_1",
+            "recheckIds": [
+              5
+            ],
+            "startedAt": "2026-12-28T10:00:03.000000",
+            "aborted": null,
+            "supersededFindings": 1,
+            "pages": 2,
+            "scannedTotal": 1,
+            "postRecheckChangeCheck": {
+              "marker_source": "extracted_updated_at",
+              "since": "2026-12-28T10:00:03.000000",
+              "checked_at": "2026-12-28T10:00:03.000000",
+              "marker_present_rows": 30,
+              "extracted_updated_rows": 30,
+              "population_rows": 30,
+              "finding_total": 0,
+              "truncated": false,
+              "changed_ids": [],
+              "available": true
+            }
+          }
+        ],
+        "supportMerged": {
+          "verdict": "POINT_IN_TIME_RECONCILED",
+          "pointInTimeComplete": false,
+          "reasons": [
+            "CHANGED_ROWS_RECHECKED"
+          ]
+        }
+      },
+      "error": null,
+      "elapsedMs": 9.4
+    },
+    {
+      "testId": "T12b",
+      "name": "재확인 중 다시 변경 → RESIDUAL_DRIFT(COMPLETE 금지)",
+      "auditRequirement": "EXT-P0B-04: 변경 감지·COMPLETE 금지 계약",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "residual changed id after recheck",
+          "pass": true,
+          "detail": {
+            "actual": [
+              5
+            ],
+            "expected": [
+              5
+            ]
+          }
+        },
+        {
+          "assertion": "verdict RESIDUAL_DRIFT",
+          "pass": true,
+          "detail": {
+            "actual": "RESIDUAL_DRIFT",
+            "expected": "RESIDUAL_DRIFT"
+          }
+        },
+        {
+          "assertion": "pointInTimeComplete False",
+          "pass": true,
+          "detail": {
+            "actual": false,
+            "expected": false
+          }
+        }
+      ],
+      "evidence": {
+        "verdict": {
+          "verdict": "RESIDUAL_DRIFT",
+          "pointInTimeComplete": false,
+          "reasons": [
+            "CHANGED_DURING_RECHECK"
+          ]
+        },
+        "recheckRounds": [
+          {
+            "round": 1,
+            "scope": "recheck_round_1",
+            "recheckIds": [
+              5
+            ],
+            "startedAt": "2026-12-28T10:00:03.000000",
+            "aborted": null,
+            "supersededFindings": 0,
+            "pages": 2,
+            "scannedTotal": 1,
+            "postRecheckChangeCheck": {
+              "marker_source": "extracted_updated_at",
+              "since": "2026-12-28T10:00:03.000000",
+              "checked_at": "2026-12-28T10:00:06.000000",
+              "marker_present_rows": 30,
+              "extracted_updated_rows": 30,
+              "population_rows": 30,
+              "finding_total": 1,
+              "truncated": false,
+              "changed_ids": [
+                5
+              ],
+              "available": true
+            },
+            "residualChangedIds": [
+              5
+            ]
+          }
+        ]
+      },
+      "error": null,
+      "elapsedMs": 4.6
+    },
+    {
+      "testId": "T13",
+      "name": "커서 정체·상한 초과 → INVALID_SCAN_CURSOR",
+      "auditRequirement": "P0-B 합격기준: 커서 정체",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "aborted INVALID_SCAN_CURSOR",
+          "pass": true,
+          "detail": {
+            "actual": "INVALID_SCAN_CURSOR",
+            "expected": "INVALID_SCAN_CURSOR"
+          }
+        },
+        {
+          "assertion": "verdict INCOMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "INCOMPLETE",
+            "expected": "INCOMPLETE"
+          }
+        },
+        {
+          "assertion": "max_id > upper_bound → INVALID_SCAN_CURSOR",
+          "pass": true,
+          "detail": {
+            "actual": "INVALID_SCAN_CURSOR",
+            "expected": "INVALID_SCAN_CURSOR"
+          }
+        }
+      ],
+      "evidence": {
+        "stall": {
+          "reason": "INVALID_SCAN_CURSOR",
+          "detail": "scanned_max_id=0 cursor=0 upper_bound=700",
+          "cursor": 0,
+          "scope": "main"
+        },
+        "over": {
+          "reason": "INVALID_SCAN_CURSOR",
+          "detail": "scanned_max_id=701 cursor=0 upper_bound=700",
+          "cursor": 0,
+          "scope": "main"
+        }
+      },
+      "error": null,
+      "elapsedMs": 12.0
+    },
+    {
+      "testId": "T14a",
+      "name": "조기 종료(누락 페이지) → 모집단 대조 실패(RECONCILIATION_MISMATCH)",
+      "auditRequirement": "P0-B 합격기준: 모집단 누락",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "stopped early at 20 scanned",
+          "pass": true,
+          "detail": {
+            "actual": 20,
+            "expected": 20
+          }
+        },
+        {
+          "assertion": "verdict RECONCILIATION_MISMATCH",
+          "pass": true,
+          "detail": {
+            "actual": "RECONCILIATION_MISMATCH",
+            "expected": "RECONCILIATION_MISMATCH"
+          }
+        },
+        {
+          "assertion": "SCANNED_TOTAL mismatch failure recorded",
+          "pass": true,
+          "detail": [
+            "SCANNED_TOTAL(20)!=SCAN_UNIVERSE(700)",
+            "LAST_MAX(20)!=RECON_MAX(700)",
+            "SHAPE_TOTAL_object_known_rows(20)!=RECON(700)",
+            "SHAPE_TOTAL_SUM_MISMATCH"
+          ]
+        },
+        {
+          "assertion": "pointInTimeComplete False",
+          "pass": true,
+          "detail": {
+            "actual": false,
+            "expected": false
+          }
+        }
+      ],
+      "evidence": {
+        "reconciliation": {
+          "ok": false,
+          "failures": [
+            "SCANNED_TOTAL(20)!=SCAN_UNIVERSE(700)",
+            "LAST_MAX(20)!=RECON_MAX(700)",
+            "SHAPE_TOTAL_object_known_rows(20)!=RECON(700)",
+            "SHAPE_TOTAL_SUM_MISMATCH"
+          ],
+          "scannedTotal": 20,
+          "scanUniverseRows": 700,
+          "shapeTotals": {
+            "sql_null_rows": 0,
+            "json_null_rows": 0,
+            "json_array_rows": 0,
+            "json_string_rows": 0,
+            "json_number_rows": 0,
+            "json_boolean_rows": 0,
+            "object_empty_rows": 0,
+            "object_unknown_keys_rows": 0,
+            "object_known_rows": 20
+          }
+        },
+        "verdict": {
+          "verdict": "RECONCILIATION_MISMATCH",
+          "pointInTimeComplete": false,
+          "reasons": [
+            "RECONCILIATION_FAILED",
+            "SCANNED_TOTAL(20)!=SCAN_UNIVERSE(700)",
+            "LAST_MAX(20)!=RECON_MAX(700)",
+            "SHAPE_TOTAL_object_known_rows(20)!=RECON(700)",
+            "SHAPE_TOTAL_SUM_MISMATCH"
+          ]
+        }
+      },
+      "error": null,
+      "elapsedMs": 8.8
+    },
+    {
+      "testId": "T14b",
+      "name": "형상 분류 합 != scanned(미분류) → 모집단 대조 실패",
+      "auditRequirement": "P0-B 합격기준: 미분류",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "verdict RECONCILIATION_MISMATCH",
+          "pass": true,
+          "detail": {
+            "actual": "RECONCILIATION_MISMATCH",
+            "expected": "RECONCILIATION_MISMATCH"
+          }
+        },
+        {
+          "assertion": "UNCLASSIFIED failure recorded",
+          "pass": true,
+          "detail": [
+            "PAGE_1_UNCLASSIFIED(-1)",
+            "SHAPE_TOTAL_sql_null_rows(1)!=RECON(0)",
+            "SHAPE_TOTAL_SUM_MISMATCH"
+          ]
+        },
+        {
+          "assertion": "pointInTimeComplete False",
+          "pass": true,
+          "detail": {
+            "actual": false,
+            "expected": false
+          }
+        }
+      ],
+      "evidence": {
+        "reconciliation": {
+          "ok": false,
+          "failures": [
+            "PAGE_1_UNCLASSIFIED(-1)",
+            "SHAPE_TOTAL_sql_null_rows(1)!=RECON(0)",
+            "SHAPE_TOTAL_SUM_MISMATCH"
+          ],
+          "scannedTotal": 700,
+          "scanUniverseRows": 700,
+          "shapeTotals": {
+            "sql_null_rows": 1,
+            "json_null_rows": 0,
+            "json_array_rows": 0,
+            "json_string_rows": 0,
+            "json_number_rows": 0,
+            "json_boolean_rows": 0,
+            "object_empty_rows": 0,
+            "object_unknown_keys_rows": 0,
+            "object_known_rows": 700
+          }
+        },
+        "verdict": {
+          "verdict": "RECONCILIATION_MISMATCH",
+          "pointInTimeComplete": false,
+          "reasons": [
+            "RECONCILIATION_FAILED",
+            "PAGE_1_UNCLASSIFIED(-1)",
+            "SHAPE_TOTAL_sql_null_rows(1)!=RECON(0)",
+            "SHAPE_TOTAL_SUM_MISMATCH"
+          ]
+        }
+      },
+      "error": null,
+      "elapsedMs": 39.3
+    },
+    {
+      "testId": "T14c",
+      "name": "finding uid 중복 → 대조 실패",
+      "auditRequirement": "P0-B 합격기준: 중복",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "reconcile fails on duplicate uid",
+          "pass": true,
+          "detail": {
+            "actual": false,
+            "expected": false
+          }
+        },
+        {
+          "assertion": "DUPLICATE_FINDING_UID reported",
+          "pass": true,
+          "detail": [
+            "DUPLICATE_FINDING_UID(1)"
+          ]
+        }
+      ],
+      "evidence": {
+        "reconciliation": {
+          "ok": false,
+          "failures": [
+            "DUPLICATE_FINDING_UID(1)"
+          ],
+          "scannedTotal": 10,
+          "scanUniverseRows": 10,
+          "shapeTotals": {
+            "object_known_rows": 10
+          }
+        }
+      },
+      "error": null,
+      "elapsedMs": 0.0
+    },
+    {
+      "testId": "T15a",
+      "name": "변경 감지 컬럼 미확보 → POINT_IN_TIME_UNVERIFIED",
+      "auditRequirement": "EXT-P0B-04: 일관성 미확보 시 COMPLETE 금지",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "changeMarkerSource None",
+          "pass": true,
+          "detail": {
+            "actual": null,
+            "expected": null
+          }
+        },
+        {
+          "assertion": "verdict POINT_IN_TIME_UNVERIFIED",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_UNVERIFIED",
+            "expected": "POINT_IN_TIME_UNVERIFIED"
+          }
+        },
+        {
+          "assertion": "POINT_IN_TIME_COMPLETE 금지",
+          "pass": true,
+          "detail": {
+            "actual": false,
+            "expected": false
+          }
+        }
+      ],
+      "evidence": {
+        "verdict": {
+          "verdict": "POINT_IN_TIME_UNVERIFIED",
+          "pointInTimeComplete": false,
+          "reasons": [
+            "CHANGE_MARKER_UNAVAILABLE"
+          ]
+        }
+      },
+      "error": null,
+      "elapsedMs": 37.2
+    },
+    {
+      "testId": "T15b",
+      "name": "변경 마커 전 행 NULL → POINT_IN_TIME_UNVERIFIED",
+      "auditRequirement": "EXT-P0B-04: 일관성 미확보 시 COMPLETE 금지",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "verdict POINT_IN_TIME_UNVERIFIED",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_UNVERIFIED",
+            "expected": "POINT_IN_TIME_UNVERIFIED"
+          }
+        },
+        {
+          "assertion": "POINT_IN_TIME_COMPLETE 금지",
+          "pass": true,
+          "detail": {
+            "actual": false,
+            "expected": false
+          }
+        }
+      ],
+      "evidence": {
+        "verdict": {
+          "verdict": "POINT_IN_TIME_UNVERIFIED",
+          "pointInTimeComplete": false,
+          "reasons": [
+            "CHANGE_MARKER_UNAVAILABLE"
+          ]
+        },
+        "changeCheck": {
+          "marker_source": "extracted_updated_at",
+          "since": "2026-12-28T10:00:00.000000",
+          "checked_at": "2026-12-28T10:00:00.000000",
+          "marker_present_rows": 0,
+          "extracted_updated_rows": 0,
+          "population_rows": 40,
+          "finding_total": 0,
+          "truncated": false,
+          "changed_ids": [],
+          "available": false
+        }
+      },
+      "error": null,
+      "elapsedMs": 4.6
+    },
+    {
+      "testId": "T15c",
+      "name": "fallback 마커만 존재 → WEAK_MARKER(COMPLETE 금지)",
+      "auditRequirement": "EXT-P0B-04: 일관성 미확보 시 COMPLETE 금지",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "fallback marker source used",
+          "pass": true,
+          "detail": {
+            "actual": "fallback_extracted_at_created_at",
+            "expected": "fallback_extracted_at_created_at"
+          }
+        },
+        {
+          "assertion": "verdict POINT_IN_TIME_WEAK_MARKER",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_WEAK_MARKER",
+            "expected": "POINT_IN_TIME_WEAK_MARKER"
+          }
+        },
+        {
+          "assertion": "POINT_IN_TIME_COMPLETE 금지(약마커)",
+          "pass": true,
+          "detail": {
+            "actual": false,
+            "expected": false
+          }
+        }
+      ],
+      "evidence": {
+        "verdict": {
+          "verdict": "POINT_IN_TIME_WEAK_MARKER",
+          "pointInTimeComplete": false,
+          "reasons": [
+            "FALLBACK_CHANGE_MARKER"
+          ]
+        },
+        "changeCheck": {
+          "marker_source": "fallback_extracted_at_created_at",
+          "since": "2026-12-28T10:00:00.000000",
+          "checked_at": "2026-12-28T10:00:00.000000",
+          "marker_present_rows": 40,
+          "extracted_updated_rows": 0,
+          "population_rows": 40,
+          "finding_total": 0,
+          "truncated": false,
+          "changed_ids": [],
+          "available": true
+        }
+      },
+      "error": null,
+      "elapsedMs": 4.4
+    },
+    {
+      "testId": "T16",
+      "name": "v2 SQL 계약 정적 검증(64쿼리·46페이지루프·술어보존·쓰기0)",
+      "auditRequirement": "EXT-P0B-01~05: 공통 계약 SQL",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "v2 query blocks == 64",
+          "pass": true,
+          "detail": {
+            "actual": 64,
+            "expected": 64
+          }
+        },
+        {
+          "assertion": "page loop queries == 46",
+          "pass": true,
+          "detail": {
+            "actual": 46,
+            "expected": 46
+          }
+        },
+        {
+          "assertion": "sql_contract_validator main() == 0",
+          "pass": true,
+          "detail": {
+            "actual": 0,
+            "expected": 0
+          }
+        },
+        {
+          "assertion": "contract validation allPassed",
+          "pass": true,
+          "detail": {
+            "actual": true,
+            "expected": true
+          }
+        }
+      ],
+      "evidence": {
+        "validationSummary": {
+          "schema": "d03-p1b-sql-contract-validation-v2",
+          "validatedFile": "/workspace/downloads/d03-p1b-scanner-remediation-r1-20261228/readonly-query-plan-v2.sql",
+          "checks": 242,
+          "passed": 242,
+          "failed": 0,
+          "allPassed": true,
+          "pageLoopQueryCount": 46,
+          "totalQueryBlocks": 64,
+          "totalStatements": 66
+        }
+      },
+      "error": null,
+      "elapsedMs": 58.8
+    },
+    {
+      "testId": "T17",
+      "name": "감사 v8.29 반례 재현: v1 은 1페이지(2000행) 3건 조기 종료 vs v2 17,401행 90건",
+      "auditRequirement": "EXT-P0B-01 반례(§3.2 표)",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "seed page 1 candidate count == 3",
+          "pass": true,
+          "detail": {
+            "actual": 3,
+            "expected": 3
+          }
+        },
+        {
+          "assertion": "seed page 2 candidate count == 0",
+          "pass": true,
+          "detail": {
+            "actual": 0,
+            "expected": 0
+          }
+        },
+        {
+          "assertion": "seed page 3 candidate count == 17",
+          "pass": true,
+          "detail": {
+            "actual": 17,
+            "expected": 17
+          }
+        },
+        {
+          "assertion": "seed page 4 candidate count == 8",
+          "pass": true,
+          "detail": {
+            "actual": 8,
+            "expected": 8
+          }
+        },
+        {
+          "assertion": "seed page 5 candidate count == 22",
+          "pass": true,
+          "detail": {
+            "actual": 22,
+            "expected": 22
+          }
+        },
+        {
+          "assertion": "seed page 6 candidate count == 5",
+          "pass": true,
+          "detail": {
+            "actual": 5,
+            "expected": 5
+          }
+        },
+        {
+          "assertion": "seed page 7 candidate count == 16",
+          "pass": true,
+          "detail": {
+            "actual": 16,
+            "expected": 16
+          }
+        },
+        {
+          "assertion": "seed page 8 candidate count == 4",
+          "pass": true,
+          "detail": {
+            "actual": 4,
+            "expected": 4
+          }
+        },
+        {
+          "assertion": "seed page 9 candidate count == 15",
+          "pass": true,
+          "detail": {
+            "actual": 15,
+            "expected": 15
+          }
+        },
+        {
+          "assertion": "v1 방식: 첫 페이지 후보 3건에서 조기 종료",
+          "pass": true,
+          "detail": {
+            "actual": 3,
+            "expected": 3
+          }
+        },
+        {
+          "assertion": "v1 방식: 1페이지(2000행)만 조사",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "v2 방식: 후보 90건 전부 검출",
+          "pass": true,
+          "detail": {
+            "actual": 90,
+            "expected": 90
+          }
+        },
+        {
+          "assertion": "v1 은 부분집합만 검출",
+          "pass": true,
+          "detail": {
+            "actual": [
+              501,
+              1001,
+              1501
+            ],
+            "expected": [
+              501,
+              1001,
+              1501
+            ]
+          }
+        },
+        {
+          "assertion": "v2 방식: 17,401행 전부 스캔",
+          "pass": true,
+          "detail": {
+            "actual": 17401,
+            "expected": 17401
+          }
+        },
+        {
+          "assertion": "v2 방식: 데이터 페이지 9",
+          "pass": true,
+          "detail": {
+            "actual": 9,
+            "expected": 9
+          }
+        },
+        {
+          "assertion": "v2 방식: 데이터 9 + 터미널 빈 스텝 1 = 10",
+          "pass": true,
+          "detail": {
+            "actual": 10,
+            "expected": 10
+          }
+        },
+        {
+          "assertion": "v2 verdict COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        },
+        {
+          "assertion": "모든 페이지에서 후보 < page_size 임에도 v2 는 끝까지 진행",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "evidence": {
+        "counterexample": {
+          "total": 17401,
+          "pageSize": 2000,
+          "perPageCandidates": [
+            3,
+            0,
+            17,
+            8,
+            22,
+            5,
+            16,
+            4,
+            15
+          ]
+        },
+        "v1": {
+          "found": 3,
+          "pagesScanned": 1,
+          "rowsCovered": 2000,
+          "coveragePct": 11.49,
+          "missed": 87
+        },
+        "v2": {
+          "found": 90,
+          "rowsScanned": 17401,
+          "pages": 9,
+          "pageSteps": 10,
+          "coveragePct": 100.0,
+          "pageCandidateCounts": [
+            3,
+            0,
+            17,
+            8,
+            22,
+            5,
+            16,
+            4,
+            15
+          ]
+        }
+      },
+      "error": null,
+      "elapsedMs": 203.6
+    },
+    {
+      "testId": "T18",
+      "name": "상한 경계: 정확히 5,000건(비절단) vs 5,001건(절단·재분할)",
+      "auditRequirement": "EXT-P0B-03: 상한+1 초과 탐지",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "exactly 5000 findings: no truncation / no resplit",
+          "pass": true,
+          "detail": {
+            "actual": [],
+            "expected": []
+          }
+        },
+        {
+          "assertion": "5000 findings kept",
+          "pass": true,
+          "detail": {
+            "actual": 5000,
+            "expected": 5000
+          }
+        },
+        {
+          "assertion": "finding_total == 5000",
+          "pass": true,
+          "detail": {
+            "actual": 5000,
+            "expected": 5000
+          }
+        },
+        {
+          "assertion": "5000: COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        },
+        {
+          "assertion": "5001 findings: truncated → resplit",
+          "pass": true,
+          "detail": [
+            {
+              "scope": "main",
+              "cursorBefore": 0,
+              "oldPageSize": 1000,
+              "newPageSize": 500,
+              "truncatedQueries": [
+                "Q-SIM-A"
+              ],
+              "findingTotals": {
+                "Q-SIM-A": 5001
+              }
+            }
+          ]
+        },
+        {
+          "assertion": "truncation finding_total=5001",
+          "pass": true,
+          "detail": {
+            "actual": 5001,
+            "expected": 5001
+          }
+        },
+        {
+          "assertion": "all 5001 findings recovered",
+          "pass": true,
+          "detail": {
+            "actual": 5001,
+            "expected": 5001
+          }
+        },
+        {
+          "assertion": "5001 after resplit: COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        }
+      ],
+      "evidence": {
+        "atCap": {
+          "resplitEvents": [],
+          "kept": 5000
+        },
+        "overCap": {
+          "resplitEvents": [
+            {
+              "scope": "main",
+              "cursorBefore": 0,
+              "oldPageSize": 1000,
+              "newPageSize": 500,
+              "truncatedQueries": [
+                "Q-SIM-A"
+              ],
+              "findingTotals": {
+                "Q-SIM-A": 5001
+              }
+            }
+          ],
+          "kept": 5001
+        }
+      },
+      "error": null,
+      "elapsedMs": 234.5
+    },
+    {
+      "testId": "T19",
+      "name": "advance_cursor 는 finding 수와 완전 독립(시그니처·필드·동작)",
+      "auditRequirement": "EXT-P0B-01: 후보 행 수 커서 사용 금지",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "signature params only scanned/cursor/upper_bound",
+          "pass": true,
+          "detail": {
+            "actual": [
+              "scanned",
+              "cursor",
+              "upper_bound"
+            ],
+            "expected": [
+              "scanned",
+              "cursor",
+              "upper_bound"
+            ]
+          }
+        },
+        {
+          "assertion": "no finding/candidate parameter in advance_cursor",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "assertion": "ScannedPageSummary fields have no finding count",
+          "pass": true,
+          "detail": {
+            "actual": "{'truncated', 'scanned_count', 'scanned_max_id'}",
+            "expected": "{'truncated', 'scanned_count', 'scanned_max_id'}"
+          }
+        },
+        {
+          "assertion": "scanned page → next cursor = scanned_max_id",
+          "pass": true,
+          "detail": {
+            "actual": 2000,
+            "expected": 2000
+          }
+        },
+        {
+          "assertion": "deterministic",
+          "pass": true,
+          "detail": {
+            "actual": 2000,
+            "expected": 2000
+          }
+        },
+        {
+          "assertion": "scanned_count=0 → terminate (None)",
+          "pass": true,
+          "detail": {
+            "actual": null,
+            "expected": null
+          }
+        },
+        {
+          "assertion": "truncated=True raises INCOMPLETE_FINDINGS",
+          "pass": true,
+          "detail": "INCOMPLETE_FINDINGS"
+        },
+        {
+          "assertion": "scanned_max_id <= cursor raises INVALID_SCAN_CURSOR",
+          "pass": true,
+          "detail": "INVALID_SCAN_CURSOR"
+        },
+        {
+          "assertion": "scanned_max_id > upper raises INVALID_SCAN_CURSOR",
+          "pass": true,
+          "detail": "INVALID_SCAN_CURSOR"
+        }
+      ],
+      "evidence": {
+        "signature": "(scanned: 'ScannedPageSummary', cursor: 'int', upper_bound: 'int') -> 'Optional[int]'",
+        "fields": [
+          "scanned_count",
+          "scanned_max_id",
+          "truncated"
+        ]
+      },
+      "error": null,
+      "elapsedMs": 0.1
+    },
+    {
+      "testId": "T20",
+      "name": "재시도 시 문장 회계·찾기 중복 0",
+      "auditRequirement": "EXT-P0B-02/03: 재시도 부하·중복 없음",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "3 statements accounted as discarded (2 ran + failing 3rd)",
+          "pass": true,
+          "detail": {
+            "actual": 3,
+            "expected": 3
+          }
+        },
+        {
+          "assertion": "statementsExecuted == steps*4 + discarded 3",
+          "pass": true,
+          "detail": {
+            "actual": 15,
+            "expected": 15
+          }
+        },
+        {
+          "assertion": "no duplicate findings after retry",
+          "pass": true,
+          "detail": {
+            "actual": 14,
+            "expected": 14
+          }
+        },
+        {
+          "assertion": "verdict COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        }
+      ],
+      "evidence": {
+        "totals": {
+          "pagesCommitted": 3,
+          "dataPages": 2,
+          "terminalPages": 1,
+          "scannedCountTotal": 700,
+          "findingsTotal": 14,
+          "findingsKept": 14,
+          "findingsSuperseded": 0,
+          "statementsExecuted": 15,
+          "attemptStatementsDiscarded": 3,
+          "recheckScannedCountTotal": 0
+        },
+        "steps": 3,
+        "dataPages": [
+          [
+            500,
+            500
+          ],
+          [
+            2000,
+            200
+          ]
+        ]
+      },
+      "error": null,
+      "elapsedMs": 29.1
+    },
+    {
+      "testId": "T22",
+      "name": "빈 테이블 → 터미널 스텝 1, COMPLETE 금지",
+      "auditRequirement": "EXT-P0B-04: 미확보 시 COMPLETE 금지",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "empty table fixedUpperId=0",
+          "pass": true,
+          "detail": {
+            "actual": 0,
+            "expected": 0
+          }
+        },
+        {
+          "assertion": "scanned total 0",
+          "pass": true,
+          "detail": {
+            "actual": 0,
+            "expected": 0
+          }
+        },
+        {
+          "assertion": "one terminal page",
+          "pass": true,
+          "detail": {
+            "actual": 1,
+            "expected": 1
+          }
+        },
+        {
+          "assertion": "terminal page scanned_count=0",
+          "pass": true,
+          "detail": {
+            "actual": 0,
+            "expected": 0
+          }
+        },
+        {
+          "assertion": "empty table cannot be POINT_IN_TIME_COMPLETE (NO_DATA_PAGES)",
+          "pass": true,
+          "detail": {
+            "actual": false,
+            "expected": false
+          }
+        },
+        {
+          "assertion": "verdict INCOMPLETE (NO_DATA_PAGES)",
+          "pass": true,
+          "detail": {
+            "actual": "INCOMPLETE",
+            "expected": "INCOMPLETE"
+          }
+        }
+      ],
+      "evidence": {
+        "verdict": {
+          "verdict": "INCOMPLETE",
+          "pointInTimeComplete": false,
+          "reasons": [
+            "PAGE_PRECONDITION_FAILED",
+            "NO_DATA_PAGES"
+          ]
+        }
+      },
+      "error": null,
+      "elapsedMs": 2.6
+    },
+    {
+      "testId": "T23",
+      "name": "verdict 판정 매트릭스(중단·대조실패·마커미확보·변경·재확인)",
+      "auditRequirement": "EXT-P0B-04: POINT_IN_TIME_COMPLETE 금지 계약",
+      "passed": true,
+      "assertions": [
+        {
+          "assertion": "all green → POINT_IN_TIME_COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_COMPLETE",
+            "expected": "POINT_IN_TIME_COMPLETE"
+          }
+        },
+        {
+          "assertion": "pointInTimeComplete True",
+          "pass": true,
+          "detail": {
+            "actual": true,
+            "expected": true
+          }
+        },
+        {
+          "assertion": "aborted → INCOMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "INCOMPLETE",
+            "expected": "INCOMPLETE"
+          }
+        },
+        {
+          "assertion": "recon fail → RECONCILIATION_MISMATCH",
+          "pass": true,
+          "detail": {
+            "actual": "RECONCILIATION_MISMATCH",
+            "expected": "RECONCILIATION_MISMATCH"
+          }
+        },
+        {
+          "assertion": "no marker → UNVERIFIED",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_UNVERIFIED",
+            "expected": "POINT_IN_TIME_UNVERIFIED"
+          }
+        },
+        {
+          "assertion": "all-null marker → UNVERIFIED",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_UNVERIFIED",
+            "expected": "POINT_IN_TIME_UNVERIFIED"
+          }
+        },
+        {
+          "assertion": "fallback zero changes → WEAK_MARKER (not COMPLETE)",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_WEAK_MARKER",
+            "expected": "POINT_IN_TIME_WEAK_MARKER"
+          }
+        },
+        {
+          "assertion": "unreconciled change → RESIDUAL_DRIFT",
+          "pass": true,
+          "detail": {
+            "actual": "RESIDUAL_DRIFT",
+            "expected": "RESIDUAL_DRIFT"
+          }
+        },
+        {
+          "assertion": "rechecked change → RECONCILED",
+          "pass": true,
+          "detail": {
+            "actual": "POINT_IN_TIME_RECONCILED",
+            "expected": "POINT_IN_TIME_RECONCILED"
+          }
+        },
+        {
+          "assertion": "RECONCILED is not COMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": false,
+            "expected": false
+          }
+        },
+        {
+          "assertion": "residual drift → RESIDUAL_DRIFT",
+          "pass": true,
+          "detail": {
+            "actual": "RESIDUAL_DRIFT",
+            "expected": "RESIDUAL_DRIFT"
+          }
+        },
+        {
+          "assertion": "precondition fail → INCOMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "INCOMPLETE",
+            "expected": "INCOMPLETE"
+          }
+        },
+        {
+          "assertion": "change check truncated → INCOMPLETE",
+          "pass": true,
+          "detail": {
+            "actual": "INCOMPLETE",
+            "expected": "INCOMPLETE"
+          }
+        }
+      ],
+      "evidence": {},
+      "error": null,
+      "elapsedMs": 0.0
+    }
+  ]
+}
