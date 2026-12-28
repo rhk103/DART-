@@ -1,0 +1,197 @@
+{
+ "integratedTree": "product HEAD 2d06f523 + AUTH-S(53) + P1-D(11) + P2-A(6) + P2-C(10) + P2-D F1(2)",
+ "unitAndRegression": [
+  {
+   "suite": "test/d03-p2a-price-regression.test.mjs",
+   "tests": 18,
+   "pass": 18,
+   "fail": 0,
+   "skipped": 0,
+   "exitCode": 0,
+   "durationMs": 1316,
+   "log": "logs/d03-p2a-price-regression.log"
+  },
+  {
+   "suite": "test/d03-p2c-identity-evidence.test.mjs",
+   "tests": 36,
+   "pass": 36,
+   "fail": 0,
+   "skipped": 0,
+   "exitCode": 0,
+   "durationMs": 3301,
+   "log": "logs/d03-p2c-identity-evidence.log"
+  },
+  {
+   "suite": "test/d03-p1d-structural-fixes.test.mjs",
+   "tests": 14,
+   "pass": 14,
+   "fail": 0,
+   "skipped": 0,
+   "exitCode": 0,
+   "durationMs": 3285,
+   "log": "logs/d03-p1d-structural-fixes.log"
+  },
+  {
+   "suite": "test/dart-golden.test.mjs (12대 공시 유형 렌더 골든)",
+   "result": "골든 14/14 · diff 0",
+   "tests": 1,
+   "pass": 1,
+   "fail": 0,
+   "exitCode": 0,
+   "log": "logs/dart-golden.log"
+  },
+  {
+   "suite": "test/parse-golden-corpus.test.mjs",
+   "tests": 4,
+   "pass": 3,
+   "fail": 1,
+   "exitCode": 1,
+   "note": "63건 파싱 기대값 일치 PASS·하드코딩 0 PASS; structured 필드 스냅샷 불일치 88건 — P1-D/P2-A/P2-C 기준선과 동일한 기존 불일치(신규 0)",
+   "log": "logs/parse-golden-corpus.log"
+  }
+ ],
+ "dartTemplateRealPg18": {
+  "suite": "test/dart-template.test.mjs",
+  "pg": "PostgreSQL 18.7 isolated 127.0.0.1:55435",
+  "tests": 72,
+  "pass": 72,
+  "fail": 0,
+  "skipped": 0,
+  "exitCode": 0,
+  "durationSec": 28.335,
+  "egressBlocked": 16,
+  "activityInteresting": 0,
+  "pgLockErrors": 0,
+  "log": "results/dart-template-pg18/00-dart-template.test.mjs.log",
+  "results": "results/dart-template-pg18/results.json"
+ },
+ "focusHttpRealPg18": {
+  "script": "results/p2g_focus_verify.mjs",
+  "output": "results/focus-integrated.json",
+  "reports": {
+   "noAuth": 401,
+   "noCsrf": 403,
+   "notFound": 404,
+   "unchanged": 400,
+   "staleConflict": 409,
+   "invalidStatus400": 400,
+   "heldWithAmount400": 400,
+   "candidateMissing400": 400,
+   "validNormal200": {
+    "status": 200,
+    "durationMs": 46,
+    "dbFundingAmount": 2000000,
+    "backfillFundingAmount": 2000000,
+    "historicalBackfill": "keep-backfill"
+   },
+   "validHeldConsistent": {
+    "status": 200,
+    "durationMs": 14,
+    "persisted": {
+     "amountStatus": "HELD",
+     "investmentAmount": null,
+     "amountCandidates": 1
+    }
+   },
+   "getCorrections": {
+    "status": 200,
+    "durationMs": 4
+   }
+  },
+  "powerMap": {
+   "noAuth": 401,
+   "noCsrf": 403,
+   "notFound": 404,
+   "unchanged": 400,
+   "staleConflict": 409,
+   "valid200": {
+    "status": 200,
+    "durationMs": 10,
+    "dbFundingAmount": 3000000,
+    "backfillFundingAmount": 3000000,
+    "historicalBackfill": "keep-backfill"
+   },
+   "graphGet": {
+    "status": 200,
+    "durationMs": 29
+   },
+   "subjectSearchGet": {
+    "status": 200,
+    "durationMs": 9
+   },
+   "invalidAmountStatusUnvalidated": {
+    "status": 200,
+    "durationMs": 10,
+    "note": "P2-D F6 계약 공백: power-map 정정 경로에 validateAmountStatusConsistency 미적용 — 브리프 지시대로 F6는 미통합하고 보고서에 분리 명시"
+   }
+  },
+  "pgServerLogLockErrors": 0
+ },
+ "existingCorrectionTestsRealPg18": {
+  "admin-power-map-api :: 세력지도 원천 정정은 정상·backfill 선택과 stale 충돌 및 보강 메타데이터를 보존한다": {
+   "status": "PASS",
+   "tests": 1,
+   "pass": 1,
+   "fail": 0,
+   "exitCode": 0,
+   "log": "results/patterns-correction/00.log"
+  },
+  "admin-reports-api :: 원문 대조 추출값 정정은 이전·수정값과 사유를 기록하고 세력지도 중복 자료에도 반영된다": {
+   "status": "FAIL",
+   "tests": 1,
+   "pass": 0,
+   "fail": 1,
+   "exitCode": 1,
+   "note": "BUG F1 해소로 POST /api/admin/reports/2/extraction-corrections 200/38ms(이전 500/15,049ms). 잔여 실패는 assert.deepEqual 기대에 없는 lowestAdjustmentPrice: null 1필드 차이(enforceValueDomain 추가) — P2-D 보고의 기존 테스트 기대 불일치와 동일, F1과 무관.",
+   "log": "results/patterns-correction/01.log"
+  }
+ },
+ "golden63StructuredHashCompare": {
+  "baseline": "P1-D tree (commit 1f27e99)",
+  "target": "integrated tree (commit 3b7e514)",
+  "docs": 63,
+  "changedDocs": 0,
+  "changedFields": 0,
+  "keyOrderDiffs": 0,
+  "files": [
+   "results/golden63-p1d.json",
+   "results/golden63-integrated.json",
+   "results/golden63-compare.json"
+  ]
+ },
+ "authSAndRc2CoreRegression": {
+  "AUTH-S01~03 observation (observe-auth-s.mjs)": {
+   "cases": "3/3",
+   "variants": "12/12",
+   "pass": true,
+   "output": "results/auth-s-observation-integrated.json"
+  },
+  "AUTH-01~04·B05·A04c observation (observe-auth.mjs)": {
+   "cases": "6/6",
+   "variants": "16/16",
+   "pass": true,
+   "rep05": {
+    "originalPass": false,
+    "rep05APass": false,
+    "rep05B1Pass": true,
+    "rep05B2Pass": true,
+    "note": "REP-05 원본·A는 P1-D 보고와 동일한 사전 EXPECTATION_CONFLICT(출처 미상 회차 재투영 금지 계약) — 신규 아님"
+   },
+   "output": "results/auth-01-04-integrated.json"
+  },
+  "RC2 safety 16 (frozen-v228rc2-safety-spec)": {
+   "integrated": "14/16 PASS",
+   "p1dBaseline": "16/16 PASS",
+   "failed": [
+    "RC1-C01",
+    "RC1-C02"
+   ],
+   "failedDetail": "물리 키 불일치/중복 스펙 입력의 eventId `event:doc-c0x:equity-capital-increase:EQUITY:1:CURRENT:rights_issue` 가 구체 회차 토큰 \"1\" 을 갖는데 정본 출처(PROVEN) 없는 구체 회차로 판정되어 P2-C EXT-P1-05 SAME_EVENT_REFRESH 가드가 UNRESOLVED_HOLD(same-event-round-unproven) 반환 → REPLACE 미실행(기존 저장소 3행 보존). linkRowDecision 는 decided=null·basis=physical-key-mismatch/ambiguous-physical-key 로 안전 기준(물리 키 불일치 자동 연결 금지) 자체는 유지. 실제 판독기는 rights_issue 를 NO_ROUND_FORMS 로 분류해 회차 토큰이 no-round(비구체)이므로 실공시 유상증자 경로는 이 가드에 걸리지 않음. 동결 RC2 스펙 fixture 의 합성 eventId 표기와 P2-C 계약 간 드리프트.",
+   "decisionNeeded": "스펙 fixture 기대 갱신(no-round/정본 근거 부여 또는 기대 HOLD 변경) 여부는 별도 승인 사안",
+   "files": [
+    "results/rc2-safety-integrated.json",
+    "results/rc2-safety-p1d.json"
+   ]
+  }
+ }
+}

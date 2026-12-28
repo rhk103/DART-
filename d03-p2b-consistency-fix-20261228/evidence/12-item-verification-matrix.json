@@ -1,0 +1,340 @@
+{
+  "schema": "d03-p2b-12-item-verification-matrix-v1",
+  "generatedAt": "2026-12-28 KST",
+  "syntheticSuite": {
+    "schema": "d03-p2b-scanner-unit-test-results-v3",
+    "generatedAt": "2026-12-28 KST",
+    "mode": "synthetic unit verification (in-memory SQLite JSON1 simulator; no operating DB access)",
+    "contractVersion": "d03-p0b-page-contract-v3",
+    "bankAccess": "NONE (no network, no operating DB, no temp PostgreSQL used)",
+    "total": 44,
+    "passed": 44,
+    "failed": 0,
+    "allPassed": true,
+    "failedIds": [],
+    "pg18Link": "pg18_link/run_pg18_verify_v3.sh (isolated PostgreSQL 18 one-off)"
+  },
+  "pg18Suite": {
+    "checksTotal": 62,
+    "checksPassed": 62,
+    "checksFailed": 0,
+    "allPassed": true,
+    "scenariosExecuted": [
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "S05",
+      "S06",
+      "S06b",
+      "S07",
+      "S08",
+      "S09",
+      "S09b",
+      "S10a",
+      "S10b",
+      "S11"
+    ],
+    "engine": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) isolated one-off 127.0.0.1:55433"
+  },
+  "items": [
+    {
+      "item": 1,
+      "requirement": "전체 중 마커 1행만 존재",
+      "synthetic": [
+        {
+          "testId": "T24",
+          "name": "[1] 전체 17,401행 중 마커 1행만 존재 → COMPLETE 금지·UNVERIFIED",
+          "passed": true,
+          "assertions": 9
+        }
+      ],
+      "pg18": [
+        {
+          "scenario": "S06",
+          "passed": true,
+          "checks": 4,
+          "verdict": "POINT_IN_TIME_UNVERIFIED",
+          "aborted": null
+        }
+      ],
+      "result": "마커 1/17,401 → POINT_IN_TIME_UNVERIFIED (교정 전 COMPLETE 오판 재현·차단)"
+    },
+    {
+      "item": 2,
+      "requirement": "마커 일부 null",
+      "synthetic": [
+        {
+          "testId": "T25",
+          "name": "[2] 마커 일부 null(600/1000) → UNVERIFIED, 전부 존재 대조군 → BOUNDED",
+          "passed": true,
+          "assertions": 6
+        }
+      ],
+      "pg18": [
+        {
+          "scenario": "S06b",
+          "passed": true,
+          "checks": 3,
+          "verdict": "POINT_IN_TIME_UNVERIFIED",
+          "aborted": null
+        }
+      ],
+      "result": "600/1000 → POINT_IN_TIME_UNVERIFIED, 1000/1000 대조군 → BOUNDED"
+    },
+    {
+      "item": 3,
+      "requirement": "마커 컬럼만 존재하고 갱신 보장 없음",
+      "synthetic": [
+        {
+          "testId": "T26",
+          "name": "[3] 마커 컬럼만 존재·트리거 갱신 보장 없음 → UNVERIFIED + 카탈로그 파서",
+          "passed": true,
+          "assertions": 11
+        }
+      ],
+      "pg18": [
+        {
+          "scenario": "S07",
+          "passed": true,
+          "checks": 3,
+          "verdict": "POINT_IN_TIME_UNVERIFIED",
+          "aborted": null
+        }
+      ],
+      "result": "트리거 입증 없음 → POINT_IN_TIME_UNVERIFIED(TRIGGER_NOT_PROVEN)"
+    },
+    {
+      "item": 4,
+      "requirement": "스캔 중 기존 행 변경",
+      "synthetic": [
+        {
+          "testId": "T27",
+          "name": "[4] 스캔 중 기존 행 변경(마커 갱신·재확인) → BOUNDED(COMPLETE 금지)",
+          "passed": true,
+          "assertions": 7
+        },
+        {
+          "testId": "T28",
+          "name": "[4보강] 스캔 중 기존 행 변경(마커 미갱신) → 내용 버전 대조로 RESIDUAL_DRIFT",
+          "passed": true,
+          "assertions": 5
+        }
+      ],
+      "pg18": [
+        {
+          "scenario": "S04",
+          "passed": true,
+          "checks": 5,
+          "verdict": "BOUNDED_SCAN_NO_DRIFT_DETECTED",
+          "aborted": null
+        }
+      ],
+      "result": "마커 갱신 시 재확인 → BOUNDED(COMPLETE 금지), 마커 미갱신 시 내용 버전 대조 → RESIDUAL_DRIFT"
+    },
+    {
+      "item": 5,
+      "requirement": "동일 페이지 규칙별 원본 내용 변경",
+      "synthetic": [
+        {
+          "testId": "T29",
+          "name": "[5] 동일 페이지 규칙별 원본 내용 변경 → PAGE_CONTENT_MISMATCH·INCOMPLETE",
+          "passed": true,
+          "assertions": 2
+        }
+      ],
+      "pg18": [
+        {
+          "scenario": "S09b",
+          "passed": true,
+          "checks": 3,
+          "verdict": "INCOMPLETE",
+          "aborted": "PAGE_CONTENT_MISMATCH"
+        }
+      ],
+      "result": "PAGE_CONTENT_MISMATCH → INCOMPLETE"
+    },
+    {
+      "item": 6,
+      "requirement": "행 수·최소·최대 동일하나 중간 ID 집합 변경",
+      "synthetic": [
+        {
+          "testId": "T30",
+          "name": "[6] 행 수·최소·최대 동일, 중간 ID 집합 변경 → 신원 해시 차단(같은 페이지/페이지 간)",
+          "passed": true,
+          "assertions": 7
+        }
+      ],
+      "pg18": [
+        {
+          "scenario": "S09",
+          "passed": true,
+          "checks": 4,
+          "verdict": "RECONCILIATION_MISMATCH",
+          "aborted": null
+        }
+      ],
+      "result": "같은 페이지: PAGE_IDENTITY_MISMATCH/INCOMPLETE, 페이지 간: IDENTITY_HASH_MISMATCH → RECONCILIATION_MISMATCH"
+    },
+    {
+      "item": 7,
+      "requirement": "is_fixture 여부 변경",
+      "synthetic": [
+        {
+          "testId": "T31",
+          "name": "[7] is_fixture 여부 변경(false→true / true→false) → RECONCILIATION_MISMATCH",
+          "passed": true,
+          "assertions": 6
+        }
+      ],
+      "pg18": [
+        {
+          "scenario": "S08",
+          "passed": true,
+          "checks": 3,
+          "verdict": "RECONCILIATION_MISMATCH",
+          "aborted": null
+        }
+      ],
+      "result": "false→true / true→false 모두 RECONCILIATION_MISMATCH"
+    },
+    {
+      "item": 8,
+      "requirement": "조사 시작 전 시작되고 조사 중 커밋된 변경",
+      "synthetic": [
+        {
+          "testId": "T32",
+          "name": "[8] 조사 시작 전 시작·조사 중 커밋(tx 시작 시각 마커) → 내용 버전 대조로 RESIDUAL_DRIFT",
+          "passed": true,
+          "assertions": 4
+        }
+      ],
+      "pg18": [
+        {
+          "scenario": "S05",
+          "passed": true,
+          "checks": 5,
+          "verdict": "RESIDUAL_DRIFT",
+          "aborted": null
+        }
+      ],
+      "result": "트리거 마커가 tx 시작 시각(< scan_started_at)이라 마커 검사 미검출(finding_total 0), 내용 버전 대조가 잡아 RESIDUAL_DRIFT"
+    },
+    {
+      "item": 9,
+      "requirement": "필수 규칙 누락",
+      "synthetic": [
+        {
+          "testId": "T33",
+          "name": "[9] 필수 규칙 누락 → requiredRulesComplete False·INCOMPLETE",
+          "passed": true,
+          "assertions": 6
+        }
+      ],
+      "pg18": [
+        {
+          "scenario": "S11",
+          "passed": true,
+          "checks": 3,
+          "verdict": "INCOMPLETE",
+          "aborted": null
+        }
+      ],
+      "result": "REQUIRED_RULE_NOT_CONFIGURED → INCOMPLETE"
+    },
+    {
+      "item": 10,
+      "requirement": "결과 보존 실패 및 재시도",
+      "synthetic": [
+        {
+          "testId": "T34",
+          "name": "[10] 결과 보존 실패 및 재시도(1회 성공 / 상한 초과 INCOMPLETE·부분 결과 0)",
+          "passed": true,
+          "assertions": 13
+        }
+      ],
+      "pg18": [
+        {
+          "scenario": "S10a",
+          "passed": true,
+          "checks": 4,
+          "verdict": "BOUNDED_SCAN_NO_DRIFT_DETECTED",
+          "aborted": null
+        },
+        {
+          "scenario": "S10b",
+          "passed": true,
+          "checks": 4,
+          "verdict": "INCOMPLETE",
+          "aborted": "RESULT_PERSISTENCE_FAILED"
+        }
+      ],
+      "result": "1회 실패 재시도 성공 → BOUNDED(중복 0), 상한 초과 → RESULT_PERSISTENCE_FAILED·INCOMPLETE·부분 결과 0"
+    },
+    {
+      "item": 11,
+      "requirement": "원본 행 신원과 내용 버전 대조",
+      "synthetic": [
+        {
+          "testId": "T35",
+          "name": "[11] 원본 행 신원과 내용 버전 대조(신원·내용 합산 해시 == 최종 대조)",
+          "passed": true,
+          "assertions": 7
+        }
+      ],
+      "pg18": [
+        {
+          "scenario": "S01",
+          "passed": true,
+          "checks": 10,
+          "verdict": "BOUNDED_SCAN_NO_DRIFT_DETECTED",
+          "aborted": null
+        },
+        {
+          "scenario": "S02",
+          "passed": true,
+          "checks": 6,
+          "verdict": "POINT_IN_TIME_COMPLETE",
+          "aborted": null
+        }
+      ],
+      "result": "page_identity_hash/content_hash 합 == Q-RECON-01 identity_hash/content_hash; 내용 변경 시 해시 변화"
+    },
+    {
+      "item": 12,
+      "requirement": "실제 동일 스냅샷 격리 PG18 검증(가능한 범위)",
+      "synthetic": [
+        {
+          "testId": "T36",
+          "name": "[12 보조·합성] 공유 스냅샷 단일 트랜잭션 모드에서만 COMPLETE / 토큰 불일치 시 거부",
+          "passed": true,
+          "assertions": 7
+        },
+        {
+          "testId": "T37",
+          "name": "classify_coverage v8.30 §5.4 참조 판정 순서 10분기·증거 키 9종",
+          "passed": true,
+          "assertions": 11
+        }
+      ],
+      "pg18": [
+        {
+          "scenario": "S02",
+          "passed": true,
+          "checks": 6,
+          "verdict": "POINT_IN_TIME_COMPLETE",
+          "aborted": null
+        },
+        {
+          "scenario": "S03",
+          "passed": true,
+          "checks": 5,
+          "verdict": "POINT_IN_TIME_COMPLETE",
+          "aborted": null
+        }
+      ],
+      "result": "REPEATABLE READ READ ONLY 1트랜잭션 + Q-SNAP-01 토큰 동일 입증 시에만 POINT_IN_TIME_COMPLETE; 스캔 중 외부 커밋에도 스냅샷 일관성 유지"
+    }
+  ],
+  "allItemsPassed": true
+}
