@@ -1,0 +1,781 @@
+diff --git a/artifacts/api-server/src/routes/admin/power-map.ts b/artifacts/api-server/src/routes/admin/power-map.ts
+index 6f28175..04b94c1 100644
+--- a/artifacts/api-server/src/routes/admin/power-map.ts
++++ b/artifacts/api-server/src/routes/admin/power-map.ts
+@@ -204,6 +204,8 @@ import {
+   safeError,
+   safeEventSource,
+   correctionJsonMatches,
++  correctionPreviousVersionMatches,
++  buildDisplayExtracted,
+   prepareCorrection,
+ } from "./shared";
+ 
+@@ -4183,7 +4185,18 @@ router.post("/admin/power-map/disclosures/:receiptNo/extraction-corrections", re
+       .where(eq(dartPowerMapDisclosures.receiptNo, params.data.receiptNo)).for("update").limit(1);
+     const source = query.data.sourceType === "backfill" ? backfillRows[0] : normalRows[0];
+     if (!source) return { kind: "not_found" as const };
+-    if (!correctionJsonMatches(source.extracted, body.data.previousExtracted)) return { kind: "conflict" as const };
++    // D-03 R2-B(EXT-R1-07): reports 정정과 같은 이전 버전 일치 계약으로 판정한다.
++    //   exact(저장 원본) · 허용된 정규화 동등성 · 해당 GET 표시 투영 동등성만 같은 버전으로 본다.
++    //   실제 동시 수정·재시도는 계속 409로 막는다.
++    if (!correctionPreviousVersionMatches({
++      storedExtracted: source.extracted,
++      previousExtracted: body.data.previousExtracted,
++      displayExtracted: buildDisplayExtracted({
++        extracted: source.extracted,
++        title: source.title,
++        marketCap: (source as { marketCap?: number | string | null }).marketCap ?? null,
++      }),
++    })) return { kind: "conflict" as const };
+     // F6: 정규화·병합 뒤 최종 저장 객체(정정 extracted + 반대 사본 병합본) 재검증.
+     //   입력이 정합이어도 사본의 이전 상태·후보 근거가 되살아나 최종 저장본이 위반이 될 수 있다.
+     //   위반이면 이력·공시·사본 어느 것도 쓰지 않고 롤백한다.
+diff --git a/artifacts/api-server/src/routes/admin/reports.ts b/artifacts/api-server/src/routes/admin/reports.ts
+index 7e38cd9..9544ba4 100644
+--- a/artifacts/api-server/src/routes/admin/reports.ts
++++ b/artifacts/api-server/src/routes/admin/reports.ts
+@@ -110,6 +110,8 @@ import {
+   mapDigest,
+   mapReportDetail,
+   correctionJsonMatches,
++  correctionPreviousVersionMatches,
++  buildDisplayExtracted,
+   prepareCorrection,
+   getCorrectionComparison,
+ } from "./shared";
+@@ -757,7 +759,15 @@ router.post("/admin/reports/:id/extraction-corrections", requireAdmin, requireCs
+       .limit(1);
+     const row = rows[0];
+     if (!row) return { kind: "not_found" as const };
+-    if (!correctionJsonMatches(row.extracted, body.data.previousExtracted)) {
++    // D-03 R2-B(EXT-R1-07): 표시용 정규화 객체가 아닌 **저장 원본 버전**으로 동시성 판정한다.
++    //   - exact(저장 원본) · 허용된 정규화 동등성 · 해당 GET 표시 투영 동등성만 같은 버전으로 본다.
++    //   - 실제 동시 수정(다른 사용자·다른 경로·재시도)은 계속 409로 막는다. 누락과 null을 모든 필드에서
++    //     무차별 동일시하지 않는다(정규화 함수가 손대는 필드에 한정).
++    if (!correctionPreviousVersionMatches({
++      storedExtracted: row.extracted,
++      previousExtracted: body.data.previousExtracted,
++      displayExtracted: buildDisplayExtracted({ extracted: row.extracted, title: row.title, marketCap: row.marketCap }),
++    })) {
+       return { kind: "conflict" as const };
+     }
+ 
+diff --git a/artifacts/api-server/src/routes/admin/shared.ts b/artifacts/api-server/src/routes/admin/shared.ts
+index 3676e53..b5a5c26 100644
+--- a/artifacts/api-server/src/routes/admin/shared.ts
++++ b/artifacts/api-server/src/routes/admin/shared.ts
+@@ -1094,29 +1094,29 @@ export function safePreviewHtml(row: typeof dartDisclosures.$inferSelect): strin
+   return `<p>${summary}</p><p><a href="${href}">DART 원문 보기</a></p>`;
+ }
+ 
+-export function mapReportDetail(
+-  row: typeof dartDisclosures.$inferSelect,
+-  chatId: string | null,
+-  impactPolicy: Parameters<typeof assessStoredImpact>[1],
+-  correctionComparison: CorrectionComparison,
+-) {
+-  // 메시지와 같은 정규화를 거친 값만 화면에 낸다(부록① 리픽싱 하한, 부록② 전환가능주식수).
+-  const extracted = row.extracted && typeof row.extracted === "object"
+-    ? normalizeExtractedTerms(row.extracted as Record<string, unknown>)
++/**
++ * 표시용 추출값 (D-03 R2-B, EXT-R1-07) — 화면 인스펙터·정정 편집기가 보는 정규화 객체.
++ *   · 메시지와 같은 정규화를 거친 값만 화면에 낸다(부록① 리픽싱 하한, 부록② 전환가능주식수).
++ *   · P-1: 렌더러(텔레그램)가 쓰는 정규화 값을 카드에도 채운다. 저장된 extracted가 비어 있어도
++ *     '시가총액 대비 비율'·'자금 사용 목적'이 '데이터 없음'으로 남지 않는다.
++ *   · 이 객체는 **표시용**이며 동시 수정 판정의 버전이 아니다 — 저장 원본(`extractionVersion`)과
++ *     분리한다(EXT-R1-07 원칙: 표시용 정규화 객체 ≠ 동시 수정 판정 원본 버전).
++ */
++export function buildDisplayExtracted(input: {
++  extracted: unknown;
++  title: string;
++  marketCap?: number | string | null;
++}): Record<string, unknown> {
++  const extracted = input.extracted && typeof input.extracted === "object"
++    ? normalizeExtractedTerms(input.extracted as Record<string, unknown>)
+     : {};
+-  const relatedLinks = Array.isArray(row.relatedLinks)
+-    ? row.relatedLinks
+-      .filter((link) => link && typeof link.title === "string" && typeof link.url === "string" && /^https?:\/\//i.test(link.url))
+-      .map((link) => ({ title: link.title, url: link.url }))
+-    : [];
+-  // P-1: 렌더러(텔레그램)가 쓰는 정규화 값을 카드에도 채운다. 저장된 extracted가 비어 있어도
+-  // '시가총액 대비 비율'·'자금 사용 목적'이 '데이터 없음'으로 남지 않는다.
+   const displayExtracted = { ...(extracted as Record<string, unknown>) };
+-  const displayFundingAmount = resolveFundingAmount(extracted as never, row.title);
++  const displayFundingAmount = resolveFundingAmount(extracted as never, input.title);
++  const marketCap = input.marketCap ?? null;
+   if (numericExtractedValue(displayExtracted.marketCapRatio) === null
+-    && row.marketCap !== null && Number(row.marketCap) > 0
++    && marketCap !== null && Number(marketCap) > 0
+     && displayFundingAmount !== null && displayFundingAmount > 0) {
+-    displayExtracted.marketCapRatio = Number(((displayFundingAmount / Number(row.marketCap)) * 100).toFixed(2));
++    displayExtracted.marketCapRatio = Number(((displayFundingAmount / Number(marketCap)) * 100).toFixed(2));
+   }
+   if (!displayExtracted.useOfFunds && Array.isArray(displayExtracted.useOfFundsItems)) {
+     const parts = (displayExtracted.useOfFundsItems as unknown[])
+@@ -1133,10 +1133,32 @@ export function mapReportDetail(
+       .filter((value): value is string => Boolean(value));
+     if (parts.length > 0) displayExtracted.useOfFunds = parts.join(" · ");
+   }
++  return displayExtracted;
++}
++
++export function mapReportDetail(
++  row: typeof dartDisclosures.$inferSelect,
++  chatId: string | null,
++  impactPolicy: Parameters<typeof assessStoredImpact>[1],
++  correctionComparison: CorrectionComparison,
++) {
++  const displayExtracted = buildDisplayExtracted({
++    extracted: row.extracted,
++    title: row.title,
++    marketCap: row.marketCap,
++  });
++  const relatedLinks = Array.isArray(row.relatedLinks)
++    ? row.relatedLinks
++      .filter((link) => link && typeof link.title === "string" && typeof link.url === "string" && /^https?:\/\//i.test(link.url))
++      .map((link) => ({ title: link.title, url: link.url }))
++    : [];
+   return {
+     ...mapReport(row, chatId, impactPolicy),
+     summary: row.summary,
+     extracted: displayExtracted,
++    // 동시성 판정용 원본 버전 — 표시용 정규화 객체(extracted)와 분리한다(EXT-R1-07).
++    // 관리자 정정 편집기는 이 값을 previousExtracted로 돌려보내 저장본 버전과 정확히 대조한다.
++    extractionVersion: row.extracted,
+     messageHtml: safePreviewHtml(row),
+     relatedLinks,
+     matchedKeywords: row.matchedKeywords ?? [],
+@@ -1162,6 +1184,37 @@ export function correctionJsonMatches(left: unknown, right: unknown): boolean {
+   return JSON.stringify(stableCorrectionJson(left)) === JSON.stringify(stableCorrectionJson(right));
+ }
+ 
++/**
++ * 관리자 정정 동시성 판정 — 이전 버전 일치 계약 (D-03 R2-B, EXT-R1-07).
++ *
++ * 원칙: 표시용 정규화 객체 ≠ 동시 수정 판정 원본 버전.
++ *   ① 저장 원본(storedExtracted)과 정확히 같은 JSON이면 같은 버전이다(기존 의미 그대로).
++ *   ② 허용된 정규화 동등성: `normalizeExtractedTerms`를 양쪽에 적용한 결과가 같으면 같은 버전이다.
++ *      이 함수가 손대는 필드(리픽싱 하한·전환가능주식수·사채 레코드·조정 이력 꼬리 중복)에만
++ *      적용되는 동등성이며, 그 밖의 필드에서 키 누락과 null을 동일시하지 않는다.
++ *   ③ 표시 투영 동등성: 해당 GET 경로가 표시용으로 돌려준 객체(displayExtracted)와 같으면
++ *      같은 버전이다 — 화면이 받은 extracted를 그대로 previousExtracted로 보내는 호환 경로.
++ * 어느 것도 아니면 그 사이 저장본이 실제로 바뀐 것이므로 409로 막는다.
++ */
++export function correctionPreviousVersionMatches(input: {
++  storedExtracted: unknown;
++  previousExtracted: unknown;
++  displayExtracted?: unknown;
++}): boolean {
++  const { storedExtracted, previousExtracted, displayExtracted } = input;
++  if (correctionJsonMatches(storedExtracted, previousExtracted)) return true;
++  if (isPlainJsonObject(storedExtracted) && isPlainJsonObject(previousExtracted)) {
++    const storedNormalized = normalizeExtractedTerms(storedExtracted);
++    const previousNormalized = normalizeExtractedTerms(previousExtracted);
++    if (isPlainJsonObject(storedNormalized) && isPlainJsonObject(previousNormalized)
++      && correctionJsonMatches(storedNormalized, previousNormalized)) {
++      return true;
++    }
++  }
++  if (displayExtracted !== undefined && correctionJsonMatches(displayExtracted, previousExtracted)) return true;
++  return false;
++}
++
+ export function updatePowerMapExtraction(
+   powerMapExtracted: Record<string, unknown>,
+   previousExtracted: Record<string, unknown>,
+@@ -1225,10 +1278,17 @@ export function updatePowerMapExtraction(
+  *   · 정상 금액(0 포함)·정상 이름·관계·과거 호환 비금액 필드는 그대로 통과시킨다.
+  */
+ 
+-function isPlainJsonObject(value: unknown): value is Record<string, unknown> {
++export function isPlainJsonObject(value: unknown): value is Record<string, unknown> {
+   return typeof value === "object" && value !== null && !Array.isArray(value);
+ }
+ 
++/** 오류 문구용 저장값 형상 이름. */
++function storedJsonShapeName(value: unknown): string {
++  if (value === null) return "JSON null";
++  if (Array.isArray(value)) return "배열";
++  return typeof value;
++}
++
+ export type CorrectionSiblingCopy = {
+   /** 오류 문구에 쓰는 대상 이름(예: "세력지도 사본"). */
+   label: string;
+@@ -1278,14 +1338,25 @@ export function prepareCorrection(input: {
+     return fail("input", `금액 상태 일관성 오류: ${inputIssues.join(" / ")}`, inputIssues);
+   }
+   // ③ 동반 저장 사본 병합 — 기존 병합 규칙을 그대로 쓰고, 입력 객체는 건드리지 않는다.
+-  const mergedCopies = (input.siblingCopies ?? []).map((sibling) => ({
+-    label: sibling.label,
+-    extracted: updatePowerMapExtraction(
+-      isPlainJsonObject(sibling.stored) ? sibling.stored : {},
+-      previousExtracted,
+-      extracted,
+-    ),
+-  }));
++  //    (D-03 R2-B, EXT-R1-03) 기존 사본 상태를 구분한다 — 비객체 사본(JSON null·배열·문자열 등)을
++  //    `{}`로 치환해 델타만 덮어쓰면 기존 값(손상 증거 포함)이 조용히 사라진다. 그런 사본은 덮어쓰지
++  //    않고 형식 오류로 되돌린다. 빈 객체 `{}`는 값이 없는 미추출 사본이므로 정정본 전체를 사본으로
++  //    삼는다(델타만 남기면 사본이 부분 객체가 되어 버린다). 정상 객체는 기존 규칙대로 병합한다.
++  const mergedCopies: Array<{ label: string; extracted: Record<string, unknown> }> = [];
++  const siblingShapeIssues: string[] = [];
++  for (const sibling of input.siblingCopies ?? []) {
++    if (!isPlainJsonObject(sibling.stored)) {
++      siblingShapeIssues.push(`${sibling.label}: 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(${storedJsonShapeName(sibling.stored)})`);
++      continue;
++    }
++    const merged = Object.keys(sibling.stored).length === 0
++      ? { ...extracted }
++      : updatePowerMapExtraction(sibling.stored, previousExtracted, extracted);
++    mergedCopies.push({ label: sibling.label, extracted: merged });
++  }
++  if (siblingShapeIssues.length > 0) {
++    return fail("final", `동반 저장 사본 형식 오류: ${siblingShapeIssues.join(" / ")}`, siblingShapeIssues);
++  }
+   // ④ 최종 저장 객체 재검증 — 입력이 정합이어도 병합된 사본이 이전 상태·후보 근거를 되살려
+   //    최종 저장본이 위반이 될 수 있다. 저장 전에 정정값과 병합 사본 모두 다시 검사한다.
+   const finalIssues: string[] = [];
+diff --git a/artifacts/dart-admin/src/components/disclosure-inspector.tsx b/artifacts/dart-admin/src/components/disclosure-inspector.tsx
+index 6d325a4..0f2411c 100644
+--- a/artifacts/dart-admin/src/components/disclosure-inspector.tsx
++++ b/artifacts/dart-admin/src/components/disclosure-inspector.tsx
+@@ -18,8 +18,12 @@ import {
+ } from "lucide-react";
+ import {
+   amountText,
++  classifyRecipientAmount,
+   diffView,
+   percentText,
++  recipientAmountBreakdownText,
++  recipientAmountLabel,
++  summarizeRecipientAmounts,
+   todayIso,
+   todayProgress,
+   type CorrectionRow,
+@@ -310,22 +314,12 @@ function Timeline({ points }: { points: TimelinePoint[] }) {
+ 
+ /* ── 발행 대상 ────────────────────────────────────────────────── */
+ 
+-function recipientAmount(row: RecipientGroup): string {
+-  // P2-C 정책 A안(격리 시안): 정상 금액·0원(명시)·미기재·HELD(금액 보류)·CONFLICT(금액 충돌)를 구분한다.
+-  if (row.amountStatus === "CONFLICT") return "금액 충돌";
+-  if (row.amountStatus === "HELD") return "금액 보류";
+-  if (row.amountZero) return "0원 (명시)";
+-  if (row.amount !== null) return amountText(row.amount);
+-  if (row.amountAbsent) return "미기재";
+-  // 무슨 비율인지 없는 `9%` 대신 지표 라벨을 붙인다(2026-11-28 피드백).
+-  if (row.ratio !== null) return `지분율 ${percentText(row.ratio)}`;
+-  return "—";
+-}
+-
+ function recipientAmountTone(row: RecipientGroup): string {
+-  if (row.amountStatus === "CONFLICT") return "font-semibold text-red-700 dark:text-red-300";
+-  if (row.amountStatus === "HELD") return "font-semibold text-amber-800 dark:text-amber-300";
+-  if (row.amountAbsent) return "text-text-3";
++  // P2-C 정책 A안(격리 시안): 상태 분류 하나에서 파생한다(EXT-R1-08).
++  const state = classifyRecipientAmount(row);
++  if (state === "CONFLICT") return "font-semibold text-red-700 dark:text-red-300";
++  if (state === "HELD") return "font-semibold text-amber-800 dark:text-amber-300";
++  if (state === "ABSENT") return "text-text-3";
+   return "text-text-2";
+ }
+ 
+@@ -370,7 +364,7 @@ function RecipientList({
+                   </button>
+                 ) : null}
+               </span>
+-              <span className={`num shrink-0 text-caption ${recipientAmountTone(row)}`}>{recipientAmount(row)}</span>
++              <span className={`num shrink-0 text-caption ${recipientAmountTone(row)}`}>{recipientAmountLabel(row)}</span>
+             </div>
+             {row.meta ? <ExpandableText text={row.meta} className="mt-0.5 text-caption text-text-3" /> : null}
+             {/* 같은 운용사의 조합 여러 곳을 합산한 경우 — 안에 각 조합을 보인다(2026-11-30). */}
+@@ -400,20 +394,18 @@ function RecipientList({
+           </li>
+         ))}
+       </ul>
+-      {rows.length > 5 || total !== null || rows.some((row) => row.amountStatus || row.amountAbsent) ? (
++      {rows.length > 5 || total !== null || summarizeRecipientAmounts(rows).breakdown.length > 0 ? (
+         <div className="mt-1.5 flex items-center justify-between gap-2">
+           <span className="num text-caption text-text-3">
+             {(() => {
+-              // P2-C 정책 A안(격리 시안): 보류·충돌 행을 '미기재'로 뭉뚱그리지 않고 확인된 금액과 제외 건수를 나눠 적는다.
+-              const heldCount = rows.filter((row) => row.amountStatus === "HELD").length;
+-              const conflictCount = rows.filter((row) => row.amountStatus === "CONFLICT").length;
+-              const absentCount = rows.filter((row) => row.amountAbsent).length;
+-              const excluded: string[] = [];
+-              if (heldCount > 0) excluded.push(`금액 보류 ${heldCount}건`);
+-              if (conflictCount > 0) excluded.push(`금액 충돌 ${conflictCount}건`);
+-              return `${total !== null ? `확인된 금액 ${amountText(total)}` : "확인된 금액 —"}`
+-                + (excluded.length > 0 ? ` (${excluded.join("·")} 제외)` : "")
+-                + (absentCount > 0 ? `, ${absentCount}곳 미기재` : "");
++              // P2-C 정책 A안(격리 시안) → EXT-R1-08: 행 표시와 같은 단일 상태 분류에서 개수·합계 포함 대상을 파생한다.
++              //   HELD·CONFLICT를 '미기재'로 뭉뚱그리지 않고, 0원 명시는 확인 금액에 포함한다.
++              const summary = summarizeRecipientAmounts(rows);
++              const breakdown = recipientAmountBreakdownText(summary);
++              const confirmedText = total === null
++                ? "확인 금액 —"
++                : `확인 금액 ${total === 0 ? "0원" : amountText(total)}`;
++              return breakdown ? `${confirmedText} · ${breakdown}` : confirmedText;
+             })()}
+           </span>
+           {rows.length > 5 ? (
+diff --git a/artifacts/dart-admin/src/lib/inspector-model.ts b/artifacts/dart-admin/src/lib/inspector-model.ts
+index 8aa6149..4171b29 100644
+--- a/artifacts/dart-admin/src/lib/inspector-model.ts
++++ b/artifacts/dart-admin/src/lib/inspector-model.ts
+@@ -808,6 +808,86 @@ export type RecipientGroup = {
+   children?: Array<{ name: string; amount: number | null }>;
+ };
+ 
++/* ── 발행 대상 금액 상태 단일 분류 (D-03 R2-B, EXT-R1-08 / FIND-07) ────────────
++ * 행 라벨 · 하단 보조 캡션 · 상태별 개수 · 확인 금액 합계 포함 대상을 모두 이 분류 하나에서 파생한다.
++ * 별도 조건문으로 HELD/CONFLICT를 '미기재'에 다시 세는 일을 막는다.
++ * 0원 명시값은 미기재가 아니라 확인 금액(ZERO)이다.
++ */
++export type RecipientAmountState = "CONFIRMED" | "ZERO" | "HELD" | "CONFLICT" | "ABSENT";
++
++export function classifyRecipientAmount(
++  row: Pick<RecipientGroup, "amount" | "amountStatus" | "amountZero" | "amountAbsent">,
++): RecipientAmountState {
++  if (row.amountStatus === "CONFLICT") return "CONFLICT";
++  if (row.amountStatus === "HELD") return "HELD";
++  if (row.amountZero === true) return "ZERO";
++  if (typeof row.amount === "number" && Number.isFinite(row.amount)) {
++    return row.amount === 0 ? "ZERO" : "CONFIRMED";
++  }
++  return "ABSENT";
++}
++
++export function recipientAmountStateLabel(state: RecipientAmountState): string {
++  if (state === "HELD") return "금액 보류";
++  if (state === "CONFLICT") return "근거 충돌";
++  if (state === "ABSENT") return "미기재";
++  return "확인 금액";
++}
++
++/** 행 라벨 — 분류 결과 하나에서 파생한다. */
++export function recipientAmountLabel(row: RecipientGroup): string {
++  const state = classifyRecipientAmount(row);
++  if (state === "CONFLICT" || state === "HELD") return recipientAmountStateLabel(state);
++  if (state === "ZERO") return "0원 (명시)";
++  if (state === "CONFIRMED") return amountText(row.amount);
++  if (row.ratio !== null) return `지분율 ${percentText(row.ratio)}`;
++  return recipientAmountStateLabel(state);
++}
++
++export type RecipientAmountCounts = { confirmed: number; held: number; conflict: number; absent: number };
++
++export type RecipientAmountSummary = {
++  /** 확인 금액 합계 — CONFIRMED·ZERO(확인 금액)만 포함한다. HELD·CONFLICT·ABSENT는 제외. 확인 대상이 없으면 null. */
++  confirmedTotal: number | null;
++  counts: RecipientAmountCounts;
++  /** 0건이 아닌 제외 상태만 고정 순서로 — 캡션 파생용. */
++  breakdown: Array<{ state: RecipientAmountState; label: string; count: number }>;
++};
++
++export function summarizeRecipientAmounts(rows: readonly RecipientGroup[]): RecipientAmountSummary {
++  const counts: RecipientAmountCounts = { confirmed: 0, held: 0, conflict: 0, absent: 0 };
++  let total = 0;
++  let included = 0;
++  for (const row of rows) {
++    const state = classifyRecipientAmount(row);
++    if (state === "HELD") { counts.held += 1; continue; }
++    if (state === "CONFLICT") { counts.conflict += 1; continue; }
++    if (state === "ABSENT") { counts.absent += 1; continue; }
++    counts.confirmed += 1;
++    total += typeof row.amount === "number" && Number.isFinite(row.amount) ? row.amount : 0;
++    included += 1;
++  }
++  const breakdown = [
++    { state: "HELD" as const, count: counts.held },
++    { state: "CONFLICT" as const, count: counts.conflict },
++    { state: "ABSENT" as const, count: counts.absent },
++  ]
++    .filter((entry) => entry.count > 0)
++    .map((entry) => ({ state: entry.state, label: recipientAmountStateLabel(entry.state), count: entry.count }));
++  return { confirmedTotal: included > 0 ? total : null, counts, breakdown };
++}
++
++/** 하단 캡션 조각: "금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳" (0곳 상태는 뺀다). */
++export function recipientAmountBreakdownText(summary: RecipientAmountSummary): string {
++  return summary.breakdown.map((entry) => `${entry.label} ${entry.count}곳`).join(" · ");
++}
++
++/** 확인 금액 표시 — 0원은 '—'가 아니라 0원으로 적는다. */
++export function recipientConfirmedAmountText(value: number | null): string {
++  if (value === null) return "—";
++  return value === 0 ? "0원" : amountText(value);
++}
++
+ const GARBAGE_NAME = /^[^0-9A-Za-z가-힣]+$/;
+ 
+ function normalizeName(value: string): string {
+@@ -2150,8 +2230,9 @@ export function buildInspectorModel(input: InspectorInput): InspectorModel {
+     && recipientSumSanitized > 0
+     && recipientSumSanitized < input.fundingAmount * 0.01;
+   const recipients = recipientTableImpossible ? [] : recipientRowsSanitized;
+-  const recipientTotal = recipientTableImpossible ? null : recipientGroups.total;
+-  const missing = recipientTableImpossible ? 0 : recipientGroups.missing;
++  const recipientAmountSummary = summarizeRecipientAmounts(recipients);
++  const recipientTotal = recipientTableImpossible ? null : recipientAmountSummary.confirmedTotal;
++  const missing = recipientTableImpossible ? 0 : recipientAmountSummary.counts.absent;
+   const sellers = counterpartyGroups(extracted, kind);
+   const rounds = roundDetailsOf(extracted, kind);
+   const roundsLabel = rounds.length === 0
+@@ -2201,13 +2282,22 @@ export function buildInspectorModel(input: InspectorInput): InspectorModel {
+         ? pickNumber(acquisition, ["initialIssueAmount"])
+         : null;
+     const basisAmount = followUp ? issuanceBasis : funding;
+-    if (recipients.length > 0 && recipientTotal === null) {
+-      return basisAmount !== null
+-        ? `대상자 ${recipients.length}곳의 개별 금액이 원문 표에 없습니다 — ${followUp ? "사채 발행 당시" : "이번 공시"} 총액 ${amountText(basisAmount)} 기준입니다.`
+-        : `대상자 ${recipients.length}곳의 개별 금액이 원문 표에 없습니다.`;
+-    }
+-    if (recipients.length > 0 && missing > 0 && basisAmount !== null && recipientTotal !== null && Math.abs(recipientTotal - basisAmount) / basisAmount > 0.02) {
+-      return `확인 합계 ${amountText(recipientTotal)} / 총 ${amountText(basisAmount)}, ${missing}곳 금액 미기재`;
++    if (recipients.length > 0) {
++      // EXT-R1-08: 상태별 개수·확인 금액 포함 대상을 단일 상태 분류에서 파생한다.
++      //   HELD·CONFLICT를 '미기재'로 다시 세지 않고, 0원 명시는 확인 금액으로 포함한다.
++      const breakdown = recipientAmountBreakdownText(recipientAmountSummary);
++      if (recipientTotal === null) {
++        const disputed = recipientAmountSummary.counts.held + recipientAmountSummary.counts.conflict;
++        if (disputed > 0) {
++          return `확인 금액 —${breakdown ? ` · ${breakdown}` : ""}${basisAmount !== null ? ` · 총 ${amountText(basisAmount)} 기준` : ""}`;
++        }
++        return basisAmount !== null
++          ? `대상자 ${recipients.length}곳의 개별 금액이 원문 표에 없습니다 — ${followUp ? "사채 발행 당시" : "이번 공시"} 총액 ${amountText(basisAmount)} 기준입니다.`
++          : `대상자 ${recipients.length}곳의 개별 금액이 원문 표에 없습니다.`;
++      }
++      if (breakdown && basisAmount !== null && Math.abs(recipientTotal - basisAmount) / basisAmount > 0.02) {
++        return `확인 금액 ${recipientConfirmedAmountText(recipientTotal)} / 총 ${amountText(basisAmount)} · ${breakdown}`;
++      }
+     }
+     return null;
+   })();
+diff --git a/artifacts/dart-admin/src/pages/reports/detail.tsx b/artifacts/dart-admin/src/pages/reports/detail.tsx
+index 6d9c090..5d0e374 100644
+--- a/artifacts/dart-admin/src/pages/reports/detail.tsx
++++ b/artifacts/dart-admin/src/pages/reports/detail.tsx
+@@ -524,7 +524,10 @@ export function ReportDetailPage() {
+   const [draftMessageHtml, setDraftMessageHtml] = useState("");
+   const [editingExtraction, setEditingExtraction] = useState(false);
+   const [draftExtractedJson, setDraftExtractedJson] = useState("");
++  // 표시용 정규화 기준선 — 편집기 초안과 비교해 '변경 항목'을 계산한다.
+   const [baseExtracted, setBaseExtracted] = useState<Record<string, unknown> | null>(null);
++  // 동시성 판정용 저장 원본 버전(EXT-R1-07) — 표시용 정규화 객체와 분리해 previousExtracted로 보낸다.
++  const [extractionVersion, setExtractionVersion] = useState<Record<string, unknown> | null>(null);
+   const [correctionReason, setCorrectionReason] = useState("");
+   const [compareFromId, setCompareFromId] = useState("");
+   const [candidateSelectionId, setCandidateSelectionId] = useState("");
+@@ -623,6 +626,7 @@ export function ReportDetailPage() {
+       setEditing(false);
+       setEditingExtraction(false);
+       setBaseExtracted(null);
++      setExtractionVersion(null);
+       setCorrectionReason("");
+       setDraftExtractedJson("");
+       setDraftSummary(report.summary);
+@@ -679,6 +683,7 @@ export function ReportDetailPage() {
+     setDraftMessageHtml(nextReport.messageHtml);
+     setDraftExtractedJson(JSON.stringify(nextReport.extracted ?? {}, null, 2));
+     setBaseExtracted(nextReport.extracted ?? {});
++    setExtractionVersion(nextReport.extractionVersion ?? nextReport.extracted ?? {});
+     setEditingExtraction(false);
+     setCorrectionReason("");
+     setEditing(false);
+@@ -689,6 +694,7 @@ export function ReportDetailPage() {
+     if (!report) return;
+     const current = report.extracted ?? {};
+     setBaseExtracted(current);
++    setExtractionVersion(report.extractionVersion ?? current);
+     setDraftExtractedJson(JSON.stringify(current, null, 2));
+     setCorrectionReason("");
+     setExtractionFieldIssues([]);
+@@ -717,7 +723,8 @@ export function ReportDetailPage() {
+     createExtractionCorrection.mutate({
+       id,
+       data: {
+-        previousExtracted: baseExtracted,
++        // 동시성 판정은 표시용 정규화 객체가 아니라 저장 원본 버전으로 한다(EXT-R1-07).
++        previousExtracted: extractionVersion ?? baseExtracted,
+         extracted: parsedDraftExtracted,
+         reason,
+       },
+@@ -751,7 +758,8 @@ export function ReportDetailPage() {
+     createExtractionCorrection.mutate({
+       id,
+       data: {
+-        previousExtracted,
++        // 복구도 저장 원본 버전(extractionVersion)을 기준으로 동시성을 판정한다(EXT-R1-07).
++        previousExtracted: report.extractionVersion ?? previousExtracted,
+         extracted: correctedExtracted,
+         reason: `이전 정정 이력 #${correctionId}에서 복구: ${reason}`.slice(0, 1000),
+       },
+@@ -1751,6 +1759,7 @@ export function ReportDetailPage() {
+                         onClick={() => {
+                           setEditingExtraction(false);
+                           setBaseExtracted(null);
++                          setExtractionVersion(null);
+                           setCorrectionReason("");
+                         }}
+                         data-testid="button-cancel-extracted-correction"
+diff --git a/artifacts/dart-admin/test/r2b-amount-state-caption.test.ts b/artifacts/dart-admin/test/r2b-amount-state-caption.test.ts
+new file mode 100644
+index 0000000..df26362
+--- /dev/null
++++ b/artifacts/dart-admin/test/r2b-amount-state-caption.test.ts
+@@ -0,0 +1,103 @@
++import assert from "node:assert/strict";
++import test from "node:test";
++import {
++  buildInspectorModel,
++  classifyRecipientAmount,
++  recipientAmountBreakdownText,
++  recipientAmountLabel,
++  summarizeRecipientAmounts,
++  type RecipientGroup,
++} from "../src/lib/inspector-model.ts";
++
++/**
++ * D-03 R2-B (EXT-R1-08 / FIND-07): 행 라벨 · 하단 보조 캡션 · 상태별 개수 · 확인 금액 합계 포함 대상을
++ * 단일 상태 분류(classifyRecipientAmount)에서 파생시킨 회귀. 0원 명시는 미기재가 아니다.
++ */
++
++const row = (over: Partial<RecipientGroup>): RecipientGroup => ({
++  name: "투자조합",
++  meta: null,
++  amount: null,
++  ratio: null,
++  amountStatus: null,
++  amountZero: false,
++  amountAbsent: false,
++  rows: 1,
++  financials: null,
++  riskSignals: [],
++  ...over,
++});
++
++const FIVE: RecipientGroup[] = [
++  row({ name: "정상투자조합A", amount: 10_000_000_000 }),
++  row({ name: "명시영투자조합", amount: 0, amountZero: true }),
++  row({ name: "미기재투자조합", amountAbsent: true }),
++  row({ name: "보류투자조합", amountStatus: "HELD" }),
++  row({ name: "충돌투자조합", amountStatus: "CONFLICT" }),
++];
++
++test("R2B-FIND07-1: 다섯 상태 분류 · 0원 명시는 ABSENT가 아니라 ZERO", () => {
++  assert.deepEqual(FIVE.map(classifyRecipientAmount), ["CONFIRMED", "ZERO", "ABSENT", "HELD", "CONFLICT"]);
++  assert.deepEqual(FIVE.map(recipientAmountLabel), ["100억", "0원 (명시)", "미기재", "금액 보류", "근거 충돌"]);
++  assert.equal(classifyRecipientAmount(row({ amount: 0 })), "ZERO");
++  assert.equal(classifyRecipientAmount(row({ amount: 0, amountAbsent: true })), "ZERO");
++});
++
++test("R2B-FIND07-2: 합계 포함 대상은 CONFIRMED·ZERO만, 개수·캡션은 같은 분류에서 파생", () => {
++  const summary = summarizeRecipientAmounts(FIVE);
++  assert.equal(summary.confirmedTotal, 10_000_000_000);
++  assert.deepEqual(summary.counts, { confirmed: 2, held: 1, conflict: 1, absent: 1 });
++  assert.equal(recipientAmountBreakdownText(summary), "금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳");
++});
++
++test("R2B-FIND07-3: 하단 보조 캡션이 보류·충돌을 미기재로 세지 않는다(5상태·총 120억)", () => {
++  const model = buildInspectorModel({
++    title: "유상증자 결정",
++    category: "유상증자",
++    extracted: {
++      fundingAmount: 12_000_000_000,
++      recipientDetails: [
++        { name: "정상투자조합A", investmentAmount: 10_000_000_000, investmentRatio: 50, relationship: "계열회사" },
++        { name: "명시영투자조합", investmentAmount: 0, investmentRatio: 0 },
++        { name: "미기재투자조합" },
++        { name: "보류투자조합", investmentAmount: null, amountStatus: "HELD", allocationRowKey: "ROW-HELD-1" },
++        { name: "충돌투자조합", investmentAmount: null, amountStatus: "CONFLICT", allocationRowKey: "ROW-CONF-1" },
++      ],
++    },
++  } as never);
++  assert.equal(model.recipientTotal, 10_000_000_000);
++  assert.equal(model.recipientMissing, 1);
++  assert.equal(model.amountNote, "확인 금액 100억 / 총 120억 · 금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳");
++  assert.doesNotMatch(model.amountNote ?? "", /3곳|확인 합계/);
++});
++
++test("R2B-FIND07-4: 확인 금액이 없고 보류·충돌만 있으면 미기재로 뭉뚱그리지 않는다", () => {
++  const model = buildInspectorModel({
++    title: "유상증자 결정",
++    category: "유상증자",
++    extracted: {
++      fundingAmount: 12_000_000_000,
++      recipientDetails: [
++        { name: "보류투자조합", investmentAmount: null, amountStatus: "HELD", allocationRowKey: "ROW-HELD-1" },
++        { name: "충돌투자조합", investmentAmount: null, amountStatus: "CONFLICT", allocationRowKey: "ROW-CONF-1" },
++      ],
++    },
++  } as never);
++  assert.equal(model.recipientTotal, null);
++  assert.equal(model.amountNote, "확인 금액 — · 금액 보류 1곳 · 근거 충돌 1곳 · 총 120억 기준");
++});
++
++test("R2B-FIND07-5: 0원 명시 행이 있어도 확인 금액 0원으로 표시되고 미기재로 세지 않는다", () => {
++  const model = buildInspectorModel({
++    title: "유상증자 결정",
++    category: "유상증자",
++    extracted: {
++      fundingAmount: 12_000_000_000,
++      recipientDetails: [{ name: "명시영투자조합", investmentAmount: 0, investmentRatio: 0 }],
++    },
++  } as never);
++  assert.equal(model.recipientTotal, 0);
++  assert.equal(model.recipientMissing, 0);
++  assert.deepEqual(classifyRecipientAmount(model.recipients[0]!), "ZERO");
++  assert.equal(model.amountNote, null);
++});
+diff --git a/lib/api-client-react/src/generated/api.schemas.ts b/lib/api-client-react/src/generated/api.schemas.ts
+index 278e6e1..2125904 100644
+--- a/lib/api-client-react/src/generated/api.schemas.ts
++++ b/lib/api-client-react/src/generated/api.schemas.ts
+@@ -3029,6 +3029,11 @@ export interface RelatedLink {
+ 
+ export type ReportDetailExtracted = { [key: string]: unknown };
+ 
++/**
++ * 동시성 판정용 저장 원본 버전 — 표시용 정규화 extracted와 분리한다(EXT-R1-07).
++ */
++export type ReportDetailExtractionVersion = { [key: string]: unknown };
++
+ export type CorrectionComparisonStatus = typeof CorrectionComparisonStatus[keyof typeof CorrectionComparisonStatus];
+ 
+ 
+@@ -3141,6 +3146,8 @@ export interface LedgerBondTranchePayload {
+ export type ReportDetail = Report & ({
+   summary: string;
+   extracted: ReportDetailExtracted;
++  /** 동시성 판정용 저장 원본 버전 — 표시용 정규화 extracted와 분리한다(EXT-R1-07). */
++  extractionVersion?: ReportDetailExtractionVersion;
+   messageHtml: string;
+   relatedLinks: RelatedLink[];
+   matchedKeywords: string[];
+diff --git a/lib/api-spec/openapi.yaml b/lib/api-spec/openapi.yaml
+index 24e7506..4b76cba 100644
+--- a/lib/api-spec/openapi.yaml
++++ b/lib/api-spec/openapi.yaml
+@@ -7552,6 +7552,10 @@ components:
+             extracted:
+               type: object
+               additionalProperties: true
++            extractionVersion:
++              type: object
++              additionalProperties: true
++              description: 동시성 판정용 저장 원본 버전 — 표시용 정규화 extracted와 분리한다(EXT-R1-07).
+             messageHtml:
+               type: string
+             relatedLinks:
+diff --git a/lib/api-zod/src/generated/api.ts b/lib/api-zod/src/generated/api.ts
+index 03c4f25..edae24f 100644
+--- a/lib/api-zod/src/generated/api.ts
++++ b/lib/api-zod/src/generated/api.ts
+@@ -3539,6 +3539,7 @@ export const GetReportResponse = zod.object({
+ }).and(zod.object({
+   "summary": zod.string(),
+   "extracted": zod.record(zod.string(), zod.unknown()),
++  "extractionVersion": zod.record(zod.string(), zod.unknown()).optional().describe('동시성 판정용 저장 원본 버전 — 표시용 정규화 extracted와 분리한다(EXT-R1-07).'),
+   "messageHtml": zod.string(),
+   "relatedLinks": zod.array(zod.object({
+   "title": zod.string(),
+@@ -3709,6 +3710,7 @@ export const UpdateReportResponse = zod.object({
+ }).and(zod.object({
+   "summary": zod.string(),
+   "extracted": zod.record(zod.string(), zod.unknown()),
++  "extractionVersion": zod.record(zod.string(), zod.unknown()).optional().describe('동시성 판정용 저장 원본 버전 — 표시용 정규화 extracted와 분리한다(EXT-R1-07).'),
+   "messageHtml": zod.string(),
+   "relatedLinks": zod.array(zod.object({
+   "title": zod.string(),
+@@ -3897,6 +3899,7 @@ export const CreateReportExtractionCorrectionResponse = zod.object({
+ }).and(zod.object({
+   "summary": zod.string(),
+   "extracted": zod.record(zod.string(), zod.unknown()),
++  "extractionVersion": zod.record(zod.string(), zod.unknown()).optional().describe('동시성 판정용 저장 원본 버전 — 표시용 정규화 extracted와 분리한다(EXT-R1-07).'),
+   "messageHtml": zod.string(),
+   "relatedLinks": zod.array(zod.object({
+   "title": zod.string(),
+@@ -4060,6 +4063,7 @@ export const SelectCorrectionComparisonOriginalResponse = zod.object({
+ }).and(zod.object({
+   "summary": zod.string(),
+   "extracted": zod.record(zod.string(), zod.unknown()),
++  "extractionVersion": zod.record(zod.string(), zod.unknown()).optional().describe('동시성 판정용 저장 원본 버전 — 표시용 정규화 extracted와 분리한다(EXT-R1-07).'),
+   "messageHtml": zod.string(),
+   "relatedLinks": zod.array(zod.object({
+   "title": zod.string(),
+@@ -4334,6 +4338,7 @@ export const RegenerateReportResponse = zod.object({
+ }).and(zod.object({
+   "summary": zod.string(),
+   "extracted": zod.record(zod.string(), zod.unknown()),
++  "extractionVersion": zod.record(zod.string(), zod.unknown()).optional().describe('동시성 판정용 저장 원본 버전 — 표시용 정규화 extracted와 분리한다(EXT-R1-07).'),
+   "messageHtml": zod.string(),
+   "relatedLinks": zod.array(zod.object({
+   "title": zod.string(),
+@@ -4505,6 +4510,7 @@ export const ResendReportWithLatestImpactResponse = zod.object({
+ }).and(zod.object({
+   "summary": zod.string(),
+   "extracted": zod.record(zod.string(), zod.unknown()),
++  "extractionVersion": zod.record(zod.string(), zod.unknown()).optional().describe('동시성 판정용 저장 원본 버전 — 표시용 정규화 extracted와 분리한다(EXT-R1-07).'),
+   "messageHtml": zod.string(),
+   "relatedLinks": zod.array(zod.object({
+   "title": zod.string(),
+@@ -4826,6 +4832,7 @@ export const ReprocessEventResponse = zod.object({
+ }).and(zod.object({
+   "summary": zod.string(),
+   "extracted": zod.record(zod.string(), zod.unknown()),
++  "extractionVersion": zod.record(zod.string(), zod.unknown()).optional().describe('동시성 판정용 저장 원본 버전 — 표시용 정규화 extracted와 분리한다(EXT-R1-07).'),
+   "messageHtml": zod.string(),
+   "relatedLinks": zod.array(zod.object({
+   "title": zod.string(),
+diff --git a/lib/api-zod/src/generated/types/index.ts b/lib/api-zod/src/generated/types/index.ts
+index 3dc3f6a..a7aa865 100644
+--- a/lib/api-zod/src/generated/types/index.ts
++++ b/lib/api-zod/src/generated/types/index.ts
+@@ -345,6 +345,7 @@ export * from './relatedLink';
+ export * from './report';
+ export * from './reportDetail';
+ export * from './reportDetailExtracted';
++export * from './reportDetailExtractionVersion';
+ export * from './reportExtractionCorrection';
+ export * from './reportExtractionCorrectionCorrectedExtracted';
+ export * from './reportExtractionCorrectionInput';
+diff --git a/lib/api-zod/src/generated/types/reportDetail.ts b/lib/api-zod/src/generated/types/reportDetail.ts
+index 89ba513..6689b06 100644
+--- a/lib/api-zod/src/generated/types/reportDetail.ts
++++ b/lib/api-zod/src/generated/types/reportDetail.ts
+@@ -11,10 +11,13 @@ import type { LedgerBondTranchePayload } from './ledgerBondTranchePayload';
+ import type { RelatedLink } from './relatedLink';
+ import type { Report } from './report';
+ import type { ReportDetailExtracted } from './reportDetailExtracted';
++import type { ReportDetailExtractionVersion } from './reportDetailExtractionVersion';
+ 
+ export type ReportDetail = Report & ({
+   summary: string;
+   extracted: ReportDetailExtracted;
++  /** 동시성 판정용 저장 원본 버전 — 표시용 정규화 extracted와 분리한다(EXT-R1-07). */
++  extractionVersion?: ReportDetailExtractionVersion;
+   messageHtml: string;
+   relatedLinks: RelatedLink[];
+   matchedKeywords: string[];
+diff --git a/lib/api-zod/src/generated/types/reportDetailExtractionVersion.ts b/lib/api-zod/src/generated/types/reportDetailExtractionVersion.ts
+new file mode 100644
+index 0000000..1271acd
+--- /dev/null
++++ b/lib/api-zod/src/generated/types/reportDetailExtractionVersion.ts
+@@ -0,0 +1,12 @@
++/**
++ * Generated by orval 🍺
++ * Do not edit manually.
++ * Api
++ * DART disclosure monitoring admin API
++ * OpenAPI spec version: 0.1.0
++ */
++
++/**
++ * 동시성 판정용 저장 원본 버전 — 표시용 정규화 extracted와 분리한다(EXT-R1-07).
++ */
++export type ReportDetailExtractionVersion = { [key: string]: unknown };

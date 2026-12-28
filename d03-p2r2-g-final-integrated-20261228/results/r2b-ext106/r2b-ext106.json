@@ -1,0 +1,203 @@
+{
+  "scenario": "EXT-R1-06-DIAG",
+  "startedAt": "2026-12-28T14:41:38.174Z",
+  "checks": [
+    {
+      "name": "S1 최초 기동(<1000행): PG 23502 summary NOT NULL 재현",
+      "pass": true,
+      "detail": [
+        "2026-12-28 23:41:38.421 KST [247] r2g_test@r2g_test ERROR:  23502: null value in column \"summary\" of relation \"dart_disclosures\" violates not-null constraint",
+        "\t            INSERT INTO public.dart_disclosures (",
+        "\t              receipt_no, report_date, title, category, corp_name, stock_code, extracted, summary, dart_url, status"
+      ]
+    },
+    {
+      "name": "S1 기동 프로세스는 예외를 catch해 계속 동작(경고 로그)",
+      "pass": true,
+      "detail": [
+        "✅ [DB Init] Verified ownership chain and full corp code directory tables exist.",
+        "✅ [DB Init] 이름 초성 컬럼(5표) 확인",
+        "ℹ️ [DB Init] corp_code 미매핑(확인 필요): 0/0건 (종목코드가 있는데 미매핑: 0건)",
+        "✅ [DB Init] 원문 보관 표·발송 상태 열 확인",
+        "✅ [DB Init] 정정 체인 열 확인",
+        "🔄 [DB Init] Syncing 5-year power map disclosures into main feed...",
+        "⚠️ [DB Init] Warning during historical disclosure sync: error: null value in column \"summary\" of relation \"dart_disclosures\" violates not-null constraint",
+        "  code: '23502',",
+        "  column: 'summary',",
+        "🔒 [DB Init] Row Level Security (RLS) successfully enforced on all public tables."
+      ]
+    },
+    {
+      "name": "S1 동기화 0행(트랜잭션/문 실패로 아무 행도 안 들어옴)",
+      "pass": true,
+      "detail": {
+        "beforeCount": 0,
+        "afterCount": 0
+      }
+    },
+    {
+      "name": "S2 1000행 이상: 동기화 분기 미진입(로그 없음)",
+      "pass": true,
+      "detail": [
+        "✅ [DB Init] Verified ownership chain and full corp code directory tables exist.",
+        "✅ [DB Init] 이름 초성 컬럼(5표) 확인",
+        "ℹ️ [DB Init] corp_code 미매핑(확인 필요): 1000/1000건 (종목코드가 있는데 미매핑: 1000건)",
+        "✅ [DB Init] 원문 보관 표·발송 상태 열 확인",
+        "✅ [DB Init] 정정 체인 열 확인",
+        "🔒 [DB Init] Row Level Security (RLS) successfully enforced on all public tables."
+      ]
+    },
+    {
+      "name": "S2 1000행 이상: 23502 summary 오류 없음",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "S3b 별도 모듈 인스턴스 동시 최초 ensure → 23505 재현",
+      "pass": true,
+      "detail": {
+        "fulfilled": 1,
+        "rejected": [
+          {
+            "code": "23505",
+            "message": "duplicate key value violates unique constraint \"pg_type_typname_nsp_index\""
+          },
+          {
+            "code": "42P07",
+            "message": "relation \"dart_disclosure_issues\" already exists"
+          },
+          {
+            "code": "23505",
+            "message": "duplicate key value violates unique constraint \"pg_type_typname_nsp_index\""
+          }
+        ],
+        "pg23505": true,
+        "pgExcerpt": [
+          "2026-12-28 23:41:44.412 KST [263] r2g_test@r2g_test ERROR:  23505: duplicate key value violates unique constraint \"pg_type_typname_nsp_index\"",
+          "2026-12-28 23:41:44.412 KST [265] r2g_test@r2g_test ERROR:  23505: duplicate key value violates unique constraint \"pg_type_typname_nsp_index\""
+        ]
+      }
+    },
+    {
+      "name": "S3a 콜드 스타트 실요청 2건 동시 정정에서 동시 DDL 오류(23505/42P07) 재현",
+      "pass": true,
+      "detail": {
+        "attempt": 1,
+        "codes": [
+          "23505"
+        ],
+        "pgExcerpt": [
+          "\tCREATE TABLE IF NOT EXISTS \"dart_disclosure_issues\" (",
+          "\tDROP INDEX IF EXISTS \"dart_disclosure_issues_key_idx\";",
+          "\tCREATE UNIQUE INDEX IF NOT EXISTS \"dart_disclosure_issues_key_idx\"",
+          "\t  ON \"dart_disclosure_issues\" (\"receipt_no\", \"source\", \"code\", \"field\", (md5(\"reason\")));",
+          "\tCREATE INDEX IF NOT EXISTS \"dart_disclosure_issues_severity_idx\"",
+          "\t  ON \"dart_disclosure_issues\" (\"severity\", \"source\");",
+          "\tCREATE INDEX IF NOT EXISTS \"dart_disclosure_issues_receipt_idx\"",
+          "\t  ON \"dart_disclosure_issues\" (\"receipt_no\");"
+        ],
+        "warnLine": [
+          "[14:41:44.983] \u001b[33mWARN\u001b[39m (266): \u001b[36mdisclosure issues projection failed\u001b[39m",
+          "[14:41:44.984] \u001b[33mWARN\u001b[39m (266): \u001b[36mdisclosure issues projection failed\u001b[39m"
+        ]
+      }
+    }
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "exitCode": 0,
+      "raced": true,
+      "raceCodes": [
+        "23505"
+      ],
+      "workerLine": "RACE_WORKER {\"statuses\":[200,200,200,200],\"issuesExists\":\"dart_disclosure_issues\"}",
+      "warnLine": [
+        "[14:41:44.983] \u001b[33mWARN\u001b[39m (266): \u001b[36mdisclosure issues projection failed\u001b[39m",
+        "[14:41:44.984] \u001b[33mWARN\u001b[39m (266): \u001b[36mdisclosure issues projection failed\u001b[39m"
+      ],
+      "workerTail": "5.017] \u001b[32mINFO\u001b[39m (266): \u001b[36mrequest completed\u001b[39m\n    \u001b[35mreq\u001b[39m: {\n      \"id\": 2,\n      \"method\": \"POST\",\n      \"url\": \"/api/admin/reports/1002/extraction-corrections\"\n    }\n    \u001b[35mres\u001b[39m: {\n      \"statusCode\": 200\n    }\n    \u001b[35mresponseTime\u001b[39m: 83\n[14:41:45.018] \u001b[32mINFO\u001b[39m (266): \u001b[36mrequest completed\u001b[39m\n    \u001b[35mreq\u001b[39m: {\n      \"id\": 3,\n      \"method\": \"POST\",\n      \"url\": \"/api/admin/reports/1003/extraction-corrections\"\n    }\n    \u001b[35mres\u001b[39m: {\n      \"statusCode\": 200\n    }\n    \u001b[35mresponseTime\u001b[39m: 80\n[14:41:45.028] \u001b[32mINFO\u001b[39m (266): \u001b[36mrequest completed\u001b[39m\n    \u001b[35mreq\u001b[39m: {\n      \"id\": 4,\n      \"method\": \"POST\",\n      \"url\": \"/api/admin/reports/1004/extraction-corrections\"\n    }\n    \u001b[35mres\u001b[39m: {\n      \"statusCode\": 200\n    }\n    \u001b[35mresponseTime\u001b[39m: 87\nRACE_WORKER {\"statuses\":[200,200,200,200],\"issuesExists\":\"dart_disclosure_issues\"}\n",
+      "pgExcerpt": [
+        "\tCREATE TABLE IF NOT EXISTS \"dart_disclosure_issues\" (",
+        "\tDROP INDEX IF EXISTS \"dart_disclosure_issues_key_idx\";",
+        "\tCREATE UNIQUE INDEX IF NOT EXISTS \"dart_disclosure_issues_key_idx\"",
+        "\t  ON \"dart_disclosure_issues\" (\"receipt_no\", \"source\", \"code\", \"field\", (md5(\"reason\")));",
+        "\tCREATE INDEX IF NOT EXISTS \"dart_disclosure_issues_severity_idx\"",
+        "\t  ON \"dart_disclosure_issues\" (\"severity\", \"source\");",
+        "\tCREATE INDEX IF NOT EXISTS \"dart_disclosure_issues_receipt_idx\"",
+        "\t  ON \"dart_disclosure_issues\" (\"receipt_no\");"
+      ]
+    }
+  ],
+  "s1": {
+    "beforeCount": 0,
+    "afterCount": 0,
+    "exitCode": 0,
+    "durationMs": 734,
+    "stdoutExcerpt": [
+      "✅ [DB Init] Verified ownership chain and full corp code directory tables exist.",
+      "✅ [DB Init] 이름 초성 컬럼(5표) 확인",
+      "ℹ️ [DB Init] corp_code 미매핑(확인 필요): 0/0건 (종목코드가 있는데 미매핑: 0건)",
+      "✅ [DB Init] 원문 보관 표·발송 상태 열 확인",
+      "✅ [DB Init] 정정 체인 열 확인",
+      "🔄 [DB Init] Syncing 5-year power map disclosures into main feed...",
+      "⚠️ [DB Init] Warning during historical disclosure sync: error: null value in column \"summary\" of relation \"dart_disclosures\" violates not-null constraint",
+      "  code: '23502',",
+      "  column: 'summary',",
+      "🔒 [DB Init] Row Level Security (RLS) successfully enforced on all public tables."
+    ],
+    "pgSummaryNotNull": true,
+    "pgExcerpt": [
+      "2026-12-28 23:41:38.421 KST [247] r2g_test@r2g_test ERROR:  23502: null value in column \"summary\" of relation \"dart_disclosures\" violates not-null constraint",
+      "\t            INSERT INTO public.dart_disclosures (",
+      "\t              receipt_no, report_date, title, category, corp_name, stock_code, extracted, summary, dart_url, status"
+    ]
+  },
+  "s2": {
+    "count2": 1000,
+    "exitCode": 0,
+    "durationMs": 5315,
+    "stdoutExcerpt": [
+      "✅ [DB Init] Verified ownership chain and full corp code directory tables exist.",
+      "✅ [DB Init] 이름 초성 컬럼(5표) 확인",
+      "ℹ️ [DB Init] corp_code 미매핑(확인 필요): 1000/1000건 (종목코드가 있는데 미매핑: 1000건)",
+      "✅ [DB Init] 원문 보관 표·발송 상태 열 확인",
+      "✅ [DB Init] 정정 체인 열 확인",
+      "🔒 [DB Init] Row Level Security (RLS) successfully enforced on all public tables."
+    ],
+    "pg23502Summary": false
+  },
+  "s3b": {
+    "fulfilled": 1,
+    "rejected": [
+      {
+        "code": "23505",
+        "message": "duplicate key value violates unique constraint \"pg_type_typname_nsp_index\""
+      },
+      {
+        "code": "42P07",
+        "message": "relation \"dart_disclosure_issues\" already exists"
+      },
+      {
+        "code": "23505",
+        "message": "duplicate key value violates unique constraint \"pg_type_typname_nsp_index\""
+      }
+    ],
+    "pg23505": true,
+    "pgExcerpt": [
+      "2026-12-28 23:41:44.412 KST [263] r2g_test@r2g_test ERROR:  23505: duplicate key value violates unique constraint \"pg_type_typname_nsp_index\"",
+      "2026-12-28 23:41:44.412 KST [265] r2g_test@r2g_test ERROR:  23505: duplicate key value violates unique constraint \"pg_type_typname_nsp_index\""
+    ]
+  },
+  "s3a": {
+    "hit": true,
+    "hitAttempt": 1,
+    "hitCodes": [
+      "23505"
+    ]
+  },
+  "finishedAt": "2026-12-28T14:41:46.074Z",
+  "pass": true,
+  "checksPass": 7,
+  "checksTotal": 7
+}

@@ -1,0 +1,340 @@
+{
+  "scenario": "R2B-ADMIN-CAPTION-LEGACY",
+  "startedAt": "2026-12-28T13:47:34.434Z",
+  "checks": [
+    {
+      "name": "B1 정상 금액 표시 (정상투자조합A · 100억)",
+      "pass": true,
+      "detail": "정상투자조합A | 100억 | 관계: 계열회사"
+    },
+    {
+      "name": "B2 0원 명시 표시 (명시영투자조합 · 0원 (명시))",
+      "pass": true,
+      "detail": "명시영투자조합 | 0원 (명시) | 미기재투자조합"
+    },
+    {
+      "name": "B3 미기재 표시 (미기재투자조합 · 미기재)",
+      "pass": true,
+      "detail": "미기재투자조합 | 미기재 | 보류투자조합"
+    },
+    {
+      "name": "B4 금액 보류 표시 (보류투자조합 · 금액 보류, 숫자 없음)",
+      "pass": true,
+      "detail": "보류투자조합 | 금액 보류 | 관계: 계열회사"
+    },
+    {
+      "name": "B5 근거 충돌 표시 (충돌투자조합 · 근거 충돌, 숫자 없음)",
+      "pass": true,
+      "detail": "충돌투자조합 | 근거 충돌 | 관계: 계열회사"
+    },
+    {
+      "name": "B6 목록 하단 개수·합계: 확인 금액 100억 · 금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳",
+      "pass": true,
+      "detail": "확인 금액 100억 · 금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳"
+    },
+    {
+      "name": "B7 하단 보조 캡션: 확인 금액 100억 / 총 120억 · 금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳",
+      "pass": true,
+      "detail": "확인 금액 100억 / 총 120억 · 금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳"
+    },
+    {
+      "name": "B8 보류·충돌을 미기재로 세지 않음('3곳 금액 미기재'·'확인 합계' 없음)",
+      "pass": true,
+      "detail": [
+        "미기재투자조합",
+        "미기재",
+        "확인 금액 100억 · 금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳",
+        "확인 금액 100억 / 총 120억 · 금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳"
+      ]
+    },
+    {
+      "name": "B9 0원 명시는 미기재로 분류하지 않음(0원 행 라벨=0원 (명시), 미기재는 1곳만)",
+      "pass": true,
+      "detail": {
+        "zero": "명시영투자조합 | 0원 (명시) | 미기재투자조합",
+        "summaryLine": "확인 금액 100억 · 금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳"
+      }
+    },
+    {
+      "name": "B10 상태별 색조 클래스: HELD amber · CONFLICT red · 미기재 muted",
+      "pass": true,
+      "detail": {
+        "held": "num shrink-0 text-caption font-semibold text-amber-800 dark:text-amber-300",
+        "conflict": "num shrink-0 text-caption font-semibold text-red-700 dark:text-red-300",
+        "absent": "num shrink-0 text-caption text-text-3",
+        "zero": "num shrink-0 text-caption text-text-2"
+      }
+    },
+    {
+      "name": "C1 GET 표시 extracted에는 lowestAdjustmentPrice: null 추가",
+      "pass": true,
+      "detail": {
+        "extractedKeys": [
+          "legacyNote",
+          "fundingAmount",
+          "recipientDetails",
+          "lowestAdjustmentPrice"
+        ],
+        "versionKeys": [
+          "legacyNote",
+          "fundingAmount",
+          "recipientDetails"
+        ],
+        "extractedLowest": null,
+        "versionHasLowest": false
+      }
+    },
+    {
+      "name": "C2 GET extractionVersion은 저장 원본 그대로(키 누락)",
+      "pass": true,
+      "detail": {
+        "extractedKeys": [
+          "legacyNote",
+          "fundingAmount",
+          "recipientDetails",
+          "lowestAdjustmentPrice"
+        ],
+        "versionKeys": [
+          "legacyNote",
+          "fundingAmount",
+          "recipientDetails"
+        ],
+        "extractedLowest": null,
+        "versionHasLowest": false
+      }
+    },
+    {
+      "name": "C3 편집기 초안은 표시 정규화 객체(lowestAdjustmentPrice: null 포함)",
+      "pass": true,
+      "detail": {
+        "legacyNote": "과거 노트",
+        "fundingAmount": 2000000000,
+        "recipientDetails": [
+          {
+            "name": "레거시투자조합",
+            "relationship": "계열회사",
+            "investmentRatio": 100,
+            "investmentAmount": 2000000000
+          }
+        ],
+        "lowestAdjustmentPrice": null
+      }
+    },
+    {
+      "name": "C4 레거시 행 UI 정정 저장 → HTTP 200 (기존 409 해소)",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "error": null,
+        "postedPreviousHasLowest": false,
+        "postedPreviousKeys": [
+          "legacyNote",
+          "fundingAmount",
+          "recipientDetails"
+        ]
+      }
+    },
+    {
+      "name": "C5 UI가 previousExtracted로 표시 객체가 아닌 저장 원본 버전(키 누락)을 보냄",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "error": null,
+        "postedPreviousHasLowest": false,
+        "postedPreviousKeys": [
+          "legacyNote",
+          "fundingAmount",
+          "recipientDetails"
+        ]
+      }
+    },
+    {
+      "name": "C6 저장 성공 안내 + 편집기 닫힘",
+      "pass": true,
+      "detail": {
+        "toastOk": true,
+        "editorClosed": true
+      }
+    },
+    {
+      "name": "C7 DB 재조회 일치: 정본·사본 legacyNote 갱신·금액 유지·사본 필드 보존·이력 1",
+      "pass": true,
+      "detail": {
+        "normalLegacyNote": "브라우저정정",
+        "normalFunding": 2000000000,
+        "backfillLegacyNote": "브라우저정정",
+        "backfillSibling": "keep-sibling",
+        "history": 1
+      }
+    },
+    {
+      "name": "C8 외부 요청 차단(비루프백 전부 abort), console error 0",
+      "pass": true,
+      "detail": {
+        "consoleErrors": [],
+        "blocked": 8
+      }
+    }
+  ],
+  "screenshots": [
+    "d03-r2b-admin-caption-01-reports-five-states.png",
+    "d03-r2b-admin-caption-01b-inspector-caption.png",
+    "d03-r2b-admin-caption-01c-inspector-caption-visible.png",
+    "d03-r2b-admin-legacy-edit-02-save-200.png"
+  ],
+  "consoleErrors": [],
+  "blockedExternalRequests": [
+    "GET https://cdn.jsdelivr.net/gh/fonts-archive/Paperlogy/Paperlogy.css",
+    "GET https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@main/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.css",
+    "GET https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css",
+    "GET https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap",
+    "GET https://cdn.jsdelivr.net/gh/fonts-archive/Paperlogy/Paperlogy.css",
+    "GET https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@main/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.css",
+    "GET https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css",
+    "GET https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+  ],
+  "network": [
+    {
+      "method": "GET",
+      "path": "/api/admin/auth/session",
+      "status": 200,
+      "bodySnippet": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/events/bulk-reprocess/latest",
+      "status": 200,
+      "bodySnippet": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/category-options",
+      "status": 200,
+      "bodySnippet": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports?sort=date_desc&page=1&pageSize=20",
+      "status": 200,
+      "bodySnippet": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/2",
+      "status": 200,
+      "bodySnippet": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/1",
+      "status": 200,
+      "bodySnippet": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/auth/session",
+      "status": 200,
+      "bodySnippet": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/1/extraction-corrections",
+      "status": 200,
+      "bodySnippet": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/1/telegram-chunks",
+      "status": 200,
+      "bodySnippet": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/1",
+      "status": 200,
+      "bodySnippet": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/1/price-impact?days=20&maPeriods=5%2C20%2C60%2C120",
+      "status": 200,
+      "bodySnippet": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/1",
+      "status": 200,
+      "bodySnippet": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/1/source",
+      "status": 200,
+      "bodySnippet": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/reports/1/extraction-corrections",
+      "status": 200,
+      "bodySnippet": "{\"id\":1,\"receiptNo\":\"209912301100002\",\"title\":\"유상증자 결정\",\"corpName\":\"알투비 검증 법인\",\"corpCode\":null,\"stockCode\":\"654321\",\"category\":\"유상증자\",\"categoryCode\":\"equity\",\"canonicalId\":\"stock:654321\",\"reportDate\":\"2099-12-26\",\"status\":\"sent\",\"sentAt\":null,\"dartUrl\":\"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=209912301100002\",\"telegramUrl\":null,\"matchedKeywords\":[],\"reason\":null,\"impactLevel\":\"normal\",\"impactReasons\":[\"조달 규모 20억 원 < 주의 기준 200억 원\"],\"previousImpactLevel\":null,\"previousImpactReasons\":[],\"impactChanged\":false,\"summary\":\"summary\",\"extracted\":{\"legacyNote\":\"브라우저정정\",\"fundingAmount\":2000000000,\"recipientDetails\":[{\"name\":\"레거시투자조합\",\"relationship\":\"계열회사\",\"investmentRatio\":100,\"investmentAmount\":2000000000}],\"lowestAdjustmentPrice\":null},\"extractionVersion\":{\"legacyNote\":\"브라우저정정\",\"fundingAmount\""
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/1/extraction-corrections",
+      "status": 200,
+      "bodySnippet": null
+    }
+  ],
+  "asideText": "공시 인스펙터\n01 / 02\nEQ\n유상증자\n2099.12.28\n알투비 검증 법인\n654321\n\n유상증자 결정\n\n세력지도\nDART 원문\n209912301100001\n복사\n옛 공시, 원문에서 읽지 못한 핵심 수치 3칸\nDART 원문에서 확인\n\n조달금액\n\n120억\n\n이번 공시 기준\n\n희석률\n\n—\n\n원문에서 확인\n\n시가총액 대비\n\n—\n\n산출 불가\n\n발행 조건\n\n—\n\n원문에서 확인\n\n핵심 요약\nAI 요약\n01\nsummary\n발행 대상\n원문 5행 · 5곳\n정상투자조합A\n100억\n관계: 계열회사\n명시영투자조합\n0원 (명시)\n미기재투자조합\n미기재\n보류투자조합\n금액 보류\n관계: 계열회사\n충돌투자조합\n근거 충돌\n관계: 계열회사\n확인 금액 100억 · 금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳\n\n확인 금액 100억 / 총 120억 · 금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳\n\n텔레그램 발송\n전송됨\n\n발송 기록 없음\n\n청크 미리보기\n전체 상세\n즉시 재발송\n저장된 메시지를 텔레그램으로 다시 보냅니다",
+  "fiveStates": {
+    "normal": "정상투자조합A | 100억 | 관계: 계열회사",
+    "zero": "명시영투자조합 | 0원 (명시) | 미기재투자조합",
+    "absent": "미기재투자조합 | 미기재 | 보류투자조합",
+    "held": "보류투자조합 | 금액 보류 | 관계: 계열회사",
+    "conflict": "충돌투자조합 | 근거 충돌 | 관계: 계열회사"
+  },
+  "summaryLine": "확인 금액 100억 · 금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳",
+  "noteLine": "확인 금액 100억 / 총 120억 · 금액 보류 1곳 · 근거 충돌 1곳 · 미기재 1곳",
+  "tones": {
+    "held": "num shrink-0 text-caption font-semibold text-amber-800 dark:text-amber-300",
+    "conflict": "num shrink-0 text-caption font-semibold text-red-700 dark:text-red-300",
+    "absent": "num shrink-0 text-caption text-text-3",
+    "zero": "num shrink-0 text-caption text-text-2"
+  },
+  "legacyDetail": {
+    "extractedKeys": [
+      "legacyNote",
+      "fundingAmount",
+      "recipientDetails",
+      "lowestAdjustmentPrice"
+    ],
+    "versionKeys": [
+      "legacyNote",
+      "fundingAmount",
+      "recipientDetails"
+    ],
+    "extractedLowest": null,
+    "versionHasLowest": false
+  },
+  "legacySave": {
+    "status": 200,
+    "error": null,
+    "postedPreviousHasLowest": false,
+    "postedPreviousKeys": [
+      "legacyNote",
+      "fundingAmount",
+      "recipientDetails"
+    ]
+  },
+  "dbAfter": {
+    "normalLegacyNote": "브라우저정정",
+    "normalFunding": 2000000000,
+    "backfillLegacyNote": "브라우저정정",
+    "backfillSibling": "keep-sibling",
+    "history": 1
+  },
+  "finishedAt": "2026-12-28T13:47:38.305Z",
+  "pass": true,
+  "checksPass": 18,
+  "checksTotal": 18
+}

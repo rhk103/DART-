@@ -1,0 +1,202 @@
+{
+ "defs": [
+  {
+   "id": "P1D-MUT-01",
+   "group": "P1D",
+   "file": "src/dart-bot/parse/recipient-projection-authority.ts",
+   "find": "  if (evidence.confidence === \"PROVEN\") {\n    return { mayEstablishIdentity: true, mayReplaceIdentity: true, mayPublishAsCurrent: true };",
+   "replace": "  if (true) { // MUTATION P1D-MUT-01 (equivalent new): 미입증 회차에도 RoundAuthority 권한 부여\n    return { mayEstablishIdentity: true, mayReplaceIdentity: true, mayPublishAsCurrent: true };",
+   "test": "test/d03-p1d-structural-fixes.test.mjs",
+   "note": "RoundAuthority 무력화(미입증 회차에도 생성·교체 권한 부여)",
+   "originalFile": "dart-bot/parse/recipient-projection-authority.ts",
+   "equivalence": "deriveRoundAuthority의 PROVEN 조건을 항상 참으로 — 미입증 회차에도 생성·교체·현재 공개 권한을 부여(원 변이와 같은 의도). 최종 트리 구조 그대로의 가드 대상."
+  },
+  {
+   "id": "P1D-MUT-02",
+   "group": "P1D",
+   "file": "src/dart-bot/parse/structured-context.ts",
+   "find": "    const paren = documentText.match(/\\(\\s*20\\d{2}\\s*\\.\\s*\\d{2}\\s*\\.\\s*\\d{2}\\s*\\)[ \\t]*([^|\\r\\n]{0,300})/);",
+   "replace": "    const paren = documentText.match(/\\(\\s*20\\d{2}\\s*\\.\\s*\\d{2}\\s*\\.\\s*\\d{2}\\s*\\)\\s*([^|\\r\\n]{0,300})/); // MUTATION P1D-MUT-02 (equivalent new): \\s*가 줄바꿈을 삼켜 다음 줄 회차를 제목 출처로 오인",
+   "test": "test/d03-p1d-structural-fixes.test.mjs",
+   "note": "제목 같은 줄 경계 검사 되돌림(\\s* 가 줄바꿈 소비)",
+   "originalFile": "dart-bot/parse/structured-context.ts",
+   "equivalence": "표지 날짜 뒤 제목 줄 경계 [ \\t]* 를 \\s* 로 되돌림 — 다음 줄 본문 회차를 제목 출처로 오인(FU02 반례)."
+  },
+  {
+   "id": "P1D-MUT-04",
+   "group": "P1D",
+   "file": "src/dart-bot/attachment-inheritance.ts",
+   "find": "  if (filled.includes(\"recipientDetails\")) {",
+   "replace": "  if (false && filled.includes(\"recipientDetails\")) { // MUTATION P1D-MUT-04 (equivalent new): 첨부정정 상속 후 금액 상태 재투영 제거",
+   "test": "test/d03-p1d-structural-fixes.test.mjs",
+   "note": "첨부정정 상속 후 금액 상태 재투영 제거",
+   "originalFile": "dart-bot/attachment-inheritance.ts",
+   "equivalence": "상속된 recipientDetails에 대한 공통 금액 투영기(projectRecipientAmountStatus) 재투영 블록을 끔(FIND03 반례)."
+  },
+  {
+   "id": "P1D-MUT-05",
+   "group": "P1D",
+   "file": "src/dart-bot/power-map-backfill.ts",
+   "find": "    if (isDisputedAmountStatus(previousStatus as string | null | undefined)\n      || isDisputedAmountStatus(freshStatus as string | null | undefined)) {",
+   "replace": "    if (false && (isDisputedAmountStatus(previousStatus as string | null | undefined)\n      || isDisputedAmountStatus(freshStatus as string | null | undefined))) { // MUTATION P1D-MUT-05 (equivalent new): 세력지도 백필 병합의 보류 금액 보호 제거",
+   "test": "test/d03-p1d-structural-fixes.test.mjs",
+   "note": "세력지도 백필 병합의 보류 금액 보호 제거",
+   "originalFile": "dart-bot/power-map-backfill.ts",
+   "equivalence": "powerMapRecipientsMerge의 보류·충돌 상태 보호 분기(금액 null 강제)를 끔 — fresh 숫자 금액이 기존 보류 행을 덮어씀(FIND04a 반례)."
+  },
+  {
+   "id": "P1D-MUT-07",
+   "group": "P1D",
+   "file": "src/dart-bot/parse/recipient-projection-authority.ts",
+   "find": "export function validateAmountStatusConsistency(extracted: unknown): string[] {\n  const issues: string[] = [];",
+   "replace": "export function validateAmountStatusConsistency(extracted: unknown): string[] {\n  return []; // MUTATION P1D-MUT-07 (equivalent new): 관리자 정정 금액 상태 일관성 검사 무력화\n  const issues: string[] = [];",
+   "test": "test/d03-p1d-structural-fixes.test.mjs",
+   "note": "관리자 정정 금액 상태 일관성 검사 무력화",
+   "originalFile": "dart-bot/parse/recipient-projection-authority.ts",
+   "equivalence": "validateAmountStatusConsistency가 즉시 빈 배열(통과)을 반환하게 해 amountStatus↔investmentAmount·amountCandidates 불변식 검사를 무력화(FIND06 반례)."
+  },
+  {
+   "id": "P2A-MUT-01",
+   "group": "P2A",
+   "file": "src/dart-bot/parse/price-evidence.ts",
+   "find": "  if (options.equityRightsIssue === true && pathTexts.some((text) => SHARE_CLASS_WON_LABEL.test(squashCell(text)))) {",
+   "replace": "  if (false && options.equityRightsIssue === true && pathTexts.some((text) => SHARE_CLASS_WON_LABEL.test(squashCell(text)))) { // MUTATION P2A-MUT-01 (equivalent new): 유상증자 정정표 주식종류 (원) 행의 발행가 역할 판정 무력화",
+   "test": "test/d03-p2a-price-regression.test.mjs",
+   "note": "유상증자 정정표 주식종류 (원) 행의 발행가 역할 판정 무력화",
+   "originalFile": "src/dart-bot/parse/price-evidence.ts",
+   "equivalence": "classifyTablePriceRole에서 유상증자 정정 비교표의 주식종류 (원) 행 → issue-price 판정 분기를 끔(PR-01·PR-11 등 반례)."
+  },
+  {
+   "id": "P2A-MUT-02",
+   "group": "P2A",
+   "file": "src/dart-bot/parse/price-evidence.ts",
+   "find": "  if (inAfter && !inBefore) return \"AFTER\";\n  if (inBefore && !inAfter) return \"BEFORE\";",
+   "replace": "  if (inAfter && !inBefore) return \"AFTER\";\n  if (inBefore && !inAfter) return \"AFTER\"; // MUTATION P2A-MUT-02 (equivalent new): 정정 전/후 열 의미 판정을 항상 AFTER로",
+   "test": "test/d03-p2a-price-regression.test.mjs",
+   "note": "정정 전/후 열 의미 판정을 항상 AFTER로",
+   "originalFile": "src/dart-bot/parse/price-evidence.ts",
+   "equivalence": "revisionSideOfCell에서 BEFORE 열도 AFTER로 반환하게 해 정정 전 가격이 현재 발행가 후보로 승격(PR-04·PR-11 등 반례)."
+  },
+  {
+   "id": "P2A-MUT-03",
+   "group": "P2A",
+   "file": "src/dart-bot/parse/price-evidence.ts",
+   "find": "  const usable = sameScope.filter((candidate) => candidate.role === \"issue-price\"\n    && candidate.eligibility === \"eligible\"\n    && candidate.revisionSide !== \"BEFORE\"\n    && candidate.revisionSide !== \"UNKNOWN\");",
+   "replace": "  const usable = sameScope.filter((candidate) => candidate.role === \"issue-price\"\n    && candidate.eligibility === \"eligible\"\n    && candidate.revisionSide !== \"UNKNOWN\"); // MUTATION P2A-MUT-03 (equivalent new): supportsIssuePrice 후보 필터에서 정정 전(BEFORE) 배제 제거",
+   "test": "test/d03-p2a-price-regression.test.mjs",
+   "note": "supportsIssuePrice 후보 필터에서 정정 전(BEFORE) 배제 제거",
+   "originalFile": "src/dart-bot/parse/price-evidence.ts",
+   "equivalence": "issuePriceSupportCandidates의 revisionSide !== \"BEFORE\" 필터를 제거해 정정 전 열 가격이 지지 근거로 재사용됨(PR-04 등 반례)."
+  },
+  {
+   "id": "P2A-MUT-04",
+   "group": "P2A",
+   "file": "src/dart-bot/parse/price-evidence.ts",
+   "find": "  const common = usable.filter((candidate) => (candidate.shareClass ?? \"UNKNOWN\") === \"COMMON\" || (candidate.shareClass ?? \"UNKNOWN\") === \"UNKNOWN\");\n  if (common.length > 0) return common;\n  return usable.filter((candidate) => candidate.shareClass === \"PREFERRED\" || candidate.shareClass === \"OTHER\");",
+   "replace": "  return usable; // MUTATION P2A-MUT-04 (equivalent new): 주식종류(보통주 우선) 분리 제거 — 우선주 가격 혼입 허용",
+   "test": "test/d03-p2a-price-regression.test.mjs",
+   "note": "주식종류(보통주 우선) 분리 제거 — 우선주 가격 혼입 허용",
+   "originalFile": "src/dart-bot/parse/price-evidence.ts",
+   "equivalence": "issuePriceSupportCandidates의 보통주 우선 분리를 제거하고 적격 후보 전부를 반환해 우선주 가격이 보통주 발행가 후보에 혼입(PR-06 반례)."
+  },
+  {
+   "id": "P2A-MUT-05",
+   "group": "P2A",
+   "file": "src/dart-bot/parse/price-evidence.ts",
+   "find": "            if (PAR_VALUE_ROLE_LABEL.test(text) || CONVERSION_ROLE_LABEL.test(text) || REFERENCE_ROLE_LABEL.test(text) || ISSUE_ROLE_LABEL.test(text)) return false;\n            return true;",
+   "replace": "            if (false && (PAR_VALUE_ROLE_LABEL.test(text) || CONVERSION_ROLE_LABEL.test(text) || REFERENCE_ROLE_LABEL.test(text) || ISSUE_ROLE_LABEL.test(text))) return false; // MUTATION P2A-MUT-05 (equivalent new): 역할 어휘 머리글 칸을 전역 표 제목으로 재포함(ROWSPAN 절 제목 누출)\n            return true;",
+   "test": "test/d03-p2a-price-regression.test.mjs",
+   "note": "표 머리글의 역할 어휘 칸을 전역 표 제목으로 다시 포함(ROWSPAN 절 제목 누출)",
+   "originalFile": "src/dart-bot/parse/price-evidence.ts",
+   "equivalence": "tableTitle 구성에서 역할 어휘 머리글 칸 제외 필터를 꺼 `6. 신주 발행가액` 같은 절 제목이 전역 표 제목으로 들어가 주식수 행까지 발행가 역할로 오인(PR-11 반례)."
+  },
+  {
+   "id": "P2A-MUT-06",
+   "group": "P2A",
+   "file": "src/dart-bot/parse/structured-align.ts",
+   "find": "  const supportedByConversionTerms = options.isRightsIssueDocument !== true\n    && !conversionPriceBlocked",
+   "replace": "  const supportedByConversionTerms = true // MUTATION P2A-MUT-06 (equivalent new): 유상증자 문서에서 supportedByConversionTerms 차단 제거\n    && !conversionPriceBlocked",
+   "test": "test/d03-p2a-price-regression.test.mjs",
+   "note": "유상증자 문서에서 supportedByConversionTerms 차단 제거(전환가액 → 보통주 발행가 승격 허용)",
+   "originalFile": "src/dart-bot/parse/structured-align.ts",
+   "equivalence": "alignIssuePriceWithFunding의 isRightsIssueDocument !== true 조건을 제거해 유상증자 문서의 전환가액이 조달금액÷주식수와 같으면 보통주 발행가로 승격(PR-08 반례)."
+  },
+  {
+   "id": "P2A-MUT-07",
+   "group": "P2A",
+   "file": "src/dart-bot/parse/structured-assemble.ts",
+   "find": "        if (tableIssuePrice.beforeValues.includes(raw)) return tableIssuePrice.value;",
+   "replace": "        // MUTATION P2A-MUT-07 (equivalent new): 정정 전 raw 발행가를 정정 후 표 근거로 바로잡는 규칙 제거",
+   "test": "test/d03-p2a-price-regression.test.mjs",
+   "note": "정정 전 raw 발행가를 정정 후 표 근거로 바로잡는 규칙 제거",
+   "originalFile": "src/dart-bot/parse/structured-assemble.ts",
+   "equivalence": "issuePrice 조립에서 raw(상류 추출)가 정정 전 표 값(beforeValues)이면 정정 후 물리 표 값으로 교체하던 분기를 제거 — 정정 후 값 복원 대신 충돌 보류로 귀결(PR-11 반례)."
+  },
+  {
+   "id": "P2A-MUT-08",
+   "group": "P2A",
+   "file": "src/dart-bot/parse/structured-assemble.ts",
+   "find": "          /(?:1\\s*)?주당\\s*발행\\s*가액\\s*(?:은|는|이|가|:|\\|)?\\s*([\\d,]{3,})\\s*원/g,",
+   "replace": "          // MUTATION P2A-MUT-08 (equivalent new): 문장형 1주당 발행가액은 N원 라벨 복원 제거",
+   "test": "test/d03-p2a-price-regression.test.mjs",
+   "note": "문장형 `1주당 발행가액은 N원` 라벨 복원 제거",
+   "originalFile": "src/dart-bot/parse/structured-assemble.ts",
+   "equivalence": "statedIssuePrice의 문장형 패턴 중 `(?:1\\s*)?주당\\s*발행\\s*가액 … 원` 정규식을 제거해 안내공시 문장형 발행가 복원 불가(PR-13 반례)."
+  },
+  {
+   "id": "P2A-MUT-09",
+   "group": "P2A",
+   "file": "src/dart-bot/parse/price-evidence.ts",
+   "find": "  if (values.length > 1) return { status: \"conflict\", value: null, values, beforeValues };",
+   "replace": "  if (values.length > 1) return { status: \"resolved\", value: values[0]!, values, beforeValues }; // MUTATION P2A-MUT-09 (equivalent new): 표 후보 충돌 시 보류 대신 첫 값을 확정으로 승격",
+   "test": "test/d03-p2a-price-regression.test.mjs",
+   "note": "표 후보 충돌 시 보류 대신 첫 값을 확정으로 승격",
+   "originalFile": "src/dart-bot/parse/price-evidence.ts",
+   "equivalence": "resolveTableIssuePriceEvidence의 values.length > 1 conflict 반환을 첫 값 resolved로 바꿔 충돌 보류 대신 첫 값을 확정(PR-Conflict 반례)."
+  },
+  {
+   "id": "P2A-MUT-10",
+   "group": "P2A",
+   "file": "src/dart-bot/parse/structured-assemble.ts",
+   "find": "  const issuePriceScopeHtml = state.currentMainDoc ?? state.mainDoc;",
+   "replace": "  const issuePriceScopeHtml = state.mainDoc; // MUTATION P2A-MUT-10 (equivalent new): 현재 사건 구역 대신 mainDoc 전체에서 표 근거 수집(과거 인용 혼입)",
+   "test": "test/d03-p2a-price-regression.test.mjs",
+   "note": "현재 사건 구역 대신 mainDoc 전체에서 표 근거 수집(과거 인용 혼입)",
+   "originalFile": "src/dart-bot/parse/structured-assemble.ts",
+   "equivalence": "issuePriceScopeHtml을 currentMainDoc 대신 mainDoc 전체로 바꿔 과거 인용 구역의 발행가 표가 현재 사건 후보로 혼입(PR-09·PR-16 반례)."
+  },
+  {
+   "id": "P1D-MUT-03",
+   "group": "P1D",
+   "file": "src/dart-bot/renderers/index.ts",
+   "find": "    const heldAmountSingle = recipients.some((r) => heldAmountNames.has(String(r.name ?? \"\").replace(/\\s+/g, \"\")))\n      || hasDisputedRecipient;",
+   "replace": "    const heldAmountSingle = false; // MUTATION P1D-MUT-03 (equivalent new): 텔레그램 보류 상태 가드 무력화(첫 행/aggregate 상태 검사 제거)",
+   "test": "test/d03-p1d-structural-fixes.test.mjs",
+   "note": "텔레그램 보류 상태 가드 무력화(첫 행/aggregate 상태 검사 제거)",
+   "originalFile": "dart-bot/renderers/index.ts",
+   "equivalence": "renderDisclosure의 단일 대상자 조달총액 폴백 가드에서 보류 상태(heldAmountSingle — amountCandidates 이름·행 상태·aggregate 상태) 검사를 끔 — HELD/CONFLICT 단일 대상자에게 확정 금액을 재기입(FIND02a 반례)."
+  },
+  {
+   "id": "P1D-MUT-06",
+   "group": "P1D",
+   "file": "src/dart-bot/correction-comparison.ts",
+   "find": "      ...(entry.status ? { amountStatus: entry.status } : {}),",
+   "replace": "      // MUTATION P1D-MUT-06 (equivalent new): 정정 비교 정규화에서 금액 상태 키 제거",
+   "test": "test/d03-p1d-structural-fixes.test.mjs",
+   "note": "정정 비교에서 금액 상태 키 제거",
+   "originalFile": "dart-bot/correction-comparison.ts",
+   "equivalence": "정정 비교 정규화 대상자 map 반환에서 amountStatus 키를 제거 — 숫자가 같고 상태만 다른 정정(HELD↔CONFLICT, 미기재↔HELD)이 차이로 표시되지 않음(FIND05 반례)."
+  },
+  {
+   "id": "P1D-MUT-08",
+   "group": "P1D",
+   "file": "src/dart-bot/power-map-graph.ts",
+   "find": "    const heldAmount = rawAmountStatus === \"HELD\" || rawAmountStatus === \"CONFLICT\"\n      || rawAmountStatus === \"GROUP_TOTAL\" || rawAmountStatus === \"EVENT_TOTAL\";",
+   "replace": "    const heldAmount = false; // MUTATION P1D-MUT-08 (equivalent new): 세력지도 그래프의 보류 대상자 관계 유지 제거",
+   "test": "test/d03-p1d-structural-fixes.test.mjs",
+   "note": "세력지도 그래프의 보류 대상자 관계 유지 제거",
+   "originalFile": "dart-bot/power-map-graph.ts",
+   "equivalence": "세력지도 그래프 관계 생성에서 heldAmount(HELD/CONFLICT/그룹·사건 총액 상태)를 항상 false로 — 금액·주식수가 null인 보류 대상자 관계가 생성되지 않음(FIND04b 반례)."
+  }
+ ]
+}
