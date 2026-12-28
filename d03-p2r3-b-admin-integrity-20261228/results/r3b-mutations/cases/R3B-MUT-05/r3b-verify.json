@@ -1,0 +1,1289 @@
+{
+  "summary": {
+    "phase": "post",
+    "tree": "/workspace/.tmp/d03_r3b/dart",
+    "startedAt": "2026-12-28T15:43:54.223Z",
+    "finishedAt": "2026-12-28T15:43:54.648Z",
+    "total": 22,
+    "pass": 21,
+    "fail": 1,
+    "checks": 104,
+    "checksPass": 102,
+    "failedCases": [
+      "E-07"
+    ]
+  },
+  "cases": [
+    {
+      "caseId": "V-01",
+      "group": "EXT-R2-07",
+      "title": "원본 키 누락→명시적 null 변경(타 경로) 후 신규 원본 버전 정정 → 409",
+      "checks": [
+        {
+          "name": "GET extractionVersion: lowestAdjustmentPrice 키 누락(원본 그대로)",
+          "pass": true,
+          "detail": {
+            "keys": [
+              "legacyNote",
+              "fundingAmount",
+              "recipientDetails"
+            ]
+          }
+        },
+        {
+          "name": "GET 표시 extracted: lowestAdjustmentPrice: null 추가(정규화)",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "stale 신규 원본 버전 정정 → 409 (표시·정규화 동등성으로 통과 금지)",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+          }
+        },
+        {
+          "name": "DB 타 경로 값 유지(legacyNote 원본·명시적 null 유지)",
+          "pass": true,
+          "detail": {
+            "legacyNote": "과거 노트",
+            "fundingAmount": 2000000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "lowestAdjustmentPrice": null
+          }
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "V-02",
+      "group": "EXT-R2-07",
+      "title": "정규화로 제거되는 조정 이력 꼬리 변경 후 신규 원본 버전 정정 → 409",
+      "checks": [
+        {
+          "name": "GET extractionVersion 이력 5구간 그대로",
+          "pass": true,
+          "detail": [
+            3629,
+            3044,
+            2761,
+            3044,
+            2761
+          ]
+        },
+        {
+          "name": "GET 표시 이력은 꼬리 중복 제거 3구간",
+          "pass": true,
+          "detail": [
+            3629,
+            3044,
+            2761
+          ]
+        },
+        {
+          "name": "stale 신규 원본 버전 정정 → 409",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+          }
+        },
+        {
+          "name": "DB 타 경로 이력(3구간) 유지·내 수정 미반영",
+          "pass": true,
+          "detail": {
+            "fundingAmount": 2000000000,
+            "conversionPrice": 2761,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "conversionPriceHistory": [
+              3629,
+              3044,
+              2761
+            ]
+          }
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "V-03",
+      "group": "EXT-R2-07",
+      "title": "전환가능주식수 0→계산값 변경 후 표시 객체 동일해 보여도 신규 원본 버전 정정 → 409",
+      "checks": [
+        {
+          "name": "GET extractionVersion bond.convertibleShares 0 그대로",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "GET 표시 bond.convertibleShares 계산값 200000",
+          "pass": true,
+          "detail": {
+            "round": "1회차",
+            "balance": 1000000000,
+            "conversionPrice": 5000,
+            "convertibleShares": 200000,
+            "lowestAdjustmentPrice": null
+          }
+        },
+        {
+          "name": "타 경로 변경 후에도 표시 객체(outstandingBonds)는 이전과 동일",
+          "pass": true,
+          "detail": {
+            "before": [
+              {
+                "round": "1회차",
+                "balance": 1000000000,
+                "conversionPrice": 5000,
+                "convertibleShares": 200000,
+                "lowestAdjustmentPrice": null
+              }
+            ],
+            "after": [
+              {
+                "round": "1회차",
+                "balance": 1000000000,
+                "conversionPrice": 5000,
+                "convertibleShares": 200000,
+                "lowestAdjustmentPrice": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "stale 신규 원본 버전 정정 → 409",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+          }
+        },
+        {
+          "name": "DB 타 경로 값(convertibleShares 200000) 유지",
+          "pass": true,
+          "detail": {
+            "round": "1회차",
+            "balance": 1000000000,
+            "conversionPrice": 5000,
+            "convertibleShares": 200000
+          }
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "V-04",
+      "group": "EXT-R2-07",
+      "title": "사채 레코드 일부 변경(키 추가) 후 신규 원본 버전 정정 → 409",
+      "checks": [
+        {
+          "name": "GET extractionVersion bond에 lowestAdjustmentPrice 키 없음",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "GET 표시 bond.lowestAdjustmentPrice: null 정규화",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "타 경로 변경 후 표시 객체(outstandingBonds)는 이전과 동일",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "stale 신규 원본 버전 정정 → 409",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+          }
+        },
+        {
+          "name": "DB 타 경로 사채 레코드(명시 null) 유지",
+          "pass": true,
+          "detail": {
+            "round": "1회차",
+            "balance": 500000000,
+            "conversionPrice": 5000,
+            "convertibleShares": 100000,
+            "lowestAdjustmentPrice": null
+          }
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "V-05",
+      "group": "EXT-R2-07",
+      "title": "시가총액 변경으로 표시 비율만 변화 — 원본 버전 정확 일치 우선(200)·파생 비율 비저장",
+      "checks": [
+        {
+          "name": "GET 표시 marketCapRatio 10(파생)",
+          "pass": true,
+          "detail": 10
+        },
+        {
+          "name": "GET extractionVersion에 marketCapRatio 키 없음",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "시총 변경 후 GET 표시 marketCapRatio 5(표시 비율만 변화: 1000억/2조)",
+          "pass": true,
+          "detail": 5
+        },
+        {
+          "name": "신규 원본 버전 정확 일치 → 200 (표시 비율 변화는 저장 원본 동시성과 분리)",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장본에 marketCapRatio 없음(파생 비율 고정 금지)·legacyNote만 반영",
+          "pass": true,
+          "detail": {
+            "legacyNote": "V05 수정",
+            "fundingAmount": 100000000000,
+            "recipientDetails": [
+              {
+                "name": "비율투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 100000000000
+              }
+            ]
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "V-06",
+      "group": "EXT-R2-07",
+      "title": "다른 관리자 경로(power-map)에서 금융정보 정정 후 stale reports 정정 → 409",
+      "checks": [
+        {
+          "name": "타 경로 power-map 정정 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "stale reports 신규 원본 버전 정정 → 409",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+          }
+        },
+        {
+          "name": "DB power-map 금융정보(fundingAmount 2.5B) 유지",
+          "pass": true,
+          "detail": 2500000000
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "V-07",
+      "group": "EXT-R2-07",
+      "title": "신규 원본 버전이 있는데 호환 비교만 일치(표시 동등) → 409",
+      "checks": [
+        {
+          "name": "타 경로 변경 후 표시 투영이 직전 표시 객체와 동일(호환 비교는 일치)",
+          "pass": true,
+          "detail": {
+            "before": {
+              "legacyNote": "과거 노트",
+              "fundingAmount": 2000000000,
+              "recipientDetails": [
+                {
+                  "name": "레거시투자조합",
+                  "relationship": "계열회사",
+                  "investmentRatio": 100,
+                  "investmentAmount": 2000000000
+                }
+              ],
+              "lowestAdjustmentPrice": null
+            },
+            "after": {
+              "legacyNote": "과거 노트",
+              "fundingAmount": 2000000000,
+              "recipientDetails": [
+                {
+                  "name": "레거시투자조합",
+                  "relationship": "계열회사",
+                  "investmentRatio": 100,
+                  "investmentAmount": 2000000000
+                }
+              ],
+              "lowestAdjustmentPrice": null
+            }
+          }
+        },
+        {
+          "name": "previousVersion(원본) 불일치 → 409 (두 버전 모두 제공 시 원본 버전 우선)",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+          }
+        },
+        {
+          "name": "DB 타 경로 값 유지·내 수정 미반영",
+          "pass": true,
+          "detail": {
+            "legacyNote": "과거 노트",
+            "fundingAmount": 2000000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "lowestAdjustmentPrice": null
+          }
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "V-08",
+      "group": "EXT-R2-07",
+      "title": "구 클라이언트가 표시 객체만 전달 → 호환 경로 200, 저장본 정규화 키 역유입 없음",
+      "checks": [
+        {
+          "name": "구 클라이언트(표시 객체 previous) 호환 경로 → 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장본: legacyNote 갱신·lowestAdjustmentPrice 키 역유입 없음",
+          "pass": true,
+          "detail": {
+            "legacyNote": "V08 구클라이언트",
+            "fundingAmount": 2000000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "사본: legacyNote 갱신·siblingOnlyField 보존·키 역유입 없음",
+          "pass": true,
+          "detail": {
+            "legacyNote": "V08 구클라이언트",
+            "fundingAmount": 2000000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "siblingOnlyField": "keep"
+          }
+        },
+        {
+          "name": "이력 1건",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "E-01",
+      "group": "EXT-R2-08",
+      "title": "키 누락 레거시 행 비금액 정정 → 저장본에 lowestAdjustmentPrice: null 역유입 없음",
+      "checks": [
+        {
+          "name": "요청 초안에는 lowestAdjustmentPrice: null 포함(표시 정규화 초안)",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장 정본: legacyNote 갱신·fundingAmount 유지·lowestAdjustmentPrice 키 없음",
+          "pass": true,
+          "detail": {
+            "legacyNote": "E01 정정",
+            "fundingAmount": 2000000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "세력지도 사본: legacyNote 갱신·siblingOnlyField 보존·lowestAdjustmentPrice 키 없음",
+          "pass": true,
+          "detail": {
+            "legacyNote": "E01 정정",
+            "fundingAmount": 2000000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "siblingOnlyField": "keep"
+          }
+        },
+        {
+          "name": "이력 1건: previous=저장 원본(키 누락)·corrected=요청 초안(기존 계약 유지)",
+          "pass": true,
+          "detail": {
+            "count": 1
+          }
+        },
+        {
+          "name": "저장 후 GET 표시 extracted에는 lowestAdjustmentPrice: null(표시 정규화는 유지)",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "E-02",
+      "group": "EXT-R2-08",
+      "title": "표시 파생값(marketCapRatio·useOfFunds) — 비금액 정정 시 저장본·사본 역유입 없음",
+      "checks": [
+        {
+          "name": "GET 표시 파생: marketCapRatio 10",
+          "pass": true,
+          "detail": 10
+        },
+        {
+          "name": "GET 표시 파생: useOfFunds 문자열('시설자금'·'운전자금' 포함)",
+          "pass": true,
+          "detail": "시설자금 500억 원 · 운전자금 300억 원"
+        },
+        {
+          "name": "GET extractionVersion에는 marketCapRatio·useOfFunds 키 없음",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장 정본: 파생 marketCapRatio·useOfFunds 키 없음",
+          "pass": true,
+          "detail": {
+            "keys": [
+              "legacyNote",
+              "fundingAmount",
+              "useOfFundsItems",
+              "recipientDetails"
+            ]
+          }
+        },
+        {
+          "name": "저장 정본: useOfFundsItems·fundingAmount 유지, legacyNote 갱신",
+          "pass": true,
+          "detail": {
+            "legacyNote": "E02 정정",
+            "fundingAmount": 100000000000,
+            "useOfFundsItems": [
+              {
+                "amount": 50000000000,
+                "purpose": "시설자금"
+              },
+              {
+                "amount": 30000000000,
+                "purpose": "운전자금"
+              }
+            ],
+            "recipientDetails": [
+              {
+                "name": "파생투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 100000000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "세력지도 사본: 파생 키 없음·siblingOnlyField 보존",
+          "pass": true,
+          "detail": {
+            "legacyNote": "E02 정정",
+            "fundingAmount": 100000000000,
+            "useOfFundsItems": [
+              {
+                "amount": 50000000000,
+                "purpose": "시설자금"
+              },
+              {
+                "amount": 30000000000,
+                "purpose": "운전자금"
+              }
+            ],
+            "recipientDetails": [
+              {
+                "name": "파생투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 100000000000
+              }
+            ],
+            "siblingOnlyField": "keep"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "E-03",
+      "group": "EXT-R2-08",
+      "title": "표시 정규화가 null로 숨기는 원본 lowestAdjustmentPrice 9000 — 비금액 정정 시 실제 손실 없음",
+      "checks": [
+        {
+          "name": "GET 표시 extracted.lowestAdjustmentPrice === null (9000>5000 불가능 조합을 표시에서 제외)",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "GET extractionVersion.lowestAdjustmentPrice === 9000 (저장 원본)",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장 정본: lowestAdjustmentPrice 9000 보존(실손실 없음)·legacyNote 갱신",
+          "pass": true,
+          "detail": {
+            "legacyNote": "E03 정정",
+            "fundingAmount": 2000000000,
+            "conversionPrice": 5000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "lowestAdjustmentPrice": 9000
+          }
+        },
+        {
+          "name": "세력지도 사본: lowestAdjustmentPrice 9000 보존",
+          "pass": true,
+          "detail": {
+            "legacyNote": "E03 정정",
+            "fundingAmount": 2000000000,
+            "conversionPrice": 5000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "siblingOnlyField": "keep",
+            "lowestAdjustmentPrice": 9000
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "E-04",
+      "group": "EXT-R2-08",
+      "title": "사채 레코드 convertibleShares 0→표시 계산값 — 비금액 정정이 원본 0을 덮어쓰지 않음",
+      "checks": [
+        {
+          "name": "GET 표시 bond.convertibleShares 계산값 200000",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장 정본: bond.convertibleShares 표시 계산값 200000 미기입 — 값 도메인 계약(0→null)·balance/conversionPrice 유지",
+          "pass": true,
+          "detail": {
+            "bond0": {
+              "round": "1회차",
+              "balance": 1000000000,
+              "conversionPrice": 5000,
+              "convertibleShares": null
+            },
+            "gateIssues": [
+              {
+                "code": "value_domain_zero",
+                "field": "outstandingBonds[0].convertibleShares",
+                "reason": "주식수 값 \"0\"은(는) 값이 아니라 '미상'이라 비웠습니다(0은 조건이 아닙니다)",
+                "severity": "info",
+                "checkedValue": 0
+              }
+            ]
+          }
+        },
+        {
+          "name": "세력지도 사본: bond.convertibleShares 0 보존(사본은 값 도메인 게이트를 지나지 않음)",
+          "pass": true,
+          "detail": {
+            "round": "1회차",
+            "balance": 1000000000,
+            "conversionPrice": 5000,
+            "convertibleShares": 0
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "E-05",
+      "group": "EXT-R2-08",
+      "title": "conversionPriceHistory 꼬리 중복 — 표시 정규화가 지우는 원본 이력 보존",
+      "checks": [
+        {
+          "name": "GET 표시 이력은 3구간(꼬리 중복 제거)",
+          "pass": true,
+          "detail": [
+            3629,
+            3044,
+            2761
+          ]
+        },
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장 정본: 원본 이력 5구간 보존·legacyNote 갱신",
+          "pass": true,
+          "detail": [
+            3629,
+            3044,
+            2761,
+            3044,
+            2761
+          ]
+        },
+        {
+          "name": "세력지도 사본: 원본 이력 5구간 보존",
+          "pass": true,
+          "detail": [
+            3629,
+            3044,
+            2761,
+            3044,
+            2761
+          ]
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "E-06",
+      "group": "EXT-R2-08",
+      "title": "outstandingBonds 레코드별 정규화 값 — 비금액 정정이 원본 배열 형상을 바꾸지 않음",
+      "checks": [
+        {
+          "name": "GET 표시 bond0는 키 2개 추가(정규화: lowestAdjustmentPrice null·convertibleShares 100000)",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "GET extractionVersion bond0는 원본 형상 그대로",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장 정본: bond0에 lowestAdjustmentPrice 키 역유입 없음·표시 계산값 100000 미기입(값 도메인 0→null)·bond1 원본 그대로",
+          "pass": true,
+          "detail": [
+            {
+              "round": "1회차",
+              "balance": 500000000,
+              "conversionPrice": 5000,
+              "convertibleShares": null
+            },
+            {
+              "round": "2회차",
+              "balance": 200000000,
+              "conversionPrice": 4000,
+              "convertibleShares": 50000,
+              "lowestAdjustmentPrice": 3000
+            }
+          ]
+        },
+        {
+          "name": "세력지도 사본: outstandingBonds 원본과 깊은 일치(형상 변화 0)",
+          "pass": true,
+          "detail": [
+            {
+              "round": "1회차",
+              "balance": 500000000,
+              "conversionPrice": 5000,
+              "convertibleShares": 0
+            },
+            {
+              "round": "2회차",
+              "balance": 200000000,
+              "conversionPrice": 4000,
+              "convertibleShares": 50000,
+              "lowestAdjustmentPrice": 3000
+            }
+          ]
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "E-07",
+      "group": "EXT-R2-08",
+      "title": "중첩 의도 변경(outstandingBonds[0].balance만) → 변경분만 반영, 손대지 않은 파생 필드는 유지",
+      "checks": [
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장 정본 bond0: balance 600000000 반영, 표시 재계산값 120000 미기입(값 도메인 0→null)",
+          "pass": false,
+          "detail": {
+            "round": "1회차",
+            "balance": 600000000,
+            "conversionPrice": 5000,
+            "convertibleShares": 100000,
+            "lowestAdjustmentPrice": null
+          }
+        },
+        {
+          "name": "저장 정본 bond0: 손대지 않은 lowestAdjustmentPrice 키 없음 유지",
+          "pass": false,
+          "detail": {
+            "round": "1회차",
+            "balance": 600000000,
+            "conversionPrice": 5000,
+            "convertibleShares": 100000,
+            "lowestAdjustmentPrice": null
+          }
+        },
+        {
+          "name": "저장 정본 bond1: 원본 그대로",
+          "pass": true,
+          "detail": {
+            "round": "2회차",
+            "balance": 200000000,
+            "conversionPrice": 4000,
+            "convertibleShares": 50000,
+            "lowestAdjustmentPrice": 3000
+          }
+        },
+        {
+          "name": "세력지도 사본: bond0 balance만 반영·convertibleShares 0 유지·lowestAdjustmentPrice 키 없음·siblingOnlyField 보존",
+          "pass": true,
+          "detail": [
+            {
+              "round": "1회차",
+              "balance": 600000000,
+              "conversionPrice": 5000,
+              "convertibleShares": 0
+            },
+            {
+              "round": "2회차",
+              "balance": 200000000,
+              "conversionPrice": 4000,
+              "convertibleShares": 50000,
+              "lowestAdjustmentPrice": 3000
+            }
+          ]
+        }
+      ],
+      "pass": false
+    },
+    {
+      "caseId": "E-08",
+      "group": "EXT-R2-08",
+      "title": "파생 필드(marketCapRatio·useOfFunds) 명시적 변경은 저장(의도 변경 보존)",
+      "checks": [
+        {
+          "name": "GET 표시 파생값: marketCapRatio 10·useOfFunds 문자열",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장 정본: 명시 변경 marketCapRatio 12.5·useOfFunds 문자열 반영",
+          "pass": true,
+          "detail": {
+            "ratio": 12.5,
+            "useOfFunds": "사용자 직접 입력 자금 용도"
+          }
+        },
+        {
+          "name": "세력지도 사본: 명시 변경 반영·siblingOnlyField 보존",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "저장 후 GET 표시: 명시 변경값 유지(12.5)",
+          "pass": true,
+          "detail": 12.5
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "E-09",
+      "group": "EXT-R2-08",
+      "title": "금액 정정 왕복 보존(신규 편집기 2회 연속) — 숫자 행 필드·사본 보존",
+      "checks": [
+        {
+          "name": "1차 금액 정정 POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "2차 금액 정정 POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장 정본: fundingAmount 2700000000·lowestAdjustmentPrice 3000·conversionPrice 5000 유지",
+          "pass": true,
+          "detail": {
+            "legacyNote": "숫자 노트",
+            "fundingAmount": 2700000000,
+            "conversionPrice": 5000,
+            "recipientDetails": [
+              {
+                "name": "숫자투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "lowestAdjustmentPrice": 3000
+          }
+        },
+        {
+          "name": "세력지도 사본: fundingAmount 2700000000·siblingOnlyField 보존",
+          "pass": true,
+          "detail": {
+            "legacyNote": "숫자 노트",
+            "fundingAmount": 2700000000,
+            "conversionPrice": 5000,
+            "recipientDetails": [
+              {
+                "name": "숫자투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "siblingOnlyField": "keep",
+            "lowestAdjustmentPrice": 3000
+          }
+        },
+        {
+          "name": "이력 2건",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "E-09b",
+      "group": "EXT-R2-08",
+      "title": "금액 정정(키 누락 레거시 행) → 금액 반영·lowestAdjustmentPrice 키 역유입 없음",
+      "checks": [
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장 정본: fundingAmount 2200000000 반영·lowestAdjustmentPrice 키 없음",
+          "pass": true,
+          "detail": {
+            "legacyNote": "과거 노트",
+            "fundingAmount": 2200000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "세력지도 사본: fundingAmount 반영·키 없음·siblingOnlyField 보존",
+          "pass": true,
+          "detail": {
+            "legacyNote": "과거 노트",
+            "fundingAmount": 2200000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "siblingOnlyField": "keep"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "E-10",
+      "group": "EXT-R2-08",
+      "title": "금액 정정 시 표시 비율(marketCapRatio) 파생값 비저장 — 표시는 새 금액 기준 재계산",
+      "checks": [
+        {
+          "name": "GET 표시 marketCapRatio 10",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장 정본: fundingAmount 120000000000·marketCapRatio 키 없음",
+          "pass": true,
+          "detail": {
+            "legacyNote": "비율 노트",
+            "fundingAmount": 120000000000,
+            "recipientDetails": [
+              {
+                "name": "재계산조합",
+                "investmentRatio": 100,
+                "investmentAmount": 100000000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "저장 후 GET 표시 marketCapRatio 12(저장 비율 고정이 아닌 새 금액 파생)",
+          "pass": true,
+          "detail": 12
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "E-11",
+      "group": "EXT-R2-08",
+      "title": "초안에서 사용자가 지운 키(legacyNote)는 원본에서도 삭제(변경 의도 반영)",
+      "checks": [
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장 정본: legacyNote 삭제·fundingAmount 갱신·lowestAdjustmentPrice 키 없음",
+          "pass": true,
+          "detail": {
+            "fundingAmount": 2100000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "세력지도 사본: legacyNote 삭제·siblingOnlyField 보존",
+          "pass": true,
+          "detail": {
+            "fundingAmount": 2100000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "siblingOnlyField": "keep"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "E-12",
+      "group": "EXT-R2-08",
+      "title": "power-map(disclosure) 경로 비금액 정정 → 정규화 키 역유입 없음",
+      "checks": [
+        {
+          "name": "power-map 원천 GET은 저장 원본 그대로(키 누락)",
+          "pass": true,
+          "detail": {
+            "legacyNote": "과거 노트",
+            "fundingAmount": 2000000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "저장 정본: legacyNote 갱신·lowestAdjustmentPrice 키 없음·금액 유지",
+          "pass": true,
+          "detail": {
+            "legacyNote": "E12 피엠정정",
+            "fundingAmount": 2000000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "세력지도 사본: legacyNote 갱신·키 없음·siblingOnlyField 보존",
+          "pass": true,
+          "detail": {
+            "legacyNote": "E12 피엠정정",
+            "fundingAmount": 2000000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "siblingOnlyField": "keep"
+          }
+        },
+        {
+          "name": "구 클라이언트 호환 경로(표시 투영 previous) → 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "호환 경로 저장 후에도 lowestAdjustmentPrice 키 없음",
+          "pass": true,
+          "detail": {
+            "normal": {
+              "legacyNote": "E12 피엠호환",
+              "fundingAmount": 2000000000,
+              "recipientDetails": [
+                {
+                  "name": "레거시투자조합",
+                  "relationship": "계열회사",
+                  "investmentRatio": 100,
+                  "investmentAmount": 2000000000
+                }
+              ]
+            },
+            "backfill": {
+              "legacyNote": "E12 피엠호환",
+              "fundingAmount": 2000000000,
+              "recipientDetails": [
+                {
+                  "name": "레거시투자조합",
+                  "relationship": "계열회사",
+                  "investmentRatio": 100,
+                  "investmentAmount": 2000000000
+                }
+              ],
+              "siblingOnlyField": "keep"
+            }
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "E-13",
+      "group": "EXT-R2-08",
+      "title": "power-map(backfill) 경로 비금액 정정 → 정규화 키 역유입 없음·정본 사본 보존",
+      "checks": [
+        {
+          "name": "backfill 원천 GET은 저장 원본 그대로(키 누락)",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "backfill 원본: legacyNote 갱신·lowestAdjustmentPrice 키 없음",
+          "pass": true,
+          "detail": {
+            "legacyNote": "E13 백필정정",
+            "fundingAmount": 150000000,
+            "recipientDetails": [
+              {
+                "name": "백필투자자",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 150000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "정본 사본: legacyNote 갱신·normalOnlyField 보존·키 없음",
+          "pass": true,
+          "detail": {
+            "legacyNote": "E13 백필정정",
+            "fundingAmount": 150000000,
+            "normalOnlyField": "keep-normal",
+            "recipientDetails": [
+              {
+                "name": "백필투자자",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 150000000
+              }
+            ]
+          }
+        }
+      ],
+      "pass": true
+    }
+  ]
+}

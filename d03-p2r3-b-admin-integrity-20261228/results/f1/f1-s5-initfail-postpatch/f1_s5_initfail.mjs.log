@@ -1,0 +1,121 @@
+PASS init failure → HTTP 500 (not swallowed, not 200)
+PASS init failure response does not claim success
+PASS PG log records the DDL failure (simulated init error surfaced)
+PASS business data unchanged: dart_disclosures row
+PASS business data unchanged: backfill row
+PASS business data unchanged: corrections/edges/events/ledger
+PASS retry while still blocked → 500 again, still no writes
+PASS after unblocking: same process retry → 200
+PASS after unblocking: correction persisted
+SUMMARY {"pass":9,"total":9,"allPass":true}
+[15:45:51.065] [32mINFO[39m (257): [36mrequest completed[39m
+    [35mreq[39m: {
+      "id": 1,
+      "method": "GET",
+      "url": "/api/admin/auth/session"
+    }
+    [35mres[39m: {
+      "statusCode": 200
+    }
+    [35mresponseTime[39m: 19
+[15:45:51.099] [31mERROR[39m (257): [36mGlobal unhandled error[39m
+    err: {
+      "type": "DatabaseError2",
+      "message": "e2e simulated schema init failure (ALTER TABLE blocked)",
+      "stack":
+          error: e2e simulated schema init failure (ALTER TABLE blocked)
+              at file:///workspace/.tmp/d03_r3b/dart/artifacts/api-server/dist/app.mjs:46814:15
+              at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+              at async ensureDisclosureDispatchSchema (file:///workspace/.tmp/d03_r3b/dart/artifacts/api-server/dist/app.mjs:72193:3)
+              at async file:///workspace/.tmp/d03_r3b/dart/artifacts/api-server/dist/app.mjs:118221:3
+      "length": 174,
+      "name": "error",
+      "severity": "ERROR",
+      "code": "42501",
+      "where": "PL/pgSQL function e2e_block_alter_r3b() line 4 at RAISE",
+      "file": "pl_exec.c",
+      "line": "3925",
+      "routine": "exec_stmt_raise"
+    }
+[15:45:51.100] [32mINFO[39m (257): [36mrequest errored[39m
+    [35mreq[39m: {
+      "id": 2,
+      "method": "POST",
+      "url": "/api/admin/reports/1/extraction-corrections"
+    }
+    [35mres[39m: {
+      "statusCode": 500
+    }
+    [35mresponseTime[39m: 8
+    err: {
+      "type": "Error",
+      "message": "failed with status code 500",
+      "stack":
+          Error: failed with status code 500
+              at onResFinished (file:///workspace/.tmp/d03_r3b/dart/artifacts/api-server/dist/app.mjs:29800:45)
+              at ServerResponse.onResponseComplete (file:///workspace/.tmp/d03_r3b/dart/artifacts/api-server/dist/app.mjs:29850:18)
+              at ServerResponse.emit (node:events:530:35)
+              at onFinish (node:_http_outgoing:1081:10)
+              at callback (node:internal/streams/writable:766:21)
+              at afterWrite (node:internal/streams/writable:710:5)
+              at afterWriteTick (node:internal/streams/writable:696:10)
+              at process.processTicksAndRejections (node:internal/process/task_queues:89:21)
+    }
+[15:45:51.112] [31mERROR[39m (257): [36mGlobal unhandled error[39m
+    err: {
+      "type": "DatabaseError2",
+      "message": "e2e simulated schema init failure (ALTER TABLE blocked)",
+      "stack":
+          error: e2e simulated schema init failure (ALTER TABLE blocked)
+              at file:///workspace/.tmp/d03_r3b/dart/artifacts/api-server/dist/app.mjs:46814:15
+              at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+              at async ensureDisclosureDispatchSchema (file:///workspace/.tmp/d03_r3b/dart/artifacts/api-server/dist/app.mjs:72193:3)
+              at async file:///workspace/.tmp/d03_r3b/dart/artifacts/api-server/dist/app.mjs:118221:3
+      "length": 174,
+      "name": "error",
+      "severity": "ERROR",
+      "code": "42501",
+      "where": "PL/pgSQL function e2e_block_alter_r3b() line 4 at RAISE",
+      "file": "pl_exec.c",
+      "line": "3925",
+      "routine": "exec_stmt_raise"
+    }
+[15:45:51.113] [32mINFO[39m (257): [36mrequest errored[39m
+    [35mreq[39m: {
+      "id": 3,
+      "method": "POST",
+      "url": "/api/admin/reports/1/extraction-corrections"
+    }
+    [35mres[39m: {
+      "statusCode": 500
+    }
+    [35mresponseTime[39m: 8
+    err: {
+      "type": "Error",
+      "message": "failed with status code 500",
+      "stack":
+          Error: failed with status code 500
+              at onResFinished (file:///workspace/.tmp/d03_r3b/dart/artifacts/api-server/dist/app.mjs:29800:45)
+              at ServerResponse.onResponseComplete (file:///workspace/.tmp/d03_r3b/dart/artifacts/api-server/dist/app.mjs:29850:18)
+              at ServerResponse.emit (node:events:530:35)
+              at onFinish (node:_http_outgoing:1081:10)
+              at callback (node:internal/streams/writable:766:21)
+              at afterWrite (node:internal/streams/writable:710:5)
+              at afterWriteTick (node:internal/streams/writable:696:10)
+              at process.processTicksAndRejections (node:internal/process/task_queues:89:21)
+    }
+[15:45:51.143] [33mWARN[39m (257): [36mcapital ledger skipped: corporation not identified[39m
+    [35marea[39m: "capital_ledger"
+    [35mreason[39m: "corp_identify_failed"
+    [35mstockCode[39m: "654321"
+    [35mcorpName[39m: "알디 검증 법인"
+[15:45:51.169] [32mINFO[39m (257): [36mrequest completed[39m
+    [35mreq[39m: {
+      "id": 4,
+      "method": "POST",
+      "url": "/api/admin/reports/1/extraction-corrections"
+    }
+    [35mres[39m: {
+      "statusCode": 200
+    }
+    [35mresponseTime[39m: 49
