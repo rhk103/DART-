@@ -1,0 +1,164 @@
+{
+  "record_type": "IAAS_EXECUTION_LAYER_CB_FINAL_PRE_FIX_REPRO",
+  "generated_at_utc": "2026-12-28T22:55:31.540715Z",
+  "layer": "IAAS-EXECUTION-LAYER-CB-FINAL",
+  "layer_version": "1.3.1-cb-final-patch",
+  "target_baseline": "downloads/iaas-execution-layer-consumer-boundary-01 (v1.3.0-consumer-boundary, 45 files, byte copy)",
+  "fixture_only": true,
+  "independent_execution": false,
+  "real_candidate_executed": false,
+  "copy_preparation": {
+    "consumer_boundary": {
+      "copied_files": 45,
+      "path_constants_patched": true,
+      "fixture_path_patched": true,
+      "patched_files": [
+        "iaas_exec_common.py",
+        "fixture_synthetic_child.py"
+      ]
+    },
+    "trust_closure_for_hash_remeasure": {
+      "copied_files": 41,
+      "path_constants_patched": true,
+      "fixture_path_patched": true,
+      "patched_files": [
+        "iaas_exec_common.py",
+        "fixture_synthetic_child.py"
+      ]
+    }
+  },
+  "copy_source_unchanged_during_repro": true,
+  "consumer_boundary_45_originals_unchanged": true,
+  "consumer_boundary_45_original_file_count": 45,
+  "trust_closure_41_originals_unchanged": true,
+  "trust_closure_41_original_file_count": 41,
+  "reproduced_count": 1,
+  "all_reproduced": true,
+  "dynamic_hash_evidence": {
+    "same_procedure_two_executions_differ": true,
+    "prior_round_frozen_raw_json": {
+      "before": "d403033595d7463d0830d4e082a924ed1977ca88cc12cfcbf99c10e0a1378144",
+      "after": "d02b04f0176ea3f836beaed6e49da56273a494a01c3bc154d0cd912d13a14df5"
+    },
+    "this_round_raw_json": {
+      "before": "947f4f652700543dc80ac6457b76d1fd13898260a86e0fc8303b2fc183c3038f",
+      "after": "a2d970bb67b8f5558910395bb16a9cff862c7577269ad23b9b5028e0dc4620ac"
+    },
+    "finding": "동일 절차를 새로 실행하면 원장 DB 행의 타임스탬프(created_at_utc/updated_at_utc/at_utc)가 달라 파일 SHA-256이 매 실행 달라진다 -> 동결 보고서의 SHA 인용 불일치는 서로 다른 실행의 인용."
+  },
+  "results": {
+    "CBOUND-F01": {
+      "id": "CBOUND-F01",
+      "defect": "WAL observation failure is not distinguished from WAL absence/zero-byte: `(sidecar_before['wal'].get('bytes') or 0) > 0` treats bytes=None as 0, falls back to the immutable main-DB read, and identical before/after observation-error dicts compare equal so ledger_files_unchanged becomes True -> audit_pass=True despite an unobserved WAL holding the latest committed state.",
+      "pre_fix_source_has_observed_flag": true,
+      "subcases": {
+        "A_wal_chmod_000_live_wal": {
+          "scenario": "main DB COMPLETED + genuine live WAL (WAL-only commit state=VERIFIED) + -wal chmod 000",
+          "wal_bytes_live": 4152,
+          "wal_only_committed_state": "VERIFIED",
+          "main_db_only_state": "COMPLETED",
+          "pre_fix_sidecar_state_has_observed_key": false,
+          "wal_state_before": {
+            "exists": true,
+            "bytes": null,
+            "sha256": null,
+            "error": "PermissionError:[Errno 13] Permission denied: '/workspace/.tmp/iaas_cb_final_01/prefix_work/f01_a/ledger_wal.db-wal'"
+          },
+          "wal_state_after": {
+            "exists": true,
+            "bytes": null,
+            "sha256": null,
+            "error": "PermissionError:[Errno 13] Permission denied: '/workspace/.tmp/iaas_cb_final_01/prefix_work/f01_a/ledger_wal.db-wal'"
+          },
+          "identical_before_after_error_states": true,
+          "read_strategy_selected": "READ_ONLY_URI_MODE_RO_IMMUTABLE_1",
+          "read_found": true,
+          "read_ledger_state": "COMPLETED",
+          "read_error": null,
+          "ledger_files_unchanged": true,
+          "db_file_unchanged": true,
+          "sidecar_files_unchanged": true,
+          "consume_ledger_independently_verified": true,
+          "consume_audit_pass": true,
+          "consume_ledger_state": "COMPLETED",
+          "consume_blocking_reasons": [],
+          "expected_if_fixed": "found=False / error LEDGER_WAL_UNOBSERVED:..., read_strategy None, sidecar_before.wal.observed=False with error cause, ledger_files_unchanged is None (not True), ledger_independently_verified=False, audit_pass=False",
+          "reproduced": true
+        },
+        "B_wal_eio_before_after": {
+          "scenario": "0-byte -wal present; read_bytes on -wal raises OSError(EIO) both before and after",
+          "wal_state_before": {
+            "exists": true,
+            "bytes": null,
+            "sha256": null,
+            "error": "OSError:[Errno 5] Input/output error"
+          },
+          "wal_state_after": {
+            "exists": true,
+            "bytes": null,
+            "sha256": null,
+            "error": "OSError:[Errno 5] Input/output error"
+          },
+          "identical_before_after_error_states": true,
+          "read_strategy_selected": "READ_ONLY_URI_MODE_RO_IMMUTABLE_1",
+          "read_found": true,
+          "ledger_files_unchanged": true,
+          "sidecar_files_unchanged": true,
+          "consume_ledger_independently_verified": true,
+          "consume_audit_pass": true,
+          "consume_blocking_reasons": [],
+          "reproduced": true
+        },
+        "C_wal_existence_unknown": {
+          "scenario": "WAL Path.is_file() raises PermissionError -> exists=None (existence unknown)",
+          "wal_state_before": {
+            "exists": null,
+            "bytes": null,
+            "sha256": null,
+            "error": "PermissionError:[Errno 13] Permission denied"
+          },
+          "wal_state_after": {
+            "exists": null,
+            "bytes": null,
+            "sha256": null,
+            "error": "PermissionError:[Errno 13] Permission denied"
+          },
+          "identical_before_after_error_states": true,
+          "read_strategy_selected": "READ_ONLY_URI_MODE_RO_IMMUTABLE_1",
+          "read_found": true,
+          "ledger_files_unchanged": true,
+          "consume_ledger_independently_verified": true,
+          "consume_audit_pass": true,
+          "reproduced": true
+        }
+      },
+      "reproduced": true
+    },
+    "TCLOS-F02_HASH_REMEASURE": {
+      "id": "TCLOS-F02_HASH_REMEASURE",
+      "purpose": "CBOUND-F03 errata을 위한 이번 라운드 원시 재실측: 동결 trust-closure-01 v1.2.1 원본의 교정 전 read_ledger_audit_binding 이 누락 트리거를 자동 재생성하며 원장 파일 SHA를 바꾸는 절차.",
+      "baseline": "downloads/iaas-execution-layer-trust-closure-01 (41 files, byte copy)",
+      "missing_trigger": {
+        "triggers_before": [
+          "ledger_events_no_update",
+          "state_transitions_no_delete",
+          "state_transitions_no_update"
+        ],
+        "triggers_after": [
+          "ledger_events_no_delete",
+          "ledger_events_no_update",
+          "state_transitions_no_delete",
+          "state_transitions_no_update"
+        ],
+        "auto_repair_trigger_observed": true,
+        "file_sha_before": "947f4f652700543dc80ac6457b76d1fd13898260a86e0fc8303b2fc183c3038f",
+        "file_sha_after": "a2d970bb67b8f5558910395bb16a9cff862c7577269ad23b9b5028e0dc4620ac",
+        "file_changed_by_auto_repair": true,
+        "read_found": true,
+        "read_error": null,
+        "completed_run_status": "COMPLETED"
+      },
+      "reproduced": true
+    }
+  }
+}

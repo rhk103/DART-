@@ -1,0 +1,327 @@
+{
+  "record_type": "IAAS_EXECUTION_LAYER_R1_EL08_READONLY_ANALYSIS",
+  "generated_at_utc": "2026-12-28T22:55:53.511408Z",
+  "fixture_only": true,
+  "independent_execution": false,
+  "real_candidate_executed": false,
+  "e2e_no_out_contract": {
+    "source_path": "/workspace/downloads/iaas-offline-e2e-integration-01-v012/e2e_integration_tests.py",
+    "source_sha256": "783184f92a0216a597610941bcc72c0a8508da1951831e989136094e14a77d03",
+    "source_bytes": 259367,
+    "policy_path": "/workspace/downloads/iaas-offline-e2e-integration-01-v012/e2e_integration_policy.json",
+    "policy_sha256": "d442cac9561b1cb16403b58cf090189e1bda6a9ddb46be171b5e8fa5664a4d6e",
+    "temp_area_root_from_policy": "/workspace/.tmp/iaas_offline_e2e_01",
+    "temp_root_line": "TEMP_ROOT = Path(POLICY[\"temp_area\"][\"root\"]).resolve()",
+    "default_results_line": "DEFAULT_RESULTS = HERE / \"test-results.json\"",
+    "default_trace_line": "DEFAULT_TRACE = HERE / \"e2e-trace.json\"",
+    "no_out_block": {
+      "found": true,
+      "start_line": 4043,
+      "end_line": 4051,
+      "source_lines": [
+        "    if args.no_out:",
+        "        print(json.dumps({\"checks\": summary[\"total\"], \"pass\": summary[\"pass\"], \"fail\": summary[\"fail\"],",
+        "                          \"exit_code\": overall_exit, \"integrity_ok\": integrity[\"ok\"],",
+        "                          \"regression_24\": summary[\"regression_24\"], \"new_counterexamples\": summary[\"new_counterexamples\"],",
+        "                          \"recovery_final\": summary[\"recovery_final\"],",
+        "                          \"fault_points_all_match\": FAULT_TABLE[\"all_match\"],",
+        "                          \"recovery_matrix_all_match\": RECOVERY_TABLE.get(\"all_match\"),",
+        "                          \"simulated_fail_present\": args.simulate_fail and any(r[\"id\"] == \"SIMULATED-FAIL\" for r in CHECKS)}))",
+        "        return overall_exit"
+      ],
+      "printed_keys": [
+        "checks",
+        "pass",
+        "fail",
+        "exit_code",
+        "integrity_ok",
+        "regression_24",
+        "new_counterexamples",
+        "recovery_final",
+        "fault_points_all_match",
+        "recovery_matrix_all_match",
+        "simulated_fail_present"
+      ],
+      "checks_is_count_not_array": true,
+      "contains_checks_array": false,
+      "prints_individual_test_ids": false
+    },
+    "no_out_provides_109_detail_rows": false,
+    "detail_files_written_only_without_no_out": {
+      "test-results.json": true,
+      "e2e-trace.json": true,
+      "fault-point-results.json": true,
+      "recovery-invariant-results.json": true
+    },
+    "analysis": "E2E v0.1.2 --no-out 는 summary counts JSON 한 줄만 stdout 으로 출력한다(checks=summary['total'] 정수, 개별 109개 시험 ID 배열·상세 근거·fault point/recovery matrix 전문·E2E trace 전문·산출물 readback 검증 없음). 상세 결과 JSON 은 --no-out 없이 실행해야 HERE/test-results.json·e2e-trace.json·fault-point-results.json·recovery-invariant-results.json 에 쓰이는데, 이 경로는 동결 원본 폴더 내부이고 temp_area.root 도 이전 트랙 임시 루트(/workspace/.tmp/iaas_offline_e2e_01)로 정책 하드코딩되어 있다.",
+    "detailed_result_collection_contract_proposals": [
+      {
+        "option": "A",
+        "name": "OS mount-namespace remap (unshare -m bind)",
+        "summary": "동결 원본 무수정. 별도 namespace 안에서 ONLY E2E 출력 4개 경로(파일 또는 빈 디렉터리)와 /workspace/.tmp/iaas_offline_e2e_01 를 승인된 R1 전용 영역으로 bind-mount 하고 --no-out 없이 실행해 test-results.json(checks[] 109건 상세)과 trace/fault/recovery 결과를 수집한다.",
+        "requires": [
+          "CAP_SYS_ADMIN/user namespace 허용 여부 확인(현재 UNCONFIRMED)",
+          "실행 전 원본 4개 산출물 SHA-256 기록·실행 후 무변경 대조",
+          "CONTROLLED RUN 별도 hk 승인"
+        ],
+        "verified_feasibility": "UNCONFIRMED_NOT_TESTED (제품 663건/제품 시험 실행 금지로 실측 불가)"
+      },
+      {
+        "option": "B",
+        "name": "approved successor wrapper (remapped output paths)",
+        "summary": "동결 e2e_integration_tests.py 원본을 수정하지 않고, 승인된 별도 wrapper가 namespace/경로 치환 계층으로 출력 경로만 remap 해 실행하고 상세 JSON 을 수집한다. wrapper 자체는 별도 설계·승인 대상.",
+        "requires": [
+          "wrapper 코드 별도 승인",
+          "wrapper 해시·실행 명령 핀 고정",
+          "CONTROLLED RUN 별도 hk 승인"
+        ],
+        "verified_feasibility": "UNCONFIRMED_NOT_TESTED"
+      },
+      {
+        "option": "C",
+        "name": "summary-only (--no-out) acceptance",
+        "summary": "109건 개별 ID 비교 입력을 확보할 수 없으므로 독립 감사 비교 입력으로 부적격. 채택하지 않는다.",
+        "requires": [],
+        "verified_feasibility": "REJECTED_INSUFFICIENT_FOR_INDEPENDENT_COMPARISON"
+      }
+    ],
+    "e2e_target_detail_collection_status": "BLOCKED_NO_DETAILED_RESULTS_WITH_NO_OUT"
+  },
+  "legacy_dependency_inventory": {
+    "record_type": "IAAS_EXECUTION_LAYER_R1_EL08_LEGACY_DEPENDENCY_INVENTORY",
+    "generated_at_utc": "2026-12-28T22:55:53.503494Z",
+    "frozen_112_files_included": false,
+    "frozen_112_aggregate_sha256": "708d637bc22842488423ad32de2ef284cfaa1f115fbf8ffdb366f1d380d00537",
+    "total_files": 26,
+    "total_bytes": 1822768,
+    "dirs": {
+      "iaas-exec-adapter-v010": {
+        "dir": "iaas-exec-adapter-v010",
+        "path": "/workspace/downloads/iaas-exec-adapter-v010",
+        "exists": true,
+        "file_count": 6,
+        "total_bytes": 183449,
+        "aggregate_sha256": "e9a1c6f919613915e0609c495031d4af94e072b24291d38b6549a9c395e16704",
+        "files": [
+          {
+            "rel": "00-EXEC-ADAPTER-REPORT.md",
+            "bytes": 31464,
+            "sha256": "980a4a224dead02c66ae9626d5dfda83f409f5eb59c0d37b3c611d8bf11b87bf"
+          },
+          {
+            "rel": "SHA256SUMS.txt",
+            "bytes": 437,
+            "sha256": "a50a9b050f351f3a86b915efd1d48cc8cd3f259ae606c5c415cdb95b903713ca"
+          },
+          {
+            "rel": "exec_adapter.py",
+            "bytes": 35742,
+            "sha256": "1743e7102d6ad566b650edf30fc40e49a6d6708d3ef4c8f14512df243cf4998f"
+          },
+          {
+            "rel": "exec_adapter_policy.json",
+            "bytes": 1429,
+            "sha256": "92338ccad073a8102503fd8eb542ee39ea1924e3af0f97574430367fbcaf759e"
+          },
+          {
+            "rel": "exec_adapter_tests.py",
+            "bytes": 81029,
+            "sha256": "6f5fd7cead37943916143f1aae24a275ac5c4dc7ac47bd9b5253c9dbeb5264e0"
+          },
+          {
+            "rel": "test-results.json",
+            "bytes": 33348,
+            "sha256": "860db04d46e28fe5e4ccead912d788144bc5d366b91c7d1e3dc79897798d6fe9"
+          }
+        ],
+        "in_frozen_112": false,
+        "protected_status": "OUTSIDE_FROZEN_112_READ_ONLY_DEPENDENCY"
+      },
+      "iaas-mailbox-offline-v010": {
+        "dir": "iaas-mailbox-offline-v010",
+        "path": "/workspace/downloads/iaas-mailbox-offline-v010",
+        "exists": true,
+        "file_count": 6,
+        "total_bytes": 290911,
+        "aggregate_sha256": "ae3aab496a3c078d9e2417a03f0c8f8eb785e14f099ac40d41c5ad1ea5e995b8",
+        "files": [
+          {
+            "rel": "00-MAILBOX-OFFLINE-REPORT.md",
+            "bytes": 25212,
+            "sha256": "1184b3042ffe69652d7a7f3a70776f7c2f1d9692893f2b0a717336e0eea5f5c0"
+          },
+          {
+            "rel": "SHA256SUMS.txt",
+            "bytes": 433,
+            "sha256": "dcaf2cb3f1ec9048a4ea185d5d0c775e2ab2a2f0a1f41b71d75a144a60a8f106"
+          },
+          {
+            "rel": "durable_mailbox.py",
+            "bytes": 64069,
+            "sha256": "b20b4cf94af80eabc9da8ceca173af2bf42232b36b13647cd83336ead8d3e796"
+          },
+          {
+            "rel": "e2e-demo-trace.json",
+            "bytes": 44422,
+            "sha256": "6f43c5d2efd400e33dcac1d82490cca6d40831a8602d3e1678722572061288e9"
+          },
+          {
+            "rel": "mailbox_tests.py",
+            "bytes": 108366,
+            "sha256": "091e4060aead0e815ea18884bf380dc7f0fbe28fca26ae5d157bbcd79ab9d09d"
+          },
+          {
+            "rel": "test-results.json",
+            "bytes": 48409,
+            "sha256": "e43fc84e0b54b0db21a569e0c7c3d91bf8044fec23dbe25c48e5ff2f4999e62e"
+          }
+        ],
+        "in_frozen_112": false,
+        "protected_status": "OUTSIDE_FROZEN_112_READ_ONLY_DEPENDENCY"
+      },
+      "iaas-mailbox-offline-v011": {
+        "dir": "iaas-mailbox-offline-v011",
+        "path": "/workspace/downloads/iaas-mailbox-offline-v011",
+        "exists": true,
+        "file_count": 7,
+        "total_bytes": 622360,
+        "aggregate_sha256": "4f3cd661fdcb70fc49e16c844567035dfa7af70d2b020a3a275d8c19a45d8c4f",
+        "files": [
+          {
+            "rel": "00-MAILBOX-OFFLINE-REPORT.md",
+            "bytes": 39437,
+            "sha256": "27c9710b017a0ee64b95e0c33a4451d36a62ef31e6a549530a4b480125369995"
+          },
+          {
+            "rel": "SHA256SUMS.txt",
+            "bytes": 517,
+            "sha256": "dd86bf8ddf2164aca3a3c59eaa74c962bd325584130945cab55a786431d08c36"
+          },
+          {
+            "rel": "durable_mailbox.py",
+            "bytes": 75259,
+            "sha256": "18b4aa3a8fc07fad262991dc5f538b1afb27599056695fed92bf3c91218476e8"
+          },
+          {
+            "rel": "e2e-demo-trace.json",
+            "bytes": 67235,
+            "sha256": "97340c91752776ac2d78e7a49d6467159fc6fb618b917d27f85c8c05ce237904"
+          },
+          {
+            "rel": "mailbox_tests.py",
+            "bytes": 196841,
+            "sha256": "92583e7111d5ef1d5c88bf44de19e9fdac5679cedef6fbd1e7e8463327cc5c21"
+          },
+          {
+            "rel": "test-results.json",
+            "bytes": 76846,
+            "sha256": "844bf7494d149eb636eb642415e6c120e48934cd9d5e5442be7f29b87488c360"
+          },
+          {
+            "rel": "v010-to-v011.diff",
+            "bytes": 166225,
+            "sha256": "669f226a21b19a57e0cf4e61f49dacada232dfb2ac7c678afec8d2e2ad074843"
+          }
+        ],
+        "in_frozen_112": false,
+        "protected_status": "OUTSIDE_FROZEN_112_READ_ONLY_DEPENDENCY"
+      },
+      "iaas-mailbox-offline-v012": {
+        "dir": "iaas-mailbox-offline-v012",
+        "path": "/workspace/downloads/iaas-mailbox-offline-v012",
+        "exists": true,
+        "file_count": 7,
+        "total_bytes": 726048,
+        "aggregate_sha256": "9dd0bb382aa501e515fe674e679c80d0a6a44c0385da29e8010279b8119b8af6",
+        "files": [
+          {
+            "rel": "00-MAILBOX-OFFLINE-REPORT.md",
+            "bytes": 31995,
+            "sha256": "889cba50f1773414c9ee60c3efafc9d94863ef68bfc6fa9c3020519b9eb40157"
+          },
+          {
+            "rel": "SHA256SUMS.txt",
+            "bytes": 517,
+            "sha256": "c0d6f64ce794a04e2d88ab3f85a31af576ceacc8f40cf16bc904bded562b2f7e"
+          },
+          {
+            "rel": "durable_mailbox.py",
+            "bytes": 114198,
+            "sha256": "02b88cf3eb2e010054b09930d8fa3836d91962679bc08210b4532285641b2868"
+          },
+          {
+            "rel": "e2e-demo-trace.json",
+            "bytes": 81506,
+            "sha256": "bd0986d18d1028e1673a3e0b789339d17fedd5c5e6b418587f0fed1f4f7ae1e2"
+          },
+          {
+            "rel": "mailbox_tests.py",
+            "bytes": 265737,
+            "sha256": "f5d6b52f4bd0cf8a5b00542d0c30746ff158e8eb96040e5ac89de847235f143a"
+          },
+          {
+            "rel": "test-results.json",
+            "bytes": 101309,
+            "sha256": "18ee476d97ec80b229bd326e0650d5287e1ac578a0dc8611955eb15b116f0025"
+          },
+          {
+            "rel": "v011-to-v012.diff",
+            "bytes": 130786,
+            "sha256": "5e73e5010645a5168e5018123133ccd48061d619396144a1e302823f0dd938d6"
+          }
+        ],
+        "in_frozen_112": false,
+        "protected_status": "OUTSIDE_FROZEN_112_READ_ONLY_DEPENDENCY"
+      }
+    },
+    "consumers": [
+      {
+        "consumer": "iaas-exec-adapter-v011/exec_adapter_tests.py",
+        "consumer_sha256": "c6caa4b0898137b75ae872a529830cf5d190554370172dfb05f9a2cd97d90137",
+        "reference_pattern": "V010 default /workspace/downloads/iaas-exec-adapter-v010 + load_v010(): os.path.join(V010, 'exec_adapter.py')",
+        "evidence_lines": [
+          54,
+          207,
+          1803
+        ],
+        "dependency_dir": "iaas-exec-adapter-v010",
+        "dependency_file": "iaas-exec-adapter-v010/exec_adapter.py"
+      },
+      {
+        "consumer": "iaas-mailbox-offline-v013/mailbox_tests.py",
+        "consumer_sha256": "d1d868168d4d47f559af8eb1b0c997268f43c44870ac74806eca68aea048ee58",
+        "reference_pattern": "V010_DIR / V011_DIR / V012_DIR constants + durable_mailbox.py module paths (read-only load)",
+        "evidence_lines": [
+          57,
+          59,
+          62
+        ],
+        "dependency_dir": "iaas-mailbox-offline-v010 / v011 / v012",
+        "dependency_file": "durable_mailbox.py (each)"
+      }
+    ],
+    "note": "동결 112파일 밖의 이전 버전 읽기 의존성이다. 원본 무수정, 읽기 전용으로만 열거·해시 고정했다. 실제 실행 전 이 26파일의 해시 고정 목록(본 인벤토리)이 실행 계층 스냅샷 범위에 포함되어야 한다.",
+    "pinned_aggregate": {
+      "iaas-exec-adapter-v010": {
+        "file_count": 6,
+        "total_bytes": 183449,
+        "aggregate_sha256": "e9a1c6f919613915e0609c495031d4af94e072b24291d38b6549a9c395e16704"
+      },
+      "iaas-mailbox-offline-v010": {
+        "file_count": 6,
+        "total_bytes": 290911,
+        "aggregate_sha256": "ae3aab496a3c078d9e2417a03f0c8f8eb785e14f099ac40d41c5ad1ea5e995b8"
+      },
+      "iaas-mailbox-offline-v011": {
+        "file_count": 7,
+        "total_bytes": 622360,
+        "aggregate_sha256": "4f3cd661fdcb70fc49e16c844567035dfa7af70d2b020a3a275d8c19a45d8c4f"
+      },
+      "iaas-mailbox-offline-v012": {
+        "file_count": 7,
+        "total_bytes": 726048,
+        "aggregate_sha256": "9dd0bb382aa501e515fe674e679c80d0a6a44c0385da29e8010279b8119b8af6"
+      }
+    }
+  }
+}
