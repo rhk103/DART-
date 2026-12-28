@@ -1,0 +1,1065 @@
+{
+  "schema": "d03-p2b-pg18-verify-result-v1",
+  "generatedAt": "2026-12-28 19:03:05+0900",
+  "engine": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) isolated one-off 127.0.0.1:55433",
+  "sqlPath": "readonly-query-plan-v3.sql",
+  "fixture": "pg18_link/pg18_fixture_v3.sql",
+  "operatingDbAccess": "NONE (local isolated synthetic DB only)",
+  "scenariosExecuted": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S06b",
+    "S07",
+    "S08",
+    "S09",
+    "S09b",
+    "S10a",
+    "S10b",
+    "S11"
+  ],
+  "checksTotal": 62,
+  "checksPassed": 62,
+  "checksFailed": 0,
+  "allPassed": true,
+  "elapsedTotalSec": 97.36,
+  "scenarios": {
+    "S01": {
+      "checks": [
+        {
+          "check": "S01 verdict == BOUNDED_SCAN_NO_DRIFT_DETECTED",
+          "pass": true,
+          "detail": "BOUNDED_SCAN_NO_DRIFT_DETECTED"
+        },
+        {
+          "check": "S01 not POINT_IN_TIME_COMPLETE",
+          "pass": true,
+          "detail": false
+        },
+        {
+          "check": "S01 trigger proof true (uses clock_timestamp)",
+          "pass": true,
+          "detail": {
+            "checked": true,
+            "table": "public.dart_disclosures",
+            "column": "extracted_updated_at",
+            "enabled_trigger_count": 1,
+            "update_trigger_proven": true,
+            "trigger_names": [
+              "trg_dart_disclosures_extracted_updated_at"
+            ],
+            "definitions": [
+              "CREATE TRIGGER trg_dart_disclosures_extracted_updated_at BEFORE UPDATE ON public.dart_disclosures FOR EACH ROW EXECUTE FUNCTION dart_disclosures_set_extracted_updated_at()"
+            ],
+            "uses_clock_timestamp": true,
+            "uses_transaction_timestamp": false,
+            "reason": "TRIGGER_UPDATE_PROVEN"
+          }
+        },
+        {
+          "check": "S01 required rules complete (46/46)",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "check": "S01 scanned 1,209 rows in 3 data pages",
+          "pass": true,
+          "detail": [
+            1209,
+            3
+          ]
+        },
+        {
+          "check": "S01 recon ok + identity/content digest match",
+          "pass": true,
+          "detail": {
+            "ok": true,
+            "failures": [],
+            "identityDigestMatch": true,
+            "contentDigestMatch": true,
+            "identityCoverageProven": true
+          }
+        },
+        {
+          "check": "S01 marker coverage full 1209/1209",
+          "pass": true,
+          "detail": {
+            "marker_source": "extracted_updated_at",
+            "since": "2026-12-28 19:01:28.834288+09",
+            "checked_at": "2026-12-28 19:01:36.272134+09",
+            "marker_present_rows": 1209,
+            "extracted_updated_rows": 1209,
+            "population_rows": 1209,
+            "finding_total": 0,
+            "truncated": false,
+            "changed_ids": [],
+            "available": true
+          }
+        },
+        {
+          "check": "S01 Q-K07-06 findings 7200 / Q-K00-01 8 / Q-K00-02 2",
+          "pass": true,
+          "detail": [
+            7200,
+            8,
+            2
+          ]
+        },
+        {
+          "check": "S01 findingsKept == 10830",
+          "pass": true,
+          "detail": 10830
+        },
+        {
+          "check": "S01 every data page has identity/content hash",
+          "pass": true,
+          "detail": 4
+        }
+      ],
+      "summary": {
+        "verdict": "BOUNDED_SCAN_NO_DRIFT_DETECTED",
+        "pointInTimeComplete": false,
+        "reasons": [
+          "CHANGE_DETECTION_PROVEN",
+          "NO_CHANGE_DETECTED",
+          "RECONCILIATION_OK",
+          "BOUNDED_MULTI_QUERY:MULTI_QUERY_MODE"
+        ],
+        "triggerProven": true,
+        "triggerUsesClockTimestamp": true,
+        "requiredRulesComplete": true,
+        "scannedCountTotal": 1209,
+        "dataPages": 3,
+        "pagesCommitted": 4,
+        "findingsKept": 10830,
+        "k0706": 7200,
+        "k0001": 8,
+        "k0002": 2,
+        "reconciliation": {
+          "ok": true,
+          "failures": [],
+          "identityDigestMatch": true,
+          "contentDigestMatch": true,
+          "identityCoverageProven": true
+        },
+        "changeCheck": {
+          "marker_source": "extracted_updated_at",
+          "since": "2026-12-28 19:01:28.834288+09",
+          "checked_at": "2026-12-28 19:01:36.272134+09",
+          "marker_present_rows": 1209,
+          "extracted_updated_rows": 1209,
+          "population_rows": 1209,
+          "finding_total": 0,
+          "truncated": false,
+          "changed_ids": [],
+          "available": true
+        },
+        "snapshotProof": {
+          "mode": "bounded_multi_query",
+          "shared_snapshot_proven": false,
+          "issues": [
+            "MULTI_QUERY_MODE"
+          ]
+        },
+        "elapsedSec": 7.56
+      },
+      "scenario": "S01",
+      "elapsedSec": 8.27
+    },
+    "S02": {
+      "checks": [
+        {
+          "check": "S02 verdict == POINT_IN_TIME_COMPLETE",
+          "pass": true,
+          "detail": "POINT_IN_TIME_COMPLETE"
+        },
+        {
+          "check": "S02 pointInTimeComplete True",
+          "pass": true,
+          "detail": true
+        },
+        {
+          "check": "S02 snapshot proof valid",
+          "pass": true,
+          "detail": {
+            "mode": "shared_snapshot",
+            "snapshot_before": "2012:2012:",
+            "snapshot_after": "2012:2012:",
+            "txid_snapshot_before": "2012:2012:",
+            "txid_snapshot_after": "2012:2012:",
+            "backend_pid_before": 413,
+            "backend_pid_after": 413,
+            "isolation_level": "repeatable read",
+            "read_only": true,
+            "all_queries_in_single_transaction": true,
+            "queried_at_before": "2026-12-28 19:01:36.623874+09",
+            "queried_at_after": "2026-12-28 19:01:37.633096+09",
+            "shared_snapshot_proven": true,
+            "issues": []
+          }
+        },
+        {
+          "check": "S02 isolation repeatable read + read_only + same backend pid",
+          "pass": true,
+          "detail": {
+            "mode": "shared_snapshot",
+            "snapshot_before": "2012:2012:",
+            "snapshot_after": "2012:2012:",
+            "txid_snapshot_before": "2012:2012:",
+            "txid_snapshot_after": "2012:2012:",
+            "backend_pid_before": 413,
+            "backend_pid_after": 413,
+            "isolation_level": "repeatable read",
+            "read_only": true,
+            "all_queries_in_single_transaction": true,
+            "queried_at_before": "2026-12-28 19:01:36.623874+09",
+            "queried_at_after": "2026-12-28 19:01:37.633096+09",
+            "shared_snapshot_proven": true,
+            "issues": []
+          }
+        },
+        {
+          "check": "S02 scanned 1209 / findingsKept 10830",
+          "pass": true,
+          "detail": [
+            1209,
+            10830
+          ]
+        },
+        {
+          "check": "S02 recon ok + digests match",
+          "pass": true,
+          "detail": {
+            "ok": true,
+            "identityDigestMatch": true,
+            "contentDigestMatch": true
+          }
+        }
+      ],
+      "summary": {
+        "verdict": "POINT_IN_TIME_COMPLETE",
+        "pointInTimeComplete": true,
+        "reasons": [
+          "SHARED_SNAPSHOT_PROVEN",
+          "RECONCILIATION_OK"
+        ],
+        "snapshotProof": {
+          "mode": "shared_snapshot",
+          "snapshot_before": "2012:2012:",
+          "snapshot_after": "2012:2012:",
+          "txid_snapshot_before": "2012:2012:",
+          "txid_snapshot_after": "2012:2012:",
+          "backend_pid_before": 413,
+          "backend_pid_after": 413,
+          "isolation_level": "repeatable read",
+          "read_only": true,
+          "all_queries_in_single_transaction": true,
+          "queried_at_before": "2026-12-28 19:01:36.623874+09",
+          "queried_at_after": "2026-12-28 19:01:37.633096+09",
+          "shared_snapshot_proven": true,
+          "issues": []
+        },
+        "scannedCountTotal": 1209,
+        "findingsKept": 10830,
+        "reconciliation": {
+          "ok": true,
+          "identityDigestMatch": true,
+          "contentDigestMatch": true
+        },
+        "triggerProven": true,
+        "elapsedSec": 1.04
+      },
+      "scenario": "S02",
+      "elapsedSec": 1.27
+    },
+    "S03": {
+      "checks": [
+        {
+          "check": "S03 concurrent commit executed mid-scan",
+          "pass": true,
+          "detail": {
+            "done": true,
+            "sql": "UPDATE public.dart_disclosures SET extracted = jsonb_set(extracted, '{fundingAmount}', '7000000') WHERE id = 5",
+            "out": ""
+          }
+        },
+        {
+          "check": "S03 fresh post-scan read sees fundingAmount 7000000 (commit persisted)",
+          "pass": true,
+          "detail": {
+            "id": 5,
+            "funding": "7000000"
+          }
+        },
+        {
+          "check": "S03 scan snapshot content hash differs from fresh post-commit hash",
+          "pass": true,
+          "detail": [
+            -105827188775289168129,
+            -109243324397820439450
+          ]
+        },
+        {
+          "check": "S03 verdict still POINT_IN_TIME_COMPLETE (snapshot did not see commit)",
+          "pass": true,
+          "detail": "POINT_IN_TIME_COMPLETE"
+        },
+        {
+          "check": "S03 snapshot proof valid",
+          "pass": true,
+          "detail": {
+            "mode": "shared_snapshot",
+            "snapshot_before": "2046:2046:",
+            "snapshot_after": "2046:2046:",
+            "txid_snapshot_before": "2046:2046:",
+            "txid_snapshot_after": "2046:2046:",
+            "backend_pid_before": 421,
+            "backend_pid_after": 421,
+            "isolation_level": "repeatable read",
+            "read_only": true,
+            "all_queries_in_single_transaction": true,
+            "queried_at_before": "2026-12-28 19:01:37.832722+09",
+            "queried_at_after": "2026-12-28 19:01:39.401492+09",
+            "shared_snapshot_proven": true,
+            "issues": []
+          }
+        }
+      ],
+      "summary": {
+        "verdict": "POINT_IN_TIME_COMPLETE",
+        "pointInTimeComplete": true,
+        "mutationDone": true,
+        "rowAfter": {
+          "id": 5,
+          "funding": "7000000"
+        },
+        "scanReconContentHash": -105827188775289168129,
+        "freshReconContentHash": -109243324397820439450,
+        "changeCheck": {
+          "marker_source": "extracted_updated_at",
+          "since": "2026-12-28 19:01:37.831879+09",
+          "checked_at": "2026-12-28 19:01:37.831879+09",
+          "marker_present_rows": 1209,
+          "extracted_updated_rows": 1209,
+          "population_rows": 1209,
+          "finding_total": 0,
+          "truncated": false,
+          "changed_ids": [],
+          "available": true
+        },
+        "snapshotProof": {
+          "mode": "shared_snapshot",
+          "snapshot_before": "2046:2046:",
+          "snapshot_after": "2046:2046:",
+          "txid_snapshot_before": "2046:2046:",
+          "txid_snapshot_after": "2046:2046:",
+          "backend_pid_before": 421,
+          "backend_pid_after": 421,
+          "isolation_level": "repeatable read",
+          "read_only": true,
+          "all_queries_in_single_transaction": true,
+          "queried_at_before": "2026-12-28 19:01:37.832722+09",
+          "queried_at_after": "2026-12-28 19:01:39.401492+09",
+          "shared_snapshot_proven": true,
+          "issues": []
+        },
+        "elapsedSec": null
+      },
+      "scenario": "S03",
+      "elapsedSec": 1.84
+    },
+    "S04": {
+      "checks": [
+        {
+          "check": "S04 mutation executed",
+          "pass": true,
+          "detail": {
+            "done": true
+          }
+        },
+        {
+          "check": "S04 change marker detected id=5",
+          "pass": true,
+          "detail": {
+            "marker_source": "extracted_updated_at",
+            "since": "2026-12-28 19:01:39.698921+09",
+            "checked_at": "2026-12-28 19:01:48.460161+09",
+            "marker_present_rows": 1209,
+            "extracted_updated_rows": 1209,
+            "population_rows": 1209,
+            "finding_total": 1,
+            "truncated": false,
+            "changed_ids": [
+              5
+            ],
+            "available": true
+          }
+        },
+        {
+          "check": "S04 1 recheck round executed",
+          "pass": true,
+          "detail": 1
+        },
+        {
+          "check": "S04 verdict BOUNDED_SCAN_NO_DRIFT_DETECTED (not COMPLETE)",
+          "pass": true,
+          "detail": "BOUNDED_SCAN_NO_DRIFT_DETECTED"
+        },
+        {
+          "check": "S04 digest mismatch explained by clean recheck",
+          "pass": true,
+          "detail": {
+            "contentDigestMatch": false,
+            "contentDigestExplainedByRecheck": true
+          }
+        }
+      ],
+      "summary": {
+        "verdict": "BOUNDED_SCAN_NO_DRIFT_DETECTED",
+        "pointInTimeComplete": false,
+        "reasons": [
+          "CONTENT_DIGEST_EXPLAINED_BY_RECHECK",
+          "CHANGED_ROWS_RECHECKED",
+          "CHANGE_DETECTION_PROVEN",
+          "NO_CHANGE_DETECTED",
+          "RECONCILIATION_OK",
+          "BOUNDED_MULTI_QUERY:MULTI_QUERY_MODE"
+        ],
+        "initialChangedIds": [
+          5
+        ],
+        "recheckRounds": 1,
+        "contentDigestMatch": false,
+        "contentDigestExplainedByRecheck": true,
+        "finalChangeCheckFindingTotal": 0
+      },
+      "scenario": "S04",
+      "elapsedSec": 12.49
+    },
+    "S05": {
+      "checks": [
+        {
+          "check": "S05 pre-start tx updated & committed mid-scan",
+          "pass": true,
+          "detail": "2026-12-28 19:01:52.388399+09|2026-12-28 19:01:52.466751+09"
+        },
+        {
+          "check": "S05 marker-based change check missed late commit (finding_total == 0)",
+          "pass": true,
+          "detail": {
+            "marker_source": "extracted_updated_at",
+            "since": "2026-12-28 19:01:52.495309+09",
+            "checked_at": "2026-12-28 19:02:00.302295+09",
+            "marker_present_rows": 1209,
+            "extracted_updated_rows": 1209,
+            "population_rows": 1209,
+            "finding_total": 0,
+            "truncated": false,
+            "changed_ids": [],
+            "available": true
+          }
+        },
+        {
+          "check": "S05 content version digest caught drift",
+          "pass": true,
+          "detail": false
+        },
+        {
+          "check": "S05 verdict RESIDUAL_DRIFT (not COMPLETE, not bounded)",
+          "pass": true,
+          "detail": "RESIDUAL_DRIFT"
+        },
+        {
+          "check": "S05 reason CONTENT_VERSION_DRIFT present",
+          "pass": true,
+          "detail": [
+            "CONTENT_VERSION_DRIFT"
+          ]
+        }
+      ],
+      "summary": {
+        "verdict": "RESIDUAL_DRIFT",
+        "pointInTimeComplete": false,
+        "reasons": [
+          "CONTENT_VERSION_DRIFT"
+        ],
+        "auxMarker": "2026-12-28 19:01:52.388399+09|2026-12-28 19:01:52.466751+09",
+        "commitDone": true,
+        "initialChangeCheck": {
+          "marker_source": "extracted_updated_at",
+          "since": "2026-12-28 19:01:52.495309+09",
+          "checked_at": "2026-12-28 19:02:00.302295+09",
+          "marker_present_rows": 1209,
+          "extracted_updated_rows": 1209,
+          "population_rows": 1209,
+          "finding_total": 0,
+          "truncated": false,
+          "changed_ids": [],
+          "available": true
+        },
+        "finalChangeCheck": {
+          "marker_source": "extracted_updated_at",
+          "since": "2026-12-28 19:01:52.495309+09",
+          "checked_at": "2026-12-28 19:02:00.302295+09",
+          "marker_present_rows": 1209,
+          "extracted_updated_rows": 1209,
+          "population_rows": 1209,
+          "finding_total": 0,
+          "truncated": false,
+          "changed_ids": [],
+          "available": true
+        },
+        "contentDigestMatch": false,
+        "contentDrift": true
+      },
+      "scenario": "S05",
+      "elapsedSec": 8.34
+    },
+    "S06": {
+      "checks": [
+        {
+          "check": "S06 marker 1/1209 detected (marker_present=1, extracted_updated=1)",
+          "pass": true,
+          "detail": {
+            "marker_source": "extracted_updated_at",
+            "since": "2026-12-28 19:02:00.693287+09",
+            "checked_at": "2026-12-28 19:02:07.691957+09",
+            "marker_present_rows": 1,
+            "extracted_updated_rows": 1,
+            "population_rows": 1209,
+            "finding_total": 0,
+            "truncated": false,
+            "changed_ids": [],
+            "available": true
+          }
+        },
+        {
+          "check": "S06 trigger still proven (isolates marker coverage rule)",
+          "pass": true,
+          "detail": {
+            "checked": true,
+            "table": "public.dart_disclosures",
+            "column": "extracted_updated_at",
+            "enabled_trigger_count": 1,
+            "update_trigger_proven": true,
+            "trigger_names": [
+              "trg_dart_disclosures_extracted_updated_at"
+            ],
+            "definitions": [
+              "CREATE TRIGGER trg_dart_disclosures_extracted_updated_at BEFORE UPDATE ON public.dart_disclosures FOR EACH ROW EXECUTE FUNCTION dart_disclosures_set_extracted_updated_at()"
+            ],
+            "uses_clock_timestamp": true,
+            "uses_transaction_timestamp": false,
+            "reason": "TRIGGER_UPDATE_PROVEN"
+          }
+        },
+        {
+          "check": "S06 verdict POINT_IN_TIME_UNVERIFIED (not COMPLETE)",
+          "pass": true,
+          "detail": "POINT_IN_TIME_UNVERIFIED"
+        },
+        {
+          "check": "S06 reason MARKER_COVERAGE_INCOMPLETE present",
+          "pass": true,
+          "detail": [
+            "MARKER_COVERAGE_INCOMPLETE(1/1209,extracted_updated=1)"
+          ]
+        }
+      ],
+      "summary": {
+        "verdict": "POINT_IN_TIME_UNVERIFIED",
+        "pointInTimeComplete": false,
+        "reasons": [
+          "MARKER_COVERAGE_INCOMPLETE(1/1209,extracted_updated=1)"
+        ],
+        "changeCheck": {
+          "marker_source": "extracted_updated_at",
+          "since": "2026-12-28 19:02:00.693287+09",
+          "checked_at": "2026-12-28 19:02:07.691957+09",
+          "marker_present_rows": 1,
+          "extracted_updated_rows": 1,
+          "population_rows": 1209,
+          "finding_total": 0,
+          "truncated": false,
+          "changed_ids": [],
+          "available": true
+        },
+        "triggerProven": true
+      },
+      "scenario": "S06",
+      "elapsedSec": 7.38
+    },
+    "S06b": {
+      "checks": [
+        {
+          "check": "S06b partial null markers (809/1209 present, 400 null)",
+          "pass": true,
+          "detail": {
+            "marker_source": "extracted_updated_at",
+            "since": "2026-12-28 19:02:08.061228+09",
+            "checked_at": "2026-12-28 19:02:14.628991+09",
+            "marker_present_rows": 809,
+            "extracted_updated_rows": 809,
+            "population_rows": 1209,
+            "finding_total": 0,
+            "truncated": false,
+            "changed_ids": [],
+            "available": true
+          }
+        },
+        {
+          "check": "S06b verdict POINT_IN_TIME_UNVERIFIED (not COMPLETE)",
+          "pass": true,
+          "detail": "POINT_IN_TIME_UNVERIFIED"
+        },
+        {
+          "check": "S06b reason MARKER_COVERAGE_INCOMPLETE(809/1209) present",
+          "pass": true,
+          "detail": [
+            "MARKER_COVERAGE_INCOMPLETE(809/1209,extracted_updated=809)"
+          ]
+        }
+      ],
+      "summary": {
+        "verdict": "POINT_IN_TIME_UNVERIFIED",
+        "pointInTimeComplete": false,
+        "reasons": [
+          "MARKER_COVERAGE_INCOMPLETE(809/1209,extracted_updated=809)"
+        ],
+        "changeCheck": {
+          "marker_source": "extracted_updated_at",
+          "since": "2026-12-28 19:02:08.061228+09",
+          "checked_at": "2026-12-28 19:02:14.628991+09",
+          "marker_present_rows": 809,
+          "extracted_updated_rows": 809,
+          "population_rows": 1209,
+          "finding_total": 0,
+          "truncated": false,
+          "changed_ids": [],
+          "available": true
+        }
+      },
+      "scenario": "S06b",
+      "elapsedSec": 7.05
+    },
+    "S07": {
+      "checks": [
+        {
+          "check": "S07 trigger proof false (column & markers exist, no trigger)",
+          "pass": true,
+          "detail": {
+            "checked": true,
+            "table": "public.dart_disclosures",
+            "column": "extracted_updated_at",
+            "enabled_trigger_count": 0,
+            "update_trigger_proven": false,
+            "trigger_names": [],
+            "definitions": [],
+            "uses_clock_timestamp": false,
+            "uses_transaction_timestamp": false,
+            "reason": "NO_ENABLED_UPDATE_TRIGGER_ASSIGNING_MARKER"
+          }
+        },
+        {
+          "check": "S07 verdict POINT_IN_TIME_UNVERIFIED",
+          "pass": true,
+          "detail": "POINT_IN_TIME_UNVERIFIED"
+        },
+        {
+          "check": "S07 reason TRIGGER_NOT_PROVEN",
+          "pass": true,
+          "detail": [
+            "TRIGGER_NOT_PROVEN"
+          ]
+        }
+      ],
+      "summary": {
+        "verdict": "POINT_IN_TIME_UNVERIFIED",
+        "pointInTimeComplete": false,
+        "reasons": [
+          "TRIGGER_NOT_PROVEN"
+        ],
+        "triggerProof": {
+          "checked": true,
+          "table": "public.dart_disclosures",
+          "column": "extracted_updated_at",
+          "enabled_trigger_count": 0,
+          "update_trigger_proven": false,
+          "trigger_names": [],
+          "definitions": [],
+          "uses_clock_timestamp": false,
+          "uses_transaction_timestamp": false,
+          "reason": "NO_ENABLED_UPDATE_TRIGGER_ASSIGNING_MARKER"
+        },
+        "changeCheck": {
+          "marker_source": "extracted_updated_at",
+          "since": "2026-12-28 19:02:15.320575+09",
+          "checked_at": "2026-12-28 19:02:25.768715+09",
+          "marker_present_rows": 1209,
+          "extracted_updated_rows": 1209,
+          "population_rows": 1209,
+          "finding_total": 0,
+          "truncated": false,
+          "changed_ids": [],
+          "available": true
+        }
+      },
+      "scenario": "S07",
+      "elapsedSec": 11.0
+    },
+    "S08": {
+      "checks": [
+        {
+          "check": "S08 scanned 1209 vs recon universe 1208",
+          "pass": true,
+          "detail": {
+            "verdict": "RECONCILIATION_MISMATCH",
+            "scanned": 1209,
+            "reconUniverse": 1208,
+            "failures": [
+              "SCANNED_TOTAL(1209)!=SCAN_UNIVERSE(1208)",
+              "SHAPE_TOTAL_object_known_rows(1201)!=RECON(1200)",
+              "SHAPE_TOTAL_SUM_MISMATCH",
+              "IDENTITY_HASH_MISMATCH(pages=-141842144236237187967,recon=-134203219213844426045)"
+            ]
+          }
+        },
+        {
+          "check": "S08 verdict RECONCILIATION_MISMATCH",
+          "pass": true,
+          "detail": "RECONCILIATION_MISMATCH"
+        },
+        {
+          "check": "S08 SCANNED_TOTAL failure recorded",
+          "pass": true,
+          "detail": [
+            "SCANNED_TOTAL(1209)!=SCAN_UNIVERSE(1208)",
+            "SHAPE_TOTAL_object_known_rows(1201)!=RECON(1200)",
+            "SHAPE_TOTAL_SUM_MISMATCH",
+            "IDENTITY_HASH_MISMATCH(pages=-141842144236237187967,recon=-134203219213844426045)"
+          ]
+        }
+      ],
+      "summary": {
+        "verdict": "RECONCILIATION_MISMATCH",
+        "scanned": 1209,
+        "reconUniverse": 1208,
+        "failures": [
+          "SCANNED_TOTAL(1209)!=SCAN_UNIVERSE(1208)",
+          "SHAPE_TOTAL_object_known_rows(1201)!=RECON(1200)",
+          "SHAPE_TOTAL_SUM_MISMATCH",
+          "IDENTITY_HASH_MISMATCH(pages=-141842144236237187967,recon=-134203219213844426045)"
+        ]
+      },
+      "scenario": "S08",
+      "elapsedSec": 6.94
+    },
+    "S09": {
+      "checks": [
+        {
+          "check": "S09 mutation done (delete id250 + insert id299)",
+          "pass": true,
+          "detail": {
+            "done": true
+          }
+        },
+        {
+          "check": "S09 count/min/max identical (scanned 1208, recon 1208, min1 max1209)",
+          "pass": true,
+          "detail": {
+            "verdict": "RECONCILIATION_MISMATCH",
+            "mutationDone": true,
+            "scanned": 1208,
+            "reconUniverse": 1208,
+            "reconMin": 1,
+            "reconMax": 1209,
+            "failures": [
+              "IDENTITY_HASH_MISMATCH(pages=-135514386106137878630,recon=-146527764462438404148)"
+            ],
+            "identityDigestMatch": false
+          }
+        },
+        {
+          "check": "S09 IDENTITY_HASH_MISMATCH recorded (no count/shape failure)",
+          "pass": true,
+          "detail": [
+            "IDENTITY_HASH_MISMATCH(pages=-135514386106137878630,recon=-146527764462438404148)"
+          ]
+        },
+        {
+          "check": "S09 verdict RECONCILIATION_MISMATCH",
+          "pass": true,
+          "detail": "RECONCILIATION_MISMATCH"
+        }
+      ],
+      "summary": {
+        "verdict": "RECONCILIATION_MISMATCH",
+        "mutationDone": true,
+        "scanned": 1208,
+        "reconUniverse": 1208,
+        "reconMin": 1,
+        "reconMax": 1209,
+        "failures": [
+          "IDENTITY_HASH_MISMATCH(pages=-135514386106137878630,recon=-146527764462438404148)"
+        ],
+        "identityDigestMatch": false
+      },
+      "scenario": "S09",
+      "elapsedSec": 9.54
+    },
+    "S09b": {
+      "checks": [
+        {
+          "check": "S09b content changed between rule queries on same page",
+          "pass": true,
+          "detail": {
+            "done": true
+          }
+        },
+        {
+          "check": "S09b aborted PAGE_CONTENT_MISMATCH",
+          "pass": true,
+          "detail": {
+            "reason": "PAGE_CONTENT_MISMATCH",
+            "detail": "Q-K00-02 content_hash=-92377211982289125563 != ref=-87456075838077353660",
+            "cursor": 0,
+            "scope": "main",
+            "pageSize": 500
+          }
+        },
+        {
+          "check": "S09b verdict INCOMPLETE",
+          "pass": true,
+          "detail": "INCOMPLETE"
+        }
+      ],
+      "summary": {
+        "verdict": "INCOMPLETE",
+        "aborted": {
+          "reason": "PAGE_CONTENT_MISMATCH",
+          "detail": "Q-K00-02 content_hash=-92377211982289125563 != ref=-87456075838077353660",
+          "cursor": 0,
+          "scope": "main",
+          "pageSize": 500
+        },
+        "mutationDone": true
+      },
+      "scenario": "S09b",
+      "elapsedSec": 2.07
+    },
+    "S10a": {
+      "checks": [
+        {
+          "check": "S10a 1 persistence retry",
+          "pass": true,
+          "detail": [
+            {
+              "scope": "main",
+              "cursorBefore": 500,
+              "pageSeq": 2,
+              "attempt": 1,
+              "reason": "RESULT_PERSISTENCE_FAILED",
+              "detail": "simulated persistence failure page=2 attempt=1"
+            }
+          ]
+        },
+        {
+          "check": "S10a 4 pages committed once (3 data + 1 terminal)",
+          "pass": true,
+          "detail": [
+            {
+              "pageSeq": 1,
+              "scope": "main",
+              "findings": 4508,
+              "cursorAfter": 500
+            },
+            {
+              "pageSeq": 2,
+              "scope": "main",
+              "findings": 4508,
+              "cursorAfter": 1000
+            },
+            {
+              "pageSeq": 3,
+              "scope": "main",
+              "findings": 1814,
+              "cursorAfter": 1209
+            },
+            {
+              "pageSeq": 4,
+              "scope": "main",
+              "findings": 0,
+              "cursorAfter": null
+            }
+          ]
+        },
+        {
+          "check": "S10a findings 10830, no duplicate uid",
+          "pass": true,
+          "detail": 10830
+        },
+        {
+          "check": "S10a verdict BOUNDED_SCAN_NO_DRIFT_DETECTED",
+          "pass": true,
+          "detail": "BOUNDED_SCAN_NO_DRIFT_DETECTED"
+        }
+      ],
+      "summary": {
+        "verdict": "BOUNDED_SCAN_NO_DRIFT_DETECTED",
+        "persistRetries": 1,
+        "pagesCommitted": 4,
+        "findingsKept": 10830,
+        "committed": [
+          {
+            "pageSeq": 1,
+            "scope": "main",
+            "findings": 4508,
+            "cursorAfter": 500
+          },
+          {
+            "pageSeq": 2,
+            "scope": "main",
+            "findings": 4508,
+            "cursorAfter": 1000
+          },
+          {
+            "pageSeq": 3,
+            "scope": "main",
+            "findings": 1814,
+            "cursorAfter": 1209
+          },
+          {
+            "pageSeq": 4,
+            "scope": "main",
+            "findings": 0,
+            "cursorAfter": null
+          }
+        ],
+        "persistRetryEvents": [
+          {
+            "scope": "main",
+            "cursorBefore": 500,
+            "pageSeq": 2,
+            "attempt": 1,
+            "reason": "RESULT_PERSISTENCE_FAILED",
+            "detail": "simulated persistence failure page=2 attempt=1"
+          }
+        ],
+        "uniqueUid": true
+      },
+      "scenario": "S10a",
+      "elapsedSec": 6.92
+    },
+    "S10b": {
+      "checks": [
+        {
+          "check": "S10b aborted RESULT_PERSISTENCE_FAILED",
+          "pass": true,
+          "detail": {
+            "reason": "RESULT_PERSISTENCE_FAILED",
+            "cursor": 500,
+            "scope": "main",
+            "pageSize": 500,
+            "pageSeq": 2
+          }
+        },
+        {
+          "check": "S10b 2 attempts (1 + 1 retry), only page1 committed",
+          "pass": true,
+          "detail": [
+            2,
+            [
+              {
+                "pageSeq": 1,
+                "scope": "main",
+                "findings": 4508,
+                "cursorAfter": 500
+              }
+            ]
+          ]
+        },
+        {
+          "check": "S10b no findings from failed page2 (findingsKept < 10830)",
+          "pass": true,
+          "detail": 4508
+        },
+        {
+          "check": "S10b verdict INCOMPLETE",
+          "pass": true,
+          "detail": "INCOMPLETE"
+        }
+      ],
+      "summary": {
+        "verdict": "INCOMPLETE",
+        "aborted": {
+          "reason": "RESULT_PERSISTENCE_FAILED",
+          "cursor": 500,
+          "scope": "main",
+          "pageSize": 500,
+          "pageSeq": 2
+        },
+        "persistRetries": 2,
+        "pagesCommitted": 1,
+        "findingsKept": 4508,
+        "committed": [
+          {
+            "pageSeq": 1,
+            "scope": "main",
+            "findings": 4508,
+            "cursorAfter": 500
+          }
+        ],
+        "persistFailures": [
+          {
+            "scope": "main",
+            "cursorBefore": 500,
+            "pageSeq": 2,
+            "attempts": 2,
+            "detail": "simulated persistence failure page=2 attempt=2"
+          }
+        ]
+      },
+      "scenario": "S10b",
+      "elapsedSec": 7.11
+    },
+    "S11": {
+      "checks": [
+        {
+          "check": "S11 requiredRulesComplete False",
+          "pass": true,
+          "detail": [
+            "REQUIRED_RULE_NOT_CONFIGURED:Q-K08-06"
+          ]
+        },
+        {
+          "check": "S11 REQUIRED_RULE_NOT_CONFIGURED:Q-K08-06",
+          "pass": true,
+          "detail": [
+            "REQUIRED_RULE_NOT_CONFIGURED:Q-K08-06"
+          ]
+        },
+        {
+          "check": "S11 verdict INCOMPLETE",
+          "pass": true,
+          "detail": "INCOMPLETE"
+        }
+      ],
+      "summary": {
+        "verdict": "INCOMPLETE",
+        "requiredRulesComplete": false,
+        "requiredRuleFailures": [
+          "REQUIRED_RULE_NOT_CONFIGURED:Q-K08-06"
+        ],
+        "reasons": [
+          "REQUIRED_RULES_INCOMPLETE",
+          "REQUIRED_RULE_NOT_CONFIGURED:Q-K08-06"
+        ]
+      },
+      "scenario": "S11",
+      "elapsedSec": 7.01
+    }
+  }
+}

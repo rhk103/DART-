@@ -1,0 +1,108 @@
+{
+  "scenario": "F1-S2",
+  "title": "사전 초기화 완료 후 정정",
+  "startedAt": "2026-12-28T10:12:21.283Z",
+  "checks": [
+    {
+      "name": "schema pre-initialized: 6 dispatch columns present",
+      "pass": true,
+      "detail": [
+        "dispatch_attempts",
+        "dispatch_started_at",
+        "extracted_at",
+        "parser_version",
+        "released_holds",
+        "skip_reason"
+      ]
+    },
+    {
+      "name": "first correction after fresh process → 200",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "durationMs": 72
+      }
+    },
+    {
+      "name": "first correction persisted (normal+backfill)",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "first correction history = 1",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "name": "schema init DDL executed once before tx (DDL lines increased)",
+      "pass": true,
+      "detail": {
+        "ddlBefore": 187,
+        "ddlAfter1": 189,
+        "ensureBefore": 1,
+        "ensureAfter1": 2
+      }
+    },
+    {
+      "name": "post-initialization correction → 200",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "durationMs": 24
+      }
+    },
+    {
+      "name": "post-initialization correction: 0 new DDL statements",
+      "pass": true,
+      "detail": {
+        "ddlAfter1": 189,
+        "ddlAfter2": 189
+      }
+    },
+    {
+      "name": "post-initialization correction persisted (normal+backfill)",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "post-initialization correction history = 2",
+      "pass": true,
+      "detail": 2
+    },
+    {
+      "name": "post-initialization correction fast (<2s, no 15s timeout)",
+      "pass": true,
+      "detail": 24
+    },
+    {
+      "name": "statement_timeout still 15s (lock-wait probe cancelled ~15s with 57014)",
+      "pass": true,
+      "detail": {
+        "status": 500,
+        "durationMs": 15009,
+        "bodySnippet": "{\"error\":\"서버에서 요청을 처리하지 못했습니다.\"}",
+        "timeout57014Lines": 1,
+        "durationInRange": true
+      }
+    }
+  ],
+  "runtimeEnv": {
+    "DART_TEST_PGLITE": null
+  },
+  "fixture": {
+    "id": 1,
+    "receiptNo": "2099122902001"
+  },
+  "timeoutProbe": {
+    "status": 500,
+    "durationMs": 15009,
+    "bodySnippet": "{\"error\":\"서버에서 요청을 처리하지 못했습니다.\"}",
+    "timeout57014Lines": 1,
+    "durationInRange": true
+  },
+  "summary": {
+    "pass": 11,
+    "total": 11,
+    "allPass": true
+  }
+}
