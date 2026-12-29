@@ -1,0 +1,794 @@
+diff --git a/artifacts/api-server/src/lib/correction-history-snapshot.ts b/artifacts/api-server/src/lib/correction-history-snapshot.ts
+index 9ede172..3cf1530 100644
+--- a/artifacts/api-server/src/lib/correction-history-snapshot.ts
++++ b/artifacts/api-server/src/lib/correction-history-snapshot.ts
+@@ -1,7 +1,7 @@
+ /**
+- * D-03 P2-R5-C (EXT-R4-10~12) — 정정 이력 스냅샷 신뢰 근거·복원 계약(순수 함수).
++ * D-03 P2-R5-C (EXT-R4-10~12) + P2-R6-C (EXT-R5-11~14) — 정정 이력 스냅샷 신뢰 근거·복원 계약(순수 함수).
+  *
+- * 배경(v8.35 §16~§18):
++ * 배경(v8.35 §16~§18, v8.36 §10):
+  *   기존 `dart_disclosure_extraction_corrections` 표에는 정정 **직후의 실제 저장값**을 담는 열이 없다.
+  *   컬럼은 `previous_extracted`(정정 직전 저장 원본) · `corrected_extracted`(요청 초안) · `reason` · `created_at` 뿐이다.
+  *   R4-B 는 "다음 정정 행의 previous_extracted" 또는 "현재 저장값"을 실제 저장 스냅샷(afterStored)으로
+@@ -19,17 +19,45 @@
+  *   2. 레거시 이력은 추정값을 `afterStored` 로 노출하지 않는다(null + basis + 참조 행 id 만).
+  *      복원 요청은 추정 근거면 409 RESTORE_SNAPSHOT_UNVERIFIED 로 거부한다.
+  *   3. 신규 정정은 기존 `corrected_extracted` jsonb 안에 버전 봉투(v2)를 기록한다.
+- *        { __d03CorrectionHistory: 2, submittedDraft, afterStored, source, operation, restoreOfCorrectionId }
++ *        { __d03CorrectionHistory: 2, submittedDraft, afterStored, source, operation, restoreOfCorrectionId, integrity }
+  *      · submittedDraft  = 관리자가 제출한 표시 기반 초안(기존 correctedExtracted 의미 보존)
+  *      · afterStored     = 같은 트랜잭션에서 저장 직후 다시 읽은 실제 저장 행의 extracted
+  *      · source          = 이 정정이 대상으로 한 저장 원천(disclosure=정본, backfill=세력지도 보강)
++ *      · operation/restoreOfCorrectionId = EDIT/RESTORE 와 복원 대상 이력 ID(둘의 교차 의미를 강제한다 — EXT-R5-11)
++ *      · integrity       = 봉투 코어(마커 포함)의 정규화 JSON 에 대한 SHA-256 씰(EXT-R5-12)
+  *      이 봉투는 DDL 변경이 아니라 기존 jsonb 열의 형식 버전이며, 이 모듈이 유일한 해석자다.
+  *      봉투가 없는 기존 행은 레거시로만 해석한다(추정값을 스냅샷으로 승격하지 않는다).
+- *   4. 복원 대상은 요청 ID 로 1건만 찾고(목록 50건·과거 200건 창과 무관), 원천이 다르면
+- *      409 RESTORE_SOURCE_MISMATCH 로 거부한다.
+- *   5. restoreCorrectionId 는 "미제공"과 "제공됐지만 형상 오류"를 구분한다. 형상 오류는 400
+- *      INVALID_RESTORE_CORRECTION_ID 로 명시 거부하며 일반 정정으로 해석하지 않는다.
++ *
++ * EXT-R5-11 (연산-대상 ID 일관성):
++ *   · EDIT   ⇔ restoreOfCorrectionId === null (정확히 null 만 허용)
++ *   · RESTORE ⇔ restoreOfCorrectionId 는 양의 안전 정수
++ *   · 행 id 가 알려진 경우 RESTORE 의 대상 ID 는 그 행보다 선행해야 한다(자기 참조·미래 참조 금지).
++ *   · 위반 봉투는 형식 정상 봉투가 아니라 malformed(UNVERIFIED) 로 격리해 목록 표시·복원 모두 거부한다.
++ *
++ * EXT-R5-12 (레거시 형상 충돌·비신뢰 봉투 격리):
++ *   · 예약 키 `__d03CorrectionHistory` 가 있는 객체는 예외 없이 봉투 네임스페이스로만 해석한다(레거시 초안으로
++ *     되돌려 읽지 않는다).
++ *   · 봉투 v2 는 허용 키 집합이 정확히 7개(코어 6 + integrity)이고, 코어의 SHA-256 씰이 일치해야만 direct 이다.
++ *     씰이 없거나·다르거나·허용 외 키가 있으면 malformed(UNVERIFIED) 로 격리한다. 과거 자유 형식 초안이
++ *     우연히 같은 모양이어도 씰을 만들 수 없으므로 직접 스냅샷 근거로 승격되지 않는다.
++ *   · 씰은 "저장 프로그램이 직접 생성한 봉투"라는 출처 구분·변조 탐지용 해시(비밀키 없는 무결성 씰)이며,
++ *     운영자 권한의 악의적 위조를 막는 인증 코드가 아니다. 롤백 보호는 아래 7번의 다운그레이드 가드로 한다.
++ *
++ * EXT-R5-13 (저장 원천 신뢰 조건·동반 사본 독립 보강 데이터):
++ *   · direct 스냅샷의 원천은 씰로 보호된 `source` 로만 판정하고, 조회·복원의 기대 원천과 다르면
++ *     restorable=false / 409 RESTORE_SOURCE_MISMATCH 로 거부한다.
++ *   · afterStored 는 대상 원천 저장 행 그 자체의 스냅샷이다(동반 사본의 전용 필드를 섞지 않는다).
++ *     동반 사본의 독립 보강 필드 보존은 복원 병합 계층(prepareCorrection 의 siblingBaseline/사본 병합)이 맡는다.
++ *
++ * EXT-R5-14·롤백 호환성 (이전 버전 코드는 봉투를 모른다):
++ *   · 이전 버전(HEAD·R4-G 이전) 코드는 `corrected_extracted` 를 그대로 제출 초안으로 읽는다. 무DDL 봉투 v2 가
++ *     저장된 DB 로 이전 코드를 되돌리면 봉투 객체가 초안으로 오인되고, 구 UI 복구 경로는 봉투를 추출값에 저장할
++ *     수 있다. 따라서 롤백 전에는 반드시 이 모듈의 `classifyCorrectionHistoryRowForRollback` /
++ *     `summarizeCorrectionHistoryRollback` 로 봉투 행을 확인하고, direct 봉투는 `submittedDraft` 로
++ *     다운그레이드(원 봉투는 별도 아카이브)한 뒤 이전 코드로 내려가야 한다. 이 판정 없이 봉투가 남은 채
++ *     롤백하면 안 된다(rollbackSafeWithoutDowngrade=false).
+  */
++import { createHash } from "node:crypto";
+ 
+ export type CorrectionHistorySource = "disclosure" | "backfill";
+ export type CorrectionHistoryOperation = "EDIT" | "RESTORE";
+@@ -42,6 +70,26 @@ export type CorrectionRestoreBlockedReason = "INFERRED_BASIS" | "UNVERIFIED_BASI
+ 
+ export const CORRECTION_HISTORY_ENVELOPE_KEY = "__d03CorrectionHistory";
+ export const CORRECTION_HISTORY_ENVELOPE_VERSION = 2;
++export const CORRECTION_HISTORY_INTEGRITY_KEY = "integrity";
++export const CORRECTION_HISTORY_INTEGRITY_PREFIX = "sha256:";
++const CORRECTION_HISTORY_SEAL_DOMAIN = "dart-disclosure-extraction-correction-history-envelope/v2";
++
++const ENVELOPE_CORE_KEYS = [
++  CORRECTION_HISTORY_ENVELOPE_KEY,
++  "submittedDraft",
++  "afterStored",
++  "source",
++  "operation",
++  "restoreOfCorrectionId",
++] as const;
++const ENVELOPE_ALLOWED_KEYS: readonly string[] = [...ENVELOPE_CORE_KEYS, CORRECTION_HISTORY_INTEGRITY_KEY];
++const ENVELOPE_REQUIRED_KEYS: readonly string[] = [
++  CORRECTION_HISTORY_ENVELOPE_KEY,
++  "submittedDraft",
++  "afterStored",
++  "source",
++  "operation",
++];
+ 
+ export type CorrectionHistoryEnvelope = {
+   __d03CorrectionHistory: 2;
+@@ -50,8 +98,23 @@ export type CorrectionHistoryEnvelope = {
+   source: CorrectionHistorySource;
+   operation: CorrectionHistoryOperation;
+   restoreOfCorrectionId: number | null;
++  integrity: string;
+ };
+ 
++/** 봉투 해독 실패 사유(격리 코드). 문구가 아니라 코드로 판정한다. */
++export type CorrectionHistoryEnvelopeIssue =
++  | "UNSUPPORTED_ENVELOPE_VERSION"
++  | "UNEXPECTED_ENVELOPE_KEY"
++  | "INVALID_ENVELOPE_SHAPE"
++  | "OPERATION_TARGET_LINK_MISMATCH"
++  | "RESTORE_TARGET_NOT_PRECEDING"
++  | "ENVELOPE_INTEGRITY_MISSING"
++  | "ENVELOPE_INTEGRITY_MISMATCH";
++
++function hasOwn(value: Record<string, unknown>, key: string): boolean {
++  return Object.prototype.hasOwnProperty.call(value, key);
++}
++
+ export function isPlainJsonObject(value: unknown): value is Record<string, unknown> {
+   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+ }
+@@ -64,6 +127,52 @@ export function isCorrectionHistoryOperation(value: unknown): value is Correctio
+   return value === "EDIT" || value === "RESTORE";
+ }
+ 
++/**
++ * 연산 종류와 복원 대상 ID 의 교차 의미(EXT-R5-11).
++ *   EDIT 은 대상 ID 가 정확히 null 이어야 하고, RESTORE 는 양의 안전 정수여야 한다.
++ */
++export function validCorrectionHistoryOperationLink(operation: unknown, restoreOfCorrectionId: unknown): boolean {
++  if (operation === "EDIT") return restoreOfCorrectionId === null;
++  if (operation === "RESTORE") {
++    return typeof restoreOfCorrectionId === "number"
++      && Number.isSafeInteger(restoreOfCorrectionId)
++      && restoreOfCorrectionId > 0;
++  }
++  return false;
++}
++
++/** 키 순서와 무관한 정규화 JSON — jsonb 왕복·JS 객체 키 순서 차이를 제거한다. */
++function canonicalJson(value: unknown): string {
++  if (value === null) return "null";
++  if (Array.isArray(value)) {
++    return `[${value.map((item) => canonicalJson(item === undefined ? null : item)).join(",")}]`;
++  }
++  if (typeof value === "object") {
++    const obj = value as Record<string, unknown>;
++    const keys = Object.keys(obj).filter((key) => obj[key] !== undefined).sort();
++    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(obj[key])}`).join(",")}}`;
++  }
++  if (typeof value === "number") {
++    if (!Number.isFinite(value)) throw new Error("봉투 무결성 대상에 유한하지 않은 숫자가 있습니다.");
++    return JSON.stringify(value);
++  }
++  if (typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
++  throw new Error("봉투 무결성 대상에 JSON 이 아닌 값이 있습니다.");
++}
++
++function envelopeCoreFromRaw(raw: Record<string, unknown>): Record<string, unknown> {
++  const core: Record<string, unknown> = {};
++  for (const key of ENVELOPE_CORE_KEYS) core[key] = raw[key];
++  return core;
++}
++
++function computeEnvelopeIntegrity(core: Record<string, unknown>): string {
++  const normalized: Record<string, unknown> = { domain: CORRECTION_HISTORY_SEAL_DOMAIN };
++  for (const key of ENVELOPE_CORE_KEYS) normalized[key] = core[key];
++  const digest = createHash("sha256").update(canonicalJson(normalized)).digest("hex");
++  return `${CORRECTION_HISTORY_INTEGRITY_PREFIX}${digest}`;
++}
++
+ /** 신규 정정 기록용 버전 봉투 — 저장 직후 실제 저장 행에서 읽은 afterStored 를 그대로 보존한다. */
+ export function encodeCorrectionHistoryEnvelope(input: {
+   submittedDraft: Record<string, unknown>;
+@@ -72,6 +181,23 @@ export function encodeCorrectionHistoryEnvelope(input: {
+   operation: CorrectionHistoryOperation;
+   restoreOfCorrectionId: number | null;
+ }): CorrectionHistoryEnvelope {
++  if (!isPlainJsonObject(input.submittedDraft) || !isPlainJsonObject(input.afterStored)) {
++    throw new Error("이력 봉투의 submittedDraft·afterStored 는 JSON 객체여야 합니다.");
++  }
++  if (!isCorrectionHistorySource(input.source)) {
++    throw new Error("이력 봉투의 저장 원천이 올바르지 않습니다.");
++  }
++  if (!validCorrectionHistoryOperationLink(input.operation, input.restoreOfCorrectionId)) {
++    throw new Error("OPERATION_TARGET_LINK_MISMATCH: EDIT 은 restoreOfCorrectionId=null, RESTORE 는 양의 안전 정수여야 합니다.");
++  }
++  const core: Record<string, unknown> = {
++    [CORRECTION_HISTORY_ENVELOPE_KEY]: CORRECTION_HISTORY_ENVELOPE_VERSION,
++    submittedDraft: input.submittedDraft,
++    afterStored: input.afterStored,
++    source: input.source,
++    operation: input.operation,
++    restoreOfCorrectionId: input.restoreOfCorrectionId,
++  };
+   return {
+     __d03CorrectionHistory: CORRECTION_HISTORY_ENVELOPE_VERSION,
+     submittedDraft: input.submittedDraft,
+@@ -79,6 +205,7 @@ export function encodeCorrectionHistoryEnvelope(input: {
+     source: input.source,
+     operation: input.operation,
+     restoreOfCorrectionId: input.restoreOfCorrectionId,
++    integrity: computeEnvelopeIntegrity(core),
+   };
+ }
+ 
+@@ -108,37 +235,85 @@ export type DecodedCorrectionHistory =
+     source: null;
+     operation: null;
+     restoreOfCorrectionId: null;
+-    issue: string;
++    issue: CorrectionHistoryEnvelopeIssue;
+   };
+ 
++export function hasReservedCorrectionHistoryMarker(value: unknown): boolean {
++  return isPlainJsonObject(value) && hasOwn(value, CORRECTION_HISTORY_ENVELOPE_KEY);
++}
++
+ /**
+  * `corrected_extracted` 원본에서 이력 뜻을 해독한다.
+- *   · 봉투 없음            → legacy (R4-B 이전~R4-G 가 기록한 요청 초안; 실제 저장 직후 값 아님)
+- *   · 봉투 있음·형식 정상  → direct (실제 저장 직후 스냅샷 확보)
+- *   · 봉투 있음·형식 오류  → malformed (확인 불가 — 추정으로 메우지 않는다)
++ *   · 봉투 키 없음                    → legacy (R4-B 이전~R4-G 가 기록한 요청 초안; 실제 저장 직후 값 아님)
++ *   · 봉투 있음·봉투 v2·링크·씰 정상 → direct (실제 저장 직후 스냅샷 확보)
++ *   · 봉투 있음·그 밖의 모든 경우     → malformed (비신뢰 봉투 격리 — 추정으로 메우거나 초안으로 승격하지 않는다)
++ *
++ * record.id 는 선택값이다. 주어지면 RESTORE 대상 ID 가 자기 자신·미래 행이 아님을 강제한다.
+  */
+-export function decodeCorrectionHistoryRecord(record: { correctedExtracted: unknown }): DecodedCorrectionHistory {
+-  const raw = record.correctedExtracted;
+-  if (isPlainJsonObject(raw) && Object.prototype.hasOwnProperty.call(raw, CORRECTION_HISTORY_ENVELOPE_KEY)) {
+-    const marker = raw[CORRECTION_HISTORY_ENVELOPE_KEY];
+-    const draft = isPlainJsonObject(raw.submittedDraft) ? raw.submittedDraft : {};
+-    if (marker !== CORRECTION_HISTORY_ENVELOPE_VERSION) {
+-      return { kind: "malformed", submittedDraft: draft, afterStored: null, source: null, operation: null, restoreOfCorrectionId: null, issue: "지원하지 않는 이력 봉투 버전" };
++export function decodeCorrectionHistoryRecord(record: {
++  correctedExtracted: unknown;
++  id?: number | null;
++}): DecodedCorrectionHistory {
++  const raw = record?.correctedExtracted;
++  if (hasReservedCorrectionHistoryMarker(raw)) {
++    const envelope = raw as Record<string, unknown>;
++    const draft = isPlainJsonObject(envelope.submittedDraft) ? envelope.submittedDraft : {};
++    const malformed = (issue: CorrectionHistoryEnvelopeIssue): DecodedCorrectionHistory => ({
++      kind: "malformed",
++      submittedDraft: draft,
++      afterStored: null,
++      source: null,
++      operation: null,
++      restoreOfCorrectionId: null,
++      issue,
++    });
++
++    if (envelope[CORRECTION_HISTORY_ENVELOPE_KEY] !== CORRECTION_HISTORY_ENVELOPE_VERSION) {
++      return malformed("UNSUPPORTED_ENVELOPE_VERSION");
+     }
+-    const after = raw.afterStored;
+-    const source = raw.source;
+-    const operation = raw.operation;
+-    const restoreOf = raw.restoreOfCorrectionId;
+-    const restoreOfValid = restoreOf === null || restoreOf === undefined
+-      || (typeof restoreOf === "number" && Number.isSafeInteger(restoreOf) && restoreOf > 0);
+-    const valid = isPlainJsonObject(after) && isPlainJsonObject(raw.submittedDraft)
+-      && isCorrectionHistorySource(source) && isCorrectionHistoryOperation(operation) && restoreOfValid;
+-    if (!valid) {
+-      return { kind: "malformed", submittedDraft: draft, afterStored: null, source: null, operation: null, restoreOfCorrectionId: null, issue: "이력 봉투 형식 오류" };
++    for (const key of Object.keys(envelope)) {
++      if (!ENVELOPE_ALLOWED_KEYS.includes(key)) return malformed("UNEXPECTED_ENVELOPE_KEY");
++    }
++    for (const key of ENVELOPE_REQUIRED_KEYS) {
++      if (!hasOwn(envelope, key)) return malformed("INVALID_ENVELOPE_SHAPE");
++    }
++    const after = envelope.afterStored;
++    const source = envelope.source;
++    const operation = envelope.operation;
++    const restoreOf = envelope.restoreOfCorrectionId;
++    if (
++      !isPlainJsonObject(after)
++      || !isPlainJsonObject(envelope.submittedDraft)
++      || !isCorrectionHistorySource(source)
++      || !isCorrectionHistoryOperation(operation)
++    ) {
++      return malformed("INVALID_ENVELOPE_SHAPE");
++    }
++    if (!validCorrectionHistoryOperationLink(operation, restoreOf)) {
++      return malformed("OPERATION_TARGET_LINK_MISMATCH");
++    }
++    const rowId = typeof record.id === "number" && Number.isSafeInteger(record.id) && record.id > 0
++      ? record.id
++      : null;
++    if (rowId !== null && operation === "RESTORE" && typeof restoreOf === "number" && restoreOf >= rowId) {
++      return malformed("RESTORE_TARGET_NOT_PRECEDING");
++    }
++    const integrity = envelope[CORRECTION_HISTORY_INTEGRITY_KEY];
++    if (typeof integrity !== "string" || integrity.length === 0) {
++      return malformed("ENVELOPE_INTEGRITY_MISSING");
++    }
++    let expected: string;
++    try {
++      expected = computeEnvelopeIntegrity(envelopeCoreFromRaw(envelope));
++    } catch {
++      return malformed("INVALID_ENVELOPE_SHAPE");
++    }
++    if (integrity !== expected) {
++      return malformed("ENVELOPE_INTEGRITY_MISMATCH");
+     }
+     return {
+       kind: "direct",
+-      submittedDraft: draft,
++      submittedDraft: envelope.submittedDraft,
+       afterStored: after,
+       source,
+       operation,
+@@ -238,11 +413,11 @@ export type CorrectionRestoreDecision =
+  * 복원 대상 행 1건에 대한 서버 판정.
+  *   · direct 봉투 + 원천 일치  → 직접 스냅샷 복원 허용(그 값만 사용)
+  *   · direct 봉투 + 원천 불일치 → source_mismatch (다른 저장 원천에는 복원 금지)
+- *   · 레거시/깨진 봉투          → unverified (추정 근거로 자동 복원 거부)
+- * record 가 null 이면 null(대상 없음).
++ *   · 레거시/깨진 봉투/링크·씰 불일치 → unverified (추정 근거·비신뢰 봉투 자동 복원 거부)
++ * record 가 null 이면 null(대상 없음). record.id 가 있으면 자기·미래 참조 RESTORE 봉투를 거부한다.
+  */
+ export function resolveCorrectionRestoreTarget(
+-  record: { correctedExtracted: unknown } | null | undefined,
++  record: { correctedExtracted: unknown; id?: number | null } | null | undefined,
+   context: { expectedSource: CorrectionHistorySource; hasLaterRow?: boolean },
+ ): CorrectionRestoreDecision | null {
+   if (!record) return null;
+@@ -269,7 +444,7 @@ export function resolveCorrectionRestoreTarget(
+   return { kind: "unverified", basis, issue: "실제 저장 직후 스냅샷이 기록되지 않은 이력" };
+ }
+ 
+-/* ── EXT-R4-12: restoreCorrectionId 요청 계약 ─────────────────────────────── */
++/* ── EXT-R5-11: restoreCorrectionId 요청 계약 ─────────────────────────────── */
+ 
+ export type RestoreCorrectionIdParse =
+   | { kind: "absent" }
+@@ -318,3 +493,97 @@ export function describeUnverifiedBasisMessage(basis: CorrectionHistoryBasis): s
+       return "실제 저장 직후 스냅샷";
+   }
+ }
++
++/* ── 롤백 안전 가드(EXT-R5-12·우선순위 3) ─────────────────────────────────── */
++
++export type CorrectionHistoryRollbackAction =
++  | { kind: "keep_legacy"; rowId: number | null }
++  | {
++    kind: "downgrade_to_draft";
++    rowId: number | null;
++    draft: Record<string, unknown>;
++    envelope: Record<string, unknown>;
++    operation: CorrectionHistoryOperation;
++    source: CorrectionHistorySource;
++  }
++  | {
++    kind: "block_untrusted";
++    rowId: number | null;
++    issue: string;
++    fallbackDraft: Record<string, unknown> | null;
++  };
++
++/**
++ * 이전 버전 코드(봉투를 모르는 HEAD·R4-G)로 롤백하기 전에 행 하나를 어떻게 처리할지 판정한다.
++ *   · 봉투 키 없음        → keep_legacy        (이전 코드가 그대로 초안으로 읽어도 안전)
++ *   · 정상 direct 봉투    → downgrade_to_draft (corrected_extracted 를 submittedDraft 로 되돌림; 원 봉투는 별도 아카이브)
++ *   · 비신뢰 봉투·깨진 봉투→ block_untrusted   (자동 롤백 금지 — 사람이 원문 확인 후 결정)
++ */
++export function classifyCorrectionHistoryRowForRollback(record: {
++  id?: number | null;
++  correctedExtracted: unknown;
++}): CorrectionHistoryRollbackAction {
++  const rowId = typeof record.id === "number" && Number.isSafeInteger(record.id) && record.id > 0 ? record.id : null;
++  const raw = record.correctedExtracted;
++  if (!hasReservedCorrectionHistoryMarker(raw)) return { kind: "keep_legacy", rowId };
++  const envelope = raw as Record<string, unknown>;
++  const decoded = decodeCorrectionHistoryRecord({ correctedExtracted: raw, id: rowId });
++  if (decoded.kind === "direct") {
++    return {
++      kind: "downgrade_to_draft",
++      rowId,
++      draft: decoded.submittedDraft,
++      envelope,
++      operation: decoded.operation,
++      source: decoded.source,
++    };
++  }
++  return {
++    kind: "block_untrusted",
++    rowId,
++    issue: decoded.kind === "malformed" ? decoded.issue : "UNVERIFIED_ENVELOPE",
++    fallbackDraft: isPlainJsonObject(envelope.submittedDraft) ? envelope.submittedDraft : null,
++  };
++}
++
++export type CorrectionHistoryRollbackSummary = {
++  total: number;
++  legacyRows: number;
++  directEnvelopeRows: number;
++  untrustedEnvelopeRows: number;
++  envelopeRows: number;
++  blockedRowIds: Array<number | null>;
++  rollbackSafeWithoutDowngrade: boolean;
++  rollbackSafeAfterDowngrade: boolean;
++};
++
++/** 무DDL 봉투 v2 가 남아 있는 DB 로 이전 코드 롤백이 안전한지 판정한다. */
++export function summarizeCorrectionHistoryRollback(records: readonly {
++  id?: number | null;
++  correctedExtracted: unknown;
++}[]): CorrectionHistoryRollbackSummary {
++  let legacyRows = 0;
++  let directEnvelopeRows = 0;
++  let untrustedEnvelopeRows = 0;
++  const blockedRowIds: Array<number | null> = [];
++  for (const record of records) {
++    const action = classifyCorrectionHistoryRowForRollback(record);
++    if (action.kind === "keep_legacy") legacyRows += 1;
++    else if (action.kind === "downgrade_to_draft") directEnvelopeRows += 1;
++    else {
++      untrustedEnvelopeRows += 1;
++      blockedRowIds.push(action.rowId);
++    }
++  }
++  const envelopeRows = directEnvelopeRows + untrustedEnvelopeRows;
++  return {
++    total: records.length,
++    legacyRows,
++    directEnvelopeRows,
++    untrustedEnvelopeRows,
++    envelopeRows,
++    blockedRowIds,
++    rollbackSafeWithoutDowngrade: envelopeRows === 0,
++    rollbackSafeAfterDowngrade: untrustedEnvelopeRows === 0,
++  };
++}
+diff --git a/artifacts/api-server/test/d03-r6c-history-trust.test.mjs b/artifacts/api-server/test/d03-r6c-history-trust.test.mjs
+new file mode 100644
+index 0000000..a90c30e
+--- /dev/null
++++ b/artifacts/api-server/test/d03-r6c-history-trust.test.mjs
+@@ -0,0 +1,357 @@
++/**
++ * D-03 P2-R6-C — 정정 이력 봉투 신뢰·롤백 호환성 단위 시험 (EXT-R5-11~14).
++ *
++ * 실제 DB·네트워크 없이 순수 모듈(`dist/lib/correction-history-snapshot.mjs`)을 직접 검증한다.
++ *   · EXT-R5-11: EDIT/RESTORE ↔ restoreOfCorrectionId 교차 의미 강제(인코딩 거부·디코딩 격리·복원 거부)
++ *   · EXT-R5-12: 레거시 봉투 형상 충돌 격리(무결성 씰 없는 동형 초안·변조·추가 키·예약 키)
++ *   · EXT-R5-13: direct 스냅샷의 저장 원천 신뢰 조건(원천 불일치 복원 거부)과 초안/직후 스냅샷 분리
++ *   · EXT-R5-14·롤백: 이전 코드로 내려가기 전 봉투 행 분류·다운그레이드 안전 판정
++ *
++ * 사용: node --test test/d03-r6c-history-trust.test.mjs (node ./build.mjs 이후)
++ */
++import assert from "node:assert/strict";
++import test from "node:test";
++
++const DIST = new URL("../dist/", import.meta.url).href;
++const mod = await import(`${DIST}lib/correction-history-snapshot.mjs`);
++const {
++  encodeCorrectionHistoryEnvelope,
++  decodeCorrectionHistoryRecord,
++  describeExtractionCorrectionHistory,
++  resolveCorrectionRestoreTarget,
++  validCorrectionHistoryOperationLink,
++  hasReservedCorrectionHistoryMarker,
++  classifyCorrectionHistoryRowForRollback,
++  summarizeCorrectionHistoryRollback,
++  CORRECTION_HISTORY_INTEGRITY_PREFIX,
++} = mod;
++
++const draft = { legacyNote: "제출 초안", marketCapRatio: 10 };
++const stored = { legacyNote: "실제 저장 결과", lowestAdjustmentPrice: 9000 };
++const t0 = new Date("2026-12-29T09:00:00.000Z");
++
++function row(id, correctedExtracted, overrides = {}) {
++  return {
++    id,
++    receiptNo: "209912290000001",
++    previousExtracted: { legacyNote: "직전" },
++    correctedExtracted,
++    reason: `사유 ${id}`,
++    createdAt: new Date(t0.getTime() + id * 1000),
++    ...overrides,
++  };
++}
++
++const goodEdit = (overrides = {}) => encodeCorrectionHistoryEnvelope({
++  submittedDraft: draft,
++  afterStored: stored,
++  source: "disclosure",
++  operation: "EDIT",
++  restoreOfCorrectionId: null,
++  ...overrides,
++});
++
++/** 씰 없이 v2 봉투와 똑같은 최상위 모양의 "레거시 초안"을 만든다. */
++const shapeWithoutSeal = () => ({
++  __d03CorrectionHistory: 2,
++  submittedDraft: { ...draft },
++  afterStored: { ...stored },
++  source: "disclosure",
++  operation: "EDIT",
++  restoreOfCorrectionId: null,
++});
++
++test("봉투 v2: encode 는 정규화 SHA-256 씰을 붙이고 JSON 왕복·키 순서 무관하게 direct 로 해독한다", () => {
++  const env = goodEdit();
++  assert.match(env.integrity, /^sha256:[0-9a-f]{64}$/);
++  assert.ok(env.integrity.startsWith(CORRECTION_HISTORY_INTEGRITY_PREFIX));
++  const roundTripped = JSON.parse(JSON.stringify(env));
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: roundTripped, id: 2 }).kind, "direct");
++  // jsonb 가 키를 다른 순서로 돌려줘도 씰 계산은 같아야 한다(정규화 JSON).
++  const reordered = Object.fromEntries(Object.entries(roundTripped).reverse());
++  reordered.afterStored = { lowestAdjustmentPrice: 9000, legacyNote: "실제 저장 결과" };
++  const decoded = decodeCorrectionHistoryRecord({ correctedExtracted: reordered, id: 2 });
++  assert.equal(decoded.kind, "direct");
++  assert.equal(decoded.issue, null);
++  assert.deepEqual(decoded.afterStored, stored);
++  assert.deepEqual(decoded.submittedDraft, draft);
++});
++
++test("EXT-R5-11/인코딩: EDIT+대상ID·RESTORE+대상없음/형식오류는 encode 자체를 거부한다", () => {
++  const bads = [
++    { operation: "EDIT", restoreOfCorrectionId: 27 },
++    { operation: "EDIT", restoreOfCorrectionId: 0 },
++    { operation: "RESTORE", restoreOfCorrectionId: null },
++    { operation: "RESTORE", restoreOfCorrectionId: 0 },
++    { operation: "RESTORE", restoreOfCorrectionId: -1 },
++    { operation: "RESTORE", restoreOfCorrectionId: 1.5 },
++    { operation: "RESTORE", restoreOfCorrectionId: "7" },
++  ];
++  for (const bad of bads) {
++    assert.throws(() => encodeCorrectionHistoryEnvelope({
++      submittedDraft: draft, afterStored: stored, source: "disclosure", ...bad,
++    }), /OPERATION_TARGET_LINK_MISMATCH/, JSON.stringify(bad));
++  }
++  assert.equal(validCorrectionHistoryOperationLink("EDIT", null), true);
++  assert.equal(validCorrectionHistoryOperationLink("RESTORE", 1), true);
++  assert.equal(validCorrectionHistoryOperationLink("EDIT", 5), false);
++  assert.equal(validCorrectionHistoryOperationLink("RESTORE", null), false);
++});
++
++test("EXT-R5-11/디코딩: 연산과 대상 ID 가 모순인 봉투 7종은 malformed(OPERATION_TARGET_LINK_MISMATCH) 로 격리된다", () => {
++  const bads = [
++    { ...shapeWithoutSeal(), operation: "EDIT", restoreOfCorrectionId: 27 },
++    { ...shapeWithoutSeal(), operation: "EDIT", restoreOfCorrectionId: "27" },
++    { ...shapeWithoutSeal(), operation: "EDIT", restoreOfCorrectionId: 0 },
++    { ...shapeWithoutSeal(), operation: "RESTORE", restoreOfCorrectionId: null },
++    { ...shapeWithoutSeal(), operation: "RESTORE", restoreOfCorrectionId: 0 },
++    { ...shapeWithoutSeal(), operation: "RESTORE", restoreOfCorrectionId: -3 },
++    { ...shapeWithoutSeal(), operation: "RESTORE", restoreOfCorrectionId: "7" },
++  ];
++  const withoutKey = { ...shapeWithoutSeal(), operation: "RESTORE" };
++  delete withoutKey.restoreOfCorrectionId;
++  bads.push(withoutKey);
++  for (const raw of bads) {
++    const decoded = decodeCorrectionHistoryRecord({ correctedExtracted: raw });
++    assert.equal(decoded.kind, "malformed", JSON.stringify(raw));
++    assert.equal(decoded.issue, "OPERATION_TARGET_LINK_MISMATCH", JSON.stringify(raw));
++    assert.equal(decoded.afterStored, null);
++    assert.equal(decoded.operation, null);
++    assert.equal(decoded.restoreOfCorrectionId, null);
++  }
++  for (const raw of bads) {
++    const rows = describeExtractionCorrectionHistory([row(5, raw)], { expectedSource: "disclosure" });
++    assert.equal(rows[0].afterStoredBasis, "UNVERIFIED");
++    assert.equal(rows[0].afterStored, null);
++    assert.equal(rows[0].restorable, false);
++    assert.equal(rows[0].restoreBlockedReason, "UNVERIFIED_BASIS");
++    assert.equal(rows[0].snapshotSource, null);
++    const decision = resolveCorrectionRestoreTarget({ correctedExtracted: raw, id: 5 }, { expectedSource: "disclosure" });
++    assert.equal(decision.kind, "unverified");
++    assert.equal(decision.basis, "UNVERIFIED");
++    assert.equal("snapshot" in decision, false);
++  }
++});
++
++test("EXT-R5-11/선행성: RESTORE 대상 ID 가 자기 자신이거나 미래 행이면 RESTORE_TARGET_NOT_PRECEDING 으로 격리한다", () => {
++  // encode 는 행 id 를 모르므로 일단 유효한 RESTORE 봉투를 만든 뒤 행 id 를 바꿔 해독한다.
++  const env = encodeCorrectionHistoryEnvelope({
++    submittedDraft: draft, afterStored: stored, source: "disclosure", operation: "RESTORE", restoreOfCorrectionId: 9,
++  });
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: env, id: 10 }).kind, "direct");
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: env, id: 11 }).kind, "direct");
++  for (const rowId of [9, 8, 1]) {
++    const decoded = decodeCorrectionHistoryRecord({ correctedExtracted: env, id: rowId });
++    assert.equal(decoded.kind, "malformed", `rowId=${rowId}`);
++    assert.equal(decoded.issue, "RESTORE_TARGET_NOT_PRECEDING", `rowId=${rowId}`);
++  }
++  // 행 id 가 없으면(단위 호출) 형상·링크만 본다 — 기존 H-13 단위 호출 호환.
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: env }).kind, "direct");
++  const described = describeExtractionCorrectionHistory([row(9, env)], { expectedSource: "disclosure" });
++  assert.equal(described[0].afterStoredBasis, "UNVERIFIED");
++  assert.equal(described[0].restorable, false);
++  const decision = resolveCorrectionRestoreTarget({ correctedExtracted: env, id: 9 }, { expectedSource: "disclosure" });
++  assert.equal(decision.kind, "unverified");
++  assert.equal(decision.issue, "RESTORE_TARGET_NOT_PRECEDING");
++});
++
++test("EXT-R5-11/정상 RESTORE: 선행 이력을 가리키는 씰 있는 RESTORE 봉투는 direct 로 유지된다", () => {
++  const env = encodeCorrectionHistoryEnvelope({
++    submittedDraft: draft, afterStored: stored, source: "backfill", operation: "RESTORE", restoreOfCorrectionId: 3,
++  });
++  const decoded = decodeCorrectionHistoryRecord({ correctedExtracted: env, id: 10 });
++  assert.equal(decoded.kind, "direct");
++  assert.equal(decoded.operation, "RESTORE");
++  assert.equal(decoded.restoreOfCorrectionId, 3);
++  const rows = describeExtractionCorrectionHistory([row(10, env)], { expectedSource: "backfill" });
++  assert.equal(rows[0].afterStoredBasis, "DIRECT_SNAPSHOT");
++  assert.equal(rows[0].restorationOperation, "RESTORE");
++  assert.equal(rows[0].restoreOfCorrectionId, 3);
++  assert.equal(rows[0].restorable, true);
++  const decision = resolveCorrectionRestoreTarget({ correctedExtracted: env, id: 10 }, { expectedSource: "backfill" });
++  assert.equal(decision.kind, "direct");
++  assert.equal(decision.operation, "RESTORE");
++  assert.equal(decision.restoreOfCorrectionId, 3);
++  assert.deepEqual(decision.snapshot, stored);
++});
++
++test("EXT-R5-12/레거시 형상 충돌: 씰 없는 동형 초안은 직접 스냅샷으로 승격되지 않고 격리된다", () => {
++  const legacyShape = shapeWithoutSeal();
++  assert.equal(hasReservedCorrectionHistoryMarker(legacyShape), true);
++  const decoded = decodeCorrectionHistoryRecord({ correctedExtracted: legacyShape, id: 4 });
++  assert.equal(decoded.kind, "malformed");
++  assert.equal(decoded.issue, "ENVELOPE_INTEGRITY_MISSING");
++  assert.equal(decoded.afterStored, null);
++  assert.equal(decoded.source, null);
++  const rows = describeExtractionCorrectionHistory([row(4, legacyShape)], { expectedSource: "disclosure" });
++  assert.equal(rows[0].afterStoredBasis, "UNVERIFIED");
++  assert.equal(rows[0].afterStored, null);
++  assert.equal(rows[0].restorable, false);
++  assert.equal(rows[0].restoreBlockedReason, "UNVERIFIED_BASIS");
++  const decision = resolveCorrectionRestoreTarget({ correctedExtracted: legacyShape, id: 4 }, { expectedSource: "disclosure" });
++  assert.equal(decision.kind, "unverified");
++  assert.equal(decision.issue, "ENVELOPE_INTEGRITY_MISSING");
++});
++
++test("EXT-R5-12/위조 씰: 임의의 잘못된 integrity 는 ENVELOPE_INTEGRITY_MISMATCH 로 격리된다", () => {
++  const fake = { ...shapeWithoutSeal(), integrity: `sha256:${"0".repeat(64)}` };
++  const decoded = decodeCorrectionHistoryRecord({ correctedExtracted: fake, id: 4 });
++  assert.equal(decoded.kind, "malformed");
++  assert.equal(decoded.issue, "ENVELOPE_INTEGRITY_MISMATCH");
++  assert.equal(describeExtractionCorrectionHistory([row(4, fake)], { expectedSource: "disclosure" })[0].restorable, false);
++});
++
++test("EXT-R5-12/변조 탐지: 씰 있는 봉투의 초안·직후값·원천·연산을 바꾸면 모두 거부된다", () => {
++  const env = goodEdit();
++  const mutations = [
++    ["afterStored", { ...env, afterStored: { ...env.afterStored, fundingAmount: 999 } }],
++    ["submittedDraft", { ...env, submittedDraft: { ...env.submittedDraft, legacyNote: "변조 초안" } }],
++    ["source", { ...env, source: "backfill" }],
++    ["marker", { ...env, __d03CorrectionHistory: 2.0001 }],
++    ["restoreOf", { ...env, restoreOfCorrectionId: 7 }],
++  ];
++  for (const [label, mutated] of mutations) {
++    const decoded = decodeCorrectionHistoryRecord({ correctedExtracted: mutated, id: 3 });
++    assert.notEqual(decoded.kind, "direct", label);
++    assert.equal(decoded.kind, "malformed", label);
++    assert.equal(decoded.afterStored, null, label);
++  }
++  // source 변조는 씰 불일치로, restoreOf 변조는 링크 불일치로 먼저 격리된다(둘 다 비신뢰).
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: { ...env, source: "backfill" } }).issue, "ENVELOPE_INTEGRITY_MISMATCH");
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: { ...env, restoreOfCorrectionId: 7 } }).issue, "OPERATION_TARGET_LINK_MISMATCH");
++});
++
++test("EXT-R5-12/형상: 허용 외 키·필수 키 누락·버전 불일치는 코드별로 격리된다", () => {
++  const env = goodEdit();
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: { ...env, adminNote: "x" } }).issue, "UNEXPECTED_ENVELOPE_KEY");
++  const missing = { ...env };
++  delete missing.submittedDraft;
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: missing }).issue, "INVALID_ENVELOPE_SHAPE");
++  for (const version of [1, 3, "2", null]) {
++    assert.equal(
++      decodeCorrectionHistoryRecord({ correctedExtracted: { ...env, __d03CorrectionHistory: version } }).issue,
++      "UNSUPPORTED_ENVELOPE_VERSION",
++      `version=${String(version)}`,
++    );
++  }
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: { ...env, afterStored: [] } }).issue, "INVALID_ENVELOPE_SHAPE");
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: { ...env, submittedDraft: "x" } }).issue, "INVALID_ENVELOPE_SHAPE");
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: { ...env, integrity: "" } }).issue, "ENVELOPE_INTEGRITY_MISSING");
++});
++
++test("EXT-R5-12/예약 키: __d03CorrectionHistory 가 있는 자유 형식 객체는 레거시 초안으로 되돌려 읽지 않는다", () => {
++  const arbitrary = { __d03CorrectionHistory: "메모", fundingAmount: 123 };
++  const decoded = decodeCorrectionHistoryRecord({ correctedExtracted: arbitrary });
++  assert.equal(decoded.kind, "malformed");
++  assert.equal(decoded.issue, "UNSUPPORTED_ENVELOPE_VERSION");
++  assert.equal(decoded.afterStored, null);
++  assert.deepEqual(decoded.submittedDraft, {}, "레거시 초안 전체를 초안으로 노출하지 않는다(격리)");
++  const rows = describeExtractionCorrectionHistory([row(6, arbitrary)], { expectedSource: "disclosure" });
++  assert.equal(rows[0].afterStoredBasis, "UNVERIFIED");
++  assert.equal(rows[0].restorable, false);
++  // 예약 키 없는 보통 레거시 초안은 종전과 동일하게 legacy 다.
++  const normal = { fundingAmount: 123, legacyNote: "평범한 옛 초안" };
++  const legacy = decodeCorrectionHistoryRecord({ correctedExtracted: normal });
++  assert.equal(legacy.kind, "legacy");
++  assert.deepEqual(legacy.submittedDraft, normal);
++  assert.equal(hasReservedCorrectionHistoryMarker(normal), false);
++});
++
++test("EXT-R5-13/원천 신뢰: 씰로 보호된 source 가 기대 원천과 다르면 조회 restorable=false·복원 source_mismatch", () => {
++  const env = goodEdit({ source: "backfill" });
++  const mismatch = describeExtractionCorrectionHistory([row(7, env)], { expectedSource: "disclosure" });
++  assert.equal(mismatch[0].afterStoredBasis, "DIRECT_SNAPSHOT");
++  assert.equal(mismatch[0].snapshotSource, "backfill");
++  assert.equal(mismatch[0].restorable, false);
++  assert.equal(mismatch[0].restoreBlockedReason, "SOURCE_MISMATCH");
++  const decision = resolveCorrectionRestoreTarget({ correctedExtracted: env, id: 7 }, { expectedSource: "disclosure" });
++  assert.equal(decision.kind, "source_mismatch");
++  assert.equal(decision.snapshotSource, "backfill");
++  assert.equal(decision.expectedSource, "disclosure");
++  const ok = resolveCorrectionRestoreTarget({ correctedExtracted: env, id: 7 }, { expectedSource: "backfill" });
++  assert.equal(ok.kind, "direct");
++  assert.equal(ok.source, "backfill");
++  assert.deepEqual(ok.snapshot, stored);
++  // 원천 무관 조회(expectedSource null)는 표시상 restorable=true 이되 원천은 그대로 보인다.
++  const agnostic = describeExtractionCorrectionHistory([row(7, env)], { expectedSource: null });
++  assert.equal(agnostic[0].restorable, true);
++  assert.equal(agnostic[0].snapshotSource, "backfill");
++});
++
++test("EXT-R5-13/분리 보존: afterStored 는 대상 원천 저장 스냅샷만, submittedDraft 는 제출 초안만 담는다", () => {
++  const env = goodEdit({
++    submittedDraft: { draftOnly: "초안", lowestAdjustmentPrice: null },
++    afterStored: { storedOnly: "저장", lowestAdjustmentPrice: 9000 },
++  });
++  const rows = describeExtractionCorrectionHistory([row(8, env)], { expectedSource: "disclosure" });
++  assert.deepEqual(rows[0].submittedDraft, { draftOnly: "초안", lowestAdjustmentPrice: null });
++  assert.deepEqual(rows[0].correctedExtracted, { draftOnly: "초안", lowestAdjustmentPrice: null });
++  assert.deepEqual(rows[0].afterStored, { storedOnly: "저장", lowestAdjustmentPrice: 9000 });
++  assert.equal("draftOnly" in rows[0].afterStored, false);
++  assert.equal("storedOnly" in rows[0].submittedDraft, false);
++  assert.equal(rows[0].restorationOperation, "EDIT");
++  assert.equal(rows[0].restoreOfCorrectionId, null);
++});
++
++test("롤백 분류: 레거시=유지, 정상 봉투=초안 다운그레이드, 비신뢰 봉투=차단(대체 초안 유무 포함)", () => {
++  const legacy = classifyCorrectionHistoryRowForRollback({ id: 1, correctedExtracted: { fundingAmount: 1 } });
++  assert.deepEqual(legacy, { kind: "keep_legacy", rowId: 1 });
++
++  const env = goodEdit();
++  const direct = classifyCorrectionHistoryRowForRollback({ id: 2, correctedExtracted: env });
++  assert.equal(direct.kind, "downgrade_to_draft");
++  assert.equal(direct.rowId, 2);
++  assert.deepEqual(direct.draft, draft);
++  assert.equal(direct.operation, "EDIT");
++  assert.equal(direct.source, "disclosure");
++  assert.deepEqual(direct.envelope, env);
++
++  const unsealed = classifyCorrectionHistoryRowForRollback({ id: 3, correctedExtracted: shapeWithoutSeal() });
++  assert.equal(unsealed.kind, "block_untrusted");
++  assert.equal(unsealed.issue, "ENVELOPE_INTEGRITY_MISSING");
++  assert.deepEqual(unsealed.fallbackDraft, draft);
++
++  const noDraft = classifyCorrectionHistoryRowForRollback({ id: 4, correctedExtracted: { __d03CorrectionHistory: 2 } });
++  assert.equal(noDraft.kind, "block_untrusted");
++  assert.equal(noDraft.fallbackDraft, null);
++
++  // 자기 참조 RESTORE 봉투(비신뢰)도 차단된다.
++  const selfRestore = encodeCorrectionHistoryEnvelope({
++    submittedDraft: draft, afterStored: stored, source: "disclosure", operation: "RESTORE", restoreOfCorrectionId: 5,
++  });
++  const selfClass = classifyCorrectionHistoryRowForRollback({ id: 5, correctedExtracted: selfRestore });
++  assert.equal(selfClass.kind, "block_untrusted");
++  assert.equal(selfClass.issue, "RESTORE_TARGET_NOT_PRECEDING");
++});
++
++test("롤백 요약: 봉투가 하나라도 남으면 무다운그레이드 롤백 불가, 비신뢰 봉투가 있으면 다운그레이드 후에도 불가", () => {
++  const env = goodEdit();
++  const onlyLegacy = summarizeCorrectionHistoryRollback([{ id: 1, correctedExtracted: { a: 1 } }]);
++  assert.equal(onlyLegacy.rollbackSafeWithoutDowngrade, true);
++  assert.equal(onlyLegacy.rollbackSafeAfterDowngrade, true);
++  assert.equal(onlyLegacy.envelopeRows, 0);
++
++  const withDirect = summarizeCorrectionHistoryRollback([
++    { id: 1, correctedExtracted: { a: 1 } },
++    { id: 2, correctedExtracted: env },
++  ]);
++  assert.equal(withDirect.directEnvelopeRows, 1);
++  assert.equal(withDirect.untrustedEnvelopeRows, 0);
++  assert.equal(withDirect.envelopeRows, 1);
++  assert.equal(withDirect.rollbackSafeWithoutDowngrade, false);
++  assert.equal(withDirect.rollbackSafeAfterDowngrade, true);
++
++  const withUntrusted = summarizeCorrectionHistoryRollback([
++    { id: 1, correctedExtracted: { a: 1 } },
++    { id: 2, correctedExtracted: env },
++    { id: 3, correctedExtracted: shapeWithoutSeal() },
++  ]);
++  assert.equal(withUntrusted.total, 3);
++  assert.equal(withUntrusted.legacyRows, 1);
++  assert.equal(withUntrusted.directEnvelopeRows, 1);
++  assert.equal(withUntrusted.untrustedEnvelopeRows, 1);
++  assert.equal(withUntrusted.envelopeRows, 2);
++  assert.deepEqual(withUntrusted.blockedRowIds, [3]);
++  assert.equal(withUntrusted.rollbackSafeWithoutDowngrade, false);
++  assert.equal(withUntrusted.rollbackSafeAfterDowngrade, false);
++});

@@ -1,0 +1,428 @@
+TAP version 13
+# Subtest: ZE-01: 서로 다른 표·동일 좌표의 보통주/우선주 정상 신주 수는 독립 보존(합산)된다
+not ok 1 - ZE-01: 서로 다른 표·동일 좌표의 보통주/우선주 정상 신주 수는 독립 보존(합산)된다
+  ---
+  duration_ms: 51.289617
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:71:1'
+  failureType: 'testCodeFailure'
+  error: '같은 문서 참조'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:88:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.start (node:internal/test_runner/test:877:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# Subtest: ZE-02: ZE-01의 표 순서를 바꿔도 결과와 사건 귀속이 불변이다
+not ok 2 - ZE-02: ZE-01의 표 순서를 바꿔도 결과와 사건 귀속이 불변이다
+  ---
+  duration_ms: 28.449766
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:99:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 1000000
+    - 1300000
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1300000
+  actual: 1000000
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:115:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: ZE-03: 동일 사건·동일 주식 종류의 같은 업무 사실이 다른 좌표에 반복되면 중복 합산하지 않는다
+not ok 3 - ZE-03: 동일 사건·동일 주식 종류의 같은 업무 사실이 다른 좌표에 반복되면 중복 합산하지 않는다
+  ---
+  duration_ms: 10.249561
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:123:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    동일 사실 반복 기재 — 2,000,000 중복 합산 금지
+    + actual - expected
+    
+    + 2000000
+    - 1000000
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1000000
+  actual: 2000000
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:138:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: ZE-04: 복제 정정표에 빈 행을 추가해도 결과가 불변이다
+not ok 4 - ZE-04: 복제 정정표에 빈 행을 추가해도 결과가 불변이다
+  ---
+  duration_ms: 17.365216
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:146:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    빈 행 추가 복제표 — 기준 결과 불변
+    + actual - expected
+    
+      {
+        fundingAmount: null,
+        issuePrice: null,
+    +   newShares: 2000000
+    -   newShares: 1000000
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    issuePrice: ~
+    newShares: 1000000
+    fundingAmount: ~
+  actual:
+    issuePrice: ~
+    newShares: 2000000
+    fundingAmount: ~
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:165:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: ZE-05: 동일 사건의 서로 다른 정상 구성요소(보통주·우선주)는 합산 계약에 따라 인정된다
+not ok 5 - ZE-05: 동일 사건의 서로 다른 정상 구성요소(보통주·우선주)는 합산 계약에 따라 인정된다
+  ---
+  duration_ms: 11.6277
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:173:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    각 주식 종류는 독립 구성요소
+    
+    false !== true
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:191:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: ZE-06: 독립 사건 A/B의 동일 좌표 — 교차 누락과 혼입이 모두 없다(문서 단위 보류)
+not ok 6 - ZE-06: 독립 사건 A/B의 동일 좌표 — 교차 누락과 혼입이 모두 없다(문서 단위 보류)
+  ---
+  duration_ms: 12.914309
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:194:1'
+  failureType: 'testCodeFailure'
+  error: '사건 그룹 참조'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:216:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: ZE-07: 독립 사건 A/B의 상이한 좌표 — 임의 전역 합산을 하지 않는다
+not ok 7 - ZE-07: 독립 사건 A/B의 상이한 좌표 — 임의 전역 합산을 하지 않는다
+  ---
+  duration_ms: 6.590425
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:230:1'
+  failureType: 'testCodeFailure'
+  error: '좌표가 다르다'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+  operator: 'notDeepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:250:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: ZE-08: C1C2-01의 실제 최종 필드 — 사건별 귀속은 보존하고 문서 단위 필드는 보류한다
+not ok 8 - ZE-08: C1C2-01의 실제 최종 필드 — 사건별 귀속은 보존하고 문서 단위 필드는 보류한다
+  ---
+  duration_ms: 6.397144
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:260:1'
+  failureType: 'testCodeFailure'
+  error: '사건 그룹 참조'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:273:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: ZE-09: 한쪽만 산술 정합하고 주식 수 하나만 같으면 독립 사건 근거 없이 확정하지 않는다
+not ok 9 - ZE-09: 한쪽만 산술 정합하고 주식 수 하나만 같으면 독립 사건 근거 없이 확정하지 않는다
+  ---
+  duration_ms: 5.722156
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:286:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    공통 숫자 1개(주식수)만으로 같은 사건 확정 금지 — CURRENT_EVENT (sole-current-event-correction-table)
+    + actual - expected
+    
+    + 'CURRENT_EVENT'
+    - 'UNATTRIBUTED'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'UNATTRIBUTED'
+  actual: 'CURRENT_EVENT'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:301:12)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: ZE-10: 주식 수·가격이 같아도 사건 참조(납입일)가 충돌하면 다른 사건으로 유지한다
+ok 10 - ZE-10: 주식 수·가격이 같아도 사건 참조(납입일)가 충돌하면 다른 사건으로 유지한다
+  ---
+  duration_ms: 11.01822
+  ...
+# Subtest: ZE-11: 같은 목적 라벨에 상충 금액이 있으면 첫 번째 값을 자동 선택하지 않고 보류한다
+not ok 11 - ZE-11: 같은 목적 라벨에 상충 금액이 있으면 첫 번째 값을 자동 선택하지 않고 보류한다
+  ---
+  duration_ms: 4.655506
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:332:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    동일 용도 상충 금액 — 첫 값 2,000,000,000 자동 선택 금지, 보류
+    + actual - expected
+    
+    + 2000000000
+    - null
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual: 2000000000
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:342:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: ZE-12: 서로 다른 용도에 같은 금액이면 두 정상 구성 금액을 모두 보존해 합산한다
+ok 12 - ZE-12: 서로 다른 용도에 같은 금액이면 두 정상 구성 금액을 모두 보존해 합산한다
+  ---
+  duration_ms: 6.744145
+  ...
+# Subtest: ZE-13: 직접 총액과 세부 금액이 동시에 있으면 총액을 한 번만 쓰고 이중 합산하지 않는다
+ok 13 - ZE-13: 직접 총액과 세부 금액이 동시에 있으면 총액을 한 번만 쓰고 이중 합산하지 않는다
+  ---
+  duration_ms: 8.259323
+  ...
+# Subtest: ZE-14: 서로 다른 통화의 같은 숫자는 혼합 합산하지 않는다
+not ok 14 - ZE-14: 서로 다른 통화의 같은 숫자는 혼합 합산하지 않는다
+  ---
+  duration_ms: 3.960816
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:381:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    KRW 와 USD 1,000,000,000 혼합 합산 금지 — 보류
+    + actual - expected
+    
+    + 1000000000
+    - null
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual: 1000000000
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:389:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: ZE-15: 원·천원·백만원 단위를 원 단위로 환산해 합산하고 원문 단위 근거는 유지한다
+not ok 15 - ZE-15: 원·천원·백만원 단위를 원 단위로 환산해 합산하고 원문 단위 근거는 유지한다
+  ---
+  duration_ms: 3.490558
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:397:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    운영자금 2,000백만원(2B) + 시설자금 1,000,000천원(1B) = 3B
+    + actual - expected
+    
+    + 1002000
+    - 3000000000
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 3000000000
+  actual: 1002000
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:405:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: ZE-16: 정정 후 공란을 다른 표의 유효값으로 보완하지 않는다
+not ok 16 - ZE-16: 정정 후 공란을 다른 표의 유효값으로 보완하지 않는다
+  ---
+  duration_ms: 14.890917
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:422:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    다른 표의 유효값으로 공란 보완 금지
+    + actual - expected
+    
+      {
+        fundingAmount: null,
+    +   issuePrice: 2000,
+    +   newShares: 1000000
+    -   issuePrice: null,
+    -   newShares: null
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    issuePrice: ~
+    newShares: ~
+    fundingAmount: ~
+  actual:
+    issuePrice: 2000
+    newShares: 1000000
+    fundingAmount: ~
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:446:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: ZE-17: 가격 충돌 전용 표의 비고 숫자가 정상 가격을 부당 보류시키지 않는다
+not ok 17 - ZE-17: 가격 충돌 전용 표의 비고 숫자가 정상 가격을 부당 보류시키지 않는다
+  ---
+  duration_ms: 12.09131
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:450:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    앵커의 정상 발행가 2,000 유지 (비고 9,999 때문의 보류 금지)
+    
+    null !== 2000
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2000
+  actual: ~
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:468:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: ZE-18: 저장 → 재수집 → 정정 → 메시지에서 사건·금융값·근거 귀속이 유지된다
+not ok 18 - ZE-18: 저장 → 재수집 → 정정 → 메시지에서 사건·금융값·근거 귀속이 유지된다
+  ---
+  duration_ms: 12.32435
+  location: '/workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:473:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    정정 후: 보통주 1,000,000 + 우선주 300,000 = 1,300,000주 · 발행가 1,500원 · 조달 1,950,000,000원
+    + actual - expected
+    
+      {
+        fundingAmount: 1950000000,
+        issuePrice: 1500,
+    +   newShares: 1000000
+    -   newShares: 1300000
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    issuePrice: 1500
+    newShares: 1300000
+    fundingAmount: 1950000000
+  actual:
+    issuePrice: 1500
+    newShares: 1000000
+    fundingAmount: 1950000000
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6a/base/artifacts/api-server/test/d03-r6a-finance-identity-ze.test.mjs:503:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 3
+# fail 15
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 441.610282

@@ -1,0 +1,418 @@
+{
+ "phase": "post-fix",
+ "tree": "/workspace/.tmp/d03_r6g/dart",
+ "generatedAt": "2026-12-29T13:51:30.482902Z",
+ "summary": {
+  "total": 15,
+  "killed": 15,
+  "survived": 0,
+  "notApplied": 0,
+  "allExpectedMatched": true
+ },
+ "restore": {
+  "sourceRestored": true,
+  "distRestored": true,
+  "sourceHashes": {
+   "attr": "527f0a74ecfcc15d4d37d06d1ba13856bf31995013ab94b7405a78ecc786e6e7",
+   "identity": "227497a6f8ab513f2cdd6048e190c6638fb2492e0dc625351e510ed4f0806269",
+   "issuance": "d71efa417f796442556585444beba6094f7977817f3afceb947900410a79aeaf",
+   "funding": "ddeabc2487a4caf43652e5e6c399725b49df5329b8f11ff551579db66966121b",
+   "conversion": "0d4eebaf778eecb603a4291793fb8ec84c8acc271e2101aaf15797aa4cd2d326",
+   "assemble": "98016a0cbd7ce28f6e6b1534d65680bd27a9bb23cc4e340585940be0da40e7d9",
+   "price": "29e1eb1f332ded5ff652f8cc3e8f79ceefc5b32b89d2c69aedac6f3a9dff2e18",
+   "align": "86c7a6ae1fa549297c26bbd253b883b98e8148e81cf77b60dfa9d8e07a212fb5",
+   "doc": "58b9793af72ba47ae7332289edd2013468192d8f0e86b2292da1cbcab9171ef2"
+  },
+  "distFileCount": 194,
+  "distManifestSha256": "56f5d4837b4632732d1730379d94e8c3f95c05e82cb7632b4bad305c923ae80e",
+  "baselineTestsPass": true,
+  "restoredTestsPass": true
+ },
+ "mutants": [
+  {
+   "id": "MUT-R6A-01",
+   "defense": "EXT-R5-02 물리 셀 신원(documentRef+tableRef+anchorRow+anchorColumn) — cellRef 단독 중복 제거 금지",
+   "file": "src/dart-bot/parse/financial-fact-identity.ts",
+   "mutation": {
+    "old": "  const after = dedupePhysical(numericAfter(confirmed));\n  if (missingCells.length > 0) {",
+    "new": "  const after = (() => { const seen = new Set(); return numericAfter(confirmed).filter((c) => { if (seen.has(c.cellRef)) return false; seen.add(c.cellRef); return true; }); })();\n  if (missingCells.length > 0) {"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-01",
+    "ZE-02"
+   ],
+   "matchedExpected": [
+    "ZE-01",
+    "ZE-02"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "ZE-01: 서로 다른 표·동일 좌표의 보통주/우선주 정상 신주 수는 독립 보존(합산)된다",
+    "ZE-02: ZE-01의 표 순서를 바꿔도 결과와 사건 귀속이 불변이다",
+    "ZE-18: 저장 → 재수집 → 정정 → 메시지에서 사건·금융값·근거 귀속이 유지된다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-02",
+   "defense": "EXT-R5-03 신주 수를 사건 그룹·주식 종류·업무 사실 단위로 합산(물리 위치별 합산 금지)",
+   "file": "src/dart-bot/parse/financial-fact-identity.ts",
+   "mutation": {
+    "old": "  for (const cell of after) {\n    const key = classKeyOf(cell);",
+    "new": "  for (const cell of after) {\n    const key = physicalCellKey(cell);"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-03",
+    "ZE-04"
+   ],
+   "matchedExpected": [
+    "ZE-03",
+    "ZE-04"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "ZE-03: 동일 사건·동일 주식 종류의 같은 업무 사실이 다른 좌표에 반복되면 중복 합산하지 않는다",
+    "ZE-04: 복제 정정표에 빈 행을 추가해도 결과가 불변이다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-03",
+   "defense": "EXT-R5-03 복수 확정 사건 그룹의 문서 단위 최종 필드 보류(사건 혼입·전역 합산 금지)",
+   "file": "src/dart-bot/parse/financial-fact-identity.ts",
+   "mutation": {
+    "old": "  const eventGroups = uniqueEventGroups(confirmed);\n  if (eventGroups.length > 1) return held(\"held-multiple-event-groups\", \"multiple-confirmed-event-groups\", eventGroups, confirmed);\n  // 정정 후 공란(AFTER_MISSING)",
+    "new": "  const eventGroups = uniqueEventGroups(confirmed);\n  if (false && eventGroups.length > 1) return held(\"held-multiple-event-groups\", \"multiple-confirmed-event-groups\", eventGroups, confirmed);\n  // 정정 후 공란(AFTER_MISSING)"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-06",
+    "ZE-07",
+    "ZE-08"
+   ],
+   "matchedExpected": [
+    "ZE-06"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "ZE-06: 독립 사건 A/B의 동일 좌표 — 교차 누락과 혼입이 모두 없다(문서 단위 보류)"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-04",
+   "defense": "EXT-R5-03 정정 후 공란을 다른 표의 유효값으로 보완하지 않음(ZE-16)",
+   "file": "src/dart-bot/parse/financial-fact-identity.ts",
+   "mutation": {
+    "old": "      if (numericClasses.has(classKeyOf(cell))) return held(\"held-after-missing\", \"after-missing-complemented-by-other-table\", eventGroups, confirmed);",
+    "new": "      if (false && numericClasses.has(classKeyOf(cell))) return held(\"held-after-missing\", \"after-missing-complemented-by-other-table\", eventGroups, confirmed);"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-16"
+   ],
+   "matchedExpected": [
+    "ZE-16"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "ZE-16: 정정 후 공란을 다른 표의 유효값으로 보완하지 않는다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-05",
+   "defense": "EXT-R5-03 주식 종류(보통주/우선주)를 구성요소로 구분",
+   "file": "src/dart-bot/parse/financial-fact-identity.ts",
+   "mutation": {
+    "old": "  if (/보통주/.test(text)) return \"보통주식\";\n  if (/우선주/.test(text)) return \"우선주식\";",
+    "new": "  if (/보통주/.test(text)) return \"보통주식\";\n  if (/우선주/.test(text)) return \"보통주식\";"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-01",
+    "ZE-02",
+    "ZE-05"
+   ],
+   "matchedExpected": [
+    "ZE-01",
+    "ZE-02",
+    "ZE-05"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "ZE-01: 서로 다른 표·동일 좌표의 보통주/우선주 정상 신주 수는 독립 보존(합산)된다",
+    "ZE-02: ZE-01의 표 순서를 바꿔도 결과와 사건 귀속이 불변이다",
+    "ZE-05: 동일 사건의 서로 다른 정상 구성요소(보통주·우선주)는 합산 계약에 따라 인정된다",
+    "ZE-18: 저장 → 재수집 → 정정 → 메시지에서 사건·금융값·근거 귀속이 유지된다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-06",
+   "defense": "EXT-R5-04 한 표 내부 산술 정합(corroboratedShares)을 다른 표와의 사건 동일성 근거로 확대 금지",
+   "file": "src/dart-bot/parse/table-event-attribution.ts",
+   "mutation": {
+    "old": "    if (numericMatches.length >= 2) return \"SAME_EVENT_PROVEN\";\n    return \"COMPATIBLE_BUT_UNPROVEN\";",
+    "new": "    if (numericMatches.length >= 2) return \"SAME_EVENT_PROVEN\";\n    if (numericMatches[0]!.kind === \"shares\") {\n      const corroborated = [...numericMatches[0]!.values].some((value) => a.corroboratedShares.has(value) || b.corroboratedShares.has(value));\n      if (corroborated) return \"SAME_EVENT_PROVEN\";\n    }\n    return \"COMPATIBLE_BUT_UNPROVEN\";"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs",
+    "test/d03-r4a-attribution-zc.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-09",
+    "ZC-07"
+   ],
+   "matchedExpected": [
+    "ZE-09",
+    "ZC-07"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "ZC-07: 정정 후 열이 왼쪽에 있어도 정정 후 물리 열 값을 사건 정체성으로 쓴다",
+    "ZE-09: 한쪽만 산술 정합하고 주식 수 하나만 같으면 독립 사건 근거 없이 확정하지 않는다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-07",
+   "defense": "EXT-R5-04 공통 숫자 1개(COMPATIBLE)도 클러스터에 넣어 미입증(numeric-only-identity-unproven)으로 차단",
+   "file": "src/dart-bot/parse/table-event-attribution.ts",
+   "mutation": {
+    "old": "      if (rel !== \"SAME_EVENT_PROVEN\" && rel !== \"SAME_EVENT_UNPROVEN_NUMERIC\"\n        && !(rel === \"COMPATIBLE_BUT_UNPROVEN\" && sharesNumericIdentity(factsList[i]!, factsList[j]!))) continue;",
+    "new": "      if (rel !== \"SAME_EVENT_PROVEN\" && rel !== \"SAME_EVENT_UNPROVEN_NUMERIC\") continue;"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs",
+    "test/d03-r5a-financial-cell-authority.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-09",
+    "R4-04-A",
+    "R4-04-B"
+   ],
+   "matchedExpected": [
+    "ZE-09",
+    "R4-04-A",
+    "R4-04-B"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "R4-04-A: 하나의 공통 수치(운영자금 50억)만 같은 두 표를 같은 사건으로 확정하지 않는다",
+    "R4-04-B: 같은 주식 수 하나만 같고 산술 교차검증이 없으면 동일 사건으로 확정하지 않는다",
+    "C1C2-04: 같은 정정사항 절 안에서 하나의 공통 수치만 같은 두 표도 동일 사건으로 확정하지 않는다",
+    "ZE-09: 한쪽만 산술 정합하고 주식 수 하나만 같으면 독립 사건 근거 없이 확정하지 않는다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-08",
+   "defense": "EXT-R5-03 같은 정정사항 절 안 보완표(기준 표 사실의 부분집합 반복) 종속 규칙",
+   "file": "src/dart-bot/parse/table-event-attribution.ts",
+   "mutation": {
+    "old": "    const rel = options.subordinatePairs?.has(pairKey(i, j))\n      ? \"SAME_EVENT_PROVEN\"\n      : compareEventIdentity(factsList[i]!, factsList[j]!);",
+    "new": "    const rel = compareEventIdentity(factsList[i]!, factsList[j]!);"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs",
+    "test/d03-r5a-financial-cell-authority.test.mjs"
+   ],
+   "expectedFailures": [
+    "C1C2-06"
+   ],
+   "matchedExpected": [
+    "C1C2-06"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "C1C2-06: 같은 정정사항 절 안에서 주식수×가격=조달금액 교차검증이 있는 주식수 일치는 정상 확정한다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-09",
+   "defense": "EXT-R5-05 조달금액 용도 구성요소를 라벨별 최초 값이 아니라 값 집합으로 구성(충돌 보류)",
+   "file": "src/dart-bot/parse/financial-fact-identity.ts",
+   "mutation": {
+    "old": "  if ([...byKey.values()].some((set) => set.size > 1)) {\n    return { status: \"held-conflict\", value: null, reason: \"same-purpose-values-conflict\", eventGroups, evidence: confirmed, repeatedEvidence };\n  }\n  let sum = 0;\n  for (const set of byKey.values()) sum += [...set][0]!;\n  return { status: \"resolved\", value: sum, reason: null, eventGroups, evidence: after, repeatedEvidence };\n}\n\n/**\n * 귀속 기록의 CONFIRMED 셀에 집계 역할을 붙인다",
+    "new": "  let sum = 0;\n  for (const set of byKey.values()) sum += [...set][0]!;\n  return { status: \"resolved\", value: sum, reason: null, eventGroups, evidence: after, repeatedEvidence };\n}\n\n/**\n * 귀속 기록의 CONFIRMED 셀에 집계 역할을 붙인다"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-11"
+   ],
+   "matchedExpected": [
+    "ZE-11"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "ZE-11: 같은 목적 라벨에 상충 금액이 있으면 첫 번째 값을 자동 선택하지 않고 보류한다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-10",
+   "defense": "EXT-R5-05 통화 혼합 금지(서로 다른 통화 동일 숫자 합산 금지)",
+   "file": "src/dart-bot/parse/financial-fact-identity.ts",
+   "mutation": {
+    "old": "  const after = dedupePhysical(numericAfter(components));\n  if (after.length === 0) return held(\"held-after-missing\", \"no-after-value\", eventGroups, confirmed);\n  const currencies = new Set(after.map((cell) => (cell.currency ?? \"\").toUpperCase() || \"UNSPECIFIED_CURRENCY\"));\n  if (currencies.size > 1) return held(\"held-other-currency\", \"mixed-currency\", eventGroups, confirmed);",
+    "new": "  const after = dedupePhysical(numericAfter(components));\n  if (after.length === 0) return held(\"held-after-missing\", \"no-after-value\", eventGroups, confirmed);\n  const currencies = new Set(after.map((cell) => (cell.currency ?? \"\").toUpperCase() || \"UNSPECIFIED_CURRENCY\"));\n  if (false && currencies.size > 1) return held(\"held-other-currency\", \"mixed-currency\", eventGroups, confirmed);"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-14"
+   ],
+   "matchedExpected": [
+    "ZE-14"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "ZE-14: 서로 다른 통화의 같은 숫자는 혼합 합산하지 않는다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-11",
+   "defense": "EXT-R5-05 원·천원·백만원 단위 원 환산 계약",
+   "file": "src/dart-bot/parse/financial-fact-identity.ts",
+   "mutation": {
+    "old": "  return cell.numericValue * fundingUnitFactor(cell.unit);",
+    "new": "  return cell.numericValue;"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-15"
+   ],
+   "matchedExpected": [
+    "ZE-15"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "ZE-15: 원·천원·백만원 단위를 원 단위로 환산해 합산하고 원문 단위 근거는 유지한다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-12",
+   "defense": "EXT-R5-05 확정 물리 셀 집계값을 정렬 단계 텍스트 항목 합 보정이 덮지 않음(집계 잠금)",
+   "file": "src/dart-bot/parse/structured-align.ts",
+   "mutation": {
+    "old": "  const aggregationLocked = isFinancialAggregationLocked(structured);",
+    "new": "  const aggregationLocked = false;"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-15",
+    "ZE-18"
+   ],
+   "matchedExpected": [
+    "ZE-15",
+    "ZE-18"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "ZE-15: 원·천원·백만원 단위를 원 단위로 환산해 합산하고 원문 단위 근거는 유지한다",
+    "ZE-18: 저장 → 재수집 → 정정 → 메시지에서 사건·금융값·근거 귀속이 유지된다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-13",
+   "defense": "ZE-17 가격 충돌 전용 표의 비고 열 숫자 제외",
+   "file": "src/dart-bot/parse/price-evidence.ts",
+   "mutation": {
+    "old": "const REMARK_HEADER_RE = /^(?:비고|참고|주석|비고란|정정\\s*사유|사유)$/;",
+    "new": "const REMARK_HEADER_RE = /$^/;"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs",
+    "test/d03-r5a-financial-cell-authority.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-17"
+   ],
+   "matchedExpected": [
+    "ZE-17"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "ZE-17: 가격 충돌 전용 표의 비고 숫자가 정상 가격을 부당 보류시키지 않는다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-14",
+   "defense": "EXT-R5-02/03 사건 그룹 참조(eventGroupRef)를 물리 셀 근거까지 전파",
+   "file": "src/dart-bot/parse/table-event-attribution.ts",
+   "mutation": {
+    "old": "      financialCells: candidate.facts.cells.map((cell) => ({ ...cell, authority: financialAuthority, eventGroupRef: excluded ? null : eventGroupRef })),",
+    "new": "      financialCells: candidate.facts.cells.map((cell) => ({ ...cell, authority: financialAuthority, eventGroupRef: null })),"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-01",
+    "ZE-03"
+   ],
+   "matchedExpected": [
+    "ZE-01",
+    "ZE-03"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "ZE-01: 서로 다른 표·동일 좌표의 보통주/우선주 정상 신주 수는 독립 보존(합산)된다",
+    "ZE-02: ZE-01의 표 순서를 바꿔도 결과와 사건 귀속이 불변이다",
+    "ZE-03: 동일 사건·동일 주식 종류의 같은 업무 사실이 다른 좌표에 반복되면 중복 합산하지 않는다",
+    "ZE-04: 복제 정정표에 빈 행을 추가해도 결과가 불변이다",
+    "ZE-05: 동일 사건의 서로 다른 정상 구성요소(보통주·우선주)는 합산 계약에 따라 인정된다",
+    "ZE-18: 저장 → 재수집 → 정정 → 메시지에서 사건·금융값·근거 귀속이 유지된다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R6A-15",
+   "defense": "EXT-R5-03 확정 ISSUE_PRICE 공란(AFTER_MISSING) 보정 금지 게이트",
+   "file": "src/dart-bot/parse/structured-assemble.ts",
+   "mutation": {
+    "old": "        if (confirmedPriceCells.some((cell) => cell.afterMissing === true && numericPriceClasses.has(priceClassKey(cell)))) {",
+    "new": "        if (false && confirmedPriceCells.some((cell) => cell.afterMissing === true && numericPriceClasses.has(priceClassKey(cell)))) {"
+   },
+   "tests": [
+    "test/d03-r6a-finance-identity-ze.test.mjs"
+   ],
+   "expectedFailures": [
+    "ZE-16"
+   ],
+   "matchedExpected": [
+    "ZE-16"
+   ],
+   "testExitCode": 1,
+   "failedTests": [
+    "ZE-16: 정정 후 공란을 다른 표의 유효값으로 보완하지 않는다"
+   ],
+   "status": "KILLED"
+  }
+ ]
+}
