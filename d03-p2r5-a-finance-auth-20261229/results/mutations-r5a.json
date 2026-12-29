@@ -1,0 +1,447 @@
+{
+ "phase": "post-fix",
+ "tree": "/workspace/.tmp/d03_r5a/dart",
+ "generatedAt": "2026-12-29T10:29:26.625181Z",
+ "summary": {
+  "total": 15,
+  "killed": 15,
+  "survived": 0,
+  "notApplied": 0
+ },
+ "restore": {
+  "sourceRestored": true,
+  "distRestored": true,
+  "sourceHashes": {
+   "attr": "70dbbd194a415d9a90a4c879195e2353969fcbac9ed93b5a7b894acb7457d9bd",
+   "doc": "db48dbe2c710581dd6679fdc9aed343b58a9675e4f7b42bb3f4fae61541770d5",
+   "issuance": "200b44082da1ad985bab083d6d93029cc66a1f3cea0690b92e87a5505f78fc2e",
+   "funding": "3d1863079e3089a202ca0ee9bdd55d238ed10691067407192e76d8009f6084a7",
+   "conversion": "8e78d07886af8ff9d1a86a622b19b5d0eb4156023eb679565b94c9cd5213621a",
+   "assemble": "e7473dee295344b1503b075b1a79327362f9fbe65c34c2cb6b2d274816b5ab91"
+  },
+  "distFileCount": 192,
+  "distManifestSha256": "3325d077d480860245c2eaa756352ee57b296dc930c378e77ceace89e65fd73d",
+  "baselineTestsPass": true,
+  "restoredTestsPass": true,
+  "baselineFixturesPass": true,
+  "restoredFixturesPass": true
+ },
+ "mutants": [
+  {
+   "id": "MUT-R5A-01",
+   "defense": "EXT-R4-02 정정 후 열 왼쪽(반전) 표의 물리 열 선택",
+   "file": "src/dart-bot/parse/table-event-attribution.ts",
+   "mutation": {
+    "old": "        : [\"AFTER\", \"BEFORE\"];",
+    "new": "        : [\"BEFORE\", \"AFTER\"];"
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs",
+    "test/d03-r4a-attribution-zc.test.mjs"
+   ],
+   "fixtureCheck": false,
+   "expectedFailures": [
+    "ZD-01",
+    "ZD-07",
+    "ZC-07"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 0,
+   "failedTests": [
+    "ZC-07: 정정 후 열이 왼쪽에 있어도 정정 후 물리 열 값을 사건 정체성으로 쓴다",
+    "ZD-01: ZC-07 반전 정정표 원본에서 structured.newShares는 정정 후 물리 셀 1,441,961이다",
+    "ZD-02: ZC-07 원본에서 정정 후 가격·주식 수·자금 근거가 같은 표·같은 계약으로 동시 정합한다",
+    "ZD-07: 정정 전·후 열 순서를 반전해도 금융정보가 동일하다",
+    "ZD-11: 최초 저장 → 재수집 → 정정 저장(반전 레이아웃) 순서에서도 정정 후 값이 유지된다",
+    "C1C2-06: 같은 정정사항 절 안에서 주식수×가격=조달금액 교차검증이 있는 주식수 일치는 정상 확정한다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-02",
+   "defense": "EXT-R4-02 물리 셀 정정 전/후 리비전 귀속",
+   "file": "src/dart-bot/parse/table-event-attribution.ts",
+   "mutation": {
+    "old": "revisionSide: side === \"BEFORE\" ? \"BEFORE\" : \"AFTER\",",
+    "new": "revisionSide: \"AFTER\","
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs"
+   ],
+   "fixtureCheck": false,
+   "expectedFailures": [
+    "ZD-02",
+    "ZD-05"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 0,
+   "failedTests": [
+    "ZD-01: ZC-07 반전 정정표 원본에서 structured.newShares는 정정 후 물리 셀 1,441,961이다",
+    "ZD-02: ZC-07 원본에서 정정 후 가격·주식 수·자금 근거가 같은 표·같은 계약으로 동시 정합한다",
+    "ZD-03: ZC-08 비고 열 원본에서 비고 10·20·30을 확정 금융값으로 쓰지 않는다",
+    "ZD-04: 비고 숫자만 바꾸면 최종 금융정보는 불변이다",
+    "ZD-05: 정정 전 값만 바꾸면 현재 금융정보는 불변이다",
+    "ZD-06: 정정 후 값을 바꾸면 해당 현재 필드와 승인된 파생값만 바뀐다",
+    "ZD-07: 정정 전·후 열 순서를 반전해도 금융정보가 동일하다",
+    "ZD-08: ROWSPAN·COLSPAN 복합표에서도 원래 셀 소유권(물리 좌표)을 유지한다",
+    "ZD-09: 운영자금·채무상환·시설자금이 복수면 항목별 금액과 전체 총액을 분리한다",
+    "ZD-10: 정정 후 셀이 공란이면 정정 전 값을 현재값으로 승격하지 않는다(AFTER_MISSING)",
+    "ZD-12: 요약·메시지 캡처에 잘못된 수량·비고 금액이 재노출되지 않는다",
+    "PA-03: 같은 가격을 가진 미입증 표를 독립 확정 근거로 승격하지 않는다",
+    "PA-05: 정상 현재 정정표의 실제 가격 충돌은 기존 PR-Conflict 보류를 유지한다",
+    "C1C2-03b: 비교 머리글보다 앞선 표 내부 정정사항 표제는 종전처럼 절 연결로 인정한다",
+    "C1C2-05: 같은 정정사항 절 안의 사건 정체성 입증 보완 표(같은 납입일)는 정상 확정한다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-03",
+   "defense": "EXT-R4-02 newShares 공급원을 물리 셀 증거로 고정(텍스트 마지막 숫자 재선택 금지)",
+   "file": "src/dart-bot/parse/structured-fields/issuance.ts",
+   "mutation": {
+    "old": "      if (confirmedShareCells.length > 0) {",
+    "new": "      if (false && confirmedShareCells.length > 0) {"
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs",
+    "test/d03-r4a-attribution-zc.test.mjs"
+   ],
+   "fixtureCheck": false,
+   "expectedFailures": [
+    "ZD-01",
+    "ZD-11",
+    "ZC-07"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 0,
+   "failedTests": [
+    "ZC-10: 같은 사건의 서로 다른 보완 표(주식수·가격 표 + 조달금액 표)는 납입일 같은 정체성 일치로 정상 결합된다",
+    "ZC-18: 최초 저장 → 재수집 → 정정 공시 순서로 들어와도 사건 귀속과 저장 값이 일관된다",
+    "ZD-03: ZC-08 비고 열 원본에서 비고 10·20·30을 확정 금융값으로 쓰지 않는다",
+    "ZD-04: 비고 숫자만 바꾸면 최종 금융정보는 불변이다",
+    "ZD-05: 정정 전 값만 바꾸면 현재 금융정보는 불변이다",
+    "ZD-06: 정정 후 값을 바꾸면 해당 현재 필드와 승인된 파생값만 바뀐다",
+    "ZD-07: 정정 전·후 열 순서를 반전해도 금융정보가 동일하다",
+    "ZD-08: ROWSPAN·COLSPAN 복합표에서도 원래 셀 소유권(물리 좌표)을 유지한다",
+    "ZD-09: 운영자금·채무상환·시설자금이 복수면 항목별 금액과 전체 총액을 분리한다",
+    "ZD-10: 정정 후 셀이 공란이면 정정 전 값을 현재값으로 승격하지 않는다(AFTER_MISSING)",
+    "ZD-12: 요약·메시지 캡처에 잘못된 수량·비고 금액이 재노출되지 않는다",
+    "PA-05: 정상 현재 정정표의 실제 가격 충돌은 기존 PR-Conflict 보류를 유지한다",
+    "C1C2-03b: 비교 머리글보다 앞선 표 내부 정정사항 표제는 종전처럼 절 연결로 인정한다",
+    "C1C2-05: 같은 정정사항 절 안의 사건 정체성 입증 보완 표(같은 납입일)는 정상 확정한다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-04",
+   "defense": "EXT-R4-02 fundingAmount 공급원을 물리 셀 증거로 고정(비고·정정 전 승격 금지)",
+   "file": "src/dart-bot/parse/structured-fields/funding.ts",
+   "mutation": {
+    "old": "      if (purposeEvidence) {\n        if (purposeEvidence.total !== null && purposeEvidence.total > 0) return { value: purposeEvidence.total, index: -1, role: \"purpose_table\" as const };\n        return null;\n      }",
+    "new": "      if (false && purposeEvidence) {\n        if (purposeEvidence.total !== null && purposeEvidence.total > 0) return { value: purposeEvidence.total, index: -1, role: \"purpose_table\" as const };\n        return null;\n      }"
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs"
+   ],
+   "fixtureCheck": false,
+   "expectedFailures": [
+    "ZD-03",
+    "ZD-09",
+    "ZD-10"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 0,
+   "failedTests": [
+    "ZD-02: ZC-07 원본에서 정정 후 가격·주식 수·자금 근거가 같은 표·같은 계약으로 동시 정합한다",
+    "ZD-03: ZC-08 비고 열 원본에서 비고 10·20·30을 확정 금융값으로 쓰지 않는다",
+    "ZD-04: 비고 숫자만 바꾸면 최종 금융정보는 불변이다",
+    "ZD-07: 정정 전·후 열 순서를 반전해도 금융정보가 동일하다",
+    "ZD-10: 정정 후 셀이 공란이면 정정 전 값을 현재값으로 승격하지 않는다(AFTER_MISSING)",
+    "ZD-11: 최초 저장 → 재수집 → 정정 저장(반전 레이아웃) 순서에서도 정정 후 값이 유지된다",
+    "ZD-12: 요약·메시지 캡처에 잘못된 수량·비고 금액이 재노출되지 않는다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-05",
+   "defense": "EXT-R4-02 비고 열(데이터 그룹 밖 잔여 셀) AFTER 승격 금지",
+   "file": "src/dart-bot/parse/table-event-attribution.ts",
+   "mutation": {
+    "edits": [
+     [
+      "        if (inRemark && !inBefore && !inAfter) continue;",
+      "        if (false && inRemark && !inBefore && !inAfter) continue;"
+     ],
+     [
+      "        const side: EventRevisionSide | null = inAfter && !inBefore ? \"AFTER\" : inBefore && !inAfter ? \"BEFORE\" : null;",
+      "        const side: EventRevisionSide | null = inAfter && !inBefore ? \"AFTER\" : inBefore && !inAfter ? \"BEFORE\" : inRemark ? \"AFTER\" : null;"
+     ]
+    ]
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs",
+    "test/d03-r4a-attribution-zc.test.mjs"
+   ],
+   "fixtureCheck": true,
+   "expectedFailures": [
+    "ZD-03",
+    "ZC-08",
+    "M18-REMARK"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 1,
+   "failedTests": [
+    "ZC-08: 머리글에 비고 열이 있으면 마지막 숫자(비고) 대신 정정 후 물리 열 값을 쓴다",
+    "ZD-03: ZC-08 비고 열 원본에서 비고 10·20·30을 확정 금융값으로 쓰지 않는다",
+    "ZD-04: 비고 숫자만 바꾸면 최종 금융정보는 불변이다",
+    "ZD-12: 요약·메시지 캡처에 잘못된 수량·비고 금액이 재노출되지 않는다",
+    "M18-REMARK: newShares 2,000,000 (비고 10 금지 — 실제 1000000) | 비고 10·20·30 이 금융 셀 근거에 없다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-06",
+   "defense": "EXT-R4-03 가격 전용 후보(priceCandidate)는 금융정보 공급 권한 없음(PRICE_CONFLICT_ONLY)",
+   "file": "src/dart-bot/parse/table-event-attribution.ts",
+   "mutation": {
+    "old": "  if (priceCandidate) return \"PRICE_CONFLICT_ONLY\";",
+    "new": "  if (priceCandidate) return \"CONFIRMED\";"
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs"
+   ],
+   "fixtureCheck": false,
+   "expectedFailures": [
+    "PA-01",
+    "PA-03",
+    "PA-05"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 0,
+   "failedTests": [
+    "PA-01: 현재 가격 2,000과 근거 없는 과거 가격 1,800이 함께 있으면 과거 가격으로 자동 교체하지 않는다",
+    "PA-03: 같은 가격을 가진 미입증 표를 독립 확정 근거로 승격하지 않는다",
+    "PA-05: 정상 현재 정정표의 실제 가격 충돌은 기존 PR-Conflict 보류를 유지한다",
+    "PA-06: 가격 후보 표의 다른 가격 역할(기준주가 등)은 다른 금융 필드로 공급하지 않는다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-07",
+   "defense": "EXT-R4-03 금융 공급 구역은 CONFIRMED 표만(후보·역할 미상 제외)",
+   "file": "src/dart-bot/parse/document-attribution.ts",
+   "mutation": {
+    "old": "  if (authority !== undefined) return authority !== \"CONFIRMED\";",
+    "new": "  if (authority !== undefined) return false;"
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs"
+   ],
+   "fixtureCheck": false,
+   "expectedFailures": [
+    "PA-02",
+    "PA-06"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 0,
+   "failedTests": [
+    "PA-06: 가격 후보 표의 다른 가격 역할(기준주가 등)은 다른 금융 필드로 공급하지 않는다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-08",
+   "defense": "EXT-R4-03 가격 충돌 검사에만 후보 표 근거를 결합(PR-Conflict 보류 유지)",
+   "file": "src/dart-bot/parse/structured-assemble.ts",
+   "mutation": {
+    "old": "      ...collectConflictOnlyTablePriceEvidence(state.mainDoc, state.attribution, state.scopeIdentity, { equityRightsIssue: true }),",
+    "new": "      // mutated: conflict-only evidence removed"
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs",
+    "test/d03-p2a-price-regression.test.mjs"
+   ],
+   "fixtureCheck": false,
+   "expectedFailures": [
+    "PA-05",
+    "PR-Conflict"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 0,
+   "failedTests": [
+    "PR-Conflict: 같은 사건의 정정 후 발행가 후보가 서로 다르면 산술 일치로 하나를 고르지 않고 보류한다",
+    "PA-01: 현재 가격 2,000과 근거 없는 과거 가격 1,800이 함께 있으면 과거 가격으로 자동 교체하지 않는다",
+    "PA-05: 정상 현재 정정표의 실제 가격 충돌은 기존 PR-Conflict 보류를 유지한다",
+    "PA-07: 현재 가격이 있는 기존 정상 저장본을 미입증 후보로 덮어쓰지 않는다",
+    "PA-08: 가격 후보 표의 물리 순서를 옮겨도 결과와 판정 사유가 같다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-09",
+   "defense": "EXT-R4-04 단일 수치 일치만으로 동일 사건 확정 금지(SAME_EVENT_UNPROVEN_NUMERIC)",
+   "file": "src/dart-bot/parse/table-event-attribution.ts",
+   "mutation": {
+    "old": "    return \"SAME_EVENT_UNPROVEN_NUMERIC\";",
+    "new": "    return \"SAME_EVENT_PROVEN\";"
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs"
+   ],
+   "fixtureCheck": false,
+   "expectedFailures": [
+    "R4-04-A",
+    "R4-04-B",
+    "C1C2-04"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 0,
+   "failedTests": [
+    "R4-04-A: 하나의 공통 수치(운영자금 50억)만 같은 두 표를 같은 사건으로 확정하지 않는다",
+    "R4-04-B: 같은 주식 수 하나만 같고 산술 교차검증이 없으면 동일 사건으로 확정하지 않는다",
+    "C1C2-04: 같은 정정사항 절 안에서 하나의 공통 수치만 같은 두 표도 동일 사건으로 확정하지 않는다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-10",
+   "defense": "EXT-R4-04 주식수 단독 일치는 산술 교차검증이 있을 때만 입증",
+   "file": "src/dart-bot/parse/table-event-attribution.ts",
+   "mutation": {
+    "old": "      if (corroborated) return \"SAME_EVENT_PROVEN\";",
+    "new": "      if (false && corroborated) return \"SAME_EVENT_PROVEN\";"
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs"
+   ],
+   "fixtureCheck": false,
+   "expectedFailures": [
+    "C1C2-06",
+    "ZD-01"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 0,
+   "failedTests": [
+    "C1C2-06: 같은 정정사항 절 안에서 주식수×가격=조달금액 교차검증이 있는 주식수 일치는 정상 확정한다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-11",
+   "defense": "EXT-R4-06 C1 같은 절 표도 C2 와 같은 사건 그룹 검증을 거침",
+   "file": "src/dart-bot/parse/table-event-attribution.ts",
+   "mutation": {
+    "old": "      if (c1Group && !c1Group.ok) {",
+    "new": "      if (false && c1Group && !c1Group.ok) {"
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs"
+   ],
+   "fixtureCheck": false,
+   "expectedFailures": [
+    "C1C2-02",
+    "C1C2-04"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 0,
+   "failedTests": [
+    "C1C2-02: 같은 정정사항 절 안의 두 표에 공통 정체성 근거가 없으면 C2 처럼 확정하지 않는다",
+    "C1C2-04: 같은 정정사항 절 안에서 하나의 공통 수치만 같은 두 표도 동일 사건으로 확정하지 않는다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-12",
+   "defense": "EXT-R4-06 정정사항 절 식별자(같은 절끼리만 그룹 검증, 다른 절 과잉 충돌 금지)",
+   "file": "src/dart-bot/parse/table-event-attribution.ts",
+   "mutation": {
+    "old": "      return { sectionId: `heading-line:${i}`, via: \"heading\" };",
+    "new": "      return { sectionId: \"heading-line:0\", via: \"heading\" };"
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs"
+   ],
+   "fixtureCheck": false,
+   "expectedFailures": [
+    "C1C2-01"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 0,
+   "failedTests": [
+    "C1C2-01: 서로 다른 정정사항 절에 속한 정상 표를 전역 충돌로 함께 보류하지 않는다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-13",
+   "defense": "EXT-R4-06 표 내부 `정정사항` 문자열은 비교 머리글 앞줄에서만 절 연결 인정",
+   "file": "src/dart-bot/parse/table-event-attribution.ts",
+   "mutation": {
+    "old": "  if (firstRevisionLine >= 0) {\n    for (let i = startLine; i < firstRevisionLine; i += 1) {\n      const text = lines[i]!.text;\n      if (REVISION_ROW_TOKEN_RE.test(text)) continue;",
+    "new": "  if (firstRevisionLine >= 0) {\n    for (let i = startLine; i <= endLine; i += 1) {\n      const text = lines[i]!.text;\n      if (false && REVISION_ROW_TOKEN_RE.test(text)) continue;"
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs"
+   ],
+   "fixtureCheck": false,
+   "expectedFailures": [
+    "C1C2-03"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 0,
+   "failedTests": [
+    "C1C2-03: 표 자체의 `정정사항` 문자열만으로 C1 직접 연결 권한을 얻지 않는다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-14",
+   "defense": "EXT-R4-02 반전 정정표의 newShares 를 텍스트 휴리스틱으로 뒤집지 않음",
+   "file": "src/dart-bot/parse/structured-fields/conversion.ts",
+   "mutation": {
+    "old": "    if (hasConfirmedShareEvidence) return shares;",
+    "new": "    if (false && hasConfirmedShareEvidence) return shares;"
+   },
+   "tests": [
+    "test/d03-r5a-financial-cell-authority.test.mjs"
+   ],
+   "fixtureCheck": false,
+   "expectedFailures": [
+    "ZD-01",
+    "ZD-07",
+    "ZD-11"
+   ],
+   "testExitCode": 1,
+   "fixtureExitCode": 0,
+   "failedTests": [
+    "ZD-01: ZC-07 반전 정정표 원본에서 structured.newShares는 정정 후 물리 셀 1,441,961이다",
+    "ZD-02: ZC-07 원본에서 정정 후 가격·주식 수·자금 근거가 같은 표·같은 계약으로 동시 정합한다",
+    "ZD-07: 정정 전·후 열 순서를 반전해도 금융정보가 동일하다",
+    "ZD-11: 최초 저장 → 재수집 → 정정 저장(반전 레이아웃) 순서에서도 정정 후 값이 유지된다"
+   ],
+   "status": "KILLED"
+  },
+  {
+   "id": "MUT-R5A-15",
+   "defense": "M1-MUT 통화·원화 환산 근거 연결(fundingValue = amount × exchangeRate)",
+   "file": "src/dart-bot/parse/structured-fields/funding.ts",
+   "mutation": {
+    "old": "fundingValue = Math.round(amount * exchangeRate);",
+    "new": "fundingValue = amount;"
+   },
+   "tests": [],
+   "fixtureCheck": true,
+   "expectedFailures": [
+    "M1-CURRENT"
+   ],
+   "testExitCode": 0,
+   "fixtureExitCode": 1,
+   "failedTests": [
+    "M1-CURRENT: fundingAmount 3,019,800,000,000 (실제 2000000000)",
+    "M1-OTHER: 현재 표 1,500,000,000×1,509.90 = 2,264,850,000,000 (실제 1500000000)",
+    "M1-MUT: 환산 근거 제거 변이 시 M1-CURRENT 의 fundingAmount 가 2,000,000,000(KRW) 로 무너져 검출된다"
+   ],
+   "status": "KILLED"
+  }
+ ]
+}

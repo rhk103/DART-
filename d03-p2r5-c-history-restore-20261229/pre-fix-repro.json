@@ -1,0 +1,759 @@
+{
+ "generatedFrom": {
+  "pre": "results/h-pre/r5c-h.json (R4-G baseline build, tag h-pre)",
+  "post": "results/h-post/r5c-h.json (R5-C build, tag h-post)"
+ },
+ "environment": {
+  "postgres": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) 127.0.0.1:55448",
+  "db": "r5c_test",
+  "http": "real dist/app.mjs (loopback)",
+  "egress": "blocked (guard preload)"
+ },
+ "summary": {
+  "prePhase": {
+   "casesPass": 0,
+   "casesTotal": 14,
+   "checksPass": 48,
+   "checks": 109
+  },
+  "postPhase": {
+   "casesPass": 14,
+   "casesTotal": 14,
+   "checksPass": 113,
+   "checks": 113
+  },
+  "note": "pre 단계는 R4-G 계약 응답에 신규 필드가 없어 레거시-분류 전용 체크 4건(테두리 케이스)이 평가되지 않아 총 체크 수 109 vs 113."
+ },
+ "cases": [
+  {
+   "caseId": "H-01",
+   "group": "EXT-R4-10",
+   "title": "관리자 정정 사이 자동 재파싱 — 정정 #1 복원은 직후 실제값(S1)이어야 하고 재파싱값(150억)으로 추정 복원 금지",
+   "preFix": {
+    "pass": false,
+    "checksPass": 5,
+    "checksTotal": 7,
+    "failedChecks": [
+     {
+      "name": "H-01 이력 GET: 정정#1 afterStoredBasis=DIRECT_SNAPSHOT · afterStored=S1(100억) · 재파싱값 150억 아님 · restorable=true",
+      "observed": {
+       "basis": "next-before-stored",
+       "afterFunding": 15000000000,
+       "afterNote": "H01 자동 재파싱"
+      }
+     },
+     {
+      "name": "H-01 복원 결과 = 정정#1 직후 실제 저장본 S1(100억) — 재파싱값 150억으로 추정 복원되지 않음",
+      "observed": {
+       "restoredFunding": 15000000000,
+       "restoredNote": "H01 자동 재파싱",
+       "expected": {
+        "legacyNote": "H01 정정#1 직후",
+        "fundingAmount": 10000000000,
+        "conversionPrice": 5000
+       }
+      }
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 7,
+    "checksTotal": 7,
+    "failedChecks": []
+   }
+  },
+  {
+   "caseId": "H-02",
+   "group": "EXT-R4-10",
+   "title": "마지막 정정 후 viewer 보강 — 최신 정정도 직후 실제값(S1)을 스냅샷으로 보존하고, 현재값으로 덮지 않는다",
+   "preFix": {
+    "pass": false,
+    "checksPass": 1,
+    "checksTotal": 4,
+    "failedChecks": [
+     {
+      "name": "H-02 이력 GET(최신 1건): basis=DIRECT_SNAPSHOT · afterStored=S1 · 현재 보강값(15억·viewerEnrichedField) 아님 · restorable=true",
+      "observed": {
+       "basis": "current-stored",
+       "after": {
+        "legacyNote": "H02 정정#1",
+        "fundingAmount": 15000000000,
+        "conversionPrice": 5000,
+        "viewerEnrichedField": "보강 메타데이터"
+       }
+      }
+     },
+     {
+      "name": "H-02 최신 이력 복원 200 — '현재 저장본과 같아 변경 없음' 오류 아님",
+      "observed": {
+       "status": 400,
+       "error": "복구 대상 이력이 현재 저장본과 같아 변경할 내용이 없습니다."
+      }
+     },
+     {
+      "name": "H-02 복원 후 = 직후 실제값 S1(100억) · viewer 보강 필드 제거",
+      "observed": {
+       "legacyNote": "H02 정정#1",
+       "fundingAmount": 15000000000,
+       "conversionPrice": 5000,
+       "viewerEnrichedField": "보강 메타데이터"
+      }
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 4,
+    "checksTotal": 4,
+    "failedChecks": []
+   }
+  },
+  {
+   "caseId": "H-03",
+   "group": "EXT-R4-10/11",
+   "title": "정본·backfill 교차 정정 — 이력 원천을 표기하고 다른 원천의 이력 복원은 명시적 거부(SOURCE_MISMATCH)",
+   "preFix": {
+    "pass": false,
+    "checksPass": 5,
+    "checksTotal": 11,
+    "failedChecks": [
+     {
+      "name": "H-03 reports 이력 GET: 정정#2는 snapshotSource=backfill · afterStored=당시 backfill 저장본 B2 · restorable=false · restoreBlockedReason=SOURCE_MISMATCH",
+      "observed": {
+       "basis": "next-before-stored",
+       "after": "H03 정정#2 보강"
+      }
+     },
+     {
+      "name": "H-03 reports 이력 GET: 정본 정정 #1·#3는 snapshotSource=disclosure · restorable=true",
+      "observed": {}
+     },
+     {
+      "name": "H-03 reports 경로로 backfill 이력 복원 → 409 RESTORE_SOURCE_MISMATCH",
+      "observed": {
+       "status": 200
+      }
+     },
+     {
+      "name": "거부 후 정본·사본 무변경",
+      "observed": null
+     },
+     {
+      "name": "H-03 power-map(sourceType=disclosure)로 backfill 이력 복원 → 409 RESTORE_SOURCE_MISMATCH",
+      "observed": {
+       "status": 400
+      }
+     },
+     {
+      "name": "H-03 backfill 복원 결과 = 정정#2 직후 backfill 저장본 B2(정확 일치)",
+      "observed": {
+       "backfill": {
+        "legacyNote": "H03 정정#2 보강",
+        "fundingAmount": 10000000000,
+        "conversionPrice": 5000
+       },
+       "expected": {
+        "legacyNote": "H03 정정#2 보강",
+        "fundingAmount": 10000000000,
+        "conversionPrice": 5000,
+        "siblingOnlyField": "keep"
+       }
+      }
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 11,
+    "checksTotal": 11,
+    "failedChecks": []
+   }
+  },
+  {
+   "caseId": "H-04",
+   "group": "EXT-R4-11",
+   "title": "이력 199건 경계 — 표시 목록·복원 대상 선택이 같은 범위/순서(최초 200건 잘림·id ASC 오해 없음)",
+   "preFix": {
+    "pass": false,
+    "checksPass": 3,
+    "checksTotal": 7,
+    "failedChecks": [
+     {
+      "name": "target 행: basis=DIRECT_SNAPSHOT · afterStored=target 직후 실제값 · restorable=true",
+      "observed": {
+       "basis": "current-stored",
+       "note": "boundary-post-change"
+      }
+     },
+     {
+      "name": "표시 목록의 레거시 이력: afterStored=null · 추정 근거(NEXT_BEFORE_INFERRED/CURRENT_INFERRED) · restorable=false",
+      "observed": null
+     },
+     {
+      "name": "target(id=208) 복원 200 — 최초 200건 제한 밖이어도 찾음",
+      "observed": {
+       "status": 400,
+       "error": "복구 대상 이력이 현재 저장본과 같아 변경할 내용이 없습니다."
+      }
+     },
+     {
+      "name": "복원 결과 = target 직후 실제값(현재값 boundary-post-change 아님)",
+      "observed": {
+       "restored": "boundary-post-change",
+       "expected": "boundary-target-direct"
+      }
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 8,
+    "checksTotal": 8,
+    "failedChecks": []
+   }
+  },
+  {
+   "caseId": "H-05",
+   "group": "EXT-R4-11",
+   "title": "이력 200건 경계 — 표시 목록·복원 대상 선택이 같은 범위/순서(최초 200건 잘림·id ASC 오해 없음)",
+   "preFix": {
+    "pass": false,
+    "checksPass": 3,
+    "checksTotal": 7,
+    "failedChecks": [
+     {
+      "name": "target 행: basis=DIRECT_SNAPSHOT · afterStored=target 직후 실제값 · restorable=true",
+      "observed": {
+       "basis": "current-stored",
+       "note": "boundary-post-change"
+      }
+     },
+     {
+      "name": "표시 목록의 레거시 이력: afterStored=null · 추정 근거(NEXT_BEFORE_INFERRED/CURRENT_INFERRED) · restorable=false",
+      "observed": null
+     },
+     {
+      "name": "target(id=408) 복원 200 — 최초 200건 제한 밖이어도 찾음",
+      "observed": {
+       "status": 400,
+       "error": "복구 대상 이력이 현재 저장본과 같아 변경할 내용이 없습니다."
+      }
+     },
+     {
+      "name": "복원 결과 = target 직후 실제값(현재값 boundary-post-change 아님)",
+      "observed": {
+       "restored": "boundary-post-change",
+       "expected": "boundary-target-direct"
+      }
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 8,
+    "checksTotal": 8,
+    "failedChecks": []
+   }
+  },
+  {
+   "caseId": "H-06",
+   "group": "EXT-R4-11",
+   "title": "이력 201건 경계 — 표시 목록·복원 대상 선택이 같은 범위/순서(최초 200건 잘림·id ASC 오해 없음)",
+   "preFix": {
+    "pass": false,
+    "checksPass": 3,
+    "checksTotal": 8,
+    "failedChecks": [
+     {
+      "name": "target 행: basis=DIRECT_SNAPSHOT · afterStored=target 직후 실제값 · restorable=true",
+      "observed": {
+       "basis": "next-before-stored",
+       "note": "boundary-target-direct"
+      }
+     },
+     {
+      "name": "표시 목록의 레거시 이력: afterStored=null · 추정 근거(NEXT_BEFORE_INFERRED/CURRENT_INFERRED) · restorable=false",
+      "observed": null
+     },
+     {
+      "name": "최신 행(레거시): basis=CURRENT_INFERRED(뒤 행 없음) · restorable=false",
+      "observed": {
+       "id": 609,
+       "basis": "current-stored"
+      }
+     },
+     {
+      "name": "target(id=608) 복원 200 — 최초 200건 제한 밖이어도 찾음",
+      "observed": {
+       "status": 400,
+       "error": "복구 대상 이력이 현재 저장본과 같아 변경할 내용이 없습니다."
+      }
+     },
+     {
+      "name": "복원 결과 = target 직후 실제값(현재값 boundary-post-change 아님)",
+      "observed": {
+       "restored": "boundary-post-change",
+       "expected": "boundary-target-direct"
+      }
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 9,
+    "checksTotal": 9,
+    "failedChecks": []
+   }
+  },
+  {
+   "caseId": "H-07",
+   "group": "EXT-R4-11",
+   "title": "이력 250건 경계 — 표시 목록·복원 대상 선택이 같은 범위/순서(최초 200건 잘림·id ASC 오해 없음)",
+   "preFix": {
+    "pass": false,
+    "checksPass": 3,
+    "checksTotal": 8,
+    "failedChecks": [
+     {
+      "name": "target 행: basis=DIRECT_SNAPSHOT · afterStored=target 직후 실제값 · restorable=true",
+      "observed": {
+       "basis": "next-before-stored",
+       "note": "boundary-target-direct"
+      }
+     },
+     {
+      "name": "표시 목록의 레거시 이력: afterStored=null · 추정 근거(NEXT_BEFORE_INFERRED/CURRENT_INFERRED) · restorable=false",
+      "observed": null
+     },
+     {
+      "name": "최신 행(레거시): basis=CURRENT_INFERRED(뒤 행 없음) · restorable=false",
+      "observed": {
+       "id": 859,
+       "basis": "current-stored"
+      }
+     },
+     {
+      "name": "target(id=810) 복원 200 — 최초 200건 제한 밖이어도 찾음",
+      "observed": {
+       "status": 404,
+       "error": "복구 대상 수정 이력을 찾을 수 없습니다."
+      }
+     },
+     {
+      "name": "복원 결과 = target 직후 실제값(현재값 boundary-post-change 아님)",
+      "observed": {
+       "restored": "boundary-post-change",
+       "expected": "boundary-target-direct"
+      }
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 9,
+    "checksTotal": 9,
+    "failedChecks": []
+   }
+  },
+  {
+   "caseId": "H-08",
+   "group": "EXT-R4-11",
+   "title": "동일 createdAt·다른 ID — 조회(createdAt DESC, id DESC)와 복원 판정 순서 일치, 동률에서도 스냅샷 정확",
+   "preFix": {
+    "pass": false,
+    "checksPass": 4,
+    "checksTotal": 7,
+    "failedChecks": [
+     {
+      "name": "동률 최고령 id1: basis=DIRECT_SNAPSHOT · afterStored=정정#1 직후 실제값 · restorable=true",
+      "observed": {
+       "basis": "next-before-stored",
+       "note": "H08 정정#1"
+      }
+     },
+     {
+      "name": "동률 레거시: 높은 id=최신(CURRENT_INFERRED) · 낮은 id=NEXT_BEFORE_INFERRED(참조=높은 id) — 표시 순서와 동일",
+      "observed": {
+       "first": 865,
+       "high": "current-stored",
+       "low": "next-before-stored"
+      }
+     },
+     {
+      "name": "createdAt↔id 역전 레거시: 시각상 최신(id 작음)=CURRENT_INFERRED · 시각상 과거(id 큼)=NEXT_BEFORE_INFERRED(참조=시각상 최신)",
+      "observed": {
+       "timeNew": "current-stored",
+       "timeOld": "next-before-stored"
+      }
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 7,
+    "checksTotal": 7,
+    "failedChecks": []
+   }
+  },
+  {
+   "caseId": "H-09",
+   "group": "EXT-R4-10/11",
+   "title": "조회 후 다른 관리자 정정 — 스냅샷은 조회 시점·이후 동일하게 직후 실제값으로 고정, 동시 변경은 409로 차단",
+   "preFix": {
+    "pass": false,
+    "checksPass": 5,
+    "checksTotal": 8,
+    "failedChecks": [
+     {
+      "name": "조회 시점: 정정#1 afterStored=직후 실제값 S1 · basis=DIRECT_SNAPSHOT · restorable=true",
+      "observed": {
+       "basis": "current-stored",
+       "note": "H09 정정#1"
+      }
+     },
+     {
+      "name": "정정 #2 이후 재조회: 정정#1 afterStored 그대로 S1(스냅샷 불변)",
+      "observed": {
+       "note": "H09 중간 재파싱",
+       "funding": 12000000000
+      }
+     },
+     {
+      "name": "복원 결과 = 정정#1 직후 실제값 S1(100억) — 중간 재파싱값 12억 아님",
+      "observed": {
+       "legacyNote": "H09 중간 재파싱",
+       "fundingAmount": 12000000000,
+       "conversionPrice": 5000
+      }
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 8,
+    "checksTotal": 8,
+    "failedChecks": []
+   }
+  },
+  {
+   "caseId": "H-10",
+   "group": "EXT-R4-12",
+   "title": "존재하지 않거나 다른 보고서의 이력 ID — 404 명시적 거부·일반 정정 해석 금지·무변경",
+   "preFix": {
+    "pass": false,
+    "checksPass": 2,
+    "checksTotal": 5,
+    "failedChecks": [
+     {
+      "name": "없는 이력 ID 999999999 → 404 RESTORE_CORRECTION_NOT_FOUND",
+      "observed": {
+       "status": 404,
+       "error": "복구 대상 수정 이력을 찾을 수 없습니다."
+      }
+     },
+     {
+      "name": "다른 보고서의 이력 ID → 404 RESTORE_CORRECTION_NOT_FOUND(교차 적용 금지)",
+      "observed": {
+       "status": 404
+      }
+     },
+     {
+      "name": "음수 ID -7 → 400 INVALID_RESTORE_CORRECTION_ID",
+      "observed": {
+       "status": 404
+      }
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 5,
+    "checksTotal": 5,
+    "failedChecks": []
+   }
+  },
+  {
+   "caseId": "H-11",
+   "group": "EXT-R4-12",
+   "title": "복원 ID 타입 오류 — 일반 정정으로 해석되지 않고 400 명시적 거부·무변경(미제공만 일반 정정)",
+   "preFix": {
+    "pass": false,
+    "checksPass": 1,
+    "checksTotal": 6,
+    "failedChecks": [
+     {
+      "name": "타입 오류 11종 전부 400 INVALID_RESTORE_CORRECTION_ID",
+      "observed": [
+       {
+        "label": "string '1'",
+        "status": 200,
+        "error": ""
+       },
+       {
+        "label": "string '#1'",
+        "status": 409,
+        "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+       },
+       {
+        "label": "float 1.5",
+        "status": 409,
+        "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+       },
+       {
+        "label": "null",
+        "status": 409,
+        "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+       },
+       {
+        "label": "true",
+        "status": 409,
+        "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+       },
+       {
+        "label": "object {}",
+        "status": 409,
+        "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+       },
+       {
+        "label": "array [1]",
+        "status": 409,
+        "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+       },
+       {
+        "label": "zero",
+        "status": 409,
+        "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+       },
+       {
+        "label": "negative",
+        "status": 409,
+        "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+       },
+       {
+        "label": "unsafe 9007199254740993",
+        "status": 409,
+        "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+       },
+       {
+        "label": "string 'null'",
+        "status": 409,
+        "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+       }
+      ]
+     },
+     {
+      "name": "타입 오류 거부 후 정본·이력 무변경(일반 정정으로 떨어지지 않음)",
+      "observed": {
+       "history": 2
+      }
+     },
+     {
+      "name": "power-map(backfill) restoreCorrectionId 문자열 → 400 INVALID_RESTORE_CORRECTION_ID",
+      "observed": {
+       "status": 200
+      }
+     },
+     {
+      "name": "power-map 타입 오류 후 정본·사본·이력 무변경",
+      "observed": null
+     },
+     {
+      "name": "일반 정정 후 저장값 반영·이력 2건",
+      "observed": null
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 6,
+    "checksTotal": 6,
+    "failedChecks": []
+   }
+  },
+  {
+   "caseId": "H-12",
+   "group": "EXT-R4-10",
+   "title": "추정 근거만 있는 이력(레거시) — afterStored=null·basis=추정 표기, 복원은 409 명시적 거부·무변경",
+   "preFix": {
+    "pass": false,
+    "checksPass": 0,
+    "checksTotal": 8,
+    "failedChecks": [
+     {
+      "name": "H-12 이력 GET: 레거시 3건 모두 afterStored=null · restorable=false · restoreBlockedReason=INFERRED_BASIS",
+      "observed": [
+       {
+        "id": 877,
+        "basis": "next-before-stored",
+        "after": {
+         "legacyNote": "legacy-v1",
+         "fundingAmount": 1100000000
+        }
+       },
+       {
+        "id": 878,
+        "basis": "next-before-stored",
+        "after": {
+         "legacyNote": "legacy-v2",
+         "fundingAmount": 1200000000
+        }
+       },
+       {
+        "id": 879,
+        "basis": "current-stored",
+        "after": {
+         "legacyNote": "legacy-current",
+         "fundingAmount": 1300000000
+        }
+       }
+      ]
+     },
+     {
+      "name": "H-12 근거 구분: 최신=#3 CURRENT_INFERRED · #1·#2 NEXT_BEFORE_INFERRED(참조 다음 행 id)",
+      "observed": {
+       "r1": "next-before-stored",
+       "r2": "next-before-stored",
+       "r3": "current-stored"
+      }
+     },
+     {
+      "name": "H-12 추정값을 afterStored로 가장하지 않음(레거시 correctedExtracted=submittedDraft 유지)",
+      "observed": null
+     },
+     {
+      "name": "H-12 레거시 #1 복원 → 409 RESTORE_SNAPSHOT_UNVERIFIED(추정 근거: 다음 정정 직전 값)",
+      "observed": {
+       "status": 200
+      }
+     },
+     {
+      "name": "H-12 레거시 최신 #3 복원 → 409 RESTORE_SNAPSHOT_UNVERIFIED(추정 근거: 현재 저장값)",
+      "observed": {
+       "status": 200
+      }
+     },
+     {
+      "name": "H-12 거부 후 정본·이력 무변경",
+      "observed": null
+     },
+     {
+      "name": "H-12 깨진 봉투: basis=UNVERIFIED · afterStored=null · restorable=false · restoreBlockedReason=UNVERIFIED_BASIS",
+      "observed": {
+       "basis": "current-stored"
+      }
+     },
+     {
+      "name": "H-12 깨진 봉투 복원 → 409 RESTORE_SNAPSHOT_UNVERIFIED",
+      "observed": {
+       "status": 400
+      }
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 8,
+    "checksTotal": 8,
+    "failedChecks": []
+   }
+  },
+  {
+   "caseId": "H-13",
+   "group": "EXT-R4-10",
+   "title": "정상 직접 스냅샷의 완전 복원 — 표시에서 숨겨진 저장값(하한 9000)까지 직후 저장본 그대로 복원",
+   "preFix": {
+    "pass": false,
+    "checksPass": 9,
+    "checksTotal": 12,
+    "failedChecks": [
+     {
+      "name": "H-13 이력 GET: basis=DIRECT_SNAPSHOT · afterStored=S1(하한 9000·초안 아님) · restorable=true",
+      "observed": {
+       "basis": "current-stored",
+       "afterLowest": 9000,
+       "draftLowest": null
+      }
+     },
+     {
+      "name": "복원 이력 3건째: previous=복원 전 저장본 S2 · 봉투 operation=RESTORE · restoreOfCorrectionId=정정#1 · afterStored=복원 직후 실제 저장본",
+      "observed": {
+       "basis": "current-stored"
+      }
+     },
+     {
+      "name": "H-13 DB corrected_extracted = 버전 봉투(제출 초안·직후 스냅샷·원천 분리 보존)",
+      "observed": {
+       "keys": [
+        "legacyNote",
+        "fundingAmount",
+        "conversionPrice",
+        "recipientDetails",
+        "lowestAdjustmentPrice"
+       ]
+      }
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 12,
+    "checksTotal": 12,
+    "failedChecks": []
+   }
+  },
+  {
+   "caseId": "H-14",
+   "group": "EXT-R4-10~12",
+   "title": "복원 실패 후 정본·사본·이력 무변경 — 여러 실패 경로 전후 상태 완전 일치",
+   "preFix": {
+    "pass": false,
+    "checksPass": 4,
+    "checksTotal": 11,
+    "failedChecks": [
+     {
+      "name": "(a) 타입 오류 → 400 INVALID_RESTORE_CORRECTION_ID · 무변경",
+      "observed": {
+       "status": 200
+      }
+     },
+     {
+      "name": "(b) 없는 이력 ID → 404 RESTORE_CORRECTION_NOT_FOUND · 무변경",
+      "observed": null
+     },
+     {
+      "name": "(c) 레거시(추정 근거) → 409 RESTORE_SNAPSHOT_UNVERIFIED · 무변경",
+      "observed": null
+     },
+     {
+      "name": "(d) 원천 불일치 → 409 RESTORE_SOURCE_MISMATCH · 무변경",
+      "observed": null
+     },
+     {
+      "name": "(f) 현재 저장본과 같음 → 400 RESTORE_NO_CHANGE · 무변경",
+      "observed": {
+       "status": 400,
+       "error": "복구 대상 이력이 현재 저장본과 같아 변경할 내용이 없습니다."
+      }
+     },
+     {
+      "name": "(g) power-map disclosure 경로로 backfill 이력 → 409 RESTORE_SOURCE_MISMATCH · 무변경",
+      "observed": null
+     },
+     {
+      "name": "(i) 동일 스냅샷 재복원 → 400 RESTORE_NO_CHANGE · 무변경",
+      "observed": {
+       "status": 400
+      }
+     }
+    ]
+   },
+   "postFix": {
+    "pass": true,
+    "checksPass": 11,
+    "checksTotal": 11,
+    "failedChecks": []
+   }
+  }
+ ]
+}

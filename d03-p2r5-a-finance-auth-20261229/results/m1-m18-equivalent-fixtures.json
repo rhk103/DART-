@@ -1,0 +1,125 @@
+{
+ "generatedAt": "2026-12-29T10:33:27.649Z",
+ "tree": "/workspace/.tmp/d03_r5a/dart",
+ "frozenOriginalsUntouched": {
+  "M1": {
+   "frozenFile": "downloads/dart-main-d03-v225-impl-20261226/tests/v225-mutation/fixtures.mjs (무수정 보존)",
+   "assertionPass": false,
+   "observed": {
+    "fundingAmount": 2264850000000,
+    "currency": "USD",
+    "exchangeRate": 1509.9,
+    "foreignAmount": 1500000000,
+    "newShares": null,
+    "issuePrice": null
+   }
+  },
+  "M18": {
+   "frozenFile": "downloads/dart-main-d03-v225-impl-20261226/tests/v225-mutation/fixtures.mjs (무수정 보존)",
+   "assertionPass": false,
+   "observed": {
+    "fundingAmount": 1000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "newShares": 1000000,
+    "issuePrice": 1000
+   }
+  },
+  "M7": {
+   "frozenFile": "downloads/dart-main-d03-v225-impl-20261226/tests/v225-mutation/fixtures.mjs (무수정 보존)",
+   "assertionPass": true,
+   "observed": {
+    "fundingAmount": 4000000000,
+    "currency": "KRW",
+    "exchangeRate": null,
+    "foreignAmount": null,
+    "newShares": 2000000,
+    "issuePrice": 2000
+   }
+  }
+ },
+ "summary": {
+  "total": 9,
+  "pass": 9,
+  "fail": 0
+ },
+ "fixtures": [
+  {
+   "id": "M1-CURRENT",
+   "purpose": "현재 사건에 귀속된 외화 정정표 정상 처리",
+   "status": "PASS",
+   "detail": null,
+   "branch": "외화 정정 셀의 정정 후 금액(2B) → 통화 결합(USD×1,509.90)",
+   "mutation": null
+  },
+  {
+   "id": "M1-OTHER",
+   "purpose": "타 사건 외화 정정표 혼입 차단",
+   "status": "PASS",
+   "detail": null,
+   "branch": "과거 인용 정정표를 Z90-2 로 제외하고 현재 표 금액만 통화 결합",
+   "mutation": null
+  },
+  {
+   "id": "M1-MUT",
+   "purpose": "통화·원화 환산 근거 연결 제거 검출(변이 대상 계약)",
+   "status": "PASS",
+   "detail": null,
+   "branch": "funding.ts bindFundingCurrency 환산 분기",
+   "mutation": {
+    "file": "artifacts/api-server/src/dart-bot/parse/structured-fields/funding.ts",
+    "defense": "통화 결합 환산 `fundingValue = Math.round(amount * exchangeRate)`",
+    "expectFailed": "M1-CURRENT"
+   }
+  },
+  {
+   "id": "M18-CURRENT",
+   "purpose": "현재 사건 정정 후 금액 선택",
+   "status": "PASS",
+   "detail": null,
+   "branch": "정정 후 물리 셀 → fundingAmount·newShares·issuePrice",
+   "mutation": null
+  },
+  {
+   "id": "M18-REVERSED",
+   "purpose": "정정 열 반전 후 현재 금액 유지",
+   "status": "PASS",
+   "detail": null,
+   "branch": "정정 후 열이 왼쪽인 표의 AFTER 열 선택",
+   "mutation": null
+  },
+  {
+   "id": "M18-REMARK",
+   "purpose": "비고 금액 선택 변이 검출",
+   "status": "PASS",
+   "detail": null,
+   "branch": "비고 열 제외 + 데이터 그룹 밖 잔여 셀 차단",
+   "mutation": null
+  },
+  {
+   "id": "M7-REACH",
+   "purpose": "독립 투자자 합산 분기 실제 도달",
+   "status": "PASS",
+   "detail": null,
+   "branch": "투자자별 개별 금액 합산 → 조달금액",
+   "mutation": null
+  },
+  {
+   "id": "M7-DUP",
+   "purpose": "동일 물리 배정 행 복제 합산 금지",
+   "status": "PASS",
+   "detail": null,
+   "branch": "복제 물리 배정 행의 합산 배제",
+   "mutation": null
+  },
+  {
+   "id": "M7-POS",
+   "purpose": "서로 다른 정상 개별 투자금 합산 유지",
+   "status": "PASS",
+   "detail": null,
+   "branch": "정상 개별 투자금 합산 유지",
+   "mutation": null
+  }
+ ]
+}

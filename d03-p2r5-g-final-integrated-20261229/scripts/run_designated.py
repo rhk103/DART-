@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""D-03 R3-G — designated regression tests runner (DB-independent, TAP logs)."""
+import json, os, re, subprocess, sys, time
+
+BASE = "/workspace/.tmp/d03_r5g"
+TREE = f"{BASE}/dart"
+API = f"{TREE}/artifacts/api-server"
+LOGS = f"{BASE}/logs"
+NODE = "/workspace/.tools/node22/bin/node"
+EGRESS = f"{BASE}/scripts/r2g_egress_guard.mjs"
+
+TESTS = [
+    ("d03-r3a-attribution-fallback", "test/d03-r3a-attribution-fallback.test.mjs"),
+    ("d03-r2a-event-attribution", "test/d03-r2a-event-attribution.test.mjs"),
+    ("d03-p2a-price-regression", "test/d03-p2a-price-regression.test.mjs"),
+    ("d03-r1b-price-conflict", "test/d03-r1b-price-conflict.test.mjs"),
+    ("d03-p2c-identity-evidence", "test/d03-p2c-identity-evidence.test.mjs"),
+    ("d03-p1d-structural-fixes", "test/d03-p1d-structural-fixes.test.mjs"),
+    ("d03-r1b-rc2-semantic", "test/d03-r1b-rc2-semantic.test.mjs"),
+    ("dart-golden", "test/dart-golden.test.mjs"),
+    ("parser-root-cause", "test/parser-root-cause.test.mjs"),
+    ("parse-golden-corpus", "test/parse-golden-corpus.test.mjs"),
+]
+
+def main():
+    only = sys.argv[1:] or None
+    out = {}
+    for name, rel in TESTS:
+        if only and name not in only:
+            continue
+        log = f"{LOGS}/test-{name}.log"
+        env = dict(os.environ)
+        env.update({
+            "PATH": "/workspace/.tools/node22/bin:/usr/local/bin:/usr/bin:/bin",
+            "HOME": "/workspace", "LANG": "C.UTF-8", "NO_COLOR": "1", "FORCE_COLOR": "0",
+            "NODE_ENV": "test",
+            "DATABASE_URL": "postgres://r5g:r5g@127.0.0.1:5499/r5g_dummy",
+            "SESSION_SECRET": "dart-test-session-secret",
+            "TELEGRAM_BOT_TOKEN": "123456789:dart-test-bot-token",
+            "GEMINI_API_KEY": "dart-test-gemini-key",
+            "DART_API_KEY": "dart-test-dart-key",
+            "TELEGRAM_CHUNK_RETRY": "off",
+            "NODE_OPTIONS": f"--import {EGRESS}",
+            "R2C_EGRESS_LOG": f"{LOGS}/test-{name}.egress.jsonl",
+        })
+        t0 = time.time()
+        r = subprocess.run([NODE, "--experimental-strip-types", "--test",
+                            "--test-reporter=tap", "--test-timeout=300000", rel],
+                           cwd=API, env=env, capture_output=True, text=True, timeout=280)
+        text = r.stdout + ("\n" + r.stderr if r.stderr else "")
+        open(log, "w").write(text)
+        counts = {}
+        for key in ("tests", "pass", "fail", "skipped", "cancelled"):
+            m = re.search(rf"^# {key} (\d+)$", text, re.M)
+            if m: counts[key] = int(m.group(1))
+        golden = re.search(r"^# 골든 (\d+)/(\d+) · diff (\d+)", text, re.M)
+        mism = re.search(r"스냅샷 불일치 (\d+)건", text)
+        rec = {"file": rel, "exitCode": r.returncode, "durationSec": round(time.time() - t0, 1), **counts}
+        if golden: rec["golden"] = {"passed": int(golden.group(1)), "total": int(golden.group(2)), "diff": int(golden.group(3))}
+        if mism: rec["snapshotMismatch"] = int(mism.group(1))
+        out[name] = rec
+        print(json.dumps({name: rec}, ensure_ascii=False), flush=True)
+    json.dump(out, open(f"{LOGS}/designated-regressions.json", "w"), ensure_ascii=False, indent=1)
+
+if __name__ == "__main__":
+    main()

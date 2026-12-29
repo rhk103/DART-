@@ -1,0 +1,168 @@
+{
+ "task": "D-03 P2-R5 트랙 C — 정정 이력 스냅샷 신뢰성·복원 범위 (EXT-R4-10~12, EXT-R4-M04)",
+ "baseline": "HEAD 2d06f523 + cumulative-r4-from-head.patch 91e1613e…",
+ "gates": [
+  {
+   "gate": "G01",
+   "item": "기준선·격리 트리",
+   "expect": "HEAD 2d06f523 + cumulative-r4(91e1613e) → r4g 태그, 작업은 /workspace/.tmp/d03_r5c/dart 에서만",
+   "result": "PASS",
+   "evidence": "logs/tsc-root-build.log · fingerprints.json:sourceTreeCommit"
+  },
+  {
+   "gate": "G02",
+   "item": "정적·빌드",
+   "expect": "루트 tsc --build · 루트/api/admin tsc --noEmit exit 0(0B) · api build 194파일 · admin vite build 104파일",
+   "result": "PASS",
+   "evidence": "logs/tsc-root-build.log · tsc-root.log · tsc-api.log · tsc-admin.log · build-api-final.log · build-admin-final.log"
+  },
+  {
+   "gate": "G03",
+   "item": "산출 패치",
+   "expect": "r5c-from-r4g.patch 7파일 · git apply --check rc0 on clean r4g · 적용 후 diff -rq 0줄",
+   "result": "PASS",
+   "evidence": "fingerprints.json:patch · r5c-from-r4g.patch"
+  },
+  {
+   "gate": "G04",
+   "item": "교정 전 재현(pre-fix-repro)",
+   "expect": "R4-G 빌드에서 H-01~14 반례 재현(0/14)",
+   "result": "PASS",
+   "details": {
+    "casesPass": 0,
+    "casesTotal": 14,
+    "checksPass": 48,
+    "checks": 109
+   },
+   "evidence": "pre-fix-repro.json · results/h-pre/r5c-h.json"
+  },
+  {
+   "gate": "G05",
+   "item": "H-01~14 실측(post-fix)",
+   "expect": "실 PG18.7 55448 · 실 HTTP · 14/14 PASS · 113/113 단언 · egress 0",
+   "result": "PASS",
+   "details": {
+    "casesPass": 14,
+    "casesTotal": 14,
+    "checksPass": 113,
+    "checks": 113,
+    "httpCalls": 141,
+    "egressBlocked": 0
+   },
+   "evidence": "results/h-post/r5c-h.json · logs/h-post-run.log"
+  },
+  {
+   "gate": "G06",
+   "item": "EXT-R4-10 추정 스냅샷 차단·직접 스냅샷",
+   "expect": "H-01,H-02,H-03,H-09,H-12,H-13,H-14 PASS",
+   "result": "PASS",
+   "evidence": "results/h-post/r5c-h.json"
+  },
+  {
+   "gate": "G07",
+   "item": "EXT-R4-11 조회/복원 범위·순서",
+   "expect": "H-04(199),H-05(200),H-06(201),H-07(250),H-08(동일createdAt) PASS",
+   "result": "PASS",
+   "evidence": "results/h-post/r5c-h.json"
+  },
+  {
+   "gate": "G08",
+   "item": "EXT-R4-12 복원 ID 계약",
+   "expect": "H-10(없는 ID 404), H-11(타입오류 11종 400·일반정정 미해석), H-14 PASS",
+   "result": "PASS",
+   "evidence": "results/h-post/r5c-h.json"
+  },
+  {
+   "gate": "G09",
+   "item": "EXT-R4-M04 관리자 화면 문구 구분",
+   "expect": "Chromium 25/25 · 실제 저장 스냅샷/추정 근거 배지·문구·버튼 상태·복원 200·거부 400/409",
+   "result": "PASS",
+   "details": {
+    "checksPass": 25,
+    "checksTotal": 25,
+    "consoleErrors": 0,
+    "blockedExternal": 4,
+    "screenshots": [
+     "d03-r5c-admin-01-history-basis-distinction.png",
+     "d03-r5c-admin-02-after-direct-snapshot-restore.png",
+     "d03-r5c-admin-03-restore-refused-no-change.png"
+    ]
+   },
+   "evidence": "results/browser-post/r5c-admin-browser.json · *.png"
+  },
+  {
+   "gate": "G10",
+   "item": "신규 단위 시험",
+   "expect": "d03-r5c-history-restore.test.mjs 11/11 PASS",
+   "result": "PASS",
+   "evidence": "logs/test-r5c-unit.log"
+  },
+  {
+   "gate": "G11",
+   "item": "신규 변이 10건·원복 지문",
+   "expect": "10/10 KILLED · 전건 원복 · 소스/정규화 dist 지문 기준선 일치 · 원복 후 H 113/113",
+   "result": "PASS",
+   "details": {
+    "total": 10,
+    "killed": 10,
+    "survived": 0,
+    "allRestored": true
+   },
+   "evidence": "results/mutations-r5c.json"
+  },
+  {
+   "gate": "G12",
+   "item": "기존 관리자 회귀(W-01~16) 영향",
+   "expect": "기능 회귀 0 · 계약 변경 2건(W-11/W-12: afterStoredBasis 문자열·DB corrected_extracted 봉투)만 예상 실패",
+   "result": "PASS_WITH_EXPECTED_CONTRACT_DELTA",
+   "details": {
+    "casesPass": 14,
+    "casesTotal": 16,
+    "checksPass": 78,
+    "checks": 81,
+    "failedCases": [
+     "W-11",
+     "W-12"
+    ]
+   },
+   "evidence": "results/w-post-r5c/r4b-w.json"
+  },
+  {
+   "gate": "G13",
+   "item": "경계·정리",
+   "expect": "/workspace/dart HEAD 2d06f523·원래 status 유지 · PG18.7 stop·55448 FREE·postmaster.pid 없음 · /workspace/.tmp/d03_r5c 삭제",
+   "result": "PASS",
+   "evidence": "report §9"
+  }
+ ],
+ "numbers": {
+  "patchSha256": "480466de55c9a54ba1ae3c2696441705358a05fd2fc20a4a865f698de099601b",
+  "patchBytes": 74366,
+  "patchFiles": 7,
+  "hPre": {
+   "pass": 0,
+   "checksPass": 48,
+   "checks": 109
+  },
+  "hPost": {
+   "pass": 14,
+   "checksPass": 113,
+   "checks": 113
+  },
+  "browser": {
+   "pass": 25,
+   "total": 25
+  },
+  "mutations": {
+   "total": 10,
+   "killed": 10,
+   "restored": true
+  },
+  "unit": {
+   "tests": 11,
+   "pass": 11
+  },
+  "apiDistFiles": 194,
+  "adminDistFiles": 104
+ }
+}
