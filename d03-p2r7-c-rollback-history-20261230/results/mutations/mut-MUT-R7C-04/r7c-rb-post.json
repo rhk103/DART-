@@ -1,0 +1,390 @@
+{
+  "phase": "post",
+  "guard": "/workspace/.tmp/d03_r7c/scripts/rollback_guard.mjs",
+  "startedAt": "2026-12-29T15:46:54.065Z",
+  "checks": [
+    {
+      "id": "RB-01",
+      "name": "백업 경로 생성 불가(상위 디렉터리 없음) → DB 변경 0",
+      "pass": true,
+      "detail": {
+        "code": 1,
+        "error": "ENOENT: no such file or directory, open '/workspace/.tmp/d03_r7c/results/mut-MUT-R7C-04/rb-tmp/no-such-dir-xyz/backup.json'",
+        "errCode": "ENOENT",
+        "dbUnchanged": true,
+        "envelopesAfter": 2,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-02",
+      "name": "백업 쓰기 권한 부족(디렉터리 r-x) → DB 변경 0",
+      "pass": true,
+      "detail": {
+        "code": 1,
+        "error": "EACCES: permission denied, open '/workspace/.tmp/d03_r7c/results/mut-MUT-R7C-04/rb-tmp/readonly-dir/backup.json'",
+        "errCode": "EACCES",
+        "dbUnchanged": true,
+        "envelopesAfter": 2,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-03",
+      "name": "백업 쓰기 도중 공간 부족(ENOSPC) → DB 변경 0",
+      "pass": true,
+      "detail": {
+        "how": "ROLLBACK_GUARD_TEST_FAULT=backup-write-enospc (부분 기록 뒤 ENOSPC 주입)",
+        "code": 1,
+        "error": "fault injected: ENOSPC during backup write",
+        "errCode": "ENOSPC",
+        "dbUnchanged": true,
+        "envelopesAfter": 2,
+        "backupFileRemoved": true,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-04",
+      "name": "백업 기록 후 읽기 검증 실패(재읽기 바이트 변조 주입) → DB 변경 0",
+      "pass": true,
+      "detail": {
+        "code": 1,
+        "error": "backup read-back verification failed: bytes differ from written content",
+        "errCode": "BACKUP_READBACK_MISMATCH",
+        "dbUnchanged": true,
+        "envelopesAfter": 2,
+        "backupFileRemoved": true,
+        "readBackVerified": null,
+        "phaseNote": null,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-05",
+      "name": "동일 이름의 기존 정상 백업 존재 → 기존 백업 보존(덮어쓰기 금지)·DB 변경 0",
+      "pass": true,
+      "detail": {
+        "code": 1,
+        "error": "backup file already exists — refusing to overwrite an existing backup",
+        "errCode": "BACKUP_EXISTS",
+        "existingBackupIntact": true,
+        "dbUnchanged": true,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-06",
+      "name": "백업 완료 후 DB 변경 전 프로세스 중단(SIGKILL) → 원본 DB 보존·백업 유효",
+      "pass": true,
+      "detail": {
+        "code": null,
+        "signal": "SIGKILL",
+        "dbUnchanged": true,
+        "envelopesAfter": 2,
+        "backupExists": true,
+        "backupValid": true,
+        "backupRows": [
+          {
+            "id": 2,
+            "action": "downgrade_to_draft",
+            "receiptNo": "209912310000101"
+          },
+          {
+            "id": 3,
+            "action": "downgrade_to_draft",
+            "receiptNo": "209912310000101"
+          }
+        ],
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        },
+        "phaseNote": null
+      }
+    },
+    {
+      "id": "RB-07",
+      "name": "DB 변경 중 프로세스 중단(SIGKILL, 첫 UPDATE 직후) → 전체 트랜잭션 원복(DB 변경 0)",
+      "pass": true,
+      "detail": {
+        "code": null,
+        "signal": "SIGKILL",
+        "dbUnchanged": true,
+        "envelopesAfter": 2,
+        "backupExists": true,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-08",
+      "name": "DB COMMIT 직후 장애(SIGKILL) → 원본을 복원할 내구성 있는 백업 존재·복원 왕복 성공",
+      "pass": true,
+      "detail": {
+        "code": null,
+        "signal": "SIGKILL",
+        "downgradedAfterCrash": true,
+        "backupExists": true,
+        "backupValid": true,
+        "restoreOk": true,
+        "restoreDetail": {
+          "code": 0,
+          "restored": 2,
+          "mismatches": []
+        },
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        },
+        "phaseNote": null
+      }
+    },
+    {
+      "id": "RB-09",
+      "name": "대상 조회 직후 신규 이력 생성(락 보유 중 INSERT) → 새 행까지 포함해 완전 전환(불완전 전환 금지)",
+      "pass": true,
+      "detail": {
+        "code": 0,
+        "error": null,
+        "remainingEnvelopeRows": 0,
+        "downgraded": 3,
+        "envelopesAfter": 0,
+        "newRowId": 4,
+        "stateAfter": {
+          "1": "plain:legacy 평문",
+          "2": "plain:RB2 초안",
+          "3": "plain:RB3 초안",
+          "4": "plain:RB9 신규 초안"
+        },
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-09b",
+      "name": "전환 완료 후 새 봉투가 생기면 check 가 rc 2 로 검출(무다운그레이드 롤백 불가)",
+      "pass": true,
+      "detail": {
+        "code": 2,
+        "summary": {
+          "total": 5,
+          "legacyRows": 4,
+          "directEnvelopeRows": 1,
+          "untrustedEnvelopeRows": 0,
+          "envelopeRows": 1,
+          "blockedRowIds": [],
+          "rollbackSafeWithoutDowngrade": false,
+          "rollbackSafeAfterDowngrade": true
+        }
+      }
+    },
+    {
+      "id": "RB-10",
+      "name": "구버전 전환 직전 신규 이력 생성 시도 → 쓰기 통제(EXCLUSIVE 락)로 차단(55P03)·가드 정상 완료",
+      "pass": true,
+      "detail": {
+        "insertOutcome": {
+          "blocked": true,
+          "pgCode": "55P03",
+          "message": "canceling statement due to lock timeout"
+        },
+        "guardCode": 0,
+        "guardError": null,
+        "remainingEnvelopeRows": 0,
+        "envelopesAfter": 0,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        },
+        "phaseNote": null
+      }
+    },
+    {
+      "id": "RB-11",
+      "name": "복원 대상 3개 중 1개 상태 불일치 → 전체 원자적 원복(부분 복원 커밋 0)",
+      "pass": true,
+      "detail": {
+        "downgradeCode": 0,
+        "restoreCode": 4,
+        "restoreError": "restore precondition failed — nothing changed (all-or-nothing)",
+        "errCode": "RESTORE_PRECONDITION_FAILED",
+        "restored": 0,
+        "mismatches": [
+          {
+            "id": 3,
+            "reason": "unexpected_current"
+          }
+        ],
+        "dbUnchanged": true,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-12",
+      "name": "복원 완료 작업 재실행 → 멱등 무변경(restored 0)·백업 파일 무손상",
+      "pass": true,
+      "detail": {
+        "first": {
+          "code": 0,
+          "restored": 2,
+          "error": null
+        },
+        "second": {
+          "code": 0,
+          "restored": 0,
+          "alreadyRestored": 2,
+          "idempotentNoop": true,
+          "error": null,
+          "code2": null
+        },
+        "dbUnchangedOnRerun": true,
+        "backupUntouched": true,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-13",
+      "name": "다른 환경의 백업으로 복원 요청(환경 라벨·대상 DB 신원 불일치) → 차단·DB 무변경",
+      "pass": false,
+      "detail": {
+        "downgradeCode": 0,
+        "labelCheck": {
+          "code": 0,
+          "errCode": null,
+          "mismatches": null
+        },
+        "dbCheck": {
+          "code": 0,
+          "errCode": null,
+          "mismatches": null
+        },
+        "dbUnchanged": false,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-14",
+      "name": "복원 시 행 ID 일치·접수번호 불일치 → 차단(전체 무변경)",
+      "pass": true,
+      "detail": {
+        "code": 4,
+        "errCode": "RESTORE_PRECONDITION_FAILED",
+        "restored": 0,
+        "mismatches": [
+          {
+            "id": 2,
+            "reason": "receipt_mismatch",
+            "dbReceiptNo": "209912310000999"
+          }
+        ],
+        "dbUnchanged": true,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-15",
+      "name": "비신뢰 봉투에 대체 초안 없음 → --allow-untrusted 로도 자동 변환 금지(rc 3·DB 무변경)",
+      "pass": true,
+      "detail": {
+        "code": 3,
+        "blocked": true,
+        "reason": "비신뢰 봉투 중 대체 초안(submittedDraft)이 없는 행이 있어 자동 다운그레이드할 수 없습니다.",
+        "blocking": [
+          {
+            "id": 3,
+            "issue": "INVALID_ENVELOPE_SHAPE",
+            "hasFallbackDraft": false
+          }
+        ],
+        "dbUnchanged": true,
+        "backupCreated": false,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-16",
+      "name": "백업에는 있으나 DB에서 삭제된 이력 → 원자적 중단·미확정(missing) 보존·임의 재생성 금지",
+      "pass": true,
+      "detail": {
+        "code": 4,
+        "errCode": "RESTORE_PRECONDITION_FAILED",
+        "restored": 0,
+        "mismatches": [
+          {
+            "id": 3,
+            "reason": "missing"
+          }
+        ],
+        "rowIdsAfter": [
+          1,
+          2
+        ],
+        "dbUnchanged": true,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    }
+  ],
+  "summary": {
+    "total": 17,
+    "pass": 16,
+    "fail": 1,
+    "failed": [
+      "RB-13"
+    ]
+  },
+  "finishedAt": "2026-12-29T15:47:17.208Z"
+}
