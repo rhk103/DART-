@@ -1,0 +1,135 @@
+TAP version 13
+# [test-db-shim] pg.Client → postgres://r4g_test:***@127.0.0.1:55446/r4g_test
+# [test-db-shim] pg.Client → postgres://r4g_test:***@127.0.0.1:55446/r4g_test
+# [test-db-shim] pg.Client → postgres://r4g_test:***@127.0.0.1:55446/r4g_test
+# Subtest: A. 레거시 행은 격리 해제(부수효과)보다 먼저 막힌다 — 상태·해제 기록이 바뀌지 않는다
+ok 1 - A. 레거시 행은 격리 해제(부수효과)보다 먼저 막힌다 — 상태·해제 기록이 바뀌지 않는다
+  ---
+  duration_ms: 126.291848
+  ...
+# [23:59:03.404] [32mINFO[39m (1501): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: 3
+#     [35mreceiptNo[39m: "20260917150112"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 771001
+# [23:59:03.405] [32mINFO[39m (1501): [36mTelegram message delivery completed[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: 3
+#     [35mreceiptNo[39m: "20260917150112"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35moutcome[39m: "sent"
+#     [35mtotalChunks[39m: 1
+#     [35msentChunks[39m: 1
+#     [35mfailedChunks[39m: 0
+# [23:59:03.411] [32mINFO[39m (1501): [36mUndelivered dispatch sweep cycle[39m
+#     [35mattempted[39m: 1
+#     [35msent[39m: 1
+#     [35malreadySent[39m: 0
+#     [35mquarantined[39m: 0
+#     [35mblocked[39m: 1
+#     [35mfailed[39m: 0
+# Subtest: B. 스위퍼 처리량은 실제 발송 시도만 소모한다 — 막힌 행이 뒤 행의 몫을 먹지 않는다
+ok 2 - B. 스위퍼 처리량은 실제 발송 시도만 소모한다 — 막힌 행이 뒤 행의 몫을 먹지 않는다
+  ---
+  duration_ms: 36.527535
+  ...
+# Subtest: C. 복구 불가(본문을 다시 못 쪼갠 부분배달)는 unrecoverable로 종결된다
+ok 3 - C. 복구 불가(본문을 다시 못 쪼갠 부분배달)는 unrecoverable로 종결된다
+  ---
+  duration_ms: 19.136328
+  ...
+# [23:59:03.446] [33mWARN[39m (1501): [36mTelegram chunk retry exhausted[39m
+#     [35mdisclosureId[39m: 5
+#     [35mreceiptNo[39m: "20260917150131"
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mattempt[39m: 5
+#     [35mstatus[39m: "unrecoverable"
+# Subtest: D-1. 조각 재전송은 attempts 상한(4)에 닿으면 전송하지 않고 종결한다
+ok 4 - D-1. 조각 재전송은 attempts 상한(4)에 닿으면 전송하지 않고 종결한다
+  ---
+  duration_ms: 15.776794
+  ...
+# Subtest: E. 공시 행 누적 시도 상한 — 상한에 닿은 행은 보내지 않고 unrecoverable로 종결한다
+ok 5 - E. 공시 행 누적 시도 상한 — 상한에 닿은 행은 보내지 않고 unrecoverable로 종결한다
+  ---
+  duration_ms: 20.898541
+  ...
+# Subtest: F. 발송 선점마다 dispatch_attempts가 1씩 증가한다 — 성공해도 시도 횟수는 남는다
+ok 6 - F. 발송 선점마다 dispatch_attempts가 1씩 증가한다 — 성공해도 시도 횟수는 남는다
+  ---
+  duration_ms: 18.501278
+  ...
+# Subtest: G. 상한으로 종결된 행도 관리자 명시 재발송은 예산을 되돌려 다시 보낸다
+ok 7 - G. 상한으로 종결된 행도 관리자 명시 재발송은 예산을 되돌려 다시 보낸다
+  ---
+  duration_ms: 18.415697
+  ...
+# [23:59:03.483] [32mINFO[39m (1501): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: 7
+#     [35mreceiptNo[39m: "20260917150142"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 776001
+# [23:59:03.483] [32mINFO[39m (1501): [36mTelegram message delivery completed[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: 7
+#     [35mreceiptNo[39m: "20260917150142"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35moutcome[39m: "sent"
+#     [35mtotalChunks[39m: 1
+#     [35msentChunks[39m: 1
+#     [35mfailedChunks[39m: 0
+# [23:59:03.502] [32mINFO[39m (1501): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: 8
+#     [35mreceiptNo[39m: "20260917150143"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 777001
+# [23:59:03.502] [32mINFO[39m (1501): [36mTelegram message delivery completed[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: 8
+#     [35mreceiptNo[39m: "20260917150143"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35moutcome[39m: "sent"
+#     [35mtotalChunks[39m: 1
+#     [35msentChunks[39m: 1
+#     [35mfailedChunks[39m: 0
+# [23:59:03.573] [32mINFO[39m (1501): [36mTelegram chunk retry completed[39m
+#     [35mdisclosureId[39m: 9
+#     [35mreceiptNo[39m: "20260917150132"
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mattempt[39m: 2
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 774001
+# Subtest: D-2. 동시에 두 번 재전송을 불러도 CAS로 한 번만 전송된다
+ok 8 - D-2. 동시에 두 번 재전송을 불러도 CAS로 한 번만 전송된다
+  ---
+  duration_ms: 69.431744
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 725.535381

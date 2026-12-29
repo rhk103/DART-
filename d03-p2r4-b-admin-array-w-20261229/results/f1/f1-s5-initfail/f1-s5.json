@@ -1,0 +1,125 @@
+{
+  "scenario": "F1-S5",
+  "title": "초기화 실패 시 업무 데이터 미변경",
+  "startedAt": "2026-12-28T22:55:47.062Z",
+  "checks": [
+    {
+      "name": "init failure → HTTP 500 (not swallowed, not 200)",
+      "pass": true,
+      "detail": 500
+    },
+    {
+      "name": "init failure response does not claim success",
+      "pass": true,
+      "detail": "{\"error\":\"서버에서 요청을 처리하지 못했습니다.\"}"
+    },
+    {
+      "name": "PG log records the DDL failure (simulated init error surfaced)",
+      "pass": true,
+      "detail": [
+        "2026-12-29 07:55:47.582 KST [40] r4b_test@r4b_test ERROR:  42501: e2e simulated schema init failure (ALTER TABLE blocked)"
+      ]
+    },
+    {
+      "name": "business data unchanged: dart_disclosures row",
+      "pass": true,
+      "detail": {
+        "normalRowHash": "5ddedcd00729f658d4ecfd2b877374b5e887e8b8bbb2dc5e5615a8c5bf789b89"
+      }
+    },
+    {
+      "name": "business data unchanged: backfill row",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "business data unchanged: corrections/edges/events/ledger",
+      "pass": true,
+      "detail": {
+        "normalRow": "5ddedcd00729f658d4ecfd2b877374b5e887e8b8bbb2dc5e5615a8c5bf789b89",
+        "backfillRow": "af150228d4229cd386a12452d84064f6e9821842fc22cc06ddcaace1c0f98c68",
+        "corrections": 0,
+        "edges": {
+          "c": 0,
+          "h": ""
+        },
+        "events": 0,
+        "ledger": {
+          "bond_tranches": 0,
+          "capital_events": 0,
+          "capital_supplements": 0,
+          "equity_baselines": 0,
+          "graph_snapshots": 0
+        }
+      }
+    },
+    {
+      "name": "retry while still blocked → 500 again, still no writes",
+      "pass": true,
+      "detail": 500
+    },
+    {
+      "name": "after unblocking: same process retry → 200",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "durationMs": 85
+      }
+    },
+    {
+      "name": "after unblocking: correction persisted",
+      "pass": true,
+      "detail": {
+        "corrections": 1
+      }
+    }
+  ],
+  "blocker": "event trigger e2e_block_alter_r3b (raises 42501 on r4b_test ALTER TABLE ... dart_disclosures)",
+  "initFailureRequest": {
+    "status": 500,
+    "durationMs": 22,
+    "bodySnippet": "{\"error\":\"서버에서 요청을 처리하지 못했습니다.\"}"
+  },
+  "snapshotBefore": {
+    "normalRow": "5ddedcd00729f658d4ecfd2b877374b5e887e8b8bbb2dc5e5615a8c5bf789b89",
+    "backfillRow": "af150228d4229cd386a12452d84064f6e9821842fc22cc06ddcaace1c0f98c68",
+    "corrections": 0,
+    "edges": {
+      "c": 0,
+      "h": ""
+    },
+    "events": 0,
+    "ledger": {
+      "bond_tranches": 0,
+      "capital_events": 0,
+      "capital_supplements": 0,
+      "equity_baselines": 0,
+      "graph_snapshots": 0
+    }
+  },
+  "snapshotAfter": {
+    "normalRow": "5ddedcd00729f658d4ecfd2b877374b5e887e8b8bbb2dc5e5615a8c5bf789b89",
+    "backfillRow": "af150228d4229cd386a12452d84064f6e9821842fc22cc06ddcaace1c0f98c68",
+    "corrections": 0,
+    "edges": {
+      "c": 0,
+      "h": ""
+    },
+    "events": 0,
+    "ledger": {
+      "bond_tranches": 0,
+      "capital_events": 0,
+      "capital_supplements": 0,
+      "equity_baselines": 0,
+      "graph_snapshots": 0
+    }
+  },
+  "pgErrors": [
+    "2026-12-29 07:55:47.582 KST [40] r4b_test@r4b_test ERROR:  42501: e2e simulated schema init failure (ALTER TABLE blocked)"
+  ],
+  "summary": {
+    "pass": 9,
+    "total": 9,
+    "allPass": true
+  }
+}

@@ -1,0 +1,96 @@
+{
+ "schema": "d03-r4c-ext-r3-m01-delta-direct-apply-diff-v1",
+ "generatedAt": "2026-12-29T07:36:34+09:00",
+ "purpose": "EXT-R3-M01 — r3-delta-from-r2g.patch 를 깨끗한 R2-G 아카이브에 '직접' 적용한 뒤 R3-G 트리와 추적 파일 전체 diff -rq = 0 임을 실측 증빙",
+ "boundary": "제품 저장소 /workspace/dart 무수정(읽기 전용 git archive만 사용). 모든 적용·비교는 삭제 예정인 임시 폴더 /workspace/.tmp/d03_r4c 에서 수행.",
+ "cleanBase": {
+  "source": "git -C /workspace/dart archive HEAD",
+  "productHead": "2d06f5234018261301610ca72474a69fda299223",
+  "headArchiveFiles": 1440
+ },
+ "patches": {
+  "cumulativeR2FromHead": {
+   "path": "/workspace/downloads/d03-p2r2-g-final-integrated-20261228/cumulative-r2-from-head.patch",
+   "bytes": 1407954,
+   "sha256": "df9b8107ea591994037be00970a7a074d53f2c1497d15093a486f8da9e97a3c9",
+   "diffGitFiles": 80,
+   "recordedInAuditRequest": "df9b8107ea591994037be00970a7a074d53f2c1497d15093a486f8da9e97a3c9 · 80파일"
+  },
+  "r3DeltaFromR2g": {
+   "path": "/workspace/downloads/d03-p2r3-g-final-integrated-20261229/r3-delta-from-r2g.patch",
+   "bytes": 122176,
+   "sha256": "7698098748f1148a32df1e8953a89164f8d6f1e6a27d2626964bb716d85585d6",
+   "diffGitFiles": 24,
+   "recordedInAuditRequest": "7698098748f1148a32df1e8953a89164f8d6f1e6a27d2626964bb716d85585d6 · 24파일"
+  },
+  "cumulativeR3FromHead": {
+   "path": "/workspace/downloads/d03-p2r3-g-final-integrated-20261229/cumulative-r3-from-head.patch",
+   "bytes": 1481114,
+   "sha256": "44122405f787fe047396cfcc0c7deb81c43d5f7debc6f1c233fdad625384364e",
+   "diffGitFiles": 87,
+   "recordedInAuditRequest": "44122405f787fe047396cfcc0c7deb81c43d5f7debc6f1c233fdad625384364e · 87파일"
+  }
+ },
+ "steps": [
+  {
+   "step": 1,
+   "action": "git archive HEAD → head_clean",
+   "files": 1440
+  },
+  {
+   "step": 2,
+   "action": "head_clean + cumulative-r2-from-head.patch → r2g_clean (git apply --check rc 0 → git apply rc 0)",
+   "files": 1479,
+   "note": "git apply warning 1건: 'new blank line at EOF' (whitespace, R3-G 보고 §1.1과 동일)"
+  },
+  {
+   "step": 3,
+   "action": "cp -a r2g_clean r2g_delta; git apply --check r3-delta-from-r2g.patch (pristine r2g_clean 및 r2g_delta 사본 모두 rc 0) → git apply rc 0",
+   "filesBefore": 1479,
+   "filesAfter": 1482,
+   "addedByDelta": 3,
+   "pristineR2gCheckRc": 0
+  },
+  {
+   "step": 4,
+   "action": "head_clean + cumulative-r3-from-head.patch → r3g_clean (git apply rc 0)",
+   "files": 1482
+  },
+  {
+   "step": 5,
+   "action": "diff -rq r3g_clean r2g_delta",
+   "exitCode": 0,
+   "outputLines": 0,
+   "outputHead": []
+  }
+ ],
+ "diffRq": {
+  "command": "diff -rq /workspace/.tmp/d03_r4c/r3g_clean /workspace/.tmp/d03_r4c/r2g_delta",
+  "exitCode": 0,
+  "differenceLines": 0,
+  "differences": [],
+  "filesComparedEachSide": {
+   "r3gTree": 1482,
+   "deltaAppliedR2gTree": 1482
+  }
+ },
+ "perFileComparison": {
+  "sourceManifest": {
+   "path": "/workspace/downloads/d03-p2r3-g-final-integrated-20261229/results/source-files-final.sha256",
+   "sha256": "4ffbf7bef118711236b053cf67562e4d351bcbe70db7a7820544d540575caf16",
+   "entries": 1482
+  },
+  "r3gTreeVsManifestMismatches": 0,
+  "deltaAppliedTreeVsManifestMismatches": 0,
+  "contentDifferencesBetweenTrees": 0,
+  "onlyInR3gTree": [],
+  "onlyInDeltaAppliedTree": [],
+  "sampleMismatches": []
+ },
+ "result": {
+  "diffRqZero": true,
+  "trackedFilesEqual": true,
+  "trackedFiles": 1482,
+  "deltaDirectApplyMatchesR3g": true
+ }
+}

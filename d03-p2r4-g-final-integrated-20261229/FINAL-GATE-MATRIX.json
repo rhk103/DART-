@@ -1,0 +1,255 @@
+{
+ "schema": "d03-r4g-final-gate-matrix-v1",
+ "task": "D-03 P2-R4-G 최종 단일 지문 통합 · 회귀 검증",
+ "basis": "D-03 P2-R4-A (ZC-01~18) + R4-B (W-01~16) + R4-C (증거 부록) 통합; 제품 HEAD 2d06f523",
+ "productHead": {
+  "commit": "2d06f5234018261301610ca72474a69fda299223",
+  "tree": "95eee996c889d0c798efe51148efaf2d13bf49b8"
+ },
+ "matrixFinalizedAt": "2026-12-29T09:18:28+09:00",
+ "gates": [
+  {
+   "id": "G01",
+   "name": "patch apply sequence",
+   "expect": "collision 0 · apply --check rc 0",
+   "actual": "p0 1440 → r3g 87 → r4a 7 → r4b 4; apply --check rc 0 전 단계; textual conflicts 0; manual merges 0; r4a↔r4b overlap 0",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G02",
+   "name": "output patches",
+   "expect": "r4-delta 11 files · cumulative-r4 file count exact · clean apply diff 0",
+   "actual": "r4-delta-from-r3g 11 files / 149260 B / 28960772716b230b6336eadb5a624e28a27d46cc760401e5e651dbb7857308be; cumulative-r4-from-head 88 files / 1581743 B / 91e1613eb8786f1010fe2878ce71c0a69363c34608b1cad2108d8af36eb88c04; clean R3-G delta apply diff -rq 0; clean HEAD cumulative diff -rq 0; sequential diff -rq 0",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G03",
+   "name": "tsc x4",
+   "expect": "exit 0 (0B)",
+   "actual": "tsc --build · root/api/admin --noEmit all exit 0, 0 bytes",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G04",
+   "name": "build api/admin",
+   "expect": "exit 0",
+   "actual": "api dist 192 files (190 + structured-align.mjs + .map from R4-A build.mjs entry) · admin dist/public 104 files · first stamp 20261229-0828 commit=f0fb8a4 · final stamp 20261229-0910 commit=f0fb8a4",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G05",
+   "name": "fingerprint raw vs normalized + manifest contract",
+   "expect": "raw & normalized combined sha256 · contract check",
+   "actual": "source 1,483 6f548b1a… (first=final) · api dist 192 first a9c2026a… → final 38b7ccf7… (stamp 2 tokens only; 192/192 normalized match) · admin 104 c1dc047f… · combined 1,779 first raw = normalized b2e95fb7c8f7d42bd80b9140dd9e32b489f50a00f76c9191b7e9b521cfc193a7 · final raw 5579b449203b4d2a6e3c85d2b642ec34119118a890064d64727d1c7f6a8623fb · manifest-contract-check allPass=True",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G06",
+   "name": "full node --test (4 splits)",
+   "expect": "1,417 · new fail 0 · R3-G 59-name set identical",
+   "actual": "1417 tests · 1356 PASS · 59 FAIL · 2 SKIP · fail-name set identical to R3-G 59: True (new 0, resolved 0) · 4 groups 297/476/369/275",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G07",
+   "name": "ZB+FB",
+   "expect": "22/22",
+   "actual": "22/22",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G08",
+   "name": "ZA",
+   "expect": "10/10",
+   "actual": "10/10",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G09",
+   "name": "designated regressions",
+   "expect": "18 · 4 · 36 · 14 · 6",
+   "actual": "P2-A 18/18 · PX 4/4 · P2-C 36/36 · P1-D 14/14 · R1-B 6/6",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G10",
+   "name": "render golden",
+   "expect": "14/14 diff 0",
+   "actual": "14/14 diff 0",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G11",
+   "name": "golden63 (real disclosures)",
+   "expect": "changedDocs 0",
+   "actual": "docs 63 · changedDocs 0 · changedFields 0 vs R3-G",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G12",
+   "name": "parser-root-cause",
+   "expect": "17/17",
+   "actual": "17/17 (parse-golden-corpus 3/4, 스냅샷 불일치 88건 — R3-G와 동일)",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G13",
+   "name": "DB54 51 files (real PG18.7 55446)",
+   "expect": "319P/52F/1S · dart-template 72/72 · new fail 0 · 57014 0 · deadlock 0",
+   "actual": "372 tests · 319 PASS · 52 FAIL · 1 SKIP · dart-template 72/72 · 57014 0 · deadlock 0 · ERROR 7 · per-file counts & fail-name multiset identical to R3-G (diff 0)",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G14",
+   "name": "unit-admin",
+   "expect": "358/358",
+   "actual": "358/358",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G15",
+   "name": "W-01~16 (R4-B admin)",
+   "expect": "16/16 (81/81)",
+   "actual": "16/16 checks 81/81 · http 54 · egress 0",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G16",
+   "name": "ZC-01~18 (R4-A attribution)",
+   "expect": "18/18",
+   "actual": "18/18",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G17",
+   "name": "r3b_verify (EXT-R2-07/08)",
+   "expect": "22/22 · 104/104",
+   "actual": "22/22 · 104/104 · http 56 · egress 0",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G18",
+   "name": "r2b_verify (R2-B API)",
+   "expect": "26/26 · 111/111",
+   "actual": "26/26 · 111/111 · http 40 · egress 0",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G19",
+   "name": "F6 3 paths",
+   "expect": "51/51",
+   "actual": "51/51 (reports 17 · pm-disclosure 17 · pm-backfill 17) · http 61",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G20",
+   "name": "F1 7 tags",
+   "expect": "76/76 · deadlock 0",
+   "actual": "76/76 s1-startup-first 9/9 · s2-preinit 11/11 · s3-idempotency 14/14 · s4-concurrency 15/15 · s5-initfail 9/9 · s5b-startup-initfail 6/6 · s6-rollback 12/12 · deadlock 0 · S2 57014 1(intended)",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G21",
+   "name": "Chromium admin E2E",
+   "expect": "r4g 20/20 + r3b 15/15 · final screenshot",
+   "actual": "r4g_admin_browser 20/20 (blocked 8, consoleErrors 0) · r3b_admin_browser 15/15 (blocked 8, consoleErrors 0) · 대표 스크린샷 downloads/d03-r4g-admin-final.png (d03-r4b-admin-02-after-snapshot-restore.png) + 4장",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G22",
+   "name": "mutations on final single tree (full re-run)",
+   "expect": "R4-A 15/15 + R4-B 7/7 KILLED · restore",
+   "actual": "R4-A 15/15 KILLED (sourceRestored True · distRestored True) · R4-B 7/7 KILLED allRestored True allKilled True · 최종 원복 후 W 재실행 16/16 81/81 · 방식: 대표 샘플이 아니라 전수 22건 재실행",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G23",
+   "name": "DB54 failure signature vs R3-G baseline",
+   "expect": "new fail 0",
+   "actual": "same-name 52/52 · same signature(date-normalized) 50 · changed 2 · new 0 · resolved 0 — changed 2: (a) admin-power-map-api 대량 응답 = R3-G가 기록한 비결정 모드(100 vs 501), (b) admin-reports-api 정정 시험 = 200→400 AMBIGUOUS_EXISTING_ITEM (R4-B 신원 사본 병합; 기존 FAIL 시험의 실패 경로 변경)",
+   "verdict": "PASS",
+   "note": "신규 실패 이름 0 · 시그니처 변경 2건 투명 기재"
+  },
+  {
+   "id": "G24",
+   "name": "boundary & cleanup",
+   "expect": "repo unchanged · frozen OK · PG stop · port FREE · tmp deleted",
+   "actual": "dart HEAD 2d06f523 tree 95eee996 unchanged True · frozen 54 folders failed 0 · PG stopped · port 55446 FREE True · temp deleted True (pre-cleanup 974537712 B)",
+   "verdict": "PASS"
+  }
+ ],
+ "anomaliesNoted": [
+  "DB54 실패 시그니처 변경 2건 (G23): admin-power-map-api 대량 응답 시험 — 비결정 실패 모드(R3-G가 이미 기록); admin-reports-api 「원문 대조 추출값 정정은…」 — R3-G 200(deepEqual 불일치) → R4-G 400 AMBIGUOUS_EXISTING_ITEM (R4-B 신원 기반 사본 병합의 결과; 기존 FAIL 시험, 신규 실패 이름 0). 실측 응답 본문: results/probe-admin-reports/response-body.txt",
+  "전체 node --test 에서 --test-force-exit 사용 금지: node v22.14.0 이 seq8500-improvements.test.mjs 파일 중간 top-level await import() 대기 중 종료해 5건 누락(14/19 → 총 1,412). 플래그 제거 후 1,417/19 확인 — 증거 logs/full-node-test-group_03.presplit-forceexit.log",
+  "parse-golden-corpus 스냅샷 불일치 88건 · 3/4 은 R3-G와 동일한 기존 상태",
+  "api dist 58파일은 빌드 트리 절대경로를 포함 → 타 경로 재빌드는 경로 토큰 치환 필요(파일 지문은 /workspace/.tmp/d03_r4g/dart 빌드 기준)"
+ ],
+ "boundary": {
+  "schema": "d03-r4g-boundary-check-v1",
+  "generatedAt": "2026-12-29T09:13:05+09:00",
+  "productRepo": {
+   "path": "/workspace/dart",
+   "head": "2d06f5234018261301610ca72474a69fda299223",
+   "tree": "95eee996c889d0c798efe51148efaf2d13bf49b8",
+   "statusPorcelain": [
+    "?? BLOCKED.md",
+    "?? reports/"
+   ],
+   "unchanged": true,
+   "expectedHead": "2d06f5234018261301610ca72474a69fda299223",
+   "expectedTree": "95eee996c889d0c798efe51148efaf2d13bf49b8"
+  },
+  "gitHubCiMergeDeploy": "0 — GitHub push/PR/CI/병합/배포 0 · 운영 DB 0 · 외부 수집 0 · 실 텔레그램 발송 0 · AI 호출 0",
+  "frozenEvidence": {
+   "foldersChecked": 54,
+   "failed": 0,
+   "note": "downloads/d03-*/ 중 SHA256SUMS.txt 보유 54개 폴더 전수 sha256sum -c FAILED 0 (log: logs/frozen-evidence-verify.txt)"
+  },
+  "inputPatches": {
+   "r3g-cumulative": {
+    "sha256": "44122405f787fe047396cfcc0c7deb81c43d5f7debc6f1c233fdad625384364e",
+    "unchanged": true
+   },
+   "r4a": {
+    "sha256": "5ccbda7470f39d37afba2d25de4f7d144c7bc8cc8ae6882d403dffe7d2c39e90",
+    "unchanged": true
+   },
+   "r4b": {
+    "sha256": "3af82ef0ff14236cf3d184a8e3b66440b86db9f98c5bb61a10c40b32f4b659d0",
+    "unchanged": true
+   }
+  },
+  "outputPatches": {
+   "r4DeltaFromR3g": {
+    "sha256": "28960772716b230b6336eadb5a624e28a27d46cc760401e5e651dbb7857308be",
+    "bytes": 149260,
+    "files": 11
+   },
+   "cumulativeR4FromHead": {
+    "sha256": "91e1613eb8786f1010fe2878ce71c0a69363c34608b1cad2108d8af36eb88c04",
+    "bytes": 1581743,
+    "files": 88
+   }
+  },
+  "tempRoot": "/workspace/.tmp/d03_r4g",
+  "port": 55446,
+  "notes": [
+   "/workspace/.tmp/d03_r4g 만 사용. 이전 동결 증거는 읽기만 함.",
+   "격리 트리 node_modules 는 /workspace/dart/node_modules 등 복사본(제품 무변경).",
+   "IAAS 자료·코드 혼합 0."
+  ]
+ },
+ "cleanup": {
+  "schema": "d03-r4g-resource-and-cleanup-v1",
+  "at": "2026-12-29T09:16:00+09:00",
+  "preCleanupTotalBytes": 974537712,
+  "preCleanupGiB": 0.908,
+  "tempRootDeleted": true,
+  "tempRootResidualEntries": 0,
+  "postmasterPidExists": false,
+  "port55446Free": true,
+  "memAvailableAfterBytes": 2953302016,
+  "diskFreeBytesAfter": 241516167168,
+  "pgStop": "all pg_ctl -m fast stop rc 0 during runs (last: each runner stops its own server); no postmaster.pid before deletion; port 55446 FREE"
+ }
+}

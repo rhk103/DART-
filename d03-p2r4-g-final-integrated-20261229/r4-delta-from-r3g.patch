@@ -1,0 +1,2589 @@
+diff --git a/artifacts/api-server/build.mjs b/artifacts/api-server/build.mjs
+index 95ca694..4d969eb 100644
+--- a/artifacts/api-server/build.mjs
++++ b/artifacts/api-server/build.mjs
+@@ -130,6 +130,8 @@ async function buildAll() {
+       path.resolve(artifactDir, "src/dart-bot/parse/table-event-attribution.ts"),
+       path.resolve(artifactDir, "src/dart-bot/parse/document-attribution.ts"),
+       path.resolve(artifactDir, "src/dart-bot/parse/correction-table.ts"),
++      // D-03 P2-R4-A(EXT-R3-05): 가격 폴백 scope 필수 계약(ZC-17)을 시험이 직접 호출한다.
++      path.resolve(artifactDir, "src/dart-bot/parse/structured-align.ts"),
+       // 4,000자 분할 시 HTML 태그 균형(경미 19) — 텔레그램 전송 없이 청크만 검사한다.
+       path.resolve(artifactDir, "src/dart-bot/telegram.ts"),
+       // 누적 신규 조달 산출기(P1-5) — 한 딜 한 번만 세는 규칙을 DB 없이 검증한다.
+diff --git a/artifacts/api-server/src/dart-bot/parse/document-attribution.ts b/artifacts/api-server/src/dart-bot/parse/document-attribution.ts
+index a3999ef..739ff86 100644
+--- a/artifacts/api-server/src/dart-bot/parse/document-attribution.ts
++++ b/artifacts/api-server/src/dart-bot/parse/document-attribution.ts
+@@ -1068,19 +1068,23 @@ export function stripCitedLines(attribution: DocumentAttribution, rawText: strin
+ }
+ 
+ /**
+- * HTML 보고서 본문에서 과거 인용(Z90-2) 구역의 표 행(`<TR>…</TR>`)을 제거한 현재 구역 HTML.
+- * 표 행 단위 리더(`extractTargetRecipients`·`rowNumberAfterLabel` 등)가 후보를 처음부터
+- * 현재 사건 구역에서만 읽게 한다.
++ * 현재 사건 구역 HTML의 공통 몸통 — `isBlocked` 로 고른 물리 표를 HTML 오프셋으로 먼저 지우고, 남은 행을
++ * 본문 줄 순서와 맞춰 인용 구역(Z90-2/U/C) 행을 지운다.
++ *
++ * D-03 P2-R4-A(EXT-R3-05): 물리 제거한 표의 줄은 줄 재매핑 대상에서도 뺀다 — 제외 표와 현재 표의 행
++ * 문자열이 같아도 남아 있는 현재 표의 행이 제거 표의 줄에 재연결되어 함께 지워지지 않는다(ZC-16).
+  */
+-export function buildCurrentScopeHtml(html: string, attribution: DocumentAttribution): string {
++function buildScopedHtml(
++  html: string,
++  attribution: DocumentAttribution,
++  isBlocked: (entry: TableEventAttribution) => boolean,
++): string {
+   if (!html) return html;
+-  // D-03 P2-R3-A(EXT-R2-04): 현재 사건으로 입증되지 않은 물리 표(인용·타사건·미귀속·줄 매핑 실패)는
+-  // 줄 매핑 가능 여부와 무관하게 HTML 오프셋 범위로 먼저 제거한다. 줄 기준 제거만 쓰면 줄 매핑에
+-  // 실패한 표(UNATTRIBUTED, startLine=-1)나 첫 줄 문구가 겹치는 인용표의 행이 남아 표 가격 근거로 읽힌다.
+-  const blockedTableRanges = ((attribution as DocumentAttribution).tableAttributions ?? [])
+-    .filter((entry) => entry.maySupplyFinancialFields === false || entry.excluded === true)
++  const blockedEntries = ((attribution as DocumentAttribution).tableAttributions ?? [])
++    .filter((entry) => isBlocked(entry))
++    .filter((entry) => entry.outerStart >= 0 && entry.outerEnd > entry.outerStart);
++  const blockedTableRanges = blockedEntries
+     .map((entry) => ({ start: entry.outerStart, end: entry.outerEnd }))
+-    .filter((range) => range.start >= 0 && range.end > range.start)
+     .sort((a, b) => b.start - a.start);
+   let scoped = html;
+   for (const range of blockedTableRanges) {
+@@ -1093,11 +1097,17 @@ export function buildCurrentScopeHtml(html: string, attribution: DocumentAttribu
+   // HTML 행 순서와 본문 줄 순서를 순서대로 맞춰(두고 건너가기) 그 행의 위치로 인용 여부를 정한다.
+   const rows = [...scoped.matchAll(/<TR\b[^>]*>[\s\S]*?<\/TR>/gi)];
+   if (rows.length === 0) return scoped;
++  const removedLine = new Set<number>();
++  for (const entry of blockedEntries) {
++    if (!entry.lineRangeKnown || entry.startLine < 0) continue;
++    for (let i = entry.startLine; i <= entry.endLine; i += 1) removedLine.add(i);
++  }
+   const lineIndexByText = new Map<string, number[]>();
+-  attribution.lines.forEach((line, index) => {
++  attribution.lines.forEach((line) => {
++    if (removedLine.has(line.index)) return;
+     const list = lineIndexByText.get(line.text);
+-    if (list) list.push(index);
+-    else lineIndexByText.set(line.text, [index]);
++    if (list) list.push(line.index);
++    else lineIndexByText.set(line.text, [line.index]);
+   });
+   const cursorByText = new Map<string, number>();
+   const citedRow = new Set<number>();
+@@ -1124,4 +1134,48 @@ export function buildCurrentScopeHtml(html: string, attribution: DocumentAttribu
+   });
+ }
+ 
++/**
++ * HTML 보고서 본문에서 과거 인용(Z90-2) 구역의 표 행(`<TR>…</TR>`)을 제거한 현재 구역 HTML.
++ * 표 행 단위 리더(`extractTargetRecipients`·`rowNumberAfterLabel` 등)가 후보를 처음부터
++ * 현재 사건 구역에서만 읽게 한다.
++ *
++ * D-03 P2-R3-A(EXT-R2-04): 현재 사건으로 입증되지 않은 물리 표(인용·타사건·미귀속·줄 매핑 실패,
++ * `excluded=true`)는 줄 매핑 가능 여부와 무관하게 HTML 오프셋 범위로 먼저 제거한다.
++ * D-03 P2-R4-A(EXT-R3-03): 현재 사건 귀속(CURRENT_EVENT)됐지만 금융 필드 공급 권한만 없는 표
++ * (`maySupplyFinancialFields=false` — 증권 역할 미상 C1 표)는 **현재 구역**에는 남기고(정정항목 등),
++ * 금융 필드 전용 구역(`buildFinancialScopeHtml`)에서만 제거한다.
++ */
++export function buildCurrentScopeHtml(html: string, attribution: DocumentAttribution): string {
++  return buildScopedHtml(html, attribution, (entry) => entry.excluded === true);
++}
++
++/**
++ * 금융 필드(가격·주식수·금액) 전용 현재 구역 HTML — `excluded=true` 표와 **금융 필드 공급 권한이 없는 표**
++ * (`maySupplyFinancialFields=false`)까지 물리 오프셋으로 제거한다(EXT-R3-03: C1로 귀속된 증권 역할 미상 표가
++ * 가격 근거를 공급하지 못하게 한다). 일반 현재 구역(`buildCurrentScopeHtml`)과 분리된 호출 계약이다.
++ */
++export function buildFinancialScopeHtml(html: string, attribution: DocumentAttribution): string {
++  return buildScopedHtml(html, attribution, (entry) => entry.excluded === true || entry.maySupplyFinancialFields === false);
++}
++
++function financialBlockedLineIndexes(attribution: DocumentAttribution): Set<number> {
++  const set = new Set<number>();
++  for (const entry of (attribution.tableAttributions ?? [])) {
++    if (entry.maySupplyFinancialFields !== false || entry.excluded === true) continue;
++    if (!entry.lineRangeKnown || entry.startLine < 0) continue;
++    for (let i = entry.startLine; i <= entry.endLine; i += 1) set.add(i);
++  }
++  return set;
++}
++
++/** 금융 필드 전용 현재 구역 텍스트 — 인용 구역 + 금융 필드 공급 권한 없는 표의 줄을 뺀다(EXT-R3-03). */
++export function buildFinancialScopeText(attribution: DocumentAttribution): string {
++  const citation = citationLineIndexes(attribution);
++  const blocked = financialBlockedLineIndexes(attribution);
++  return attribution.lines
++    .filter((line) => !citation.has(line.index) && !blocked.has(line.index))
++    .map((line) => line.text)
++    .join("\n");
++}
++
+ export { lineInSpan as isLineInSpan };
+diff --git a/artifacts/api-server/src/dart-bot/parse/structured-align.ts b/artifacts/api-server/src/dart-bot/parse/structured-align.ts
+index 5219072..4afe3d6 100644
+--- a/artifacts/api-server/src/dart-bot/parse/structured-align.ts
++++ b/artifacts/api-server/src/dart-bot/parse/structured-align.ts
+@@ -16,7 +16,7 @@ import type { FetchedReportDocument } from "../dart-client";
+ import { stripMarkup } from "../format";
+ import { extractUseOfFundsItems } from "./funds";
+ import { issuanceSectionPlainText } from "./normalize";
+-import { buildCurrentScopeHtml, buildCurrentScopeText, stripCitedLines, type DocumentAttribution } from "./document-attribution";
++import { buildCurrentScopeText, buildFinancialScopeHtml, buildFinancialScopeText, stripCitedLines, type DocumentAttribution } from "./document-attribution";
+ import { blocksRefinement, type FieldDecision } from "./structured-decisions";
+ import {
+   collectPriceEvidence,
+@@ -139,15 +139,17 @@ export function alignStructuredFields(input: {
+   // D-03 P2-R3-A(EXT-R2-06): 전체 문서 가격 폴백(`alignIssuePriceWithFunding` 의 텍스트 스캔·문장 폴백)도
+   // 같은 현재 사건 구역(인용 Z90-2 + 귀속 제외 물리 표 + 귀속 제외 줄)만 본다 — 제외한 타 사건 정정표의
+   // `발행가액` 라벨·숫자가 조달금액÷주식수와 우연히 같다는 이유로 발행가로 재유입되지 않게 한다.
+-  const hasAttributionScope = Array.isArray((attribution as DocumentAttribution)?.forbiddenSpans);
+-  const priceScopeHtml = hasAttributionScope
+-    ? buildCurrentScopeHtml(mainDoc, attribution as DocumentAttribution)
+-    : mainDoc;
+-  const priceScopeText = hasAttributionScope
+-    ? buildCurrentScopeText(attribution as DocumentAttribution)
+-    : documentText;
++  // EXT-R3-05: 정렬 단계는 문서 귀속 결과(forbiddenSpans·tableAttributions)를 가진 호출만 받는다 —
++  // 귀속 결과가 없으면 현재 구역 입력을 만들 수 없으므로 전체 문서 폴백 대신 명시적 오류로 멈춘다.
++  if (!Array.isArray((attribution as DocumentAttribution)?.forbiddenSpans)) {
++    throw new Error("alignStructuredFields: attribution.forbiddenSpans is required — refusing full-document price fallback (EXT-R3-05)");
++  }
++  const hasAttributionScope = true;
++  // D-03 P2-R4-A(EXT-R3-03): 금융 필드(가격) 전용 현재 구역 — 현재 사건 귀속 표라도 금융 필드 공급
++  // 권한이 없는 표(증권 역할 미상 C1 표, maySupplyFinancialFields=false)의 가격 근거는 보지 않는다.
++  const priceScopeHtml = buildFinancialScopeHtml(mainDoc, attribution as DocumentAttribution);
++  const priceScopeText = buildFinancialScopeText(attribution as DocumentAttribution);
+   const priceScopeFullText = (() => {
+-    if (!hasAttributionScope) return undefined;
+     if (!rawDocument || rawDocument.length > 800_000) return "";
+     if (rawDocument === mainDoc) return priceScopeText;
+     if (rawDocument.endsWith(mainDoc)) {
+@@ -156,7 +158,7 @@ export function alignStructuredFields(input: {
+     }
+     return stripCitedLines(attribution as DocumentAttribution, stripMarkup(rawDocument));
+   })();
+-  const withFunds = alignIssuePriceWithFunding(alignFundingWithFundsItems(withCorrections, documentText, rawDocument, input.currencyBinding ?? null, decisions), documentText, rawDocument, priceScope, decisions, {
++  const withFunds = alignIssuePriceWithFunding(alignFundingWithFundsItems(withCorrections, documentText, rawDocument, input.currencyBinding ?? null, decisions), priceScope, decisions, {
+     scopeHtml: priceScopeHtml,
+     scopeText: priceScopeText,
+     scopeFullText: priceScopeFullText,
+@@ -317,14 +319,28 @@ export function alignSwappedPriceAndShares(
+   return structured;
+ }
+ 
++/** D-03 P2-R4-A(EXT-R3-05): 현재 사건 구역 입력 — 모두 필수다(선택 인자 누락 시 전체 문서 폴백 금지). */
++export interface IssuePriceScopeInput {
++  readonly scopeHtml: string;
++  readonly scopeText: string;
++  readonly scopeFullText: string;
++  readonly isRightsIssueDocument?: boolean;
++}
++
+ export function alignIssuePriceWithFunding(
+   structured: FetchedReportDocument["structured"],
+-  documentText: string,
+-  rawDocument?: string,
+-  scope: PriceScope = { eventId: "", securityId: "" },
+-  decisions?: AlignDecisions,
+-  options: { scopeHtml?: string; scopeText?: string; scopeFullText?: string; isRightsIssueDocument?: boolean } = {},
++  scope: PriceScope,
++  decisions: AlignDecisions | undefined,
++  issuePriceScope: IssuePriceScopeInput,
+ ): FetchedReportDocument["structured"] {
++  // EXT-R3-05: 현재 사건 귀속 결과가 있는 호출은 현재 구역 입력을 **반드시** 넘긴다. 빠졌다고 문서 전체로
++  // 폴백하면 귀속 제외된 과거 정정표의 `발행가액` 라벨이 조달금액÷주식수와 일치할 때 발행가가 재유입된다.
++  if (!issuePriceScope
++    || typeof issuePriceScope.scopeHtml !== "string"
++    || typeof issuePriceScope.scopeText !== "string"
++    || typeof issuePriceScope.scopeFullText !== "string") {
++    throw new Error("alignIssuePriceWithFunding: current-scope inputs (scopeHtml·scopeText·scopeFullText) are required — full-document fallback is forbidden (EXT-R3-05)");
++  }
+   if (structured.issuePrice !== null && structured.issuePrice !== undefined) return structured;
+   // D-03 P2-R1-B(PX-02): 조립 단계가 동일 사건 가격 근거 충돌로 보류(issuePrice=null)한 객체는
+   //   여기서 조달금액÷주식수로 다시 채우지 않는다 — 충돌 보류가 정렬 단계에서 사라지면 안 된다.
+@@ -339,19 +355,15 @@ export function alignIssuePriceWithFunding(
+   // D-03 P2-R3-A(EXT-R2-06): 호출부가 현재 사건 구역 텍스트(인용·귀속 제외 본문)를 넘기면 그것만 스캔한다.
+   // 종전처럼 전문(documentText·rawDocument)을 그대로 스캔하면 귀속 제외된 과거 정정표의 `발행가액` 라벨이
+   // 조달금액÷주식수와 일치할 때 발행가가 재유입된다.
+-  const evidenceText = options.scopeText ?? documentText;
+-  const fullText = options.scopeFullText !== undefined
+-    ? options.scopeFullText
+-    : (rawDocument && rawDocument.length <= 800_000 ? stripMarkup(rawDocument).replace(/<[^>]+>/g, " ") : "");
++  const evidenceText = issuePriceScope.scopeText;
++  const fullText = issuePriceScope.scopeFullText;
+   /**
+    * v2.2.5(REV224-M03·EXT-V224-14): 단가는 **발행가(issue-price) 역할**의 적격 원천이 있을 때만 채운다.
+    * 문서 어딘가에 같은 숫자가 있다는 사실(부분 문자열·타 역할 숫자 — 예: 전환가액 5,000 이
+    * 조달금액÷전환주식수와 우연히 같다는 이유)만으로 발행가를 재생성하지 않는다.
+    */
+   // D-03 P2-A(EXT-P1-01): 정정 비교표의 물리 셀(정정 후 열·주식종류 (원) 행)에서도 가격 역할 근거를 만든다.
+-  const tableEvidence = options.scopeHtml
+-    ? collectTablePriceEvidence(options.scopeHtml, scope, { equityRightsIssue: options.isRightsIssueDocument === true })
+-    : [];
++  const tableEvidence = collectTablePriceEvidence(issuePriceScope.scopeHtml, scope, { equityRightsIssue: issuePriceScope.isRightsIssueDocument === true });
+   const evidence = [
+     ...collectPriceEvidence(evidenceText, scope),
+     ...(fullText.length > 0 ? collectPriceEvidence(fullText, scope) : []),
+@@ -367,7 +379,7 @@ export function alignIssuePriceWithFunding(
+    */
+   const conversionPrice = structured.conversionPrice;
+   // 확정 전환가액(판정 근거를 가진 값)과 같은 값이면 전환 조건과 정합하는 단가다.
+-  const supportedByConversionTerms = options.isRightsIssueDocument !== true
++  const supportedByConversionTerms = issuePriceScope.isRightsIssueDocument !== true
+     && !conversionPriceBlocked
+     && typeof conversionPrice === "number"
+     && conversionPrice === unit;
+diff --git a/artifacts/api-server/src/dart-bot/parse/structured-assemble.ts b/artifacts/api-server/src/dart-bot/parse/structured-assemble.ts
+index ef0f97d..a69dd93 100644
+--- a/artifacts/api-server/src/dart-bot/parse/structured-assemble.ts
++++ b/artifacts/api-server/src/dart-bot/parse/structured-assemble.ts
+@@ -72,7 +72,8 @@ export function assembleStructuredFields(state: StructuredState): FetchedReportD
+    * 주식종류 `(원)` 행의 `정정 후` 열 값이 유일하면 원문 값 그대로 쓴다(산술 정합성은 별도 교차검증 —
+    * 불일치라도 원문 가격과 충돌 근거를 보존하고 임의로 버리지 않는다). 서로 다른 값이 경합하면 null(보류).
+    */
+-  const issuePriceScopeHtml = state.currentMainDoc ?? state.mainDoc;
++  // D-03 P2-R4-A(EXT-R3-03): 표 가격 근거는 금융 필드 전용 현재 구역에서만 읽는다(권한 없는 C1 표 제외).
++  const issuePriceScopeHtml = state.currentFinancialScopeHtml ?? state.currentMainDoc ?? state.mainDoc;
+   const tableIssuePrice = (() => {
+     if (!state.isRightsIssueDocument || !state.scopeIdentity) return { status: "none" as const, value: null, values: [] as readonly number[], beforeValues: [] as readonly number[] };
+     const candidates = collectTablePriceEvidence(issuePriceScopeHtml, state.scopeIdentity, { equityRightsIssue: true });
+diff --git a/artifacts/api-server/src/dart-bot/parse/structured-context.ts b/artifacts/api-server/src/dart-bot/parse/structured-context.ts
+index a633018..ccbea27 100644
+--- a/artifacts/api-server/src/dart-bot/parse/structured-context.ts
++++ b/artifacts/api-server/src/dart-bot/parse/structured-context.ts
+@@ -15,7 +15,7 @@
+ import { isPlausibleMergerRow, parseMergerAdjustmentRows } from "../capital-actions";
+ import { stripMarkup } from "../format";
+ import { documentHeaderTitle, issueRoundLabel, resolveIssueRoundWithSource, type IssueRoundSource } from "./guards";
+-import { buildCurrentScopeHtml, buildCurrentScopeText, buildDocumentAttribution } from "./document-attribution";
++import { buildCurrentScopeHtml, buildCurrentScopeText, buildFinancialScopeHtml, buildFinancialScopeText, buildDocumentAttribution } from "./document-attribution";
+ import { deriveScopeIdentity } from "./scope-identity";
+ import {
+   cellBeforeLabel,
+@@ -59,6 +59,10 @@ export function buildStructuredContext(document: string, receiptNo: string | nul
+   // 과거 인용 표에서 읽지 않는다(사후 숫자 비교로 지우지 않는다).
+   const currentDocumentText = buildCurrentScopeText(attribution);
+   const currentMainDoc = buildCurrentScopeHtml(mainDoc, attribution);
++  // D-03 P2-R4-A(EXT-R3-03): 금융 필드(가격·주식수·금액) 전용 현재 구역 — 현재 사건 귀속 표라도
++  // 금융 필드 공급 권한이 없는 표(maySupplyFinancialFields=false)는 금융 필드 구역에서 제외한다.
++  const currentFinancialScopeHtml = buildFinancialScopeHtml(mainDoc, attribution);
++  const currentFinancialScopeText = buildFinancialScopeText(attribution);
+   const isEquityProspectus = attribution.isCurrentEquityProspectus;
+   /**
+    * 모집 증권이 **주식**(보통주·우선주)뿐인 지분증권 신고서인가.
+@@ -727,6 +731,8 @@ export function buildStructuredContext(document: string, receiptNo: string | nul
+     attribution,
+     currentDocumentText,
+     currentMainDoc,
++    currentFinancialScopeHtml,
++    currentFinancialScopeText,
+     isBondOrWarrantOrExchange,
+     isRightsIssueDocument,
+     equityStockKind,
+diff --git a/artifacts/api-server/src/dart-bot/parse/table-event-attribution.ts b/artifacts/api-server/src/dart-bot/parse/table-event-attribution.ts
+index 139bcee..3b75e6c 100644
+--- a/artifacts/api-server/src/dart-bot/parse/table-event-attribution.ts
++++ b/artifacts/api-server/src/dart-bot/parse/table-event-attribution.ts
+@@ -308,6 +308,8 @@ export interface TableEventAttribution {
+   readonly currentEventProven: boolean;
+   /** D-03 P2-R3-A: 금융 필드(가격·주식수·금액·정정항목) 생성 근거로 쓸 수 있는가. */
+   readonly maySupplyFinancialFields: boolean;
++  /** D-03 P2-R4-A(EXT-R3-04): 사건 정체성 판정에 쓴 typed 사실(현재값만, 내부 추적·시험용). */
++  readonly eventFacts: readonly string[];
+ }
+ 
+ export interface TableAttributionContext {
+@@ -333,131 +335,406 @@ interface CorrectionTableCandidate {
+   readonly facts: CorrectionEventFacts;
+ }
+ 
+-/* ── 사건 그룹 식별 (EXT-R2-03 C2 유일성) ─────────────────────────────────── */
++/* ── 사건 그룹 식별 (EXT-R2-03 C2 유일성 → EXT-R3-02 EventRelation · EXT-R3-04 typed 사실) ── */
+ 
+ /**
+- * 정정 비교표 하나에서 사건 정체성 속성(발행일·납입일·회차 같은 라벨값과 정정 후 핵심 수치)을 모은다.
+- * 표 개수가 아니라 **사건 그룹의 유일성**을 판정하기 위한 내부 사실이다(특정 공시·금액 하드코딩 없음).
++ * 두 정정표 사이의 사건 관계 (EXT-R3-02 권고 참조 계약).
++ *  · SAME_EVENT_PROVEN        — 같은 typed 정체성 속성(날짜·회차·주식수·조달금액)이 값까지 일치한다.
++ *  · DIFFERENT_EVENT_PROVEN   — 같은 typed 정체성 속성이 서로 다른 값이다(잔여 충돌 포함) — 명시적 충돌.
++ *  · COMPATIBLE_BUT_UNPROVEN  — 충돌은 없지만 정체성 일치 근거도 없다(가격류 속성만 겹침).
++ *  · INSUFFICIENT_EVIDENCE    — 비교할 공통 typed 속성이 없다.
++ * 불리언 하나로 "모순되지 않는다"와 "같은 사건임이 입증됐다"를 뭉개지 않는다.
++ */
++export type EventRelation =
++  | "SAME_EVENT_PROVEN"
++  | "DIFFERENT_EVENT_PROVEN"
++  | "COMPATIBLE_BUT_UNPROVEN"
++  | "INSUFFICIENT_EVIDENCE";
++
++export type EventRevisionSide = "BEFORE" | "AFTER" | "UNKNOWN";
++
++type EventFactKind = "date" | "round" | "shares" | "funding" | "price" | "other";
++
++/**
++ * EXT-R3-04 — 사건 동일성 판정에 쓰는 **typed 사실** 하나.
++ * 라벨(업무 역할)·단위·통화·정정 전후 열을 값과 함께 보존한다 — 숫자 집합만 비교하지 않는다.
++ */
++interface TypedEventFact {
++  readonly fieldRole: string;
++  readonly unit: string | null;
++  readonly currency: string | null;
++  readonly revisionSide: EventRevisionSide;
++  readonly kind: EventFactKind;
++  readonly value: string;
++  readonly cellRef: string;
++}
++
++/**
++ * 정정 비교표 하나에서 사건 정체성 판정에 쓰는 typed 사실을 모은다(특정 공시·금액 하드코딩 없음).
++ *  · 정정 후(또는 열 구분이 없는 행의 단일값)만 현재값으로 비교한다 — 정정 전 값은 기록만 한다.
++ *  · fieldRole + unit + currency 가 모두 같은 속성끼리만 비교한다(같은 수치·다른 라벨/단위/통화 분리).
++ *  · 가격류(발행가액·주식종류 (원) 등)는 `price` 로 분리해 동일 사건 입증 근거로 쓰지 않는다.
+  */
+ interface CorrectionEventFacts {
+   readonly role: TableSecurityRole;
+-  readonly attrs: ReadonlyMap<string, ReadonlySet<string>>;
+-  readonly facts: ReadonlySet<string>;
++  readonly facts: readonly TypedEventFact[];
++  /** 비교용 typed key(역할|단위|통화) → 현재값 집합 (정체성 속성: 날짜·회차·주식수·조달금액) */
++  readonly identity: ReadonlyMap<string, ReadonlySet<string>>;
++  /** 비교용 typed key → 현재값 집합 (가격류 속성 — 경합은 보류로 다루되 동일 사건 입증 근거는 아니다) */
++  readonly price: ReadonlyMap<string, ReadonlySet<string>>;
++  readonly hasIdentityFacts: boolean;
++  readonly hasPriceFacts: boolean;
+ }
+ 
+-const EVENT_DATE_TOKEN_RE = /(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/;
+-const EVENT_NUMERIC_CELL_RE = /^-?[\d,]+(?:\.\d+)?$/;
++const EVENT_DATE_TOKEN_RE_G = /(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/g;
+ const EVENT_REVISION_HEADER_CELL_RE = /^(?:정정)?(?:전|후)$/;
++const EVENT_REMARK_HEADER_RE = /^(?:비고|참고|주석|비고란|정정\s*사유|사유)$/;
++/** 가격류 항목 — 표 하나만으로도 값 경합(같은 사건 가격 후보 충돌)을 만들 수 있는 속성. */
++const PRICE_KIND_EVENT_ROLE_RE = /발행가|모집가|공모가|가액|가격|단가|주가/;
++/** 자금·조달·채무 금액 속성 — 정체성 판정에 쓰는 강한 사실. */
++const FUNDING_KIND_EVENT_ROLE_RE = /자금|조달|사용\s*목적|차입|대출|상환|예치|제비용|권면|총액/;
+ 
+-function normalizeEventAttrKey(label: string): string {
+-  return label
+-    .replace(/^[\s|]+/, "")
+-    .replace(/^\d+(?:-\d+)?\.\s*/, "")
+-    .replace(/\(\s*주\s*\)/g, "[주]")
+-    .replace(/\(\s*원\s*\)/g, "[원]")
+-    .replace(/\([^)]*\)/g, "")
+-    .replace(/\s+/g, "")
+-    .trim();
++interface ParsedCellValue {
++  readonly kind: "date" | "number";
++  readonly value: string;
++  readonly suffixUnit: string | null;
+ }
+ 
+-/** 가격류 항목 — 표 하나만으로도 값 경합(같은 사건 가격 후보 충돌)을 만들 수 있는 속성. */
+-const PRICE_KIND_EVENT_KEY_RE = /발행가|모집가|공모가|가액|가격|단가|주가|(?:보통|우선|기타|종류)주식\[원\]/;
++/** 셀 텍스트에서 날짜(ISO 정규화)·숫자를 읽는다. `-`·빈칸은 값이 아니다. */
++function parseEventCellValue(cell: string): ParsedCellValue | null {
++  const squashed = cell.replace(/\s+/g, "");
++  if (!squashed || squashed === "-" || squashed === "–" || squashed === "—" || squashed === "|") return null;
++  const dates: string[] = [];
++  for (const match of cell.matchAll(EVENT_DATE_TOKEN_RE_G)) {
++    dates.push(`${match[1]}-${match[2]!.padStart(2, "0")}-${match[3]!.padStart(2, "0")}`);
++  }
++  if (dates.length > 0) return { kind: "date", value: [...new Set(dates)].join(","), suffixUnit: null };
++  const numeric = /^(-?[\d,]+(?:\.\d+)?)(%|원|주)?$/.exec(squashed);
++  if (numeric) {
++    return { kind: "number", value: numeric[1]!.replace(/,/g, ""), suffixUnit: numeric[2] ?? null };
++  }
++  return null;
++}
++
++function unitCurrencyOf(rawUnit: string | null): { unit: string | null; currency: string | null } {
++  if (!rawUnit) return { unit: null, currency: null };
++  const u = rawUnit.replace(/\s+/g, "");
++  if (!u) return { unit: null, currency: null };
++  if (/^(?:원|원화|KRW)$/i.test(u)) return { unit: "원", currency: "KRW" };
++  if (/^천원$/.test(u)) return { unit: "천원", currency: "KRW" };
++  if (/^백만원$/.test(u)) return { unit: "백만원", currency: "KRW" };
++  if (/^(?:억원|십억원)$/.test(u)) return { unit: u, currency: "KRW" };
++  if (/^(?:USD|달러|달러화|\$|미달러)$/i.test(u)) return { unit: "USD", currency: "USD" };
++  if (/^(?:JPY|엔|엔화)$/i.test(u)) return { unit: "JPY", currency: "JPY" };
++  if (/^(?:EUR|유로)$/i.test(u)) return { unit: "EUR", currency: "EUR" };
++  if (u === "주") return { unit: "주", currency: null };
++  if (u === "%") return { unit: "%", currency: null };
++  return { unit: u, currency: null };
++}
++
++/** 라벨 셀에서 업무 역할과 단위/통화를 분리한다(`운영자금(원)` → 역할 `운영자금`, 단위 `원`, 통화 `KRW`). */
++function parseEventFieldLabel(label: string): { fieldRole: string; unit: string | null; currency: string | null } {
++  let text = label.replace(/^[\s|]+/, "").replace(/\s+/g, " ").trim();
++  text = text.replace(/^\d+(?:-\d+)?\.\s*/, "").trim();
++  let rawUnit: string | null = null;
++  const paren = /\(\s*([^()]{1,12})\s*\)\s*$/.exec(text) || /\[\s*([^\[\]]{1,12})\s*\]\s*$/.exec(text);
++  if (paren) {
++    rawUnit = paren[1]!.trim();
++    text = text.slice(0, paren.index).trim();
++  }
++  const { unit, currency } = unitCurrencyOf(rawUnit);
++  return { fieldRole: text.replace(/\s+/g, ""), unit, currency };
++}
++
++function classifyEventFactKind(fieldRole: string, unit: string | null, currency: string | null, valueKind: "date" | "number"): EventFactKind {
++  if (valueKind === "date") return "date";
++  if (/회차/.test(fieldRole)) return "round";
++  if (unit === "주" || /주식\s*수/.test(fieldRole)) return "shares";
++  if (PRICE_KIND_EVENT_ROLE_RE.test(fieldRole)) return "price";
++  if (currency !== null && /(?:보통|우선|기타|종류)주식/.test(fieldRole)) return "price";
++  if (currency !== null && FUNDING_KIND_EVENT_ROLE_RE.test(fieldRole)) return "funding";
++  return "other";
++}
+ 
+ function correctionEventFacts(
+   rows: readonly (readonly string[])[],
+   headerRow: number,
+   role: TableSecurityRole,
+ ): CorrectionEventFacts {
+-  const attrs = new Map<string, Set<string>>();
+-  const facts = new Set<string>();
+-  const add = (key: string, value: string): void => {
+-    const set = attrs.get(key);
+-    if (set) set.add(value);
+-    else attrs.set(key, new Set([value]));
++  const facts: TypedEventFact[] = [];
++  const identity = new Map<string, Set<string>>();
++  const price = new Map<string, Set<string>>();
++  const headerRaw = rows[headerRow]!;
++  const headerCells = headerRaw.map((cell) => cell.replace(/\s+/g, ""));
++  const beforeCol = headerCells.findIndex((cell) => REVISION_BEFORE_HEADER.test(cell));
++  const afterCol = headerCells.findIndex((cell) => REVISION_AFTER_HEADER.test(cell));
++  const remarkCols = new Set<number>();
++  headerCells.forEach((cell, index) => {
++    if (EVENT_REMARK_HEADER_RE.test(cell)) remarkCols.add(index);
++  });
++  const headerWidth = headerRaw.length;
++  // 물리 열 순서: `정정 후` 열이 `정정 전` 열보다 왼쪽일 수 있다(ZC-07) — 머리글 위치로 판정한다.
++  const afterIsRight = afterCol >= 0 && beforeCol >= 0 ? afterCol > beforeCol : true;
++  let trailingRemarkCols = 0;
++  for (let k = headerWidth - 1; k >= 0 && remarkCols.has(k); k -= 1) trailingRemarkCols += 1;
++
++  const pushFact = (label: string, cellText: string, side: EventRevisionSide, r: number, c: number): void => {
++    const parsed = parseEventCellValue(cellText);
++    if (!parsed) return;
++    const { fieldRole, unit: labelUnit, currency: labelCurrency } = parseEventFieldLabel(label);
++    if (!fieldRole) return;
++    let unit = labelUnit;
++    let currency = labelCurrency;
++    if (unit === null && parsed.suffixUnit) {
++      const fromSuffix = unitCurrencyOf(parsed.suffixUnit);
++      unit = fromSuffix.unit;
++      currency = fromSuffix.currency;
++    }
++    const kind = classifyEventFactKind(fieldRole, unit, currency, parsed.kind);
++    const fact: TypedEventFact = {
++      fieldRole, unit, currency, revisionSide: side, kind, value: parsed.value, cellRef: `r${r}c${c}`,
++    };
++    facts.push(fact);
++    // 비교는 현재값(정정 후 또는 열 구분 없는 단일값)만 쓴다 — 정정 전 값은 기록만 한다.
++    if (side === "BEFORE" || kind === "other") return;
++    const key = `${fieldRole}|${unit ?? ""}|${currency ?? ""}`;
++    const bucket = kind === "price" ? price : identity;
++    const set = bucket.get(key);
++    if (set) set.add(parsed.value);
++    else bucket.set(key, new Set([parsed.value]));
+   };
++
+   for (let r = headerRow + 1; r < rows.length; r += 1) {
+-    const cells = rows[r]!.map((cell) => cell.replace(/\s+/g, " ").trim()).filter((cell) => cell.length > 0);
+-    if (cells.length === 0) continue;
+-    const dates: string[] = [];
+-    let lastNumber: string | null = null;
+-    let labelKey = "";
+-    for (const cell of cells) {
+-      const squashed = cell.replace(/\s+/g, "");
+-      if (EVENT_REVISION_HEADER_CELL_RE.test(squashed)) continue;
+-      const dateMatch = cell.match(EVENT_DATE_TOKEN_RE);
+-      if (dateMatch) {
+-        const normalized = `${dateMatch[1]}-${dateMatch[2]!.padStart(2, "0")}-${dateMatch[3]!.padStart(2, "0")}`;
+-        dates.push(normalized);
+-        facts.add(`d:${normalized}`);
+-        continue;
++    let cells = rows[r]!.map((cell) => cell.replace(/\s+/g, " ").trim());
++    if (cells.every((cell) => cell.length === 0)) continue;
++    const squashedCells = cells.map((cell) => cell.replace(/\s+/g, ""));
++    // 반복 머리글 행(`… | 정정 전 | 정정 후`)은 값 행이 아니다.
++    if (squashedCells.some((cell) => REVISION_BEFORE_HEADER.test(cell)) && squashedCells.some((cell) => REVISION_AFTER_HEADER.test(cell))) continue;
++
++    // 비고류 꼬리 열은 머리글에 있으면 값 후보에서 뺀다(ZC-08) — 행 폭이 머리글과 달라도 꼬리 열을 먼저 떼어 낸다.
++    if (trailingRemarkCols > 0 && cells.length > headerWidth) {
++      cells = cells.slice(0, cells.length - trailingRemarkCols);
++    }
++
++    // ① 머리글과 같은 폭이면 물리 열 인덱스로 정정 후/전 값을 고른다.
++    if (cells.length === headerWidth && afterCol >= 0) {
++      const labelIndex = cells.findIndex((_, index) => index !== beforeCol && index !== afterCol && !remarkCols.has(index));
++      const label = labelIndex >= 0 ? cells[labelIndex]! : "";
++      if (label) {
++        pushFact(label, cells[afterCol] ?? "", "AFTER", r, afterCol);
++        if (beforeCol >= 0) pushFact(label, cells[beforeCol] ?? "", "BEFORE", r, beforeCol);
+       }
+-      if (EVENT_NUMERIC_CELL_RE.test(squashed)) {
+-        lastNumber = squashed.replace(/,/g, "");
++      continue;
++    }
++
++    // ② 폭이 다르면(라벨 반복형 4칸 행 등) 값 셀만 골라 머리글의 정정 후/전 좌우 순서로 고른다.
++    const valueCols: number[] = [];
++    let label = "";
++    for (let c = 0; c < cells.length; c += 1) {
++      if (remarkCols.has(c)) continue;
++      const cell = cells[c]!;
++      if (!cell) continue;
++      if (EVENT_REVISION_HEADER_CELL_RE.test(cell.replace(/\s+/g, ""))) continue;
++      if (parseEventCellValue(cell)) {
++        valueCols.push(c);
+         continue;
+       }
+-      if (!labelKey) labelKey = normalizeEventAttrKey(cell);
+-    }
+-    if (labelKey) {
+-      if (dates.length > 0) add(`${labelKey}#date`, dates.join(","));
+-      if (lastNumber !== null) {
+-        add(`${labelKey}#num`, lastNumber);
+-        facts.add(`n:${lastNumber}`);
++      if (!label) {
++        const parsedLabel = parseEventFieldLabel(cell);
++        // 단위 표기뿐인 셀(`(원)` 등)은 라벨이 아니다.
++        if (parsedLabel.fieldRole.length > 0) label = cell;
+       }
+     }
++    if (!label || valueCols.length === 0) continue;
++    if (valueCols.length === 1) {
++      pushFact(label, cells[valueCols[0]!]!, "AFTER", r, valueCols[0]!);
++      continue;
++    }
++    const afterIdx = afterIsRight ? valueCols[valueCols.length - 1]! : valueCols[0]!;
++    const beforeIdx = afterIsRight ? valueCols[0]! : valueCols[valueCols.length - 1]!;
++    pushFact(label, cells[afterIdx]!, "AFTER", r, afterIdx);
++    pushFact(label, cells[beforeIdx]!, "BEFORE", r, beforeIdx);
+   }
+-  return { role, attrs, facts };
++
++  return {
++    role,
++    facts,
++    identity,
++    price,
++    hasIdentityFacts: identity.size > 0,
++    hasPriceFacts: price.size > 0,
++  };
++}
++
++function setsEqual(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
++  if (a.size !== b.size) return false;
++  for (const value of a) if (!b.has(value)) return false;
++  return true;
+ }
+ 
+ /**
+- * 두 정정표가 **같은 사건**을 뒷받침하는가 — 같은 증권 역할이고, 공유 라벨 항목의 값이 서로 충돌하지 않으며,
+- * 공유 라벨 항목이 하나 이상 일치하거나(보완 표 포함) 핵심 수치 집합이 같을 때만 같은 사건 그룹으로 묶는다.
+- * 표 순서와 무관한 대칭 관계다(ZB-08).
++ * EXT-R3-02 — 두 정정표의 사건 관계(대칭). 부분 호환을 추이적으로 결합하던 불리언을 대체한다.
++ *  · 같은 typed 정체성 속성이 서로 다른 값(또는 일부만 겹침 — 잔여 충돌) → DIFFERENT_EVENT_PROVEN (충돌이 우선).
++ *  · 같은 typed 정체성 속성이 값까지 같음 → SAME_EVENT_PROVEN.
++ *  · 정체성 일치는 없고 가격류 속성만 겹침 → COMPATIBLE_BUT_UNPROVEN (동일 사건 입증 아님).
++ *  · 겹치는 typed 속성이 없음 → INSUFFICIENT_EVIDENCE.
+  */
+-function sameCorrectionEventGroup(a: CorrectionEventFacts, b: CorrectionEventFacts): boolean {
+-  if (a.role !== b.role) return false;
+-  let sharedMatch = 0;
+-  let conflicts = 0;
+-  let identityConflict = false;
+-  for (const [key, aValues] of a.attrs) {
+-    const bValues = b.attrs.get(key);
++export function compareEventIdentity(a: CorrectionEventFacts, b: CorrectionEventFacts): EventRelation {
++  if (a.role !== b.role) return "DIFFERENT_EVENT_PROVEN";
++  let match = false;
++  let conflict = false;
++  for (const [key, aValues] of a.identity) {
++    const bValues = b.identity.get(key);
+     if (!bValues) continue;
+-    let overlap = false;
+-    for (const value of aValues) {
+-      if (bValues.has(value)) { overlap = true; break; }
+-    }
+-    if (overlap) { sharedMatch += 1; continue; }
+-    conflicts += 1;
+-    // 가격류 한 항목만 다르면 같은 사건의 **가격 후보 경합**이다(후속 가격 충돌 방어가 보류로 다룬다 — PR-Conflict).
+-    // 주식수·조달금액·발행일 같은 정체성 항목이 다르거나 여러 항목이 함께 다르면 다른 발행 사건이다.
+-    if (!PRICE_KIND_EVENT_KEY_RE.test(key)) identityConflict = true;
+-  }
+-  if (identityConflict || conflicts > 1) return false; // 명백히 다른 사건
+-  if (sharedMatch > 0 || conflicts === 1) return true; // 같은 사건(값 경합 포함)
+-  if (a.facts.size > 0 && a.facts.size === b.facts.size) {
+-    let all = true;
+-    for (const value of a.facts) if (!b.facts.has(value)) { all = false; break; }
+-    if (all) return true;
++    if (setsEqual(aValues, bValues)) match = true;
++    else conflict = true; // 값 불일치 또는 일부만 겹침(잔여 충돌) → 다른 사건
+   }
+-  return false;
++  if (conflict) return "DIFFERENT_EVENT_PROVEN";
++  if (match) return "SAME_EVENT_PROVEN";
++  for (const key of a.price.keys()) {
++    if (b.price.has(key)) return "COMPATIBLE_BUT_UNPROVEN";
++  }
++  return "INSUFFICIENT_EVIDENCE";
++}
++
++interface EventGroupDecision {
++  readonly ok: boolean;
++  readonly reason: string | null;
++  /** 가격류만 있어 다른 사건 클러스터에 가격 후보로 붙은 표인가 */
++  readonly priceCandidate: boolean;
+ }
+ 
+-function countEventGroups(factsList: readonly CorrectionEventFacts[]): number {
++interface EventGroupAnalysis {
++  readonly relation: (i: number, j: number) => EventRelation;
++  readonly decision: (i: number) => EventGroupDecision;
++  readonly groupCount: number;
++}
++
++/**
++ * EXT-R3-02 — 후보 표들의 사건 그룹을 만들고 **그룹 단위로 검증**한다.
++ *  ① SAME_EVENT_PROVEN 쌍으로만 클러스터를 만든다(부분 호환 union-find 금지).
++ *  ② 클러스터 내부에 DIFFERENT_EVENT_PROVEN 쌍이 있으면 클러스터 전체 무효(contradiction-inside-event-group).
++ *  ③ 클러스터가 쌍마다 SAME_EVENT_PROVEN 인 완전 연결이 아니면(중간 교량 표) 무효(unproven-bridge-member).
++ *  ④ 정체성 사실이 없는 가격 전용 표는, 정체성을 가진 유효 클러스터와 가격 키가 겹치고 충돌이 없을 때만
++ *     그 클러스터의 **가격 후보**로 붙는다( 사건 정체성 입증이 아니라 가격 경합 보류용 — ZC-04·PR-Conflict).
++ *  ⑤ 그룹이 2개 이상이면 어느 표도 현재 사건으로 확정하지 않는다(ambiguous-multiple-correction-event-groups).
++ */
++function analyzeEventGroups(factsList: readonly CorrectionEventFacts[]): EventGroupAnalysis {
++  const n = factsList.length;
++  const cache: Array<Array<EventRelation | undefined>> = Array.from({ length: n }, () => new Array<EventRelation | undefined>(n));
++  const relation = (i: number, j: number): EventRelation => {
++    if (i === j) return "SAME_EVENT_PROVEN";
++    const hit = cache[i]![j];
++    if (hit) return hit;
++    const rel = compareEventIdentity(factsList[i]!, factsList[j]!);
++    cache[i]![j] = rel;
++    cache[j]![i] = rel;
++    return rel;
++  };
++
+   const parent = factsList.map((_, index) => index);
+   const find = (x: number): number => {
+     let root = x;
+     while (parent[root] !== root) root = parent[root]!;
+-    while (parent[x] !== root) { const next = parent[x]!; parent[x] = root; x = next; }
++    while (parent[x] !== root) {
++      const next = parent[x]!;
++      parent[x] = root;
++      x = next;
++    }
+     return root;
+   };
+-  for (let i = 0; i < factsList.length; i += 1) {
+-    for (let j = i + 1; j < factsList.length; j += 1) {
+-      if (!sameCorrectionEventGroup(factsList[i]!, factsList[j]!)) continue;
++  for (let i = 0; i < n; i += 1) {
++    for (let j = i + 1; j < n; j += 1) {
++      if (relation(i, j) !== "SAME_EVENT_PROVEN") continue;
+       const ri = find(i);
+       const rj = find(j);
+       if (ri !== rj) parent[rj] = ri;
+     }
+   }
+-  return new Set(factsList.map((_, index) => find(index))).size;
++
++  interface Cluster {
++    members: number[];
++    valid: boolean;
++    reason: string | null;
++    /** 가격 전용 표가 붙은 대상 클러스터 id */
++    attachedTo: number | null;
++  }
++  const rootToCluster = new Map<number, number>();
++  const clusters: Cluster[] = [];
++  for (let i = 0; i < n; i += 1) {
++    const root = find(i);
++    let id = rootToCluster.get(root);
++    if (id === undefined) {
++      id = clusters.length;
++      rootToCluster.set(root, id);
++      clusters.push({ members: [], valid: true, reason: null, attachedTo: null });
++    }
++    clusters[id]!.members.push(i);
++  }
++  const clusterOfMember: number[] = new Array<number>(n).fill(-1);
++  clusters.forEach((cluster, id) => cluster.members.forEach((member) => { clusterOfMember[member] = id; }));
++
++  // ②③ 클러스터 내부 검증 — 충돌(DIFFERENT) 우선, 그다음 교량(unproven-bridge).
++  for (const cluster of clusters) {
++    const members = cluster.members;
++    let contradiction = false;
++    let bridge = false;
++    for (let a = 0; a < members.length; a += 1) {
++      for (let b = a + 1; b < members.length; b += 1) {
++        const rel = relation(members[a]!, members[b]!);
++        if (rel === "DIFFERENT_EVENT_PROVEN") contradiction = true;
++        else if (rel !== "SAME_EVENT_PROVEN") bridge = true;
++      }
++    }
++    if (contradiction) { cluster.valid = false; cluster.reason = "contradiction-inside-event-group"; }
++    else if (bridge) { cluster.valid = false; cluster.reason = "unproven-bridge-member"; }
++  }
++
++  // ④ 정체성 사실이 없는 가격 전용 단독 표 → 정체성 있는 유효 클러스터의 가격 후보로만 붙인다.
++  const isPriceOnly = (index: number): boolean => {
++    const facts = factsList[index]!;
++    return facts.hasPriceFacts && !facts.hasIdentityFacts;
++  };
++  for (let id = 0; id < clusters.length; id += 1) {
++    const cluster = clusters[id]!;
++    if (cluster.members.length !== 1 || !isPriceOnly(cluster.members[0]!)) continue;
++    const p = cluster.members[0]!;
++    const candidates: number[] = [];
++    for (let other = 0; other < clusters.length; other += 1) {
++      if (other === id) continue;
++      const target = clusters[other]!;
++      if (!target.valid) continue;
++      if (!target.members.some((m) => factsList[m]!.hasIdentityFacts)) continue;
++      const noConflict = target.members.every((m) => relation(p, m) !== "DIFFERENT_EVENT_PROVEN");
++      const priceOverlap = target.members.some((m) => relation(p, m) === "COMPATIBLE_BUT_UNPROVEN");
++      if (noConflict && priceOverlap) candidates.push(other);
++    }
++    if (candidates.length === 1) cluster.attachedTo = candidates[0]!;
++  }
++  let groupCount = 0;
++  const absorbed = new Set<number>();
++  for (let id = 0; id < clusters.length; id += 1) {
++    const cluster = clusters[id]!;
++    if (cluster.attachedTo !== null) { absorbed.add(id); continue; }
++    groupCount += 1;
++  }
++
++  const decisionFor = (index: number): EventGroupDecision => {
++    const id = clusterOfMember[index];
++    if (id < 0) return { ok: false, reason: "insufficient-event-identity-evidence", priceCandidate: false };
++    const cluster = clusters[id]!;
++    if (cluster.attachedTo !== null) {
++      const host = clusters[cluster.attachedTo]!;
++      if (!host.valid) return { ok: false, reason: host.reason ?? "unproven-bridge-member", priceCandidate: false };
++      if (groupCount > 1) return { ok: false, reason: "ambiguous-multiple-correction-event-groups", priceCandidate: false };
++      return { ok: true, reason: null, priceCandidate: true };
++    }
++    if (!cluster.valid) return { ok: false, reason: cluster.reason ?? "unproven-bridge-member", priceCandidate: false };
++    if (groupCount > 1) return { ok: false, reason: "ambiguous-multiple-correction-event-groups", priceCandidate: false };
++    return { ok: true, reason: null, priceCandidate: false };
++  };
++
++  return { relation, decision: decisionFor, groupCount };
+ }
+ 
+ function lineInSpans(spans: readonly ForbiddenSpan[], index: number): boolean {
+@@ -481,13 +758,107 @@ function isOwnCorrectedTitleSpan(lines: readonly AttributionLine[], span: Forbid
+   if (!marker) return false;
+   const title = marker[1]!.replace(/\s+/g, "");
+   if (!title) return false;
++  let matchedCover = false;
+   for (let i = Math.max(0, span.startLine - 30); i < span.startLine; i += 1) {
+     const text = lines[i]?.text ?? "";
+     if (!/정정\s*대상\s*공시서류/.test(text)) continue;
+     const afterColon = text.split(/[:：]/).slice(1).join(":").replace(/[|\s]+/g, "");
+-    if (afterColon && afterColon === title) return true;
++    if (afterColon && afterColon === title) { matchedCover = true; break; }
+     const nextLine = (lines[i + 1]?.text ?? "").replace(/[|\s]+/g, "");
+-    if (nextLine && nextLine === title) return true;
++    if (nextLine && nextLine === title) { matchedCover = true; break; }
++  }
++  if (!matchedCover) return false;
++  // EXT-R3-03·ZC-15: 표제 문자열이 정정대상 공시서류 값과 같다는 사실만으로 인용 구역을 해제하지 않는다.
++  // 이 문서 자신의 정정 표지는 곧바로 현재 정정사항 절(절 제목)로 이어진다 — 그 절 제목이 바로 뒤에
++  // 없으면(연혁 표의 과거 `[기재정정]` 행 등) 과거 증권신고서 인용을 그대로 유지한다.
++  for (let i = span.startLine + 1; i <= Math.min(lines.length - 1, span.startLine + 8); i += 1) {
++    if (sectionHeadingOf(lines[i]?.text ?? "")?.correction === true) return true;
++  }
++  return false;
++}
++
++/* ── 정정사항 절 경계 (EXT-R3-03) ─────────────────────────────────────────── */
++
++interface SectionHeadingInfo {
++  readonly level: 1 | 2;
++  readonly number: number | null;
++  readonly text: string;
++  readonly correction: boolean;
++}
++
++const CORRECTION_SECTION_TITLE_RE = /정정\s*(?:사항|내용)/;
++
++/**
++ * 줄 하나를 절 제목으로 읽는다 — 표 행(`| … | …`)은 제목이 아니다(앞머리 한 칸 `| 3. 정정사항` 은 제목).
++ * `3. 정정사항`(상위 절), `3-1.`·`1)`·`가.`(하위 절), `Ⅰ.`, `【…】`, 맨몸 `정정사항` 을 인식한다.
++ */
++function sectionHeadingOf(rawText: string): SectionHeadingInfo | null {
++  let text = rawText.trim();
++  if (text.startsWith("|")) text = text.replace(/^\|\s*/, "").trim();
++  if (!text || text.includes("|") || text.length > 80) return null;
++  if (/(?:습니다|합니다|입니다|됩니다)\s*\.?$/.test(text)) return null;
++  const numbered = /^(\d{1,2})\.(?!\d)\s*(.+)$/.exec(text);
++  if (numbered) {
++    const body = numbered[2]!.trim();
++    if (body.length === 0 || body.length > 60 || /^\d/.test(body)) return null;
++    return { level: 1, number: Number(numbered[1]), text: body, correction: CORRECTION_SECTION_TITLE_RE.test(body) };
++  }
++  const hyphen = /^\d{1,2}-\d{1,2}(?:\.\s*|\s+)(.+)$/.exec(text);
++  if (hyphen) {
++    const body = hyphen[1]!.trim();
++    return { level: 2, number: null, text: body, correction: CORRECTION_SECTION_TITLE_RE.test(body) };
++  }
++  const roman = /^[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ][.)]?\s*(.+)$/.exec(text);
++  if (roman) {
++    const body = roman[1]!.trim();
++    return { level: 1, number: null, text: body, correction: CORRECTION_SECTION_TITLE_RE.test(body) };
++  }
++  const sub = /^(?:\(\d{1,2}\)|\d{1,2}\)|[가-하]\.|[①-⑳])\s*(.+)$/.exec(text);
++  if (sub) {
++    const body = sub[1]!.trim();
++    if (body.length <= 60) return { level: 2, number: null, text: body, correction: CORRECTION_SECTION_TITLE_RE.test(body) };
++  }
++  const bracketed = /^[【\[]\s*([^】\]]{1,40})\s*[】\]]$/.exec(text);
++  if (bracketed) {
++    const body = bracketed[1]!.trim();
++    return { level: 1, number: null, text: body, correction: CORRECTION_SECTION_TITLE_RE.test(body) };
++  }
++  if (/^정정\s*(?:사항|내용)\s*[:：]?$/.test(text)) return { level: 1, number: null, text, correction: true };
++  return null;
++}
++
++/** 같은/상위 단계의 뒷 절 제목이 정정사항 절을 닫는가 — 같은 단계 번호가 같거나 크면 다음 절이다. */
++function headingClosesSection(other: SectionHeadingInfo, correction: SectionHeadingInfo): boolean {
++  if (other.level < correction.level) return true;
++  if (other.level > correction.level) return false;
++  if (other.number !== null && correction.number !== null) return other.number >= correction.number;
++  return true;
++}
++
++/**
++ * EXT-R3-03 — 표가 **실제 상위/동등 절 제목 경계 안의 정정사항 절**에 속하는가.
++ * 종전 `표 앞 40줄` 역방향 탐색을 대신한다: 표 앞에서 가장 가까운 정정사항 절 제목까지 올라가되,
++ * 그 사이에 절을 닫는 동등·상위 절 제목이 하나라도 있으면 종료된 절로 본다(권한 전이 금지).
++ * 거리(40줄)는 판정 근거가 아니다 — 절 안이면 40줄이든 41줄이든 의미가 같다(ZC-12).
++ */
++function inCorrectionSectionByHeading(
++  lines: readonly AttributionLine[],
++  startLine: number,
++  endLine: number,
++  citationSpans: readonly ForbiddenSpan[],
++): boolean {
++  // 정정신고(보고) 서식은 표 하나가 정정일자·정정사유·정정사항 절을 함께 감싼다 — 표 자신의 줄 안에
++  // `정정사항` 절 표제가 있으면 직접 연결로 본다(이지스밸류플러스리츠 20261117800594 등).
++  for (let i = startLine; i <= endLine; i += 1) {
++    if (/^\|?\s*(?:\d+(?:-\d+)?\.\s*)?정정\s*(?:사항|내용)\s*(?:\||$)/.test(lines[i]!.text)) return true;
++  }
++  const between: SectionHeadingInfo[] = [];
++  for (let i = startLine - 1; i >= 0; i -= 1) {
++    if (lineInSpans(citationSpans, i)) continue; // 인용된 과거 문서 안의 절 제목은 이 문서의 절 구조가 아니다
++    const heading = sectionHeadingOf(lines[i]!.text);
++    if (!heading) continue;
++    if (heading.correction) return !between.some((other) => headingClosesSection(other, heading));
++    between.push(heading);
+   }
+   return false;
+ }
+@@ -578,7 +949,43 @@ export function attributeCorrectionTables(
+     && (candidate.securityRole === "share" || candidate.securityRole === "bond")
+     && !contradictionOf(candidate)
+     && (docEvent === "unknown" || docEvent === candidate.securityRole));
+-  const c2EventGroups = countEventGroups(c2Eligible.map((candidate) => candidate.facts));
++  // EXT-R3-02: 사건 그룹은 SAME_EVENT_PROVEN 쌍으로만 만들고 그룹 내부 충돌·교량 표를 그룹 단위로 차단한다.
++  const groupAnalysis = analyzeEventGroups(c2Eligible.map((candidate) => candidate.facts));
++  const eligibleIndex = new Map<CorrectionTableCandidate, number>();
++  c2Eligible.forEach((candidate, index) => eligibleIndex.set(candidate, index));
++
++  // EXT-R3-03: 정정사항 절 귀속은 실제 절 제목 경계로 판정한다(표 앞 40줄 휴리스틱 제거).
++  const inCorrectionSectionMap = new Map<CorrectionTableCandidate, boolean>();
++  const inCorrectionSectionOf = (candidate: CorrectionTableCandidate): boolean => {
++    const cached = inCorrectionSectionMap.get(candidate);
++    if (cached !== undefined) return cached;
++    const value = candidate.lineRange
++      ? inCorrectionSectionByHeading(lines, candidate.lineRange.startLine, candidate.lineRange.endLine, citationSpans)
++      : false;
++    inCorrectionSectionMap.set(candidate, value);
++    return value;
++  };
++  // C1 직접 연결표끼리 사건 정체성이 명시적으로 충돌하면 C1 이라도 현재 사건으로 확정하지 않는다(EXT-R3-03).
++  // 문서 사건 유형(docEvent)과 무관하게, 같은 정정사항 절 안의 식별 가능한 표(share|bond)를 모두 모아 검사한다.
++  const c1SectionCandidates = candidates.filter((candidate) =>
++    candidate.lineRange !== null
++    && !alreadyCitedOf(candidate)
++    && (candidate.securityRole === "share" || candidate.securityRole === "bond")
++    && inCorrectionSectionOf(candidate));
++  const c1Conflict = new Set<CorrectionTableCandidate>();
++  for (const candidate of c1SectionCandidates) {
++    for (const other of c1SectionCandidates) {
++      if (other === candidate) continue;
++      if (compareEventIdentity(candidate.facts, other.facts) === "DIFFERENT_EVENT_PROVEN") {
++        c1Conflict.add(candidate);
++        break;
++      }
++    }
++  }
++  const eventFactsOf = (candidate: CorrectionTableCandidate): string[] =>
++    candidate.facts.facts
++      .filter((fact) => fact.revisionSide !== "BEFORE" && fact.kind !== "other")
++      .map((fact) => `${fact.kind}:${fact.fieldRole}${fact.unit ? `|${fact.unit}` : ""}${fact.currency ? `|${fact.currency}` : ""}=${fact.value}`);
+ 
+   for (const candidate of candidates) {
+     const evidence: string[] = [
+@@ -605,6 +1012,7 @@ export function attributeCorrectionTables(
+         temporalRole: "UNKNOWN",
+         reasonCodes: ["table-line-mapping-failed"],
+         evidence,
++        eventFacts: eventFactsOf(candidate),
+         excluded: true,
+         lineRangeKnown: false,
+         physicalRangeKnown: true,
+@@ -626,6 +1034,7 @@ export function attributeCorrectionTables(
+         securityRole: candidate.securityRole,
+         reasonCodes: ["already-in-cited-zone"],
+         evidence,
++        eventFacts: eventFactsOf(candidate),
+         excluded: true,
+         lineRangeKnown: true,
+         physicalRangeKnown: true,
+@@ -636,21 +1045,12 @@ export function attributeCorrectionTables(
+     }
+ 
+     const contradiction = contradictionOf(candidate);
+-    const inCorrectionSection = (() => {
+-      for (let i = Math.max(0, startLine - 1); i >= Math.max(0, startLine - 40); i -= 1) {
+-        if (/정정\s*사항|정정\s*내용|정정\s*대상\s*공시서류/.test(lines[i]!.text)) return true;
+-      }
+-      // 정정신고(보고) 서식은 표 하나가 정정일자·정정사유·정정사항 절을 함께 감싼다 — 표 자신의 줄 안에
+-      // `정정사항` 절 표제가 있으면 직접 연결로 본다(이지스밸류플러스리츠 20261117800594 등).
+-      for (let i = startLine; i <= endLine; i += 1) {
+-        if (/^\|?\s*(?:\d+(?:-\d+)?\.\s*)?정정\s*(?:사항|내용)\s*(?:\||$)/.test(lines[i]!.text)) return true;
+-      }
+-      return false;
+-    })();
++    const inCorrectionSection = inCorrectionSectionOf(candidate);
+     evidence.push(`in-correction-section:${inCorrectionSection}`);
+ 
+-    // C1 직접 연결 — 문서 정정 신호 + 현재 정정사항 절 연결 + 증권 역할 호환(모순·혼합 아님).
++    // C1 직접 연결 — 문서 정정 신호 + 실제 정정사항 절 경계 연결 + 증권 역할 호환(모순·혼합 아님).
+     const directCurrentCorrectionLink = correctionReport && inCorrectionSection;
++    const candidateEligibleIndex = eligibleIndex.get(candidate);
+ 
+     let decision: TableEventDecision;
+     let temporalRole: TableEventAttribution["temporalRole"] = "AFTER";
+@@ -666,9 +1066,19 @@ export function attributeCorrectionTables(
+       temporalRole = "HISTORICAL";
+       reasons.push(`security-role-mismatch:${docEvent}!=${candidate.securityRole}`);
+     } else if (directCurrentCorrectionLink) {
+-      // (C1) 문서 정정 신호 + 현재 정정사항 절 직접 연결 + 증권 역할 호환 — 현재 문서의 정정 표다.
+-      decision = "CURRENT_EVENT";
+-      reasons.push("correction-report-own-correction-table");
++      // (C1) 문서 정정 신호 + 실제 정정사항 절 직접 연결 — 다만 C1 이라도
++      //  ① 같은 절 안의 표끼리 사건 정체성이 명시적으로 충돌하면 확정하지 않는다(EXT-R3-03).
++      //  ② 증권 역할 미상(`unknown`) 표는 "현재 문서의 정정표"임은 인정하되 금융 필드 공급 권한은
++      //     따로 입증되지 않았으므로 maySupplyFinancialFields=false 로 분리한다(EXT-R3-03 — C1 우회 금지).
++      if (candidate.securityRole !== "unknown" && c1Conflict.has(candidate)) {
++        decision = "UNATTRIBUTED";
++        temporalRole = "UNKNOWN";
++        reasons.push("contradiction-inside-event-group");
++      } else {
++        decision = "CURRENT_EVENT";
++        reasons.push("correction-report-own-correction-table");
++        if (candidate.securityRole === "unknown") reasons.push("financial-field-authority-unproven-security-role");
++      }
+     } else if (docEvent === "other") {
+       // (E1) 문서가 증권 발행이 아닌 다른 사건(분할·합병 등)이고 직접 정정 연결도 없다.
+       decision = "OTHER_EVENT";
+@@ -690,15 +1100,21 @@ export function attributeCorrectionTables(
+       temporalRole = "UNKNOWN";
+       reasons.push("correction-table-outside-current-correction-section");
+     } else if (docEvent === "unknown" || docEvent === candidate.securityRole) {
+-      if (c2EventGroups > 1) {
+-        // (C2) 서로 다른 사건 그룹이 공존 — 유일한 현재 사건 구조라는 근거가 성립하지 않는다.
++      // (C2·EXT-R3-02) 정정표가 문서의 유일하게 입증된 현재 사건 그룹인가 — 그룹 단위 검증 결과를 쓴다.
++      if (candidateEligibleIndex === undefined) {
+         decision = "UNATTRIBUTED";
+         temporalRole = "UNKNOWN";
+-        reasons.push("ambiguous-multiple-correction-event-groups");
++        reasons.push("unproven-correction-table");
+       } else {
+-        // (C2) 정정표가 문서의 유일한 현재 사건 사건 그룹이고 증권 역할이 충돌하지 않는다.
+-        decision = "CURRENT_EVENT";
+-        reasons.push("sole-current-event-correction-table");
++        const groupDecision = groupAnalysis.decision(candidateEligibleIndex);
++        if (!groupDecision.ok) {
++          decision = "UNATTRIBUTED";
++          temporalRole = "UNKNOWN";
++          reasons.push(groupDecision.reason ?? "unproven-correction-table");
++        } else {
++          decision = "CURRENT_EVENT";
++          reasons.push(groupDecision.priceCandidate ? "price-candidate-of-anchored-event" : "sole-current-event-correction-table");
++        }
+       }
+     } else {
+       decision = "UNATTRIBUTED";
+@@ -707,7 +1123,9 @@ export function attributeCorrectionTables(
+     }
+ 
+     const excluded = decision !== "CURRENT_EVENT";
+-    const maySupplyFinancialFields = !excluded;
++    // EXT-R3-03: 현재 사건 귀속(CURRENT_EVENT)과 금융 필드 공급 권한을 분리한다 — 증권 역할 미상 표는
++    // 현재 문서의 정정표여도 특정 증권의 가격·수량·금액을 공급할 권한은 입증되지 않았다.
++    const maySupplyFinancialFields = !excluded && candidate.securityRole !== "unknown";
+     records.push({
+       ...baseRecord,
+       startLine,
+@@ -716,6 +1134,7 @@ export function attributeCorrectionTables(
+       temporalRole,
+       reasonCodes: reasons,
+       evidence,
++      eventFacts: eventFactsOf(candidate),
+       excluded,
+       lineRangeKnown: true,
+       physicalRangeKnown: true,
+diff --git a/artifacts/api-server/src/routes/admin/power-map.ts b/artifacts/api-server/src/routes/admin/power-map.ts
+index bfc14de..0f9b2c7 100644
+--- a/artifacts/api-server/src/routes/admin/power-map.ts
++++ b/artifacts/api-server/src/routes/admin/power-map.ts
+@@ -51,7 +51,6 @@ import {
+   ListPowerMapManualRelationHistoryParams,
+   GetPowerMapDisclosureSourceResponse,
+   CreatePowerMapExtractionCorrectionResponse,
+-  ListPowerMapExtractionCorrectionsResponse,
+   CreatePowerMapManualRelationResponse,
+   UpdatePowerMapManualRelationResponse,
+   RevokePowerMapManualRelationResponse,
+@@ -207,6 +206,8 @@ import {
+   correctionPreviousVersionMatches,
+   buildDisplayExtracted,
+   resolveCorrectionDisplayBaseline,
++  resolveCorrectionRestoreSnapshot,
++  withExtractionCorrectionHistorySnapshots,
+   prepareCorrection,
+ } from "./shared";
+ 
+@@ -4145,7 +4146,15 @@ router.get("/admin/power-map/disclosures/:receiptNo/extraction-corrections", req
+     .where(eq(dartDisclosureExtractionCorrections.receiptNo, params.data.receiptNo))
+     .orderBy(desc(dartDisclosureExtractionCorrections.createdAt), desc(dartDisclosureExtractionCorrections.id))
+     .limit(50);
+-  res.json(ListPowerMapExtractionCorrectionsResponse.parse(rows));
++  // D-03 P2-R4-B(EXT-R3-07): 이력 의미 분리 — afterStored(실제 저장 결과 스냅샷) 계산의 현재 저장본은 정본 우선, 없으면 backfill.
++  const normalCurrent = await db.select({ extracted: dartDisclosures.extracted })
++    .from(dartDisclosures)
++    .where(eq(dartDisclosures.receiptNo, params.data.receiptNo)).limit(1);
++  const backfillCurrent = normalCurrent[0] ? [] : await db.select({ extracted: dartPowerMapDisclosures.extracted })
++    .from(dartPowerMapDisclosures)
++    .where(eq(dartPowerMapDisclosures.receiptNo, params.data.receiptNo)).limit(1);
++  const currentStored = (normalCurrent[0] ?? backfillCurrent[0])?.extracted ?? {};
++  res.json(withExtractionCorrectionHistorySnapshots(rows, currentStored));
+ });
+ 
+ router.post("/admin/power-map/disclosures/:receiptNo/extraction-corrections", requireAdmin, requireCsrf, async (req, res): Promise<void> => {
+@@ -4156,7 +4165,14 @@ router.post("/admin/power-map/disclosures/:receiptNo/extraction-corrections", re
+     res.status(400).json({ error: "수정할 추출값과 사유를 확인해 주세요." });
+     return;
+   }
+-  if (correctionJsonMatches(body.data.previousExtracted, body.data.extracted)) {
++  // D-03 P2-R4-B(EXT-R3-07): 이력 복원은 클라이언트 초안이 아니라 그 정정 직후의 **실제 저장 스냅샷**으로 복원한다.
++  const rawBody: unknown = req.body;
++  const restoreCorrectionId = rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
++    && typeof (rawBody as Record<string, unknown>).restoreCorrectionId === "number"
++    && Number.isInteger((rawBody as Record<string, unknown>).restoreCorrectionId)
++    ? (rawBody as Record<string, unknown>).restoreCorrectionId as number
++    : null;
++  if (restoreCorrectionId === null && correctionJsonMatches(body.data.previousExtracted, body.data.extracted)) {
+     res.status(400).json({ error: "변경된 추출값이 없습니다." });
+     return;
+   }
+@@ -4203,13 +4219,15 @@ router.post("/admin/power-map/disclosures/:receiptNo/extraction-corrections", re
+       previousVersion: body.data.previousVersion,
+     })) return { kind: "conflict" as const };
+     // D-03 R3-B(EXT-R2-08): 표시 초안(extracted)을 통째로 저장하지 않는다 — 저장 원본 + 사용자 변경 의도만 반영한다.
+-    const displayBaseline = resolveCorrectionDisplayBaseline({
++    const resolvedBaseline = resolveCorrectionDisplayBaseline({
+       previousVersion: body.data.previousVersion,
+       previousExtracted: body.data.previousExtracted,
+       storedExtracted: source.extracted,
+       title: source.title,
+       marketCap: sourceMarketCap,
+     });
++    if (!resolvedBaseline.ok) return { kind: "baseline_conflict" as const };
++    const displayBaseline = resolvedBaseline.baseline;
+     // F6: 정규화·병합 뒤 최종 저장 객체(정정 extracted + 반대 사본 병합본) 재검증.
+     //   입력이 정합이어도 사본의 이전 상태·후보 근거가 되살아나 최종 저장본이 위반이 될 수 있다.
+     //   위반이면 이력·공시·사본 어느 것도 쓰지 않고 롤백한다.
+@@ -4217,13 +4235,49 @@ router.post("/admin/power-map/disclosures/:receiptNo/extraction-corrections", re
+     const siblingLabel = query.data.sourceType === "backfill"
+       ? "공시 정본 사본(dart_disclosures)"
+       : "세력지도 backfill 사본(dart_power_map_disclosures)";
+-    const preparedFinal = prepareCorrection({
+-      previousExtracted: body.data.previousExtracted,
+-      extracted: body.data.extracted,
+-      siblingCopies: sibling ? [{ label: siblingLabel, stored: sibling.extracted }] : [],
+-      storedOriginal: source.extracted,
+-      displayBaseline,
+-    });
++    let preparedFinal: ReturnType<typeof prepareCorrection>;
++    let historyCorrected: Record<string, unknown> = body.data.extracted;
++    if (restoreCorrectionId !== null) {
++      // D-03 P2-R4-B(EXT-R3-07): 이력 복원 — 그 정정 직후의 실제 저장 스냅샷으로 복원한다.
++      const historyAscending = await tx.select({
++        id: dartDisclosureExtractionCorrections.id,
++        receiptNo: dartDisclosureExtractionCorrections.receiptNo,
++        previousExtracted: dartDisclosureExtractionCorrections.previousExtracted,
++        correctedExtracted: dartDisclosureExtractionCorrections.correctedExtracted,
++        reason: dartDisclosureExtractionCorrections.reason,
++        createdAt: dartDisclosureExtractionCorrections.createdAt,
++      }).from(dartDisclosureExtractionCorrections)
++        .where(eq(dartDisclosureExtractionCorrections.receiptNo, params.data.receiptNo))
++        .orderBy(asc(dartDisclosureExtractionCorrections.id))
++        .limit(200);
++      const restored = resolveCorrectionRestoreSnapshot(historyAscending, restoreCorrectionId, source.extracted);
++      if (!restored) return { kind: "restore_not_found" as const };
++      const snapshot = restored.snapshot;
++      if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
++        return { kind: "invalid" as const, error: "복구 대상 저장 스냅샷이 JSON 객체가 아닙니다.", amountStatusIssues: [] };
++      }
++      if (correctionJsonMatches(source.extracted, snapshot)) {
++        return { kind: "invalid" as const, error: "복구 대상 이력이 현재 저장본과 같아 변경할 내용이 없습니다.", amountStatusIssues: [] };
++      }
++      preparedFinal = prepareCorrection({
++        previousExtracted: restored.target.previousExtracted,
++        extracted: snapshot,
++        siblingCopies: sibling ? [{ label: siblingLabel, stored: sibling.extracted }] : [],
++        storedOriginal: snapshot,
++        displayBaseline: snapshot,
++        // 사본도 현재 저장본 → 복원 스냅샷 차이를 그대로 반영한다(사본 고유 확장 필드는 보존).
++        siblingBaseline: source.extracted,
++      });
++      historyCorrected = snapshot as Record<string, unknown>;
++    } else {
++      preparedFinal = prepareCorrection({
++        previousExtracted: body.data.previousExtracted,
++        extracted: body.data.extracted,
++        siblingCopies: sibling ? [{ label: siblingLabel, stored: sibling.extracted }] : [],
++        storedOriginal: source.extracted,
++        displayBaseline,
++      });
++    }
+     if (!preparedFinal.ok) {
+       return {
+         kind: "invalid" as const,
+@@ -4236,7 +4290,7 @@ router.post("/admin/power-map/disclosures/:receiptNo/extraction-corrections", re
+       disclosureId: query.data.sourceType === "disclosure" ? source.id : normalRows[0]?.id ?? null,
+       receiptNo: params.data.receiptNo,
+       previousExtracted: source.extracted,
+-      correctedExtracted: body.data.extracted,
++      correctedExtracted: historyCorrected,
+       reason: body.data.reason.trim(),
+     });
+     if (query.data.sourceType === "disclosure" && normalRows[0]) {
+@@ -4280,10 +4334,18 @@ router.post("/admin/power-map/disclosures/:receiptNo/extraction-corrections", re
+     res.status(404).json({ error: "원천 공시를 찾을 수 없습니다." });
+     return;
+   }
++  if (result.kind === "restore_not_found") {
++    res.status(404).json({ error: "복구 대상 수정 이력을 찾을 수 없습니다." });
++    return;
++  }
+   if (result.kind === "conflict") {
+     res.status(409).json({ error: "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요." });
+     return;
+   }
++  if (result.kind === "baseline_conflict") {
++    res.status(409).json({ error: "편집 기준선이 현재 저장 버전과 일치하지 않습니다. 새로고침 후 다시 수정해 주세요." });
++    return;
++  }
+   // 추출 정정은 그 공시의 세력지도 관계를 바꾼다 — 커밋 뒤 투영(본문·세력지도·원장)을 실행한다.
+   afterCommit.projections?.();
+   try {
+diff --git a/artifacts/api-server/src/routes/admin/reports.ts b/artifacts/api-server/src/routes/admin/reports.ts
+index b661b2f..06456ec 100644
+--- a/artifacts/api-server/src/routes/admin/reports.ts
++++ b/artifacts/api-server/src/routes/admin/reports.ts
+@@ -113,6 +113,8 @@ import {
+   correctionPreviousVersionMatches,
+   buildDisplayExtracted,
+   resolveCorrectionDisplayBaseline,
++  resolveCorrectionRestoreSnapshot,
++  withExtractionCorrectionHistorySnapshots,
+   prepareCorrection,
+   getCorrectionComparison,
+ } from "./shared";
+@@ -700,7 +702,7 @@ router.get("/admin/reports/:id/extraction-corrections", requireAdmin, async (req
+     res.status(400).json({ error: "보고서 ID가 올바르지 않습니다." });
+     return;
+   }
+-  const report = await db.select({ id: dartDisclosures.id })
++  const report = await db.select({ id: dartDisclosures.id, receiptNo: dartDisclosures.receiptNo, extracted: dartDisclosures.extracted })
+     .from(dartDisclosures)
+     .where(eq(dartDisclosures.id, params.data.id))
+     .limit(1);
+@@ -719,7 +721,9 @@ router.get("/admin/reports/:id/extraction-corrections", requireAdmin, async (req
+     .where(eq(dartDisclosureExtractionCorrections.disclosureId, params.data.id))
+     .orderBy(desc(dartDisclosureExtractionCorrections.createdAt), desc(dartDisclosureExtractionCorrections.id))
+     .limit(50);
+-  res.json(rows);
++  // D-03 P2-R4-B(EXT-R3-07): 이력 의미 분리 — beforeStored(실제 직전 저장본) · submittedDraft(요청 초안) ·
++  // afterStored(실제 저장 결과 스냅샷, 복원 기준) 를 함께 돌려준다. 기존 필드(previousExtracted·correctedExtracted)는 유지.
++  res.json(withExtractionCorrectionHistorySnapshots(rows, report[0].extracted));
+ });
+ 
+ router.post("/admin/reports/:id/extraction-corrections", requireAdmin, requireCsrf, async (req, res): Promise<void> => {
+@@ -729,7 +733,15 @@ router.post("/admin/reports/:id/extraction-corrections", requireAdmin, requireCs
+     res.status(400).json({ error: "수정할 추출값과 사유를 확인해 주세요. 사유는 8자 이상 입력해야 합니다." });
+     return;
+   }
+-  if (correctionJsonMatches(body.data.previousExtracted, body.data.extracted)) {
++  // D-03 P2-R4-B(EXT-R3-07): 이력 복원은 클라이언트 초안이 아니라 그 정정 직후의 **실제 저장 스냅샷**으로 복원한다.
++  //   restoreCorrectionId 는 생성 zod 스키마에 없는 선택 필드라 원문 req.body 에서 직접 읽는다(구 요청은 없음).
++  const rawBody: unknown = req.body;
++  const restoreCorrectionId = rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
++    && typeof (rawBody as Record<string, unknown>).restoreCorrectionId === "number"
++    && Number.isInteger((rawBody as Record<string, unknown>).restoreCorrectionId)
++    ? (rawBody as Record<string, unknown>).restoreCorrectionId as number
++    : null;
++  if (restoreCorrectionId === null && correctionJsonMatches(body.data.previousExtracted, body.data.extracted)) {
+     res.status(400).json({ error: "변경된 추출값이 없습니다." });
+     return;
+   }
+@@ -774,13 +786,15 @@ router.post("/admin/reports/:id/extraction-corrections", requireAdmin, requireCs
+       return { kind: "conflict" as const };
+     }
+     // D-03 R3-B(EXT-R2-08): 표시 초안(extracted)을 통째로 저장하지 않는다 — 저장 원본 + 사용자 변경 의도만 반영한다.
+-    const displayBaseline = resolveCorrectionDisplayBaseline({
++    const resolvedBaseline = resolveCorrectionDisplayBaseline({
+       previousVersion: body.data.previousVersion,
+       previousExtracted: body.data.previousExtracted,
+       storedExtracted: row.extracted,
+       title: row.title,
+       marketCap: row.marketCap,
+     });
++    if (!resolvedBaseline.ok) return { kind: "baseline_conflict" as const };
++    const displayBaseline = resolvedBaseline.baseline;
+ 
+     const backfillRows = await tx.select({
+       id: dartPowerMapDisclosures.id,
+@@ -790,6 +804,70 @@ router.post("/admin/reports/:id/extraction-corrections", requireAdmin, requireCs
+       .for("update")
+       .limit(1);
+     const backfillRow = backfillRows[0];
++
++    // D-03 P2-R4-B(EXT-R3-07): 이력 복원 경로 — 대상 정정 직후의 실제 저장 스냅샷으로 복원한다.
++    if (restoreCorrectionId !== null) {
++      const historyAscending = await tx.select({
++        id: dartDisclosureExtractionCorrections.id,
++        receiptNo: dartDisclosureExtractionCorrections.receiptNo,
++        previousExtracted: dartDisclosureExtractionCorrections.previousExtracted,
++        correctedExtracted: dartDisclosureExtractionCorrections.correctedExtracted,
++        reason: dartDisclosureExtractionCorrections.reason,
++        createdAt: dartDisclosureExtractionCorrections.createdAt,
++      }).from(dartDisclosureExtractionCorrections)
++        .where(eq(dartDisclosureExtractionCorrections.receiptNo, row.receiptNo))
++        .orderBy(asc(dartDisclosureExtractionCorrections.id))
++        .limit(200);
++      const restored = resolveCorrectionRestoreSnapshot(historyAscending, restoreCorrectionId, row.extracted);
++      if (!restored) return { kind: "restore_not_found" as const };
++      const snapshot = restored.snapshot;
++      if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
++        return { kind: "invalid" as const, error: "복구 대상 저장 스냅샷이 JSON 객체가 아닙니다.", amountStatusIssues: [] };
++      }
++      if (correctionJsonMatches(row.extracted, snapshot)) {
++        return { kind: "invalid" as const, error: "복구 대상 이력이 현재 저장본과 같아 변경할 내용이 없습니다.", amountStatusIssues: [] };
++      }
++      const preparedRestore = prepareCorrection({
++        previousExtracted: restored.target.previousExtracted,
++        extracted: snapshot,
++        siblingCopies: backfillRow
++          ? [{ label: "세력지도 사본(dart_power_map_disclosures)", stored: backfillRow.extracted }]
++          : [],
++        storedOriginal: snapshot,
++        displayBaseline: snapshot,
++        // 사본도 현재 저장본 → 복원 스냅샷 차이를 그대로 반영한다(사본 고유 확장 필드는 보존).
++        siblingBaseline: row.extracted,
++      });
++      if (!preparedRestore.ok) {
++        return { kind: "invalid" as const, error: preparedRestore.error, amountStatusIssues: preparedRestore.amountStatusIssues };
++      }
++      await tx.insert(dartDisclosureExtractionCorrections).values({
++        disclosureId: row.id,
++        receiptNo: row.receiptNo,
++        previousExtracted: row.extracted,
++        correctedExtracted: snapshot as Record<string, unknown>,
++        reason,
++      });
++      const persistedRestore = await persistExtracted(row, preparedRestore.extracted as ExtractedDisclosure, {
++        source: "admin_extraction_correction",
++        applyGuards: false,
++        exec: tx,
++        deferProjections: true,
++      });
++      if (!persistedRestore.updated) throw new Error("복구한 보고서를 다시 읽을 수 없습니다.");
++      afterCommit.projections = persistedRestore.runProjections;
++      const [restoredRow] = await tx.select().from(dartDisclosures)
++        .where(eq(dartDisclosures.id, row.id))
++        .limit(1);
++      if (!restoredRow) throw new Error("복구한 보고서를 다시 읽을 수 없습니다.");
++      const mergedBackfillRestore = preparedRestore.mergedCopies[0]?.extracted;
++      if (backfillRow && mergedBackfillRestore) {
++        await tx.update(dartPowerMapDisclosures)
++          .set({ extracted: mergedBackfillRestore })
++          .where(eq(dartPowerMapDisclosures.id, backfillRow.id));
++      }
++      return { kind: "saved" as const, row: restoredRow };
++    }
+     // F6: 정규화·병합 뒤 최종 저장 객체(정정 extracted + 세력지도 사본 병합본) 재검증.
+     //   입력이 정합이어도 사본의 이전 상태·후보 근거가 되살아나 최종 저장본이 위반이 될 수 있다.
+     //   위반이면 이력·공시·사본 어느 것도 쓰지 않고 롤백한다.
+@@ -849,10 +927,18 @@ router.post("/admin/reports/:id/extraction-corrections", requireAdmin, requireCs
+     res.status(404).json({ error: "보고서를 찾을 수 없습니다." });
+     return;
+   }
++  if (result.kind === "restore_not_found") {
++    res.status(404).json({ error: "복구 대상 수정 이력을 찾을 수 없습니다." });
++    return;
++  }
+   if (result.kind === "conflict") {
+     res.status(409).json({ error: "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요." });
+     return;
+   }
++  if (result.kind === "baseline_conflict") {
++    res.status(409).json({ error: "편집 기준선이 현재 저장 버전과 일치하지 않습니다. 새로고침 후 다시 수정해 주세요." });
++    return;
++  }
+   // 추출 정정은 세력지도 관계를 바꾼다 — 커밋 뒤 투영(본문·세력지도·원장)을 실행한다.
+   afterCommit.projections?.();
+   if (result.row.receiptNo) {
+diff --git a/artifacts/api-server/src/routes/admin/shared.ts b/artifacts/api-server/src/routes/admin/shared.ts
+index cd7ccb7..f5933fb 100644
+--- a/artifacts/api-server/src/routes/admin/shared.ts
++++ b/artifacts/api-server/src/routes/admin/shared.ts
+@@ -1210,10 +1210,27 @@ export function correctionPreviousVersionMatches(input: {
+   return false;
+ }
+ 
++/** 시점 의존 표시 파생 키(현재 시가총액으로 계산) — 저장 버전 이력이 아니라 표시 계산 결과다. */
++const VOLATILE_DISPLAY_DERIVED_KEYS = ["marketCapRatio"] as const;
++
++function stripVolatileDisplayDerivedKeys(value: unknown): unknown {
++  if (!isPlainJsonObject(value)) return value;
++  const copy: Record<string, unknown> = { ...value };
++  for (const key of VOLATILE_DISPLAY_DERIVED_KEYS) delete copy[key];
++  return copy;
++}
++
++export type ResolvedCorrectionDisplayBaseline =
++  | { ok: true; baseline: unknown }
++  | { ok: false; reason: "baseline-version-mismatch" };
++
+ /**
+- * 관리자 정정 저장 기준선 (D-03 R3-B, EXT-R2-08) — 사용자가 초안을 편집할 때 화면에서 본 객체.
++ * 관리자 정정 저장 기준선 (D-03 R3-B, EXT-R2-08 → R4-B, EXT-R3-08) — 사용자가 초안을 편집할 때 화면에서 본 객체.
+  *   · 신규 편집기(`previousVersion` 제공): previousExtracted가 화면이 본 직전 기준선이다.
+  *     - reports 편집기는 GET 표시 초안(buildDisplayExtracted 결과)을, power-map 편집기는 GET 원천(저장 원본)을 보낸다.
++ *     - **기준선이 실제 그 저장 버전의 편집 시작점인지 검증한다(W-08)**: previousVersion이 저장 원본과 일치해도
++ *       previousExtracted가 그 저장 원본의 표시 투영(reports: buildDisplayExtracted, marketCapRatio만 시점 의존으로 제외)도,
++ *       저장 원본 자체(power-map 원천 GET)도 아니면 무의도 변경을 막기 위해 거절한다.
+  *   · 구 클라이언트(`previousVersion` 없음): 서버가 현재 저장 원본에서 만든 표시 투영(buildDisplayExtracted)이 기준선이다.
+  */
+ export function resolveCorrectionDisplayBaseline(input: {
+@@ -1222,11 +1239,240 @@ export function resolveCorrectionDisplayBaseline(input: {
+   storedExtracted: unknown;
+   title: string;
+   marketCap?: number | string | null;
+-}): unknown {
++}): ResolvedCorrectionDisplayBaseline {
++  const expectedDisplay = buildDisplayExtracted({ extracted: input.storedExtracted, title: input.title, marketCap: input.marketCap });
+   if (input.previousVersion !== undefined && isPlainJsonObject(input.previousExtracted)) {
+-    return input.previousExtracted;
++    const baseline = input.previousExtracted;
++    if (correctionJsonMatches(baseline, input.storedExtracted)
++      || correctionJsonMatches(stripVolatileDisplayDerivedKeys(baseline), stripVolatileDisplayDerivedKeys(expectedDisplay))) {
++      return { ok: true, baseline };
++    }
++    return { ok: false, reason: "baseline-version-mismatch" };
++  }
++  return { ok: true, baseline: expectedDisplay };
++}
++
++/* ── D-03 P2-R4-B(EXT-R3-06): 업무 신원 기반 객체 배열 병합 ─────────────────────
++ * 같은 배열 위치 ≠ 같은 금융정보 소유자. 객체 배열은 index가 아니라 업무 신원(물리 배정 키·회차·이름·용도 등)으로
++ * 저장 원본·편집 기준선·초안을 연결한다. 신원을 확정할 수 없는 객체 배열은 모호한 상속 대신 명시적 오류(400)로
++ * 되돌린다 — 위치 병합으로 다른 대상자의 금융정보가 섞이는 것을 막는다.
++ */
++export class CorrectionIdentityError extends Error {
++  readonly code: string;
++  readonly path: string;
++  constructor(code: string, path: string, message: string) {
++    super(message);
++    this.name = "CorrectionIdentityError";
++    this.code = code;
++    this.path = path;
++  }
++}
++
++type ObjectIdentityResolver = (item: Record<string, unknown>) => string | null;
++
++function identityText(value: unknown): string | null {
++  if (typeof value === "number" && Number.isFinite(value)) return String(value);
++  if (typeof value === "string" && value.trim().length > 0) return value.trim();
++  return null;
++}
++
++function compactIdentityName(value: unknown): string {
++  return typeof value === "string" ? value.replace(/\s+/g, "").trim() : "";
++}
++
++const RECIPIENT_IDENTITY: ObjectIdentityResolver = (item) => {
++  const key = identityText(item.allocationRowKey);
++  if (key) return `key:${key}`;
++  const name = compactIdentityName(item.name);
++  return name ? `name:${name}` : null;
++};
++const AMOUNT_CANDIDATE_IDENTITY: ObjectIdentityResolver = (item) => {
++  const key = identityText(item.allocationRowKey);
++  if (key) return `key:${key}`;
++  const name = compactIdentityName(item.name);
++  if (typeof item.index === "number" && Number.isInteger(item.index)) return `index:${item.index}|name:${name}`;
++  return name ? `name:${name}` : null;
++};
++const OUTSTANDING_BOND_IDENTITY: ObjectIdentityResolver = (item) => {
++  const round = identityText(item.round);
++  if (round) return `round:${round}`;
++  const name = identityText(item.name) ?? identityText(item.bondName);
++  return name ? `name:${compactIdentityName(name)}` : null;
++};
++const PURPOSE_ITEM_IDENTITY: ObjectIdentityResolver = (item) => {
++  const purpose = compactIdentityName(item.purpose);
++  return purpose ? `purpose:${purpose}` : null;
++};
++const ARRAY_IDENTITY_RESOLVERS: Record<string, ObjectIdentityResolver> = {
++  recipientDetails: RECIPIENT_IDENTITY,
++  amountCandidates: AMOUNT_CANDIDATE_IDENTITY,
++  outstandingBonds: OUTSTANDING_BOND_IDENTITY,
++  useOfFundsItems: PURPOSE_ITEM_IDENTITY,
++  useOfFundsTranches: (item) => {
++    const round = identityText(item.round);
++    const label = identityText(item.label);
++    if (round) return `round:${round}|label:${label ?? ""}`;
++    return label ? `label:${label}` : null;
++  },
++  companyExecutives: (item) => {
++    const name = compactIdentityName(item.name);
++    return name ? `name:${name}|role:${identityText(item.role) ?? ""}` : null;
++  },
++  corporateOwners: (item) => {
++    const entity = compactIdentityName(item.entity);
++    const owner = compactIdentityName(item.owner);
++    if (!entity || !owner) return null;
++    const depth = typeof item.depth === "number" ? String(item.depth) : "";
++    return `owner:${compactIdentityName(item.root)}|${depth}|${entity}|${owner}|${identityText(item.relation) ?? ""}`;
++  },
++  executives: (item) => {
++    const name = compactIdentityName(item.name);
++    return name ? `name:${name}|role:${identityText(item.role) ?? ""}` : null;
++  },
++  buyers: (item) => {
++    const name = compactIdentityName(item.name);
++    return name ? `name:${name}` : null;
++  },
++};
++
++function identityResolverFor(path: readonly string[]): ObjectIdentityResolver | null {
++  const last = path[path.length - 1] ?? "";
++  if (last === "rounds" && path.includes("conversionExercise")) {
++    return (item) => {
++      const round = identityText(item.round);
++      return round ? `round:${round}|kind:${identityText(item.bondKind) ?? ""}` : null;
++    };
++  }
++  if (last === "rows" && path.includes("mergerAdjustment")) {
++    return (item) => {
++      const round = identityText(item.round);
++      return round ? `round:${round}` : null;
++    };
+   }
+-  return buildDisplayExtracted({ extracted: input.storedExtracted, title: input.title, marketCap: input.marketCap });
++  if (last === "items" && path.includes("useOfFundsTranches")) return PURPOSE_ITEM_IDENTITY;
++  return ARRAY_IDENTITY_RESOLVERS[last] ?? null;
++}
++
++function buildIdentityIndex(
++  items: readonly unknown[],
++  resolver: ObjectIdentityResolver,
++  pathLabel: string,
++  role: string,
++): { byId: Map<string, Record<string, unknown>>; order: string[] } {
++  const byId = new Map<string, Record<string, unknown>>();
++  const order: string[] = [];
++  items.forEach((item, index) => {
++    if (!isPlainJsonObject(item)) {
++      throw new CorrectionIdentityError(
++        "UNRESOLVED_ARRAY_IDENTITY", pathLabel,
++        `${pathLabel}: ${role}[${index}]가 객체가 아니어서 업무 신원을 확정할 수 없습니다`,
++      );
++    }
++    const id = resolver(item);
++    if (!id) {
++      throw new CorrectionIdentityError(
++        "UNRESOLVED_ARRAY_IDENTITY", pathLabel,
++        `${pathLabel}: ${role}[${index}]의 업무 신원을 확정할 수 없습니다 — 위치(index)로 원본을 상속하지 않습니다`,
++      );
++    }
++    if (byId.has(id)) {
++      throw new CorrectionIdentityError(
++        "DUPLICATE_ARRAY_IDENTITY", pathLabel,
++        `${pathLabel}: ${role}에서 업무 신원(${id})이 중복되어 어느 항목의 원본인지 확정할 수 없습니다`,
++      );
++    }
++    byId.set(id, item);
++    order.push(id);
++  });
++  return { byId, order };
++}
++
++/**
++ * 객체 배열 업무 신원 병합 (D-03 P2-R4-B, EXT-R3-06) — `mergeIdentifiedArray`.
++ *   · 초안의 각 항목을 신원으로 기준선·저장 원본에 연결한다(순서 교환 시에도 소유자 교환 0건).
++ *   · 기준선에 있는 신원은 반드시 저장 원본에서 찾아 재귀 변경분 병합한다( missing → 명시적 오류).
++ *   · 기준선에 없는 신원은 신규 항목이다 — 저장 원본의 값을 상속하지 않고 초안 그대로 저장한다(삭제+추가 시 상속 0건).
++ *     다만 같은 신원이 저장 원본에 이미 있으면 신규인지 변경인지 모호하므로 명시적 오류(AMBIGUOUS_EXISTING_ITEM).
++ *   · 기준선·초안에 없는 저장 원본 항목은 표시에서 숨겨진 원본이므로 지우지 않고 원래 순서대로 보존한다.
++ *   · 레거시 호환: recipientDetails의 키 없는 기준선 행은 저장 원본의 키 있는 행과 이름이 **유일하게** 일치할 때만 잇는다.
++ */
++function mergeIdentifiedArray(
++  stored: readonly unknown[],
++  baseline: readonly unknown[],
++  draft: readonly unknown[],
++  resolver: ObjectIdentityResolver,
++  path: readonly string[],
++): unknown[] {
++  const pathLabel = path.join(".") || "(root)";
++  const storedIndex = buildIdentityIndex(stored, resolver, pathLabel, "stored");
++  const baselineIndex = buildIdentityIndex(baseline, resolver, pathLabel, "baseline");
++  const draftIndex = buildIdentityIndex(draft, resolver, pathLabel, "draft");
++  const storedKeyIdsByName = new Map<string, string[]>();
++  if (resolver === RECIPIENT_IDENTITY) {
++    for (const id of storedIndex.order) {
++      if (!id.startsWith("key:")) continue;
++      const row = storedIndex.byId.get(id)!;
++      const name = compactIdentityName(row.name);
++      if (!name) continue;
++      const list = storedKeyIdsByName.get(name) ?? [];
++      list.push(id);
++      storedKeyIdsByName.set(name, list);
++    }
++  }
++  const merged: unknown[] = draft.map((item, draftIndexPosition) => {
++    const id = draftIndex.order[draftIndexPosition]!;
++    const draftRow = item as Record<string, unknown>;
++    const baselineRow = baselineIndex.byId.get(id);
++    if (baselineRow !== undefined) {
++      let storedRow = storedIndex.byId.get(id);
++      if (storedRow === undefined && resolver === RECIPIENT_IDENTITY && id.startsWith("name:")) {
++        const candidates = storedKeyIdsByName.get(id.slice(5)) ?? [];
++        if (candidates.length === 1) storedRow = storedIndex.byId.get(candidates[0]!);
++      }
++      if (storedRow === undefined) {
++        throw new CorrectionIdentityError(
++          "MISSING_STORED_ITEM", pathLabel,
++          `${pathLabel}: 편집 기준선의 항목(${id})에 대응하는 저장 원본을 찾을 수 없습니다`,
++        );
++      }
++      return applyIntentionalExtractionChanges(storedRow, baselineRow, draftRow, path);
++    }
++    if (storedIndex.byId.has(id)) {
++      throw new CorrectionIdentityError(
++        "AMBIGUOUS_EXISTING_ITEM", pathLabel,
++        `${pathLabel}: 편집 기준선에 없던 항목(${id})이 저장 원본에 이미 있어 신규 항목인지 변경인지 확정할 수 없습니다`,
++      );
++    }
++    return draftRow;
++  });
++  for (const id of storedIndex.order) {
++    if (baselineIndex.byId.has(id) || draftIndex.byId.has(id)) continue;
++    merged.push(storedIndex.byId.get(id));
++  }
++  return merged;
++}
++
++/**
++ * 표시 정규화가 숨긴 꼬리가 있는 값 배열(conversionPriceHistory)의 병합 (W-07).
++ *   · 기준선이 저장 원본의 표시 투영과 정확히 같고 길이가 더 짧으면, 화면에 보이는 앞부분에만 편집 의도를 적용하고
++ *     정규화가 감춘 저장 원본 꼬리는 그대로 보존한다(숨겨진 정상 원본 소실 방지).
++ */
++function mergeProjectedTailValueArray(
++  stored: readonly unknown[],
++  baseline: readonly unknown[],
++  draft: readonly unknown[],
++): unknown[] | null {
++  let projected: unknown;
++  try {
++    projected = (normalizeExtractedTerms({ conversionPriceHistory: stored }) as Record<string, unknown>).conversionPriceHistory;
++  } catch {
++    return null;
++  }
++  if (!Array.isArray(projected) || !correctionJsonMatches(baseline, projected)) return null;
++  if (projected.length >= stored.length) return null;
++  const visible = draft.map((item, index) =>
++    index < baseline.length && correctionJsonMatches(item, baseline[index]) ? stored[index] : item);
++  return [...visible, ...stored.slice(baseline.length)];
+ }
+ 
+ /**
+@@ -1240,21 +1486,37 @@ export function resolveCorrectionDisplayBaseline(input: {
+  * 최종 저장본 = 저장 원본(storedOriginal) + 의도 변경(표시 기준선 displayBaseline ↔ 초안 displayDraft 차이).
+  *   · 기준선과 초안이 같은 키(하위 트리)는 저장 원본의 원래 값·형상을 그대로 둔다(누락 키를 만들지 않고 훼손하지 않는다).
+  *   · 기준선에서 초안으로 바뀐 키만 원본에 반영하고, 초안에서 빠진 키는 삭제한다.
+- *   · 객체·같은 길이의 객체 배열은 재귀적으로 변경분만 반영한다(배열 일부만 고칠 때 다른 원소의 표시 정규화 값이 섞이지 않는다).
++ *   · 객체는 재귀적으로 변경분만 반영한다.
++ *   · **객체 배열은 index가 아니라 업무 신원(mergeIdentifiedArray)으로** 연결한다(D-03 P2-R4-B, EXT-R3-06):
++ *     순서 교환·같은 길이 삭제+추가·길이 변경(추가/삭제)에서도 각 객체의 원본을 보존하고, 신원 미해결 배열은 400으로 거절한다.
++ *   · conversionPriceHistory는 표시 정규화가 감춘 저장 꼬리를 보존한다(W-07).
+  */
+ export function applyIntentionalExtractionChanges(
+   storedOriginal: unknown,
+   displayBaseline: unknown,
+   displayDraft: unknown,
++  path: readonly string[] = [],
+ ): unknown {
+   if (correctionJsonMatches(displayBaseline, displayDraft)) return storedOriginal;
+-  if (Array.isArray(displayBaseline) && Array.isArray(displayDraft) && Array.isArray(storedOriginal)
+-    && displayBaseline.length === displayDraft.length && storedOriginal.length === displayDraft.length
+-    && displayBaseline.every((item) => isPlainJsonObject(item))
+-    && displayDraft.every((item) => isPlainJsonObject(item))
+-    && storedOriginal.every((item) => isPlainJsonObject(item))) {
+-    return displayDraft.map((item, index) =>
+-      applyIntentionalExtractionChanges(storedOriginal[index], displayBaseline[index], item));
++  if (Array.isArray(displayBaseline) && Array.isArray(displayDraft) && Array.isArray(storedOriginal)) {
++    if (path[path.length - 1] === "conversionPriceHistory") {
++      const projected = mergeProjectedTailValueArray(storedOriginal, displayBaseline, displayDraft);
++      if (projected !== null) return projected;
++    }
++    const baselineObjects = displayBaseline.every((item) => isPlainJsonObject(item));
++    const draftObjects = displayDraft.every((item) => isPlainJsonObject(item));
++    const storedObjects = storedOriginal.every((item) => isPlainJsonObject(item));
++    if (baselineObjects && draftObjects && storedObjects) {
++      const resolver = identityResolverFor(path);
++      if (!resolver) {
++        throw new CorrectionIdentityError(
++          "UNRESOLVED_ARRAY_IDENTITY", path.join("."),
++          `${path.join(".") || "(root)"}: 업무 신원 규칙이 없는 객체 배열은 위치(index)로 병합하지 않습니다`,
++        );
++      }
++      return mergeIdentifiedArray(storedOriginal, displayBaseline, displayDraft, resolver, path);
++    }
++    return displayDraft;
+   }
+   if (!isPlainJsonObject(displayBaseline) || !isPlainJsonObject(displayDraft)) return displayDraft;
+   const stored = isPlainJsonObject(storedOriginal) ? storedOriginal : {};
+@@ -1272,18 +1534,12 @@ export function applyIntentionalExtractionChanges(
+     if (inBaseline) {
+       const baseValue = displayBaseline[key];
+       if (isPlainJsonObject(baseValue) && isPlainJsonObject(draftValue) && isPlainJsonObject(next[key])) {
+-        next[key] = applyIntentionalExtractionChanges(next[key], baseValue, draftValue);
++        next[key] = applyIntentionalExtractionChanges(next[key], baseValue, draftValue, [...path, key]);
+         continue;
+       }
+       const storedValue = next[key];
+-      if (Array.isArray(baseValue) && Array.isArray(draftValue) && Array.isArray(storedValue)
+-        && baseValue.length === draftValue.length && storedValue.length === draftValue.length
+-        && baseValue.every((item) => isPlainJsonObject(item))
+-        && draftValue.every((item) => isPlainJsonObject(item))
+-        && storedValue.every((item) => isPlainJsonObject(item))) {
+-        const storedItems = storedValue;
+-        next[key] = draftValue.map((item, index) =>
+-          applyIntentionalExtractionChanges(storedItems[index], baseValue[index], item));
++      if (Array.isArray(baseValue) && Array.isArray(draftValue) && Array.isArray(storedValue)) {
++        next[key] = applyIntentionalExtractionChanges(storedValue, baseValue, draftValue, [...path, key]);
+         continue;
+       }
+     }
+@@ -1313,36 +1569,39 @@ export function updatePowerMapExtraction(
+     }
+     if (key !== "recipientDetails" || !Array.isArray(correctedExtracted[key])) {
+       // D-03 R3-B(EXT-R2-08): 객체·객체 배열은 변경분만 재귀 반영한다 — 사본에도 표시 정규화·파생 값이 섞이지 않게.
+-      result[key] = applyIntentionalExtractionChanges(result[key], previousExtracted[key], correctedExtracted[key]);
++      result[key] = applyIntentionalExtractionChanges(result[key], previousExtracted[key], correctedExtracted[key], [key]);
+       continue;
+     }
+-
+-    const previousRecipients = Array.isArray(result.recipientDetails) ? result.recipientDetails : [];
+-    const previousByName = new Map(
+-      previousRecipients
+-        .filter((recipient): recipient is Record<string, unknown> =>
+-          !!recipient && typeof recipient === "object" && typeof recipient.name === "string",
+-        )
+-        .map((recipient) => [recipient.name as string, recipient]),
+-    );
+-    result.recipientDetails = (correctedExtracted[key] as unknown[]).map((recipient) => {
+-      if (!recipient || typeof recipient !== "object" || Array.isArray(recipient)) return recipient;
+-      const corrected = recipient as Record<string, unknown>;
+-      const previous = typeof corrected.name === "string" ? previousByName.get(corrected.name) : undefined;
+-      if (!previous) return corrected;
+-      const merged = { ...previous, ...corrected };
+-      // P2-C(EXT-P1-07): 보류 상태였던 행이 정정으로 확정 숫자만 남기면(amountStatus 키 삭제) 이전 상태를
+-      //   되살리지 않는다 — `{...previous, ...corrected}` 스프레드가 만드는 상태+숫자 모순 차단.
+-      if (!Object.prototype.hasOwnProperty.call(corrected, "amountStatus")
+-        && typeof corrected.investmentAmount === "number") {
+-        delete merged.amountStatus;
+-      }
+-      for (const provenanceKey of ["identityEvidence", "_identityMetadataSources"]) {
+-        if (!(provenanceKey in corrected) && provenanceKey in previous) {
+-          merged[provenanceKey] = previous[provenanceKey];
+-        }
++    if (!Array.isArray(result.recipientDetails)) {
++      // 사본에 recipientDetails 배열 자체가 없으면 상속할 원본이 없으므로 정정본 행을 그대로 둔다(기존 계약).
++      result.recipientDetails = correctedExtracted[key];
++      continue;
++    }
++    // D-03 P2-R4-B(EXT-R3-06·EXT-R3-08 W-05·W-06): recipientDetails 사본 병합도 index·이름 사전이 아니라
++    //   업무 신원(allocationRowKey, 없으면 이름) 기반으로 한다 — 같은 이름·다른 물리 키를 섞지 않고
++    //   정본·사본의 배열 순서가 달라도 같은 신원 행에만 변경분을 적용하며, 사본에만 있는 확장 필드는 보존된다.
++    const draftRecipients = correctedExtracted[key] as unknown[];
++    const baselineRecipients = Array.isArray(previousExtracted[key]) ? previousExtracted[key] as unknown[] : [];
++    const mergedRecipients = applyIntentionalExtractionChanges(
++      result.recipientDetails as unknown[],
++      baselineRecipients,
++      draftRecipients,
++      [key],
++    ) as unknown[];
++    // P2-C(EXT-P1-07): 보류 상태였던 행이 정정으로 확정 숫자만 남기면(amountStatus 키 삭제) 이전 사본의 상태를
++    //   되살리지 않는다 — 상태+숫자 모순 차단.
++    result.recipientDetails = mergedRecipients.map((row, index) => {
++      if (!isPlainJsonObject(row)) return row;
++      const draftRow = draftRecipients[index];
++      if (isPlainJsonObject(draftRow)
++        && !Object.prototype.hasOwnProperty.call(draftRow, "amountStatus")
++        && typeof draftRow.investmentAmount === "number"
++        && Object.prototype.hasOwnProperty.call(row, "amountStatus")) {
++        const cleaned: Record<string, unknown> = { ...row };
++        delete cleaned.amountStatus;
++        return cleaned;
+       }
+-      return merged;
++      return row;
+     });
+   }
+   // P2-C(EXT-P1-07): 정정이 amountCandidates 키를 지웠더라도 결과 행에 보류·충돌 상태가 남아 있으면
+@@ -1404,6 +1663,8 @@ export function prepareCorrection(input: {
+   storedOriginal?: unknown;
+   /** 사용자가 초안을 편집할 때 기준으로 본 표시 객체. 없으면 previousExtracted를 기준선으로 쓴다. */
+   displayBaseline?: unknown;
++  /** 동반 사본 병합의 델타 기준선 — 생략하면 displayBaseline. 이력 스냅샷 복원 시 직전 실제 저장본을 쓴다. */
++  siblingBaseline?: unknown;
+ }): CorrectionPreparation {
+   const fail = (
+     phase: "input" | "final",
+@@ -1422,9 +1683,18 @@ export function prepareCorrection(input: {
+   // ③ 기준선·최종 저장본 경계(EXT-R2-08): 저장 원본이 주어지면 기준선↔초안 차이(의도 변경)만 원본에 반영한다.
+   //    사본 병합의 델타도 이 기준선에서 계산해, 표시 정규화·파생 값이 사본으로 흘러들지 않게 한다.
+   const deltaBaseline = isPlainJsonObject(input.displayBaseline) ? input.displayBaseline : previousExtracted;
+-  const finalExtracted = input.storedOriginal !== undefined
+-    ? applyIntentionalExtractionChanges(input.storedOriginal, deltaBaseline, extracted)
+-    : extracted;
++  const siblingDeltaBaseline = isPlainJsonObject(input.siblingBaseline) ? input.siblingBaseline : deltaBaseline;
++  let finalExtracted: unknown;
++  try {
++    finalExtracted = input.storedOriginal !== undefined
++      ? applyIntentionalExtractionChanges(input.storedOriginal, deltaBaseline, extracted)
++      : extracted;
++  } catch (error) {
++    if (error instanceof CorrectionIdentityError) {
++      return fail("input", `업무 신원 기반 배열 병합 불가(${error.code}): ${error.message}`, []);
++    }
++    throw error;
++  }
+   // ② 정규화·병합 전 원본 입력 불변식 검증 — HELD/CONFLICT+확정 금액 금지, 후보 근거 누락·오연결 금지,
+   //    물리 행 키 불일치·중복의 index/이름 fallback 금지, 미지원 상태 금지.
+   const inputIssues = validateAmountStatusConsistency(extracted);
+@@ -1443,9 +1713,19 @@ export function prepareCorrection(input: {
+       siblingShapeIssues.push(`${sibling.label}: 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(${storedJsonShapeName(sibling.stored)})`);
+       continue;
+     }
+-    const merged = Object.keys(sibling.stored).length === 0
+-      ? { ...(isPlainJsonObject(finalExtracted) ? finalExtracted : extracted) }
+-      : updatePowerMapExtraction(sibling.stored, deltaBaseline, extracted);
++    let merged: Record<string, unknown>;
++    if (Object.keys(sibling.stored).length === 0) {
++      merged = { ...(isPlainJsonObject(finalExtracted) ? finalExtracted : extracted) };
++    } else {
++      try {
++        merged = updatePowerMapExtraction(sibling.stored, siblingDeltaBaseline, extracted);
++      } catch (error) {
++        if (error instanceof CorrectionIdentityError) {
++          return fail("final", `업무 신원 기반 배열 병합 불가(${error.code}): ${sibling.label}: ${error.message}`, []);
++        }
++        throw error;
++      }
++    }
+     mergedCopies.push({ label: sibling.label, extracted: merged });
+   }
+   if (siblingShapeIssues.length > 0) {
+@@ -1476,6 +1756,76 @@ export function prepareCorrection(input: {
+   return { ok: true, extracted: finalExtracted, mergedCopies };
+ }
+ 
++/* ── D-03 P2-R4-B(EXT-R3-07): 정정 이력 의미 분리(beforeStored · submittedDraft · afterStored) ── */
++export type ExtractionCorrectionHistoryRecord = {
++  id: number;
++  receiptNo: string;
++  previousExtracted: Record<string, unknown>;
++  correctedExtracted: Record<string, unknown>;
++  reason: string;
++  createdAt: Date;
++};
++
++export type ExtractionCorrectionHistorySnapshot = ExtractionCorrectionHistoryRecord & {
++  beforeStored: Record<string, unknown>;
++  submittedDraft: Record<string, unknown>;
++  afterStored: unknown;
++  afterStoredBasis: "next-before-stored" | "current-stored";
++};
++
++/**
++ * 정정 이력 의미 분리 (D-03 P2-R4-B, EXT-R3-07) — 저장 컬럼 계약은 유지(previous_extracted=직전 저장 원본,
++ * corrected_extracted=요청 초안)하되, 응답에서 세 의미를 분리해 돌려준다.
++ *   · beforeStored   = previousExtracted — 실제 변경 직전 저장 객체
++ *   · submittedDraft = correctedExtracted — 관리자가 제출한 표시 기반 초안(실제 저장 결과와 다를 수 있음)
++ *   · afterStored    = 실제 저장 결과 스냅샷. 다음 정정 행의 previous_extracted 가 그 시점 직전 저장본이므로 그것을
++ *                      쓰고(오름차순 체인), 가장 최근 정정 행만 현재 저장본을 쓴다(afterStoredBasis 로 근거를 밝힌다).
++ */
++export function withExtractionCorrectionHistorySnapshots<T extends ExtractionCorrectionHistoryRecord>(
++  rowsNewestFirst: readonly T[],
++  currentStored: unknown,
++): Array<T & {
++  beforeStored: Record<string, unknown>;
++  submittedDraft: Record<string, unknown>;
++  afterStored: unknown;
++  afterStoredBasis: "next-before-stored" | "current-stored";
++}> {
++  const ascending = [...rowsNewestFirst].reverse();
++  const nextById = new Map<number, T | undefined>();
++  ascending.forEach((row, index) => nextById.set(row.id, ascending[index + 1]));
++  return rowsNewestFirst.map((row) => {
++    const next = nextById.get(row.id);
++    return {
++      ...row,
++      beforeStored: row.previousExtracted,
++      submittedDraft: row.correctedExtracted,
++      afterStored: next ? next.previousExtracted : currentStored,
++      afterStoredBasis: next ? "next-before-stored" as const : "current-stored" as const,
++    };
++  });
++}
++
++/**
++ * 이력 복원 대상 스냅샷(실제 저장 결과 afterStored)을 확정한다 — 요청 초안(correctedExtracted)이 아니라
++ * 그 정정 직후의 실제 저장 스냅샷으로 복원한다(W-11·W-12: 표시 null의 확정값 오인 금지).
++ *   rowsAscending 은 같은 접수번호의 정정 이력(id 오름차순)이다. 대상 다음 정정의 previous_extracted 가
++ *   대상 직후의 실제 저장본이고, 대상이 가장 최근이면 현재 저장본이 그대로 스냅샷이다.
++ */
++export function resolveCorrectionRestoreSnapshot<T extends ExtractionCorrectionHistoryRecord>(
++  rowsAscending: readonly T[],
++  targetCorrectionId: number,
++  currentStored: unknown,
++): { target: T; snapshot: unknown; basis: "next-before-stored" | "current-stored" } | null {
++  const position = rowsAscending.findIndex((row) => row.id === targetCorrectionId);
++  if (position < 0) return null;
++  const next = rowsAscending[position + 1];
++  return {
++    target: rowsAscending[position]!,
++    snapshot: next ? next.previousExtracted : currentStored,
++    basis: next ? "next-before-stored" : "current-stored",
++  };
++}
++
+ export async function getCorrectionComparison(
+   row: typeof dartDisclosures.$inferSelect,
+   confirmedOriginalId: number | null = row.confirmedOriginalDisclosureId,
+diff --git a/artifacts/api-server/test/d03-r4a-attribution-zc.test.mjs b/artifacts/api-server/test/d03-r4a-attribution-zc.test.mjs
+new file mode 100644
+index 0000000..5bb3c30
+--- /dev/null
++++ b/artifacts/api-server/test/d03-r4a-attribution-zc.test.mjs
+@@ -0,0 +1,552 @@
++/**
++ * D-03 P2-R4-A — 사건 귀속(EventRelation)·절 경계·정정 후 물리 열·가격 scope 반례 ZC-01~18 (v8.34 §26.1).
++ *
++ * EXT-R3-02 (BLOCKER) : 부분 호환 union-find 추이 결합 제거 — EventRelation(SAME/DIFFERENT/COMPATIBLE/INSUFFICIENT)과
++ *                       그룹 내부 명시적 충돌 쌍·직접 근거 없는 중간 교량 표를 UNATTRIBUTED 로 차단한다.
++ * EXT-R3-03 (BLOCKER) : 표 앞 40줄 휴리스틱 대신 실제 상위/동등 절 제목 경계로 정정사항 절 종료를 판정하고,
++ *                       unknown 증권 역할은 C1 으로 금융 필드 공급 권한을 우회하지 못하며, C1 도 사건 충돌 검사를 우회하지 않는다.
++ * EXT-R3-04 (MAJOR)   : 마지막 숫자 셀 대신 정정 후 물리 열을 쓰고, 단위/통화·업무 라벨이 다른 수치를 분리한다.
++ * EXT-R3-05 (MAJOR)   : 물리 표 제거 뒤 줄 재매핑 안전화(동일 행 문자열 보존)와 가격 scope 필수화(전체 문서 폴백 금지).
++ *
++ * 실제 제품 판독기(`parseReportDocumentHtml`·`analyzeDocumentSemantics`)와 저장 병합 진입점
++ * (`applyParsedStructuredToExtracted`), 공개 내부 모듈(`buildCurrentScopeHtml`·`alignIssuePriceWithFunding`)을 쓴다.
++ * 경계: 운영 DB·외부 네트워크 없음. 공개 structured 계약·기존 시험 기대값 무변경.
++ *
++ * 사용: node --test test/d03-r4a-attribution-zc.test.mjs (node ./build.mjs 이후)
++ */
++import assert from "node:assert/strict";
++import test from "node:test";
++
++process.env.NODE_ENV = "test";
++process.env.DATABASE_URL ||= "postgres://r4a:r4a@127.0.0.1:5497/r4a";
++
++const DIST = new URL("../dist/", import.meta.url).href;
++const { parseReportDocumentHtml, analyzeDocumentSemantics } = await import(`${DIST}dart-bot/dart-client.mjs`);
++const { internalDecisionsOf } = await import(`${DIST}dart-bot/parse/internal-decisions.mjs`);
++const svc = await import(`${DIST}dart-bot/service.mjs`);
++const { buildAttributionLines, buildCurrentScopeHtml } = await import(`${DIST}dart-bot/parse/document-attribution.mjs`);
++const { alignIssuePriceWithFunding } = await import(`${DIST}dart-bot/parse/structured-align.mjs`);
++
++const RC = "20260916000351";
++const T = (rows) => `<TABLE>${rows.map((row) => `<TR>${row.map((cell) => (/^<T[DH]/i.test(cell) ? cell : `<TD>${cell}</TD>`)).join("")}</TR>`).join("")}</TABLE>`;
++const mk = (body) => `<DOCUMENT><BODY>${body}</BODY></DOCUMENT>`;
++const PAD = `<P>${"가".repeat(450)}</P>`;
++const TITLE = `<P>(2026.09.16) 주요사항보고서(유상증자결정)</P>`;
++const CORR_TITLE = `<P>[기재정정] 주요사항보고서(유상증자결정)</P>`;
++const parse = (xml, receiptNo = RC) => parseReportDocumentHtml(xml, receiptNo).structured;
++const attributionOf = (xml) => analyzeDocumentSemantics(xml).attribution;
++const SCOPE = { eventId: "event:test:share_issuance:EQUITY:no-round:CURRENT:rights_issue", securityId: "security:test:share:share:no-round:CURRENT" };
++
++/** 현재 사건 자기 비교표(비정정 표 아님) — 정정 비교표 헤더 + 정정 후 값이 산술 정합. */
++function correctionTable({ shares = "1,441,961", price = "1,387", funding = "1,999,999,907", beforeShares = "1,309,757", beforePrice = "1,527", beforeFunding = "1,999,998,939", extraRows = [] } = {}) {
++  return T([
++    ["1. 신주의 종류와 수", "정정 전", "정정 후"],
++    ["보통주식 (주)", beforeShares, "보통주식 (주)", shares],
++    ["보통주식 (원)", beforePrice, "보통주식 (원)", price],
++    ["운영자금(원)", beforeFunding, funding],
++    ...extraRows,
++  ]);
++}
++
++/** 표제 없는 비교표 한 벌(사건 정체성 행은 rows 로 지정). */
++function factTable(rows) {
++  return T([["1. 신주의 종류와 수", "정정 전", "정정 후"], ...rows]);
++}
++
++function recordsOf(attr) {
++  return attr.tableAttributions ?? [];
++}
++
++function assertAllUnattributed(attr, { reason, count, label = "" }) {
++  const records = recordsOf(attr);
++  assert.equal(records.length, count ?? records.length, `${label}: 정정표 ${count ?? records.length}건`);
++  for (const record of records) {
++    assert.equal(record.excluded, true, `${label}: 제외`);
++    assert.equal(record.decision, "UNATTRIBUTED", `${label}: UNATTRIBUTED — 실제 ${record.decision}`);
++    assert.equal(record.currentEventProven, false, `${label}: 현재 사건 미입증`);
++    assert.equal(record.maySupplyFinancialFields, false, `${label}: 금융 필드 공급 불가`);
++    if (reason) {
++      assert.ok(record.reasonCodes.includes(reason), `${label}: 사유 ${reason} — 실제 ${record.reasonCodes.join(",")}`);
++    }
++  }
++  return records;
++}
++
++function assertNoIssuanceValues(s, label = "") {
++  assert.equal(s.issuePrice, null, `${label}: 발행가 임의 확정 금지`);
++  assert.equal(s.newShares, null, `${label}: 주식수 임의 확정 금지`);
++  assert.equal(s.fundingAmount, null, `${label}: 조달금액 임의 확정 금지`);
++}
++
++/* ════════════════ EXT-R3-02 — EventRelation · 사건 그룹 검증 ════════════════ */
++
++/* ZC-01 A-B, B-C 연결 · A-C 납입일 충돌 → 하나의 현재 사건으로 결합 금지 */
++test("ZC-01: A-B·B-C 부분 연결로 A-C 납입일 충돌 표까지 한 현재 사건으로 결합하지 않는다", () => {
++  const tableA = factTable([
++    ["보통주식 (주)", "1,000,000", "보통주식 (주)", "1,000,000"],
++    ["보통주식 (원)", "2,000", "보통주식 (원)", "2,000"],
++    ["납입일", "2026-01-15", "2026-01-15"],
++  ]);
++  const tableB = factTable([
++    ["보통주식 (주)", "1,000,000", "보통주식 (주)", "1,000,000"],
++    ["운영자금(원)", "3,000,000,000", "3,000,000,000"],
++  ]);
++  const tableC = factTable([
++    ["보통주식 (원)", "2,000", "보통주식 (원)", "2,000"],
++    ["납입일", "2026-06-15", "2026-06-15"],
++    ["운영자금(원)", "3,000,000,000", "3,000,000,000"],
++  ]);
++  const xml = mk(`${TITLE}${PAD}${tableA}${PAD}${tableB}${PAD}${tableC}`);
++  const attr = attributionOf(xml);
++  assertAllUnattributed(attr, { reason: "contradiction-inside-event-group", count: 3, label: "ZC-01" });
++  assertNoIssuanceValues(parse(xml), "ZC-01");
++
++  // 같은 교량 구조에서 양끝이 충돌하지 않아도, A-C 를 직접 잇는 정체성 근거가 없으면 교량 표 결합을 막는다.
++  const bridgeA = factTable([["보통주식 (주)", "1,000,000", "보통주식 (주)", "1,000,000"]]);
++  const bridgeB = factTable([
++    ["보통주식 (주)", "1,000,000", "보통주식 (주)", "1,000,000"],
++    ["운영자금(원)", "3,000,000,000", "3,000,000,000"],
++  ]);
++  const bridgeC = factTable([["운영자금(원)", "3,000,000,000", "3,000,000,000"]]);
++  const bridgeXml = mk(`${TITLE}${PAD}${bridgeA}${PAD}${bridgeB}${PAD}${bridgeC}`);
++  assertAllUnattributed(attributionOf(bridgeXml), { reason: "unproven-bridge-member", count: 3, label: "ZC-01 교량" });
++  assertNoIssuanceValues(parse(bridgeXml), "ZC-01 교량");
++});
++
++/* ZC-02 세 표의 6가지 순열 → 동일 업무 판정 */
++test("ZC-02: ZC-01 세 표를 6가지 순서로 놓아도 귀속 판정과 구조화 값이 같다", () => {
++  const tables = [
++    factTable([
++      ["보통주식 (주)", "1,000,000", "보통주식 (주)", "1,000,000"],
++      ["보통주식 (원)", "2,000", "보통주식 (원)", "2,000"],
++      ["납입일", "2026-01-15", "2026-01-15"],
++    ]),
++    factTable([
++      ["보통주식 (주)", "1,000,000", "보통주식 (주)", "1,000,000"],
++      ["운영자금(원)", "3,000,000,000", "3,000,000,000"],
++    ]),
++    factTable([
++      ["보통주식 (원)", "2,000", "보통주식 (원)", "2,000"],
++      ["납입일", "2026-06-15", "2026-06-15"],
++      ["운영자금(원)", "3,000,000,000", "3,000,000,000"],
++    ]),
++  ];
++  const permutations = [
++    [0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0],
++  ];
++  const summaries = permutations.map((order) => {
++    const xml = mk(`${TITLE}${PAD}${order.map((i) => tables[i]).join(PAD)}`);
++    const s = parse(xml);
++    const records = recordsOf(attributionOf(xml));
++    const decisions = records.map((record) => ({
++      decision: record.decision,
++      excluded: record.excluded,
++      reasons: [...record.reasonCodes].sort(),
++    }));
++    return {
++      order,
++      decisions: decisions.map((d) => JSON.stringify(d)).sort(),
++      values: { issuePrice: s.issuePrice, newShares: s.newShares, fundingAmount: s.fundingAmount },
++    };
++  });
++  for (const summary of summaries) {
++    assert.deepEqual(summary.decisions, summaries[0].decisions, `ZC-02 순열 ${summary.order}: 판정 순서 독립`);
++    assert.deepEqual(summary.values, summaries[0].values, `ZC-02 순열 ${summary.order}: 값 순서 독립`);
++    assert.equal(summary.values.issuePrice, null, `ZC-02 순열 ${summary.order}: 발행가 임의 확정 금지`);
++    for (const decision of summary.decisions) {
++      assert.ok(decision.includes("UNATTRIBUTED") && decision.includes("contradiction-inside-event-group"),
++        `ZC-02 순열 ${summary.order}: 하나의 현재 사건으로 결합 금지 — ${decision}`);
++    }
++  }
++});
++
++/* ZC-03 네 표의 부분 연결 · 양끝 회차 충돌 → 강한 신원 충돌 우선 */
++test("ZC-03: 네 표가 부분 연결돼도 양끝의 회차 충돌을 우선해 어느 표도 현재 사건으로 확정하지 않는다", () => {
++  const t1 = factTable([
++    ["회차", "1", "1"],
++    ["보통주식 (주)", "1,000,000", "보통주식 (주)", "1,000,000"],
++  ]);
++  const t2 = factTable([
++    ["보통주식 (주)", "1,000,000", "보통주식 (주)", "1,000,000"],
++    ["운영자금(원)", "2,000,000,000", "2,000,000,000"],
++  ]);
++  const t3 = factTable([
++    ["운영자금(원)", "2,000,000,000", "2,000,000,000"],
++    ["납입일", "2026-03-01", "2026-03-01"],
++  ]);
++  const t4 = factTable([
++    ["납입일", "2026-03-01", "2026-03-01"],
++    ["회차", "2", "2"],
++  ]);
++  const xml = mk(`${TITLE}${PAD}${t1}${PAD}${t2}${PAD}${t3}${PAD}${t4}`);
++  const attr = attributionOf(xml);
++  assertAllUnattributed(attr, { reason: "contradiction-inside-event-group", count: 4, label: "ZC-03" });
++  assertNoIssuanceValues(parse(xml), "ZC-03");
++});
++
++/* ZC-04 가격만 다른 두 표 · 공통 사건 근거 없음 → 가격 충돌만으로 사건 동일성 확정 금지 */
++test("ZC-04: 정정 대상·정체성 근거 없이 가격만 다른 두 표를 가격 충돌만으로 같은 사건이라 확정하지 않는다", () => {
++  const priceOnly = (before, after) => T([
++    ["항목", "정정 전", "정정 후"],
++    ["보통주식 (원)", before, "보통주식 (원)", after],
++  ]);
++  const xml = mk(`${TITLE}${PAD}${priceOnly("1,527", "1,387")}${PAD}${priceOnly("2,500", "2,500")}`);
++  const attr = attributionOf(xml);
++  const records = assertAllUnattributed(attr, { reason: "ambiguous-multiple-correction-event-groups", count: 2, label: "ZC-04" });
++  for (const record of records) {
++    assert.ok(Array.isArray(record.eventFacts) && record.eventFacts.length > 0, "ZC-04: typed 사실 기록");
++    assert.ok(record.eventFacts.every((fact) => fact.startsWith("price:")), `ZC-04: 두 표의 정체성 사실은 가격류뿐 — ${record.eventFacts.join(",")}`);
++  }
++  assert.equal(parse(xml).issuePrice, null, "ZC-04: 가격을 확정하지 않는다(보류)");
++});
++
++/* ZC-05 같은 숫자 · 다른 업무 라벨 → 숫자 집합만으로 결합 금지 */
++test("ZC-05: 같은 숫자라도 업무 라벨(주식수 vs 운영자금)이 다르면 숫자 집합만으로 결합하지 않는다", () => {
++  const shares = factTable([["보통주식 (주)", "1,000,000", "보통주식 (주)", "1,000,000"]]);
++  const funding = factTable([["운영자금(원)", "1,000,000", "1,000,000"]]);
++  const xml = mk(`${TITLE}${PAD}${shares}${PAD}${funding}`);
++  const attr = attributionOf(xml);
++  assertAllUnattributed(attr, { reason: "ambiguous-multiple-correction-event-groups", count: 2, label: "ZC-05" });
++  assertNoIssuanceValues(parse(xml), "ZC-05");
++});
++
++/* ZC-06 같은 수치 · 다른 통화·단위 → 금액 신원 분리 */
++test("ZC-06: 같은 수치라도 통화·단위(원 vs 천원)가 다르면 같은 금액 신원으로 묶지 않는다", () => {
++  const won = factTable([["운영자금(원)", "1,000,000", "1,000,000"]]);
++  const thousandWon = factTable([["운영자금(천원)", "1,000,000", "1,000,000"]]);
++  const xml = mk(`${TITLE}${PAD}${won}${PAD}${thousandWon}`);
++  const records = assertAllUnattributed(attributionOf(xml), { reason: "ambiguous-multiple-correction-event-groups", count: 2, label: "ZC-06" });
++  assert.ok(records[0].eventFacts.some((fact) => fact.includes("운영자금|원|KRW=1000000")), `ZC-06: 원 단위 신원 보존 — ${records[0].eventFacts.join(",")}`);
++  assert.ok(records[1].eventFacts.some((fact) => fact.includes("운영자금|천원|KRW=1000000")), `ZC-06: 천원 단위 신원 보존 — ${records[1].eventFacts.join(",")}`);
++  assertNoIssuanceValues(parse(xml), "ZC-06");
++});
++
++/* ZC-07 정정 후 열이 왼쪽 → 정정 후 물리 열 값 사용 */
++test("ZC-07: 정정 후 열이 왼쪽에 있어도 정정 후 물리 열 값을 사건 정체성으로 쓴다", () => {
++  const reversed = T([
++    ["1. 신주의 종류와 수", "정정 후", "정정 전"],
++    ["보통주식 (주)", "1,441,961", "보통주식 (주)", "1,309,757"],
++    ["운영자금(원)", "1,999,999,907", "1,999,998,939"],
++    ["보통주식 (원)", "1,387", "보통주식 (원)", "1,527"],
++  ]);
++  const single = parse(mk(`${TITLE}${PAD}${reversed}`));
++  assert.equal(single.issuePrice, 1_387, "ZC-07: 정정 후 발행가 1,387");
++
++  const reverseRecord = recordsOf(attributionOf(mk(`${TITLE}${PAD}${reversed}`)))[0];
++  assert.ok(Array.isArray(reverseRecord.eventFacts), "ZC-07: typed 사실 기록");
++  assert.ok(reverseRecord.eventFacts.some((fact) => fact.startsWith("shares:") && fact.endsWith("=1441961")), `ZC-07: 정정 후 물리 열 주식수 — ${reverseRecord.eventFacts.join(",")}`);
++  assert.ok(!reverseRecord.eventFacts.some((fact) => fact.endsWith("=1309757")), `ZC-07: 정정 전 물리 열 값(1,309,757)을 현재값으로 쓰지 않는다 — ${reverseRecord.eventFacts.join(",")}`);
++
++  // 같은 값(정정 후 1,441,961)을 적은 두 번째 표와는 같은 사건 그룹 — 정정 전 값(1,309,757)을 썼다면 충돌로 갈렸을 것이다.
++  const sameEvent = factTable([["보통주식 (주)", "1,441,961", "보통주식 (주)", "1,441,961"]]);
++  const xml = mk(`${TITLE}${PAD}${reversed}${PAD}${sameEvent}`);
++  const attr = attributionOf(xml);
++  assert.equal(recordsOf(attr).length, 2, "ZC-07: 표 2건");
++  for (const record of recordsOf(attr)) {
++    assert.equal(record.decision, "CURRENT_EVENT", `ZC-07: 정정 후 열 기준 같은 사건 그룹 — ${record.reasonCodes.join(",")}`);
++    assert.equal(record.excluded, false, "ZC-07: 제외 없음");
++  }
++});
++
++/* ZC-08 마지막 비고 열에 다른 숫자 → 비고 숫자 채택 금지 */
++test("ZC-08: 머리글에 비고 열이 있으면 마지막 숫자(비고) 대신 정정 후 물리 열 값을 쓴다", () => {
++  const remarkTable = T([
++    ["1. 신주의 종류와 수", "정정 전", "정정 후", "비고"],
++    ["보통주식 (주)", "1,309,757", "1,441,961", "10"],
++    ["운영자금(원)", "1,999,998,939", "1,999,999,907", "20"],
++    ["보통주식 (원)", "1,527", "1,387", "30"],
++  ]);
++  const xml = mk(`${TITLE}${PAD}${remarkTable}`);
++  const record = recordsOf(attributionOf(xml))[0];
++  assert.ok(Array.isArray(record.eventFacts), "ZC-08: typed 사실 기록");
++  assert.ok(record.eventFacts.some((fact) => fact.startsWith("shares:") && fact.endsWith("=1441961")), `ZC-08: 비고 10 이 아니라 정정 후 주식수 — ${record.eventFacts.join(",")}`);
++  assert.ok(record.eventFacts.some((fact) => fact.endsWith("=1999999907")), `ZC-08: 비고 20 이 아니라 정정 후 조달금액 — ${record.eventFacts.join(",")}`);
++  assert.ok(record.eventFacts.some((fact) => fact.endsWith("=1387")), `ZC-08: 비고 30 이 아니라 정정 후 발행가 — ${record.eventFacts.join(",")}`);
++  assert.ok(!record.eventFacts.some((fact) => fact.endsWith("=10") || fact.endsWith("=20") || fact.endsWith("=30")), `ZC-08: 비고 숫자 채택 금지 — ${record.eventFacts.join(",")}`);
++  const s = parse(xml);
++  assert.equal(s.issuePrice, 1_387, "ZC-08: 정정 후 발행가 1,387");
++});
++
++/* ZC-09 동일 라벨 다중 속성의 일부만 중첩 → 잔여 충돌 확인 */
++test("ZC-09: 같은 라벨의 다중 값이 일부만 겹치면 남은 값의 충돌을 확인해 같은 사건으로 묶지 않는다", () => {
++  const a = factTable([
++    ["운영자금(원)", "1,000,000,000", "1,000,000,000"],
++    ["운영자금(원)", "2,000,000,000", "2,000,000,000"],
++  ]);
++  const b = factTable([
++    ["운영자금(원)", "1,000,000,000", "1,000,000,000"],
++    ["운영자금(원)", "3,000,000,000", "3,000,000,000"],
++  ]);
++  const xml = mk(`${TITLE}${PAD}${a}${PAD}${b}`);
++  const records = assertAllUnattributed(attributionOf(xml), { reason: "ambiguous-multiple-correction-event-groups", count: 2, label: "ZC-09" });
++  const aFacts = records[0].eventFacts.filter((fact) => fact.includes("운영자금"));
++  const bFacts = records[1].eventFacts.filter((fact) => fact.includes("운영자금"));
++  assert.equal(aFacts.length, 2, `ZC-09: A 의 운영자금 두 값 보존 — ${aFacts.join(",")}`);
++  assert.equal(bFacts.length, 2, `ZC-09: B 의 운영자금 두 값 보존 — ${bFacts.join(",")}`);
++  assertNoIssuanceValues(parse(xml), "ZC-09");
++});
++
++/* ZC-10 실제 동일 사건의 서로 다른 보완 표 → 정상 정보 결합 (긍정 대조군) */
++test("ZC-10: 같은 사건의 서로 다른 보완 표(주식수·가격 표 + 조달금액 표)는 납입일 같은 정체성 일치로 정상 결합된다", () => {
++  const primary = factTable([
++    ["보통주식 (주)", "1,309,757", "보통주식 (주)", "1,441,961"],
++    ["보통주식 (원)", "1,527", "보통주식 (원)", "1,387"],
++    ["납입일", "2026-09-23", "2026-09-23"],
++  ]);
++  const supplement = factTable([
++    ["운영자금(원)", "1,999,998,939", "1,999,999,907"],
++    ["납입일", "2026-09-23", "2026-09-23"],
++  ]);
++  const xml = mk(`${TITLE}${PAD}${primary}${PAD}${supplement}`);
++  const attr = attributionOf(xml);
++  const records = recordsOf(attr);
++  assert.equal(records.length, 2, "ZC-10: 보완 표 2건");
++  for (const record of records) {
++    assert.equal(record.decision, "CURRENT_EVENT", `ZC-10: 같은 사건 보완 표는 현재 사건 — ${record.reasonCodes.join(",")}`);
++    assert.equal(record.excluded, false, "ZC-10: 제외 없음");
++    assert.equal(record.maySupplyFinancialFields, true, "ZC-10: 금융 필드 공급 가능");
++  }
++  const s = parse(xml);
++  assert.equal(s.issuePrice, 1_387, "ZC-10: 보완 표 결합 — 정정 후 발행가 1,387");
++  assert.equal(s.newShares, 1_441_961, "ZC-10: 보완 표 결합 — 정정 후 주식수 1,441,961");
++  assert.equal(s.fundingAmount, 1_999_999_907, "ZC-10: 보완 표 결합 — 정정 후 조달금액 1,999,999,907");
++});
++
++/* ════════════════ EXT-R3-03 — 절 경계 · unknown · C1 충돌 ════════════════ */
++
++/* ZC-11 정정사항 절 종료 후 40줄 이내 과거 표 → 종료된 절의 권한 전이 금지 */
++test("ZC-11: 정정사항 절이 끝난 뒤 40줄 이내의 과거 표에 정정사항 절 권한이 전이되지 않는다", () => {
++  const current = correctionTable({ shares: "5,000,000", price: "2,000", funding: "10,000,000,000", beforeShares: "4,000,000", beforePrice: "1,500", beforeFunding: "6,000,000,000" });
++  const past = T([
++    ["1. 신주의 종류와 수", "정정 전", "정정 후"],
++    ["보통주식 (주)", "1,309,757", "보통주식 (주)", "1,441,961"],
++    ["운영자금(원)", "1,999,998,939", "1,999,999,907"],
++    ["보통주식 (원)", "1,527", "보통주식 (원)", "1,387"],
++  ]);
++  const fillers = Array.from({ length: 6 }, (_, i) => `<P>과거 발행 조건 설명 ${i + 1}</P>`).join("");
++  const xml = mk(`${CORR_TITLE}<P>2. 정정 사항</P>${current}<P>3. 기타 투자판단에 참고할 사항</P>${fillers}${past}`);
++  const attr = attributionOf(xml);
++  const records = recordsOf(attr);
++  assert.equal(records.length, 2, "ZC-11: 현재 표 + 과거 표 2건");
++  const inside = records.find((record) => record.startLine < records[1].startLine);
++  const outside = records.find((record) => record !== inside);
++  assert.equal(inside.decision, "CURRENT_EVENT", `ZC-11: 절 안 현재 표는 CURRENT_EVENT — ${inside.reasonCodes.join(",")}`);
++  assert.equal(inside.excluded, false, "ZC-11: 절 안 표 제외 없음");
++  assert.equal(outside.decision, "UNATTRIBUTED", `ZC-11: 종료된 절 뒤 과거 표는 UNATTRIBUTED — 실제 ${outside.decision}`);
++  assert.ok(outside.reasonCodes.includes("correction-table-outside-current-correction-section"), `ZC-11: 절 밖 사유 — ${outside.reasonCodes.join(",")}`);
++  assert.equal(outside.excluded, true, "ZC-11: 과거 표 제외");
++  assert.equal(outside.maySupplyFinancialFields, false, "ZC-11: 과거 표 금융 필드 공급 불가");
++  const s = parse(xml);
++  assert.equal(s.issuePrice, 2_000, "ZC-11: 현재 표 발행가 2,000 유지");
++  assert.notEqual(s.issuePrice, 1_387, "ZC-11: 과거 표 가격 1,387 혼입 금지");
++});
++
++/* ZC-12 절 안에서 40줄·41줄 거리 차이 → 의미 동일성 유지 */
++test("ZC-12: 정정사항 절 안이면 절 제목과 표의 거리가 40줄·41줄이어도 같은 판정과 값을 낸다", () => {
++  const table = correctionTable();
++  const build = (n) => mk(`${CORR_TITLE}<P>3. 정정사항</P>${Array.from({ length: n }, (_, i) => `<P>안내 ${i + 1}</P>`).join("")}${table}`);
++  const near = build(39); // 절 제목에서 표 시작까지 40줄
++  const far = build(40);  // 41줄
++  const nearS = parse(near);
++  const farS = parse(far);
++  const nearA = recordsOf(attributionOf(near));
++  const farA = recordsOf(attributionOf(far));
++  assert.equal(nearA.length, 1, "ZC-12: 40줄 표 1건");
++  assert.equal(farA.length, 1, "ZC-12: 41줄 표 1건");
++  assert.equal(nearA[0].decision, "CURRENT_EVENT", `ZC-12: 40줄 CURRENT_EVENT — ${nearA[0].reasonCodes.join(",")}`);
++  assert.equal(farA[0].decision, "CURRENT_EVENT", `ZC-12: 41줄 CURRENT_EVENT — ${farA[0].reasonCodes.join(",")}`);
++  assert.deepEqual([...farA[0].reasonCodes].sort(), [...nearA[0].reasonCodes].sort(), "ZC-12: 사유 동일");
++  assert.deepEqual(
++    { issuePrice: farS.issuePrice, newShares: farS.newShares, fundingAmount: farS.fundingAmount },
++    { issuePrice: nearS.issuePrice, newShares: nearS.newShares, fundingAmount: nearS.fundingAmount },
++    "ZC-12: 구조화 값 동일",
++  );
++  assert.equal(farS.issuePrice, 1_387, "ZC-12: 정정 후 발행가 1,387");
++});
++
++/* ZC-13 정정사항 절 내부 unknown 역할 표 → 금융 필드 공급 권한 개별 입증 */
++test("ZC-13: 정정사항 절 안의 unknown 증권 역할 표는 현재 문서의 정정표여도 금융 필드 공급 권한을 받지 못한다", () => {
++  const unknownTable = T([
++    ["항목", "정정 전", "정정 후"],
++    ["발행가액", "1,527", "1,000"],
++    ["기타 항목", "1,000", "2,000"],
++  ]);
++  const xml = mk(`${CORR_TITLE}<P>3. 정정사항</P>${unknownTable}`);
++  const records = recordsOf(attributionOf(xml));
++  assert.equal(records.length, 1, "ZC-13: 정정표 1건");
++  const record = records[0];
++  assert.equal(record.securityRole, "unknown", "ZC-13: 증권 역할 미상");
++  assert.equal(record.decision, "CURRENT_EVENT", `ZC-13: 현재 문서 정정표 귀속은 유지 — ${record.reasonCodes.join(",")}`);
++  assert.equal(record.currentEventProven, true, "ZC-13: 현재 문서 정정표임은 입증");
++  assert.equal(record.maySupplyFinancialFields, false, "ZC-13: 금융 필드 공급 권한은 미입증(분리)");
++  assert.ok(record.reasonCodes.includes("financial-field-authority-unproven-security-role"), `ZC-13: 금융 필드 권한 차단 사유 — ${record.reasonCodes.join(",")}`);
++  const s = parse(xml);
++  assert.equal(s.issuePrice, null, "ZC-13: unknown 역할 표의 발행가액 1,000 을 금융 필드로 공급하지 않는다");
++});
++
++/* ZC-14 정정 문서 내부 두 사건 표 → C1 에서 사건 충돌 우회 금지 */
++test("ZC-14: [기재정정] 정정사항 절 안의 두 사건 표가 충돌하면 C1 직접 연결로도 확정하지 않는다", () => {
++  const tableA = factTable([
++    ["보통주식 (주)", "1,000,000", "보통주식 (주)", "1,000,000"],
++    ["보통주식 (원)", "1,000", "보통주식 (원)", "1,000"],
++    ["납입일", "2026-01-15", "2026-01-15"],
++  ]);
++  const tableB = factTable([
++    ["보통주식 (주)", "2,000,000", "보통주식 (주)", "2,000,000"],
++    ["보통주식 (원)", "2,000", "보통주식 (원)", "2,000"],
++    ["납입일", "2026-06-15", "2026-06-15"],
++  ]);
++  const xml = mk(`${CORR_TITLE}<P>3. 정정사항</P>${tableA}${tableB}`);
++  const attr = attributionOf(xml);
++  assertAllUnattributed(attr, { reason: "contradiction-inside-event-group", count: 2, label: "ZC-14" });
++  assertNoIssuanceValues(parse(xml), "ZC-14");
++});
++
++/* ZC-15 표제 및 날짜가 같은 과거 증권신고서 인용 → 문서 제목 일치만으로 인용 해제 금지 */
++test("ZC-15: 정정대상 공시서류와 같은 제목의 과거 [기재정정] 행이 있어도 문서 제목 일치만으로 인용 구역을 해제하지 않는다", () => {
++  const filler = Array.from({ length: 9 }, (_, i) => `<P>안내 ${i + 1}</P>`).join("");
++  const pastTable = correctionTable();
++  const xml = mk(`
++    <P>정 정 신 고 (보고)</P>
++    <P>| 1. 정정대상 공시서류 :</P>
++    <P>| 증권신고서(지분증권)</P>
++    <P>| 2. 정정대상 공시서류의 최초제출일 :</P>
++    <P>| 2025년 10월 13일</P>
++    <P>[증권신고서 제출 및 정정 연혁]</P>
++    <P>| 2025년 10월 13일</P>
++    <P>| [기재정정]증권신고서(지분증권)</P>
++    <P>| 기재정정 (파란색)</P>
++    ${filler}
++    <P>3. 정정사항</P>
++    ${pastTable}`);
++  const attr = attributionOf(xml);
++  const records = recordsOf(attr);
++  assert.equal(records.length, 1, "ZC-15: 과거 정정표 1건");
++  assert.equal(records[0].decision, "EXISTING_CITATION", `ZC-15: 과거 인용 구역 표는 EXISTING_CITATION — 실제 ${records[0].decision} (${records[0].reasonCodes.join(",")})`);
++  assert.equal(records[0].excluded, true, "ZC-15: 인용 표 제외");
++  assert.equal(records[0].maySupplyFinancialFields, false, "ZC-15: 인용 표 금융 필드 공급 불가");
++  assertNoIssuanceValues(parse(xml), "ZC-15");
++
++  // 긍정 대조군: 문서 자신의 정정 표지가 곧바로 정정사항 절로 이어지는 경우(정정신고(보고) 서식)는 현재 사건 정정표다.
++  const control = mk(`
++    <P>정 정 신 고 (보고)</P>
++    <P>| 1. 정정대상 공시서류 :</P>
++    <P>| 증권신고서(지분증권)</P>
++    <P>| [기재정정]증권신고서(지분증권)</P>
++    <P>| 3. 정정사항</P>
++    ${pastTable}`);
++  const controlRecords = recordsOf(attributionOf(control));
++  assert.equal(controlRecords.length, 1, "ZC-15 대조군: 정정표 1건");
++  assert.equal(controlRecords[0].decision, "CURRENT_EVENT", `ZC-15 대조군: 자신의 정정 표지는 CURRENT_EVENT — ${controlRecords[0].reasonCodes.join(",")}`);
++});
++
++/* ════════════════ EXT-R3-05 — 줄 재매핑 · 가격 scope 필수 ════════════════ */
++
++/* ZC-16 제외된 표와 현재 표의 행 문자열 동일 → 정상 행 보존 */
++test("ZC-16: 제외된 표와 현재 표의 행 문자열이 같아도 물리 제거 뒤 현재 표의 행이 함께 지워지지 않는다", () => {
++  const excludedTable = T([
++    ["1. 신주의 종류와 수", "정정 전", "정정 후"],
++    ["보통주식 (원)", "1,527", "보통주식 (원)", "1,387"],
++    ["운영자금(원)", "1,999,998,939", "1,999,999,907"],
++  ]);
++  const currentTable = T([
++    ["보통주식 (원)", "1,527", "보통주식 (원)", "1,387"],
++  ]);
++  const xml = mk(`${CORR_TITLE}${PAD}${excludedTable}${PAD}${currentTable}`);
++  const attr = attributionOf(xml);
++  const records = recordsOf(attr);
++  assert.equal(records.length, 1, "ZC-16: 제외 대상 정정표 1건");
++  assert.equal(records[0].excluded, true, "ZC-16: 제외 표 excluded");
++  assert.equal(records[0].decision, "UNATTRIBUTED", "ZC-16: 제외 표 UNATTRIBUTED");
++  const scopeHtml = buildCurrentScopeHtml(xml, attr);
++  assert.ok(scopeHtml.includes("정정 전") === false, "ZC-16: 제외 표는 현재 구역 HTML 에서 제거");
++  const rowText = "<TD>보통주식 (원)</TD><TD>1,527</TD><TD>보통주식 (원)</TD><TD>1,387</TD>";
++  const occurrences = scopeHtml.split(rowText).length - 1;
++  assert.equal(occurrences, 1, `ZC-16: 행 문자열이 같은 현재 표의 행이 보존된다(발견 ${occurrences}회)`);
++});
++
++/* ZC-17 현재 구역 인자 누락 호출자 → 제외 금융 근거 재유입 금지 */
++test("ZC-17: 현재 구역 인자 없이 가격 정렬을 호출하면 전체 문서 폴백 대신 거부한다(제외 표 가격 재유입 금지)", () => {
++  const ownNoPrice = T([
++    ["1. 신주의 종류와 수", "보통주식 (주)", "5,000,000"],
++    ["운영자금(원)", "5,000,000,000"],
++  ]);
++  const pastPrice = T([
++    ["항목", "정정 전", "정정 후"],
++    ["6. 신주 발행가액", "-", "1,000"],
++    ["보통주식 (주)", "3,000,000", "보통주식 (주)", "5,000,000"],
++    ["운영자금(원)", "3,000,000,000", "5,000,000,000"],
++  ]);
++  const xml = mk(`${TITLE}${ownNoPrice}${PAD}${pastPrice}`);
++  const parsed = parseReportDocumentHtml(xml, RC).structured;
++  assert.equal(parsed.issuePrice, null, "ZC-17: 현재 발행가 없음 — 과거 표 가격 1,000 은 제외");
++  assert.equal(parsed.newShares, 5_000_000, "ZC-17: 현재 표 주식수 5,000,000");
++  assert.equal(parsed.fundingAmount, 5_000_000_000, "ZC-17: 현재 표 조달금액 5,000,000,000");
++
++  const docText = attributionOf(xml).lines.map((line) => line.text).join("\n");
++  const attempts = [
++    // 구 호출 모양(현재 구역 options 누락)과 신 호출 모양(issuePriceScope 누락)을 모두 시험한다.
++    () => alignIssuePriceWithFunding(parsed, docText, xml, SCOPE, undefined),
++    () => alignIssuePriceWithFunding(parsed, SCOPE, undefined),
++  ];
++  for (const attempt of attempts) {
++    let returned = null;
++    let error = null;
++    try {
++      returned = attempt();
++    } catch (caught) {
++      error = caught;
++    }
++    assert.ok(error, `ZC-17: 현재 구역 인자가 없으면 거부되어야 한다 — 반환 issuePrice=${returned ? returned.issuePrice : "n/a"}`);
++    if (returned) assert.notEqual(returned.issuePrice, 1_000, "ZC-17: 제외된 과거 표 가격 1,000 재유입 금지");
++  }
++});
++
++/* ZC-18 정상 최초 저장 · 재수집 · 정정으로 연속 입력 → 사건 귀속과 저장 결과 일관성 */
++test("ZC-18: 최초 저장 → 재수집 → 정정 공시 순서로 들어와도 사건 귀속과 저장 값이 일관된다", () => {
++  const initialXml = mk(`${TITLE}${T([
++    ["1. 신주의 종류와 수", "보통주식 (주)", "1,000,000"],
++    ["6. 신주 발행가액", "보통주식 (원)", "1,527"],
++    ["7. 기준주가", "보통주식 (원)", "2,500"],
++    ["운영자금(원)", "1,527,000,000"],
++  ])}`);
++  const initial = parseReportDocumentHtml(initialXml, RC);
++  const initialDecisions = internalDecisionsOf(initial.structured);
++  assert.equal(initial.structured.issuePrice, 1_527, "ZC-18 최초: 발행가 1,527");
++  assert.equal(initial.structured.newShares, 1_000_000, "ZC-18 최초: 주식수 1,000,000");
++  assert.equal(initial.structured.fundingAmount, 1_527_000_000, "ZC-18 최초: 조달금액 1,527,000,000");
++  assert.equal(recordsOf(attributionOf(initialXml)).length, 0, "ZC-18 최초: 정정 비교표 없음");
++
++  const stored = JSON.parse(JSON.stringify(svc.emptyExtracted));
++  stored.receiptNo = RC;
++  stored.extractedDocumentId = initialDecisions?.documentId ?? RC;
++  stored.extractedEventId = initialDecisions?.eventId ?? null;
++  const firstOutcome = svc.applyParsedStructuredToExtracted(stored, initial.structured, "dart_zip", { recordLifecycle: "NEW_RECORD" });
++  assert.equal(firstOutcome.relation, "SAME_DOCUMENT_SAME_EVENT", `ZC-18 최초: 문서·사건 정체성 일치 — ${firstOutcome.relation}`);
++  assert.equal(stored.issuePrice, 1_527, "ZC-18 최초 저장: 발행가 1,527");
++  assert.equal(stored.newShares, 1_000_000, "ZC-18 최초 저장: 주식수 1,000,000");
++  assert.equal(stored.fundingAmount, 1_527_000_000, "ZC-18 최초 저장: 조달금액 1,527,000,000");
++
++  // 재수집 — 같은 문서를 다시 읽는다.
++  const recollect = parseReportDocumentHtml(initialXml, RC);
++  svc.applyParsedStructuredToExtracted(stored, recollect.structured, "dart_zip", { recordLifecycle: "EXISTING_RECORD" });
++  assert.equal(stored.issuePrice, 1_527, "ZC-18 재수집: 발행가 유지");
++  assert.equal(stored.newShares, 1_000_000, "ZC-18 재수집: 주식수 유지");
++  assert.equal(stored.fundingAmount, 1_527_000_000, "ZC-18 재수집: 조달금액 유지");
++
++  // 정정 공시 — 정정사항 절 안의 정정 비교표(정정 후 1,387 / 1,441,961 / 1,999,999,907).
++  const correctionXml = mk(`${CORR_TITLE}<P>3. 정정사항</P>${correctionTable()}`);
++  const correction = parseReportDocumentHtml(correctionXml, RC);
++  const correctionAttr = attributionOf(correctionXml);
++  const correctionRecords = recordsOf(correctionAttr);
++  assert.equal(correctionRecords.length, 1, "ZC-18 정정: 정정표 1건");
++  assert.equal(correctionRecords[0].decision, "CURRENT_EVENT", `ZC-18 정정: 현재 사건 정정표 — ${correctionRecords[0].reasonCodes.join(",")}`);
++  assert.equal(correctionRecords[0].excluded, false, "ZC-18 정정: 제외 없음");
++  assert.equal(correction.structured.issuePrice, 1_387, "ZC-18 정정: 정정 후 발행가 1,387");
++  assert.equal(correction.structured.newShares, 1_441_961, "ZC-18 정정: 정정 후 주식수 1,441,961");
++  assert.equal(correction.structured.fundingAmount, 1_999_999_907, "ZC-18 정정: 정정 후 조달금액 1,999,999,907");
++  svc.applyParsedStructuredToExtracted(stored, correction.structured, "dart_zip", { recordLifecycle: "EXISTING_RECORD" });
++  assert.equal(stored.issuePrice, 1_387, "ZC-18 정정 저장: 정정 후 발행가 1,387");
++  assert.equal(stored.newShares, 1_441_961, "ZC-18 정정 저장: 정정 후 주식수 1,441,961");
++  assert.equal(stored.fundingAmount, 1_999_999_907, "ZC-18 정정 저장: 정정 후 조달금액 1,999,999,907");
++});
+diff --git a/artifacts/dart-admin/src/pages/reports/detail.tsx b/artifacts/dart-admin/src/pages/reports/detail.tsx
+index 0c2761b..ad9dce1 100644
+--- a/artifacts/dart-admin/src/pages/reports/detail.tsx
++++ b/artifacts/dart-admin/src/pages/reports/detail.tsx
+@@ -552,6 +552,26 @@ export function ReportDetailPage() {
+     request: apiOptions,
+   });
+   const createExtractionCorrection = useCreateReportExtractionCorrection({ request: apiOptions });
++  // D-03 P2-R4-B(EXT-R3-07): 이력 복원 전용 — restoreCorrectionId 로 서버가 그 정정 직후의 실제 저장 스냅샷을 복원한다.
++  const restoreExtractionCorrection = useMutation({
++    mutationFn: (vars: { correctionId: number; snapshot: Record<string, unknown>; reason: string }) =>
++      adminPostJson<NonNullable<typeof report>>(`/api/admin/reports/${id}/extraction-corrections`, {
++        previousExtracted: report?.extracted ?? {},
++        previousVersion: report?.extractionVersion ?? report?.extracted ?? {},
++        extracted: vars.snapshot,
++        restoreCorrectionId: vars.correctionId,
++        reason: vars.reason,
++      }, apiOptions),
++    onSuccess: (nextReport) => {
++      applyReport(nextReport);
++      void extractionCorrections.refetch();
++      void queryClient.invalidateQueries({ queryKey: ["/api/admin/reports"] });
++      void queryClient.invalidateQueries({ queryKey: ["/api/admin/company-profile"] });
++      void queryClient.invalidateQueries({ queryKey: ["/api/admin/power-map"] });
++      toast.success("이전 수정 이력의 실제 저장 스냅샷으로 복구하고 새 수정 이력을 남겼습니다.");
++    },
++    onError: (mutationError) => showError(mutationError, "이전 추출값을 복구하지 못했습니다."),
++  });
+   const selectCorrectionOriginal = useSelectCorrectionComparisonOriginal({ request: apiOptions });
+   const source = useGetReportSource(id, {
+     query: { enabled: false, queryKey: ["report-source", id] },
+@@ -749,33 +769,28 @@ export function ReportDetailPage() {
+     });
+   };
+ 
+-  const handleRestoreExtractionCorrection = (correctionId: number, correctedExtracted: Record<string, unknown>, reason: string) => {
++  const handleRestoreExtractionCorrection = (
++    correction: {
++      id: number;
++      previousExtracted: Record<string, unknown>;
++      correctedExtracted: Record<string, unknown>;
++      reason: string;
++      afterStored?: Record<string, unknown>;
++      afterStoredBasis?: "next-before-stored" | "current-stored";
++    },
++  ) => {
+     if (!report) return;
+-    const previousExtracted = report.extracted;
+-    if (changedExtractedKeys(previousExtracted, correctedExtracted).length === 0) {
+-      toast.error("이미 이 수정 이력의 추출값과 같습니다.");
+-      return;
+-    }
+-    if (!window.confirm("이 수정 이력의 추출값으로 복구할까요? 현재 값도 새 수정 이력으로 보존됩니다.")) return;
+-    createExtractionCorrection.mutate({
+-      id,
+-      data: {
+-        // 복구도 표시 기준선(previousExtracted)과 저장 원본 버전(previousVersion)을 분리해 보낸다(EXT-R1-07 → EXT-R2-07).
+-        previousExtracted: report.extracted,
+-        previousVersion: report.extractionVersion ?? previousExtracted,
+-        extracted: correctedExtracted,
+-        reason: `이전 정정 이력 #${correctionId}에서 복구: ${reason}`.slice(0, 1000),
+-      },
+-    }, {
+-      onSuccess: (nextReport) => {
+-        applyReport(nextReport);
+-        void extractionCorrections.refetch();
+-        void queryClient.invalidateQueries({ queryKey: ["/api/admin/reports"] });
+-        void queryClient.invalidateQueries({ queryKey: ["/api/admin/company-profile"] });
+-        void queryClient.invalidateQueries({ queryKey: ["/api/admin/power-map"] });
+-        toast.success("이전 추출값으로 복구하고 새 수정 이력을 남겼습니다.");
+-      },
+-      onError: (mutationError) => showError(mutationError, "이전 추출값을 복구하지 못했습니다."),
++    // D-03 P2-R4-B(EXT-R3-07): 복구는 요청 초안(correctedExtracted)이 아니라 그 정정 직후의 **실제 저장 스냅샷**
++    // (afterStored)으로 한다 — 표시 정규화 null이 확정값으로 오인·승격되지 않는다.
++    const snapshot = correction.afterStored ?? correction.correctedExtracted;
++    const confirmMessage = correction.afterStored
++      ? "이 수정 이력 직후의 실제 저장 결과 스냅샷으로 복구할까요? 현재 값도 새 수정 이력으로 보존됩니다."
++      : "이 수정 이력의 추출값으로 복구할까요? 현재 값도 새 수정 이력으로 보존됩니다.";
++    if (!window.confirm(confirmMessage)) return;
++    restoreExtractionCorrection.mutate({
++      correctionId: correction.id,
++      snapshot,
++      reason: `이전 정정 이력 #${correction.id}에서 복구: ${correction.reason}`.slice(0, 1000),
+     });
+   };
+ 
+@@ -1813,7 +1828,16 @@ export function ReportDetailPage() {
+                 ) : extractionCorrections.data?.length ? (
+                   <div className="space-y-2">
+                     {extractionCorrections.data.map((correction) => {
+-                      const changed = changedExtractedKeys(correction.previousExtracted, correction.correctedExtracted);
++                      const extended = correction as typeof correction & {
++                        beforeStored?: Record<string, unknown>;
++                        submittedDraft?: Record<string, unknown>;
++                        afterStored?: Record<string, unknown>;
++                        afterStoredBasis?: "next-before-stored" | "current-stored";
++                      };
++                      const changed = changedExtractedKeys(
++                        extended.beforeStored ?? correction.previousExtracted,
++                        extended.afterStored ?? correction.correctedExtracted,
++                      );
+                       return (
+                         <div
+                           key={correction.id}
+@@ -1827,18 +1851,14 @@ export function ReportDetailPage() {
+                               </p>
+                               <p className="break-words text-muted-foreground">{correction.reason}</p>
+                               <p className="text-muted-foreground">
+-                                변경 항목: {changed.length ? changed.map((key) => labelExtractedField(key, null)).join(", ") : "없음"}
++                                변경 항목(실제 저장 결과 기준): {changed.length ? changed.map((key) => labelExtractedField(key, null)).join(", ") : "없음"}
+                               </p>
+                             </div>
+                             <Button
+                               variant="outline"
+                               size="sm"
+-                              onClick={() => handleRestoreExtractionCorrection(
+-                                correction.id,
+-                                correction.correctedExtracted,
+-                                correction.reason,
+-                              )}
+-                              disabled={createExtractionCorrection.isPending}
++                              onClick={() => handleRestoreExtractionCorrection(extended)}
++                              disabled={restoreExtractionCorrection.isPending}
+                               data-testid={`button-restore-extraction-${correction.id}`}
+                             >
+                               <RotateCcw className="mr-1 h-3.5 w-3.5" />
