@@ -1,0 +1,358 @@
+{
+  "phase": "post",
+  "guard": "/workspace/.tmp/d03_r12g/scripts/rollback_guard.mjs",
+  "guardVersion": null,
+  "startedAt": "2026-12-30T16:01:13.914Z",
+  "checks": [
+    {
+      "id": "RB-17",
+      "name": "백업 디렉터리 접근 불가 → BACKUP_DIR_OPEN_FAILED rc 1 · DB 변경 0 · 파일 미잔존",
+      "pass": true,
+      "detail": {
+        "code": 1,
+        "errCode": "BACKUP_DIR_OPEN_FAILED",
+        "dbChanged": 0,
+        "removed": true,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-18",
+      "name": "백업 디렉터리 fsync I/O 오류 → BACKUP_DIR_FSYNC_FAILED rc 1 · DB 변경 0 · 생성 파일 제거",
+      "pass": true,
+      "detail": {
+        "code": 1,
+        "errCode": "BACKUP_DIR_FSYNC_FAILED",
+        "removed": true,
+        "dirFsync": {
+          "status": "io-error",
+          "code": "EIO"
+        },
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-19",
+      "name": "파일 fsync 성공·디렉터리 fsync 미지원(EINVAL) → BACKUP_DIR_FSYNC_UNSUPPORTED rc 1 · DB 변경 0(내구성 미입증 중단)",
+      "pass": true,
+      "detail": {
+        "code": 1,
+        "errCode": "BACKUP_DIR_FSYNC_UNSUPPORTED",
+        "dirFsync": {
+          "status": "unsupported",
+          "code": "EINVAL"
+        },
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-20",
+      "name": "COMMIT 전달 전 연결 단절 → COMMIT_OUTCOME_UNKNOWN rc 5 · databaseChanged=null · 재대조 ROLLED_BACK · DB 원본 유지",
+      "pass": true,
+      "detail": {
+        "code": 5,
+        "signal": null,
+        "json": {
+          "commitOutcome": "COMMIT_OUTCOME_UNKNOWN",
+          "databaseChanged": null,
+          "recon": "ROLLED_BACK",
+          "error": "COMMIT outcome unknown (Connection terminated unexpectedly) — DB state must be reconciled before any retry or version ch"
+        },
+        "stdout": "ly (released at COMMIT/ROLLBACK)\",\"commitOutcome\":\"COMMIT_OUTCOME_UNKNOWN\"},\"operationalCutover\":{\"atomic\":false,\"guaranteed\":false,\"requiresOperatorProcedure\":true,\"note\":\"가드가 보장하는 것은 검사·커밋 시점의 DB 상태가 구버전과 호환된다는 사실뿐이다. 커밋 뒤 구버전 코드 전환 완료까지 신규 비호환 봉투가 생성되지 않음은 보장하지 않는다.\",\"requiredControls\":[\"관리자 정정·복원 쓰기 중지(관리자 트래픽 드레인)\",\"이력 작성자 전체 목록 확인(관리자 정정·자동 정정·백필·복구 작업)\",\"실행 중 기존 프로세스·큐·예약 작업 확인\",\"구버전 기동 전 --mode check rc 0 최종 재확인\",\"전환 중 중복 실행 방지 및 원복 순서 문서화\"]}},\"operationalCutoverPrerequisitesMet\":false}\n",
+        "stderr": "",
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-21",
+      "name": "COMMIT 처리 후 응답 유실 → COMMIT_OUTCOME_UNKNOWN rc 5 · databaseChanged=null · 재대조 COMMITTED(실제 커밋 반영)",
+      "pass": true,
+      "detail": {
+        "code": 5,
+        "signal": null,
+        "commitOutcome": "COMMIT_OUTCOME_UNKNOWN",
+        "recon": "COMMITTED",
+        "envelopes": 0,
+        "error": "COMMIT outcome unknown (Connection terminated unexpectedly) — DB state must be reconciled before any retry or version ch",
+        "stdout": "ly (released at COMMIT/ROLLBACK)\",\"commitOutcome\":\"COMMIT_OUTCOME_UNKNOWN\"},\"operationalCutover\":{\"atomic\":false,\"guaranteed\":false,\"requiresOperatorProcedure\":true,\"note\":\"가드가 보장하는 것은 검사·커밋 시점의 DB 상태가 구버전과 호환된다는 사실뿐이다. 커밋 뒤 구버전 코드 전환 완료까지 신규 비호환 봉투가 생성되지 않음은 보장하지 않는다.\",\"requiredControls\":[\"관리자 정정·복원 쓰기 중지(관리자 트래픽 드레인)\",\"이력 작성자 전체 목록 확인(관리자 정정·자동 정정·백필·복구 작업)\",\"실행 중 기존 프로세스·큐·예약 작업 확인\",\"구버전 기동 전 --mode check rc 0 최종 재확인\",\"전환 중 중복 실행 방지 및 원복 순서 문서화\"]}},\"operationalCutoverPrerequisitesMet\":false}\n",
+        "stderr": "",
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-22",
+      "name": "복원 COMMIT 응답 유실 → COMMIT_OUTCOME_UNKNOWN rc 5 · restored=null(0건 단정 금지) · 재대조 COMMITTED",
+      "pass": true,
+      "detail": {
+        "downgradeCode": 0,
+        "code": 5,
+        "restored": null,
+        "recon": "COMMITTED",
+        "envelopes": 2,
+        "stdout": "가드가 보장하는 것은 검사·커밋 시점의 DB 상태가 구버전과 호환된다는 사실뿐이다. 커밋 뒤 구버전 코드 전환 완료까지 신규 비호환 봉투가 생성되지 않음은 보장하지 않는다.\",\"requiredControls\":[\"관리자 정정·복원 쓰기 중지(관리자 트래픽 드레인)\",\"이력 작성자 전체 목록 확인(관리자 정정·자동 정정·백필·복구 작업)\",\"실행 중 기존 프로세스·큐·예약 작업 확인\",\"구버전 기동 전 --mode check rc 0 최종 재확인\",\"전환 중 중복 실행 방지 및 원복 순서 문서화\"]}},\"databaseOperationSucceeded\":null,\"dataCompatibleWithLegacyCode\":null,\"operationalEvidenceComplete\":false,\"operationalCutoverReady\":false,\"operationalCutoverComplete\":false,\"operationalCutoverPrerequisitesMet\":false}\n",
+        "stderr": "",
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-23",
+      "name": "커밋 후 별도 확인 연결 실패 → COMMITTED_RECHECK_FAILED(커밋 사실과 사후 검증 실패 분리)·reconciliationRequired=true",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 5,
+        "commitOutcome": "COMMITTED_RECHECK_FAILED",
+        "databaseChanged": true,
+        "envelopes": 0,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-24",
+      "name": "강한 식별자(systemIdentifier·tableOid) 없음 → TARGET_IDENTITY_UNVERIFIED rc 4 · DB 무변경(미확인을 일치로 승격 금지)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "downgradeCode": 0,
+        "code": 4,
+        "errCode": "TARGET_IDENTITY_UNVERIFIED",
+        "verdict": "UNVERIFIED",
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-25",
+      "name": "동일 스키마·다른 격리 DB에 같은 백업 적용 시도 → database 불일치 TARGET_IDENTITY_MISMATCH rc 4 · DB 무변경",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 4,
+        "errCode": "TARGET_IDENTITY_MISMATCH",
+        "mismatches": [
+          "database:r12g_test!=r8c_other_env",
+          "schemaFingerprint",
+          "tableOid"
+        ],
+        "otherDbCreated": true,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-26",
+      "name": "락 획득 전후 테이블 신원 변경 → TARGET_IDENTITY_CHANGED rc 4 · DB 변경 0 · 백업 미생성",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 4,
+        "errCode": "TARGET_IDENTITY_CHANGED",
+        "drift": [
+          "tableOid:60830!=60830-drift"
+        ],
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-27",
+      "name": "다운그레이드 직후 신규 봉투 → check rc 2(운영 전환 차단) · 결과에 DB 원자성/운영 전환 원자성 분리 기록",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 0,
+        "checkCode": 2,
+        "atomicity": {
+          "database": {
+            "atomic": true,
+            "singleTransaction": true,
+            "lockScope": "transaction-only (released at COMMIT/ROLLBACK)",
+            "commitOutcome": "COMMITTED"
+          },
+          "operationalCutover": {
+            "atomic": false,
+            "guaranteed": false,
+            "requiresOperatorProcedure": true,
+            "note": "가드가 보장하는 것은 검사·커밋 시점의 DB 상태가 구버전과 호환된다는 사실뿐이다. 커밋 뒤 구버전 코드 전환 완료까지 신규 비호환 봉투가 생성되지 않음은 보장하지 않는다.",
+            "requiredControls": [
+              "관리자 정정·복원 쓰기 중지(관리자 트래픽 드레인)",
+              "이력 작성자 전체 목록 확인(관리자 정정·자동 정정·백필·복구 작업)",
+              "실행 중 기존 프로세스·큐·예약 작업 확인",
+              "구버전 기동 전 --mode check rc 0 최종 재확인",
+              "전환 중 중복 실행 방지 및 원복 순서 문서화"
+            ]
+          }
+        },
+        "scope": "CHECK_TIME_ONLY — 검사/커밋 시점의 DB 상태가 구버전과 호환됨만 의미한다(운영 전환 원자성 보장 아님)",
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-28",
+      "name": "부분 복원 상태 → 기본 차단(PARTIAL_RESTORE_STATE rc 4·무변경) · --allow-resume 명시 시 잔여 행만 재개",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "denied": 4,
+        "deniedCode": "PARTIAL_RESTORE_STATE",
+        "resumed": 0,
+        "restored": 1,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-29",
+      "name": "백업에 있으나 삭제된 이력 → RESTORE_PRECONDITION_FAILED rc 4 · 재생성 0 · DB 무변경",
+      "pass": true,
+      "detail": {
+        "code": 4,
+        "errCode": "RESTORE_PRECONDITION_FAILED",
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-30",
+      "name": "완료 기록(COMMITTED)만 신뢰하지 않음 — 실제 재대조(check)가 신규 봉투 1건 검출 rc 2",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 0,
+        "recordOutcome": "COMMITTED",
+        "checkCode": 2,
+        "envelopeRows": 1,
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-31",
+      "name": "COMMIT 서버 거부(23514) → ROLLED_BACK rc 1 · databaseChanged=false · DB 원본 유지",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 1,
+        "commitOutcome": "ROLLED_BACK",
+        "errCode": "23514",
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-32",
+      "name": "정상 다운그레이드 결과 — COMMITTED·databaseChanged=true·dirFsync ok·DB/운영 원자성 분리·락 후 신원 재확인 기록",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 0,
+        "json": {
+          "commitOutcome": "COMMITTED",
+          "dirFsync": "ok",
+          "atomicity": {
+            "atomic": true,
+            "singleTransaction": true,
+            "lockScope": "transaction-only (released at COMMIT/ROLLBACK)",
+            "commitOutcome": "COMMITTED"
+          },
+          "locked": "60830",
+          "target": "60830"
+        },
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-33",
+      "name": "백업에 운영 라벨 있는데 복원 호출에 라벨 없음 → TARGET_IDENTITY_UNVERIFIED rc 4(환경 미확인 차단)·DB 무변경",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 4,
+        "errCode": "TARGET_IDENTITY_UNVERIFIED",
+        "unverified": [
+          "dataDirectory",
+          "environment"
+        ],
+        "ids": {
+          "id1": 1,
+          "id2": 2,
+          "id3": 3
+        }
+      }
+    },
+    {
+      "id": "RB-34",
+      "name": "check 모드 결과 구조 — commitOutcome=NOT_STARTED·databaseChanged=false·rollbackAllowed 범위=검사 시점 한정",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "commitOutcome": "NOT_STARTED",
+        "scope": "CHECK_TIME_ONLY — 검사/커밋 시점의 DB 상태가 구버전과 호환됨만 의미한다(운영 전환 원자성 보장 아님)"
+      }
+    }
+  ],
+  "summary": {
+    "total": 18,
+    "pass": 18,
+    "fail": 0,
+    "failed": []
+  }
+}

@@ -1,0 +1,813 @@
+diff --git a/artifacts/api-server/src/routes/admin/power-map.ts b/artifacts/api-server/src/routes/admin/power-map.ts
+index cbdd23e..79d8bcb 100644
+--- a/artifacts/api-server/src/routes/admin/power-map.ts
++++ b/artifacts/api-server/src/routes/admin/power-map.ts
+@@ -207,6 +207,7 @@ import {
+   buildDisplayExtracted,
+   resolveCorrectionDisplayBaseline,
+   prepareCorrection,
++  bindInsertedCorrectionHistoryRowId,
+ } from "./shared";
+ import {
+   describeExtractionCorrectionHistory,
+@@ -4445,19 +4446,16 @@ router.post("/admin/power-map/disclosures/:receiptNo/extraction-corrections", re
+       originReceiptNo: params.data.receiptNo,
+       originDisclosureId: query.data.sourceType === "disclosure" ? source.id : normalRows[0]?.id ?? null,
+     };
+-    const [insertedCorrection] = await tx.insert(dartDisclosureExtractionCorrections).values({
++    const insertedCorrection = await tx.insert(dartDisclosureExtractionCorrections).values({
+       disclosureId: query.data.sourceType === "disclosure" ? source.id : normalRows[0]?.id ?? null,
+       receiptNo: params.data.receiptNo,
+       previousExtracted: source.extracted,
+       correctedExtracted: encodeCorrectionHistoryEnvelope(pmEnvelopeInput) as unknown as Record<string, unknown>,
+       reason: body.data.reason.trim(),
+     }).returning({ id: dartDisclosureExtractionCorrections.id });
+-    // EXT-R10-12: 생성된 개별 정정 이력 행 id 를 씰에 다시 결박한다(동일 공시 내 다른 이력 행 간 스냅샷 교환 차단).
+-    if (insertedCorrection) {
+-      await tx.update(dartDisclosureExtractionCorrections)
+-        .set({ correctedExtracted: encodeCorrectionHistoryEnvelope({ ...pmEnvelopeInput, originCorrectionId: insertedCorrection.id }) as unknown as Record<string, unknown> })
+-        .where(eq(dartDisclosureExtractionCorrections.id, insertedCorrection.id));
+-    }
++    // EXT-R10-12 → EXT-R11-02: 생성된 개별 정정 이력 행 id 를 씰에 다시 결박한다(동일 공시 내 다른 이력 행 간 스냅샷 교환 차단).
++    //   INSERT 0행·UPDATE 0행·예외·다른 행 id·재읽기 실패는 모두 예외로 트랜잭션 전체를 원복한다(fail-closed).
++    await bindInsertedCorrectionHistoryRowId(tx, { insertedRows: insertedCorrection, envelopeInput: pmEnvelopeInput });
+     return { kind: "saved" as const, row: { ...source, extracted: preparedFinal.extracted } };
+   });
+   if (result.kind === "invalid") {
+diff --git a/artifacts/api-server/src/routes/admin/reports.ts b/artifacts/api-server/src/routes/admin/reports.ts
+index ec151b3..0bea1b1 100644
+--- a/artifacts/api-server/src/routes/admin/reports.ts
++++ b/artifacts/api-server/src/routes/admin/reports.ts
+@@ -124,6 +124,7 @@ import {
+   resolveCorrectionDisplayBaseline,
+   prepareCorrection,
+   getCorrectionComparison,
++  bindInsertedCorrectionHistoryRowId,
+ } from "./shared";
+ 
+ const router: IRouter = Router();
+@@ -971,19 +972,16 @@ router.post("/admin/reports/:id/extraction-corrections", requireAdmin, requireCs
+         originReceiptNo: row.receiptNo,
+         originDisclosureId: row.id,
+       };
+-      const [insertedRestore] = await tx.insert(dartDisclosureExtractionCorrections).values({
++      const insertedRestore = await tx.insert(dartDisclosureExtractionCorrections).values({
+         disclosureId: row.id,
+         receiptNo: row.receiptNo,
+         previousExtracted: row.extracted,
+         correctedExtracted: encodeCorrectionHistoryEnvelope(restoreEnvelopeInput) as unknown as Record<string, unknown>,
+         reason,
+       }).returning({ id: dartDisclosureExtractionCorrections.id });
+-      // EXT-R10-12: 생성된 개별 정정 이력 행 id 를 씰에 다시 결박한다(동일 공시 내 다른 이력 행 간 스냅샷 교환 차단).
+-      if (insertedRestore) {
+-        await tx.update(dartDisclosureExtractionCorrections)
+-          .set({ correctedExtracted: encodeCorrectionHistoryEnvelope({ ...restoreEnvelopeInput, originCorrectionId: insertedRestore.id }) as unknown as Record<string, unknown> })
+-          .where(eq(dartDisclosureExtractionCorrections.id, insertedRestore.id));
+-      }
++      // EXT-R10-12 → EXT-R11-02: 생성된 개별 정정 이력 행 id 를 씰에 다시 결박한다(동일 공시 내 다른 이력 행 간 스냅샷 교환 차단).
++      //   INSERT 0행·UPDATE 0행·예외·다른 행 id·재읽기 실패는 모두 예외로 트랜잭션 전체를 원복한다(fail-closed).
++      await bindInsertedCorrectionHistoryRowId(tx, { insertedRows: insertedRestore, envelopeInput: restoreEnvelopeInput });
+       return { kind: "saved" as const, row: restoredRow };
+     }
+     // F6: 정규화·병합 뒤 최종 저장 객체(정정 extracted + 세력지도 사본 병합본) 재검증.
+@@ -1043,19 +1041,16 @@ router.post("/admin/reports/:id/extraction-corrections", requireAdmin, requireCs
+       originReceiptNo: row.receiptNo,
+       originDisclosureId: row.id,
+     };
+-    const [insertedEdit] = await tx.insert(dartDisclosureExtractionCorrections).values({
++    const insertedEdit = await tx.insert(dartDisclosureExtractionCorrections).values({
+       disclosureId: row.id,
+       receiptNo: row.receiptNo,
+       previousExtracted: row.extracted,
+       correctedExtracted: encodeCorrectionHistoryEnvelope(editEnvelopeInput) as unknown as Record<string, unknown>,
+       reason,
+     }).returning({ id: dartDisclosureExtractionCorrections.id });
+-    // EXT-R10-12: 생성된 개별 정정 이력 행 id 를 씰에 다시 결박한다(동일 공시 내 다른 이력 행 간 스냅샷 교환 차단).
+-    if (insertedEdit) {
+-      await tx.update(dartDisclosureExtractionCorrections)
+-        .set({ correctedExtracted: encodeCorrectionHistoryEnvelope({ ...editEnvelopeInput, originCorrectionId: insertedEdit.id }) as unknown as Record<string, unknown> })
+-        .where(eq(dartDisclosureExtractionCorrections.id, insertedEdit.id));
+-    }
++    // EXT-R10-12 → EXT-R11-02: 생성된 개별 정정 이력 행 id 를 씰에 다시 결박한다(동일 공시 내 다른 이력 행 간 스냅샷 교환 차단).
++    //   INSERT 0행·UPDATE 0행·예외·다른 행 id·재읽기 실패는 모두 예외로 트랜잭션 전체를 원복한다(fail-closed).
++    await bindInsertedCorrectionHistoryRowId(tx, { insertedRows: insertedEdit, envelopeInput: editEnvelopeInput });
+     return { kind: "saved" as const, row: updatedRow };
+   });
+ 
+diff --git a/artifacts/api-server/src/routes/admin/shared.ts b/artifacts/api-server/src/routes/admin/shared.ts
+index b71a258..a3f9e32 100644
+--- a/artifacts/api-server/src/routes/admin/shared.ts
++++ b/artifacts/api-server/src/routes/admin/shared.ts
+@@ -6,7 +6,7 @@
+ 
+ import { createHash } from "node:crypto";
+ import { and, asc, count, desc, eq, gte, ilike, inArray, lt, not, or, sql } from "drizzle-orm";
+-import { db, dartDisclosures, dartEvents, dartCollectionRuns, dartDigestRuns, dartTelegramChunks } from "@workspace/db";
++import { db, dartDisclosures, dartDisclosureExtractionCorrections, dartEvents, dartCollectionRuns, dartDigestRuns, dartTelegramChunks } from "@workspace/db";
+ import { companyIdentityKey, disclosureCategoryCode } from "../../lib/entity-name-key";
+ import { resolveFundingAmount } from "../../dart-bot/summary";
+ import { normalizeExtractedTerms } from "../../dart-bot/extracted-normalize";
+@@ -21,6 +21,7 @@ import {
+   validateAmountStatusConsistency,
+ } from "../../dart-bot/parse/recipient-projection-authority";
+ import { disclosureIsCorrection, reportDateValue } from "../../lib/disclosure-row";
++import { decodeCorrectionHistoryRecord, encodeCorrectionHistoryEnvelope } from "../../lib/correction-history-snapshot";
+ 
+ /**
+  * 오류 메시지 초크포인트 (보안 2차 D-042) — 응답 본문에 나가는 오류 문구는
+@@ -1963,6 +1964,17 @@ export type FinancialConsistencyWarning = {
+   /** 시점 불일치일 때 서로 다른 분모 후보(출처·금액·기준 시점). */
+   denominatorCandidates?: FinancialConsistencyDenominatorCandidate[];
+   derivedRatioPercent?: number;
++  /**
++   * EXT-R11-07: derivedRatioPercent 의 기준값 의미 — 보수적 하한(totalInvestmentAmount) 기준 **하한 추정치**이며
++   * 확정 투자비율도 실현 가능한 최소 비율도 아니다. 실현 가능한 최소 비율은 feasibleMinRatioPercent 로 따로 표기한다.
++   */
++  derivedRatioPercentKind?: "CONSERVATIVE_LOWER_BOUND_ESTIMATE";
++  /** EXT-R11-07: 실현 가능한 최소 합계(possibleTotalMin) 기준 비율 — feasibleMinStatus=EXACT 이고 분모가 양수일 때만 숫자, 아니면 null. */
++  feasibleMinRatioPercent?: number | null;
++  /** EXT-R11-07: feasibleMinRatioPercent 의 상태 — EXACT 실현 최소 비율 · CONSERVATIVE_ONLY 미확정 · 0원/미확인 분모로 미계산. */
++  feasibleMinRatioKind?: "EXACT_FEASIBLE_MIN" | "UNCONFIRMED_CONSERVATIVE_ONLY" | "NOT_CALCULATED_ZERO_DENOMINATOR";
++  /** EXT-R11-07: 가능한 최대 합계(possibleTotalMax) 기준 비율 — 계산 불가 시 null. */
++  possibleMaxRatioPercent?: number | null;
+   declaredRatioPercent?: number;
+   components?: FinancialConsistencyComponent[];
+   currency?: string;
+@@ -2415,6 +2427,54 @@ function consistencyRowIdentityBasis(rows: readonly ConsistencyRowEvidence[]): "
+   return rows.some((row) => row.nameFallback) ? "NAME_FALLBACK" : "ROW_KEY";
+ }
+ 
++export type FinancialAmountRangeDescription = {
++  conservativeLowerBound: number;
++  possibleTotalMin: number;
++  possibleTotalMax: number;
++  feasibleMinStatus: "EXACT" | "CONSERVATIVE_ONLY";
++};
++
++/**
++ * EXT-R11-01: 사람이 읽는 경고 문구가 기계 판독 금액(conservativeLowerBound·possibleTotalMin·possibleTotalMax)과
++ * 항상 같은 값을 쓰도록 하는 단일 금액 범위 서술기. 실현 가능한 최소가 확정(EXACT)되지 않으면 숫자를 최소로 제시하지 않는다.
++ */
++export function describeFinancialAmountRange(input: FinancialAmountRangeDescription): string {
++  const format = (value: number): string => `${value.toLocaleString("en-US")}원`;
++  const parts = [`보수적 하한 ${format(input.conservativeLowerBound)}`];
++  if (input.feasibleMinStatus === "EXACT") {
++    parts.push(`실현 가능한 최소 합계 ${format(input.possibleTotalMin)}`);
++  } else {
++    parts.push("실현 가능한 최소 합계 미확정(보수적 하한값만 제공)");
++  }
++  parts.push(`가능한 최대 합계 ${format(input.possibleTotalMax)}`);
++  return parts.join(" · ");
++}
++
++export type FinancialRatioDescription = {
++  denominatorAmount: number | null;
++  derivedRatioPercent?: number;
++  feasibleMinStatus: "EXACT" | "CONSERVATIVE_ONLY";
++  feasibleMinRatioPercent: number | null;
++  possibleMaxRatioPercent: number | null;
++};
++
++/**
++ * EXT-R11-07: 보수적 하한 기준 비율(하한 추정치)과 실현 가능한 최소 비율을 구분해 서술한다.
++ * 실현 가능한 최소가 미확정이면 비율을 확정처럼 제시하지 않고 '미확정'으로 표시한다.
++ */
++export function describeFinancialRatioSemantics(input: FinancialRatioDescription): string {
++  if (input.denominatorAmount === null || input.denominatorAmount <= 0) return "0원·미확인 분모로 비율은 계산하지 않습니다";
++  const parts: string[] = [];
++  if (input.derivedRatioPercent !== undefined) parts.push(`보수적 하한 비율 ${input.derivedRatioPercent.toFixed(1)}%(하한 추정치)`);
++  if (input.feasibleMinStatus === "EXACT" && typeof input.feasibleMinRatioPercent === "number") {
++    parts.push(`실현 가능한 최소 비율 ${input.feasibleMinRatioPercent.toFixed(1)}%`);
++  } else {
++    parts.push("실현 가능한 최소 비율 미확정");
++  }
++  if (typeof input.possibleMaxRatioPercent === "number") parts.push(`가능한 최대 비율 ${input.possibleMaxRatioPercent.toFixed(1)}%`);
++  return parts.join(" · ");
++}
++
+ /** 최종 저장 객체 하나의 금융 정합성 상태·경고를 평가한다(읽기 전용 — 금액·비율을 고치지 않는다). */
+ export function assessFinancialConsistency(extracted: unknown): FinancialConsistencyAssessment {
+   const currencyNeutralScope = { verified: true, currency: null as string | null, exchangeRate: null as number | null, foreignAmount: null as number | null };
+@@ -3012,6 +3072,38 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+         const heldEvidenceExists = heldEvidenceUnits.length > 0;
+         if (comparedMax > limit || conflictEvidence || heldEvidenceExists) {
+           const derived = deriveRatio(comparedMin);
++          // EXT-R11-01/EXT-R11-07: 기계 판독 금액(possibleTotalMin·conservativeLowerBound·possibleTotalMax)과
++          //   사람이 읽는 경고 문구·비율 의미가 항상 같은 기준을 쓰도록 한 곳에서 계산한다.
++          //   · derivedRatioPercent 는 보수적 하한 기준 '하한 추정치'로 표지한다(확정 투자비율도 실현 최소 비율도 아니다).
++          //   · feasibleMinRatioPercent 는 실현 가능한 최소 합계(EXACT) 기준 비율만 숫자로 두고, 미확정이면 null·미확정 표기.
++          const feasibleMinRatio = feasibleMinStatus === "EXACT" ? (deriveRatio(feasibleMin) ?? null) : null;
++          const possibleMaxRatio = deriveRatio(comparedMax) ?? null;
++          const feasibleMinRatioKind: "EXACT_FEASIBLE_MIN" | "UNCONFIRMED_CONSERVATIVE_ONLY" | "NOT_CALCULATED_ZERO_DENOMINATOR" =
++            denominator.amount !== null && denominator.amount > 0
++              ? (feasibleMinStatus === "EXACT" ? "EXACT_FEASIBLE_MIN" : "UNCONFIRMED_CONSERVATIVE_ONLY")
++              : "NOT_CALCULATED_ZERO_DENOMINATOR";
++          const ratioFields = {
++            ...(derived !== undefined ? {
++              derivedRatioPercent: derived,
++              derivedRatioPercentKind: "CONSERVATIVE_LOWER_BOUND_ESTIMATE" as const,
++            } : {}),
++            feasibleMinRatioPercent: feasibleMinRatio,
++            feasibleMinRatioKind,
++            possibleMaxRatioPercent: possibleMaxRatio,
++          };
++          const amountRangeText = describeFinancialAmountRange({
++            conservativeLowerBound: comparedMin,
++            possibleTotalMin: feasibleMin,
++            possibleTotalMax: comparedMax,
++            feasibleMinStatus,
++          });
++          const ratioSemanticsText = describeFinancialRatioSemantics({
++            denominatorAmount: limit,
++            derivedRatioPercent: derived,
++            feasibleMinStatus,
++            feasibleMinRatioPercent: feasibleMinRatio,
++            possibleMaxRatioPercent: possibleMaxRatio,
++          });
+           const comparedRows: ConsistencyRowEvidence[] = [...individualRows, ...jointRows];
+           const components: FinancialConsistencyComponent[] = comparedRows.map((row) => ({
+             componentIdentity: consistencyRowToken(row),
+@@ -3023,7 +3115,11 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+           }));
+           const compositionIdentities = components.map((component) => component.componentIdentity).sort();
+           const comparedIdentityBasis = consistencyRowIdentityBasis(comparedRows);
+-          const fundingComparison: "WITHIN" | "POSSIBLE_EXCESS" | "DEFINITE_EXCESS" = comparedMin > limit
++          // EXT-R11-07: 확정 초과 여부는 수학적 보수 하한이 아니라, 실현 가능한 해석을 전수 비교한
++          //   실현 가능한 최소 합계(EXACT)를 기준으로 판정한다. 보수 하한만 있는 경우(CONSERVATIVE_ONLY)에만 하한으로 판정한다.
++          //   예: 그룹 {70억, 90억} + 미확인 90억, 조달 80억 → 실현 최소 90억 > 80억 → DEFINITE_EXCESS.
++          const effectiveMinimum = feasibleMinStatus === "EXACT" ? feasibleMin : comparedMin;
++          const fundingComparison: "WITHIN" | "POSSIBLE_EXCESS" | "DEFINITE_EXCESS" = effectiveMinimum > limit
+             ? "DEFINITE_EXCESS"
+             : comparedMax > limit ? "POSSIBLE_EXCESS" : "WITHIN";
+           const ambiguityCodes = [...unresolvedAmbiguityCodes].sort();
+@@ -3048,6 +3144,10 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+               denominatorRole: denominator.source,
+               ...denominatorIdentityExtras,
+               derivedRatioPercent: derived ?? null,
++              ...(derived !== undefined ? { derivedRatioPercentKind: "CONSERVATIVE_LOWER_BOUND_ESTIMATE" as const } : {}),
++              feasibleMinRatioPercent: feasibleMinRatio,
++              feasibleMinRatioKind,
++              possibleMaxRatioPercent: possibleMaxRatio,
+               composition: compositionIdentities,
+               ownershipRows,
+               ownershipEvidenceStatus,
+@@ -3055,9 +3155,6 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+               ownershipAmbiguityCodes: ambiguityCodes,
+               rowIdentityBasis: comparedIdentityBasis,
+             };
+-            const rangeNote = comparedMax > comparedMin
+-              ? ` (소유 단위 근거에 따라 가능한 합계 범위: 최소 ${comparedMin.toLocaleString("en-US")}원 ~ 최대 ${comparedMax.toLocaleString("en-US")}원)`
+-              : "";
+             warnings.push({
+               code: "UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP",
+               classification: "UNVERIFIED_SCOPE",
+@@ -3076,11 +3173,11 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+               ...denominatorWarningExtras,
+               ownershipEvidenceStatus,
+               ...(ambiguityCodes.length > 0 ? { ownershipAmbiguityCodes: ambiguityCodes } : {}),
+-              ...(derived !== undefined ? { derivedRatioPercent: derived } : {}),
++              ...ratioFields,
+               rowIdentityBasis: comparedIdentityBasis,
+               ...(comparedIdentityBasis === "NAME_FALLBACK" ? { identityNotice: NAME_FALLBACK_IDENTITY_NOTICE } : {}),
+               components,
+-              detail: `소유권 범위 미확인: 합산 투자금액 ${comparedMin.toLocaleString("en-US")}원${rangeNote}이 조달금액 ${limit.toLocaleString("en-US")}원과 비교해 ${fundingComparison} 상태이고, 공동·그룹 총액 소유 표식 또는 같은 이름·금액의 중복 근거 후보 ${jointRows.length + duplicateLegacyRows.length + jointConflictRows.length}건은 개별 독립 금액의 단순 합계로 확정할 수 없습니다(소유권 근거 상태: ${ownershipEvidenceStatus}${ambiguityCodes.length > 0 ? `, 모호 사유: ${ambiguityCodes.join(",")}` : ""})${conflictWithinNote} — 공동 금액의 중복 귀속 여부를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요`,
++              detail: `소유권 범위 미확인: ${amountRangeText} — 비율: ${ratioSemanticsText}; 조달금액 ${limit.toLocaleString("en-US")}원 대비 ${fundingComparison} 상태이고, 공동·그룹 총액 소유 표식 또는 같은 이름·금액의 중복 근거 후보 ${jointRows.length + duplicateLegacyRows.length + jointConflictRows.length}건은 개별 독립 금액의 단순 합계로 확정할 수 없습니다(소유권 근거 상태: ${ownershipEvidenceStatus}${ambiguityCodes.length > 0 ? `, 모호 사유: ${ambiguityCodes.join(",")}` : ""})${conflictWithinNote} — 공동 금액의 중복 귀속 여부를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요`,
+             });
+           } else {
+             const identityPayload = {
+@@ -3090,12 +3187,17 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+               conservativeLowerBound: comparedMin,
+               possibleTotalMin: feasibleMin,
+               possibleTotalMax: comparedMax,
+-              feasibleMinStatus: "EXACT" as const,
++              feasibleMinStatus,
+               totalInvestmentAmountKind: "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND" as const,
+               fundingAmount: limit,
++              fundingComparison,
+               denominatorRole: denominator.source,
+               ...denominatorIdentityExtras,
+               derivedRatioPercent: derived ?? null,
++              ...(derived !== undefined ? { derivedRatioPercentKind: "CONSERVATIVE_LOWER_BOUND_ESTIMATE" as const } : {}),
++              feasibleMinRatioPercent: feasibleMinRatio,
++              feasibleMinRatioKind,
++              possibleMaxRatioPercent: possibleMaxRatio,
+               composition: compositionIdentities,
+               rowIdentityBasis: comparedIdentityBasis,
+             };
+@@ -3108,7 +3210,7 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+               conservativeLowerBound: comparedMin,
+               possibleTotalMin: feasibleMin,
+               possibleTotalMax: comparedMax,
+-              feasibleMinStatus: "EXACT" as const,
++              feasibleMinStatus,
+               totalInvestmentAmountKind: "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND" as const,
+               fundingAmount: limit,
+               fundingComparison,
+@@ -3116,11 +3218,11 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+               ...denominatorWarningExtras,
+               rowIdentityBasis: comparedIdentityBasis,
+               ...(comparedIdentityBasis === "NAME_FALLBACK" ? { identityNotice: NAME_FALLBACK_IDENTITY_NOTICE } : {}),
+-              ...(derived !== undefined ? { derivedRatioPercent: derived } : {}),
++              ...ratioFields,
+               components,
+               detail: limit > 0
+-                ? `recipientDetails 합산 투자금액 ${comparedMin.toLocaleString("en-US")}원이 조달금액 ${limit.toLocaleString("en-US")}원을 초과합니다(합산 비율 ${derived!.toFixed(1)}%)`
+-                : `recipientDetails 합산 투자금액 ${comparedMin.toLocaleString("en-US")}원이 확인된 조달금액 0원(${denominator.source})을 초과합니다 — 0원 분모로 비율은 계산하지 않습니다`,
++                ? `recipientDetails 합산 투자금액: ${amountRangeText} — 비율: ${ratioSemanticsText}; 조달금액 ${limit.toLocaleString("en-US")}원 대비 ${fundingComparison} 상태입니다`
++                : `recipientDetails 합산 투자금액: ${amountRangeText} — 확인된 조달금액 0원(${denominator.source})을 초과합니다 — 0원 분모로 비율은 계산하지 않습니다`,
+             });
+           }
+         }
+@@ -3451,6 +3553,91 @@ export type CorrectionPreparation =
+     financialConsistencyConflicts?: FinancialConsistencyConflict[];
+   };
+ 
++/** EXT-R11-02: 신규 정정 이력 행 id 재결박 fail-closed 오류 코드. 하나라도 실패하면 트랜잭션 전체를 원복한다. */
++export const CORRECTION_HISTORY_BINDING_ERRORS = {
++  insertFailed: "CORRECTION_HISTORY_INSERT_FAILED",
++  bindingFailed: "CORRECTION_HISTORY_BINDING_FAILED",
++  bindingUnverified: "CORRECTION_HISTORY_BINDING_UNVERIFIED",
++  rereadFailed: "CORRECTION_HISTORY_BINDING_REREAD_FAILED",
++} as const;
++
++type CorrectionHistoryBindingExecutor = Pick<typeof db, "update" | "select">;
++type CorrectionHistoryEnvelopeInput = Parameters<typeof encodeCorrectionHistoryEnvelope>[0];
++
++/** 신규 정정 이력 INSERT 결과에서 정확히 1개의 양의 안전 정수 id 를 얻는다 — 누락·0행·비정상 id 는 전체 원복. */
++function requireInsertedCorrectionHistoryId(insertedRows: readonly { id?: unknown }[] | null | undefined): number {
++  const rows = Array.isArray(insertedRows) ? insertedRows : [];
++  const id = rows.length === 1 ? rows[0]?.id : null;
++  if (rows.length !== 1 || typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) {
++    throw new Error(CORRECTION_HISTORY_BINDING_ERRORS.insertFailed);
++  }
++  return id;
++}
++
++/** 저장된 봉투가 이 이력 행 id·공시 출처·원천·처리 유형에 정확히 결박됐는지 재검증한다 — 불일치·손상이면 전체 원복. */
++function verifyCorrectionHistoryBinding(
++  record: { id?: unknown; correctedExtracted?: unknown } | undefined,
++  expected: { id: number; envelopeInput: CorrectionHistoryEnvelopeInput },
++): void {
++  const { id, envelopeInput } = expected;
++  if (!record || record.id !== id) throw new Error(CORRECTION_HISTORY_BINDING_ERRORS.bindingFailed);
++  const decoded = decodeCorrectionHistoryRecord({ correctedExtracted: record.correctedExtracted, id });
++  if (decoded.kind !== "direct" || decoded.envelopeVersion !== 3) {
++    throw new Error(CORRECTION_HISTORY_BINDING_ERRORS.bindingUnverified);
++  }
++  const expectedReceiptNo = typeof envelopeInput.originReceiptNo === "string" && envelopeInput.originReceiptNo.trim().length > 0
++    ? envelopeInput.originReceiptNo.trim() : null;
++  const expectedDisclosureId = typeof envelopeInput.originDisclosureId === "number"
++    && Number.isSafeInteger(envelopeInput.originDisclosureId) && envelopeInput.originDisclosureId > 0
++    ? envelopeInput.originDisclosureId : null;
++  if (decoded.originCorrectionId !== id || decoded.originReceiptNo !== expectedReceiptNo || decoded.originDisclosureId !== expectedDisclosureId
++    || decoded.source !== envelopeInput.source || decoded.operation !== envelopeInput.operation
++    || decoded.restoreOfCorrectionId !== (envelopeInput.restoreOfCorrectionId ?? null)) {
++    throw new Error(CORRECTION_HISTORY_BINDING_ERRORS.bindingUnverified);
++  }
++  if (!correctionJsonMatches(decoded.submittedDraft, envelopeInput.submittedDraft)
++    || !correctionJsonMatches(decoded.afterStored, envelopeInput.afterStored)) {
++    throw new Error(CORRECTION_HISTORY_BINDING_ERRORS.bindingUnverified);
++  }
++}
++
++/**
++ * EXT-R11-02: 신규 정정 이력 행 INSERT 결과를 검증하고, 같은 트랜잭션에서 그 행 id 를 v3 씰에 다시 결박한 뒤
++ * UPDATE 실제 변경 행 수(returning)·재읽기·저장 봉투 해독까지 확인한다.
++ *   · INSERT 결과 0행/누락/비정상 id → CORRECTION_HISTORY_INSERT_FAILED
++ *   · UPDATE 0행·다른 행 id → CORRECTION_HISTORY_BINDING_FAILED
++ *   · 저장 봉투가 id·출처·원천·처리 유형에 결박되지 않음 → CORRECTION_HISTORY_BINDING_UNVERIFIED
++ *   · 재읽기 0행 → CORRECTION_HISTORY_BINDING_REREAD_FAILED
++ * 어느 하나라도 실패하면 예외를 던져 호출자의 트랜잭션 전체(공시·사본·이력 저장)를 원복시킨다(fail-closed).
++ */
++export async function bindInsertedCorrectionHistoryRowId(
++  exec: CorrectionHistoryBindingExecutor,
++  input: {
++    insertedRows: readonly { id?: unknown }[] | null | undefined;
++    envelopeInput: CorrectionHistoryEnvelopeInput;
++  },
++): Promise<{ id: number; correctedExtracted: Record<string, unknown> }> {
++  const id = requireInsertedCorrectionHistoryId(input.insertedRows);
++  const sealed = encodeCorrectionHistoryEnvelope({ ...input.envelopeInput, originCorrectionId: id }) as unknown as Record<string, unknown>;
++  const updated = await exec.update(dartDisclosureExtractionCorrections)
++    .set({ correctedExtracted: sealed })
++    .where(eq(dartDisclosureExtractionCorrections.id, id))
++    .returning({ id: dartDisclosureExtractionCorrections.id, correctedExtracted: dartDisclosureExtractionCorrections.correctedExtracted });
++  if (!Array.isArray(updated) || updated.length !== 1 || updated[0]?.id !== id) {
++    throw new Error(CORRECTION_HISTORY_BINDING_ERRORS.bindingFailed);
++  }
++  verifyCorrectionHistoryBinding(updated[0], { id, envelopeInput: input.envelopeInput });
++  const reread = await exec.select({
++    id: dartDisclosureExtractionCorrections.id,
++    correctedExtracted: dartDisclosureExtractionCorrections.correctedExtracted,
++  }).from(dartDisclosureExtractionCorrections).where(eq(dartDisclosureExtractionCorrections.id, id)).limit(1);
++  if (!Array.isArray(reread) || reread.length !== 1 || reread[0]?.id !== id) {
++    throw new Error(CORRECTION_HISTORY_BINDING_ERRORS.rereadFailed);
++  }
++  verifyCorrectionHistoryBinding(reread[0], { id, envelopeInput: input.envelopeInput });
++  return { id, correctedExtracted: reread[0].correctedExtracted as Record<string, unknown> };
++}
++
+ export function prepareCorrection(input: {
+   previousExtracted: unknown;
+   extracted: unknown;
+diff --git a/artifacts/api-server/test/d03-r12a-amount-binding-zk.test.mjs b/artifacts/api-server/test/d03-r12a-amount-binding-zk.test.mjs
+new file mode 100644
+index 0000000..1f5133c
+--- /dev/null
++++ b/artifacts/api-server/test/d03-r12a-amount-binding-zk.test.mjs
+@@ -0,0 +1,395 @@
++/**
++ * D-03 P2-R12-A — 실현 가능한 최소 합계·파생 비율 의미 정합 · 이력 행 id 재결박 fail-closed (외부 감사 v8.42 §7·§8·§10.2).
++ *
++ * ZK-01~08 (EXT-R11-01·EXT-R11-07):
++ *   · 사람이 읽는 경고 문구(detail)·하류 오류 문구가 기계 필드(conservativeLowerBound·possibleTotalMin·possibleTotalMax)와
++ *     같은 실현 가능한 최소 합계를 쓴다. 보수적 하한은 별도 라벨(하한 추정치)로만 표기한다.
++ *   · derivedRatioPercent 는 보수적 하한 기준 '하한 추정치'로 표지(derivedRatioPercentKind)하고,
++ *     실현 가능한 최소 비율(feasibleMinRatioPercent)·최대 비율(possibleMaxRatioPercent)과 분리한다.
++ *   · 확정 초과 판정(fundingComparison)은 실현 가능한 최소 합계(EXACT)를 기준으로 한다 — 조달 80억 반례.
++ *   · 선택 조합 > 1,024(CONSERVATIVE_ONLY)에서는 실현 가능한 최소 합계·비율을 '미확정'으로 표시한다.
++ *
++ * HB-U01~11 (EXT-R11-02):
++ *   · bindInsertedCorrectionHistoryRowId() 가 INSERT 결과 누락·UPDATE 0행·예외·다른 행 id·미결박 봉투·재읽기 실패에서
++ *     모두 예외를 던져 트랜잭션 전체를 원복(fail-closed)하도록 하는 단위 검증(가짜 tx, DB·네트워크 없음).
++ *
++ * `assessFinancialConsistency`·`bindInsertedCorrectionHistoryRowId` 는 routes/admin/shared.ts 의 실제 제품 함수다.
++ * 이 시험은 esbuild 로 그 모듈 하나만 번들해 실제 제품 함수를 직접 호출한다(DB·네트워크 없음).
++ *
++ * 사용: node --experimental-strip-types --test test/d03-r12a-amount-binding-zk.test.mjs (build 이후)
++ */
++import assert from "node:assert/strict";
++import test from "node:test";
++import { build } from "esbuild";
++import { rmSync } from "node:fs";
++import { fileURLToPath } from "node:url";
++
++process.env.NODE_ENV = "test";
++process.env.DATABASE_URL ||= "postgres://r12a:r12a@127.0.0.1:5499/r12a";
++
++const outfile = fileURLToPath(new URL(`./.r12a-shared-${process.pid}.mjs`, import.meta.url));
++await build({
++  entryPoints: [fileURLToPath(new URL("../src/routes/admin/shared.ts", import.meta.url))],
++  bundle: true, platform: "node", format: "esm", target: "node22", outfile, logLevel: "error",
++  external: ["pino", "pino-http", "pino-pretty", "thread-stream", "pino-file"],
++  banner: {
++    js: "import { createRequire as __cr } from \"node:module\"; const require = __cr(import.meta.url);"
++      + " const __filename = new URL(import.meta.url).pathname; const __dirname = __filename.replace(/\\/[^/]+$/, \"\");",
++  },
++});
++const shared = await import(`file://${outfile}`);
++const {
++  assessFinancialConsistency,
++  describeFinancialAmountRange,
++  describeFinancialRatioSemantics,
++  bindInsertedCorrectionHistoryRowId,
++  CORRECTION_HISTORY_BINDING_ERRORS,
++} = shared;
++const snap = await import(new URL("../dist/lib/correction-history-snapshot.mjs", import.meta.url).href);
++const { encodeCorrectionHistoryEnvelope, decodeCorrectionHistoryRecord } = snap;
++test.after(() => { try { rmSync(outfile, { force: true }); } catch { /* 정리 실패 무시 */ } });
++
++const EOK = 100_000_000;
++const won = (eok) => eok * EOK;
++const fmt = (v) => `${v.toLocaleString("en-US")}원`;
++const row = (over = {}) => ({ name: "그룹 G", allocationRowKey: "ROW-A", ownership: "GROUP_TOTAL", investmentAmount: won(70), ...over });
++const extracted = (recipientDetails, fundingAmount) => ({ fundingAmount, legacyNote: "R12A", recipientDetails });
++const overlapOf = (assessment) => assessment.warnings.find((w) => w.code === "UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP");
++const conflictRows = () => [
++  row({ allocationRowKey: "ROW-H1", ownershipRef: "G-H", investmentAmount: won(70) }),
++  row({ allocationRowKey: "ROW-H2", ownershipRef: "G-H", investmentAmount: won(90) }),
++  row({ allocationRowKey: "ROW-HU", ownership: "GROUP_TOTAL", ownershipRef: undefined, investmentAmount: won(90) }),
++];
++const R11H_DETAIL_FRAGMENTS = {
++  lower: `보수적 하한 ${fmt(won(70))}`,
++  min: `실현 가능한 최소 합계 ${fmt(won(90))}`,
++  max: `가능한 최대 합계 ${fmt(won(180))}`,
++  lowerRatio: "보수적 하한 비율 35.0%(하한 추정치)",
++  minRatio: "실현 가능한 최소 비율 45.0%",
++  maxRatio: "가능한 최대 비율 90.0%",
++};
++
++/* ═══════════════ EXT-R11-01/07 — 금액 범위·파생 비율 의미 ═══════════════ */
++
++test("ZK-01: R11-11H — detail 이 실현 가능한 최소 합계 90억을 쓰고, 보수 하한 70억은 별도 라벨(하한 추정치)로만 표기", () => {
++  const w = overlapOf(assessFinancialConsistency(extracted(conflictRows(), won(200))));
++  assert.ok(w);
++  assert.equal(w.conservativeLowerBound, won(70));
++  assert.equal(w.possibleTotalMin, won(90));
++  assert.equal(w.possibleTotalMax, won(180));
++  assert.equal(w.feasibleMinStatus, "EXACT");
++  for (const [key, fragment] of Object.entries(R11H_DETAIL_FRAGMENTS)) {
++    assert.ok(w.detail.includes(fragment), `detail 에 ${key} 표기 누락: ${fragment}`);
++  }
++  // 교정 전 오표기: 합산 투자금액 70억 / 가능한 합계 범위 최소 70억 ~ 최대 — 실현 불가 최소를 가능한 최소로 안내하지 않는다.
++  assert.equal(w.detail.includes(`합산 투자금액 ${fmt(won(70))}`), false);
++  assert.equal(w.detail.includes(`최소 ${fmt(won(70))} ~ 최대`), false);
++  assert.ok(w.detail.includes(`조달금액 ${fmt(won(200))} 대비 WITHIN`));
++});
++
++test("ZK-02: R11-11H 파생 비율 — derivedRatioPercent 35 는 하한 추정치 표지, 실현 가능한 최소 비율 45·최대 90 은 별도 필드", () => {
++  const w = overlapOf(assessFinancialConsistency(extracted(conflictRows(), won(200))));
++  assert.ok(w);
++  assert.equal(w.derivedRatioPercent, 35, "기존 호환 필드(보수 하한 70억/200억)");
++  assert.equal(w.derivedRatioPercentKind, "CONSERVATIVE_LOWER_BOUND_ESTIMATE", "확정 투자비율 아님 — 하한 추정치 표지");
++  assert.equal(w.feasibleMinRatioPercent, 45, "실현 가능한 최소 90억/200억");
++  assert.equal(w.feasibleMinRatioKind, "EXACT_FEASIBLE_MIN");
++  assert.equal(w.possibleMaxRatioPercent, 90, "가능한 최대 180억/200억");
++  assert.equal(w.totalInvestmentAmount, won(70), "기존 호환 필드는 보수 하한 유지");
++  assert.equal(w.totalInvestmentAmountKind, "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND");
++});
++
++test("ZK-03: 조달금액 80억 반례 — 보수 하한 70억≤80억<실현 최소 90억 이면 모든 조합이 초과 → DEFINITE_EXCESS", () => {
++  const w = overlapOf(assessFinancialConsistency(extracted(conflictRows(), won(80))));
++  assert.ok(w);
++  assert.equal(w.conservativeLowerBound, won(70));
++  assert.equal(w.possibleTotalMin, won(90));
++  assert.equal(w.fundingComparison, "DEFINITE_EXCESS", "교정 전: 보수 하한 70억 기준 POSSIBLE_EXCESS");
++  assert.ok(w.detail.includes(`조달금액 ${fmt(won(80))} 대비 DEFINITE_EXCESS`));
++  assert.ok(w.detail.includes(`실현 가능한 최소 합계 ${fmt(won(90))}`));
++  assert.equal(w.derivedRatioPercent, 87.5, "하한 70억/80억");
++  assert.equal(w.feasibleMinRatioPercent, 112.5, "실현 최소 90억/80억");
++  assert.equal(w.possibleMaxRatioPercent, 225, "최대 180억/80억");
++});
++
++test("ZK-04: 선택 조합 1,025(>1,024) — CONSERVATIVE_ONLY 는 실현 최소 합계·비율을 '미확정'으로 표시하고 숫자를 최소로 제시하지 않는다", () => {
++  const rows = Array.from({ length: 1025 }, (_, index) => row({
++    allocationRowKey: `ROW-Z${index + 1}`, ownershipRef: "G-Z", investmentAmount: won(index + 1),
++  }));
++  const w = overlapOf(assessFinancialConsistency(extracted(rows, won(2000))));
++  assert.ok(w);
++  assert.equal(w.feasibleMinStatus, "CONSERVATIVE_ONLY");
++  assert.equal(w.conservativeLowerBound, won(1));
++  assert.equal(w.possibleTotalMin, won(1), "기존 계약: CONSERVATIVE_ONLY 에서 possibleTotalMin 은 보수 하한값");
++  assert.equal(w.possibleTotalMax, won(1025));
++  assert.ok(w.detail.includes("실현 가능한 최소 합계 미확정(보수적 하한값만 제공)"));
++  assert.ok(w.detail.includes("실현 가능한 최소 비율 미확정"));
++  assert.equal(w.detail.includes(`실현 가능한 최소 합계 ${fmt(won(1))}`), false, "미확정 상태에서 하한을 실현 최소로 표기하지 않는다");
++  assert.equal(w.feasibleMinRatioPercent, null);
++  assert.equal(w.feasibleMinRatioKind, "UNCONFIRMED_CONSERVATIVE_ONLY");
++  assert.equal(w.derivedRatioPercentKind, "CONSERVATIVE_LOWER_BOUND_ESTIMATE");
++  assert.equal(w.possibleMaxRatioPercent, 51.2, "1025억/2000억=51.25 → 반올림 51.2(구현 반올림 규약)");
++});
++
++test("ZK-05: TOTAL_INVESTMENT_EXCEEDS_FUNDING — 합산 초과 경고도 같은 실현 최소 합계·비율 서술기를 쓴다", () => {
++  const w = overlapOf(assessFinancialConsistency(extracted([
++    { name: "인수인 A", allocationRowKey: "ROW-A", investmentAmount: won(60) },
++    { name: "인수인 B", allocationRowKey: "ROW-B", investmentAmount: won(60) },
++  ], won(100))));
++  // 공동 소유 행이 없어 OWNERSHIP_OVERLAP 이 아니라 TOTAL_INVESTMENT_EXCEEDS_FUNDING 이 생성된다.
++  assert.equal(w, undefined);
++  const assessment = assessFinancialConsistency(extracted([
++    { name: "인수인 A", allocationRowKey: "ROW-A", investmentAmount: won(60) },
++    { name: "인수인 B", allocationRowKey: "ROW-B", investmentAmount: won(60) },
++  ], won(100)));
++  const total = assessment.warnings.find((x) => x.code === "TOTAL_INVESTMENT_EXCEEDS_FUNDING");
++  assert.ok(total);
++  assert.equal(total.possibleTotalMin, won(120));
++  assert.equal(total.conservativeLowerBound, won(120));
++  assert.equal(total.fundingComparison, "DEFINITE_EXCESS");
++  assert.equal(total.derivedRatioPercent, 120);
++  assert.equal(total.derivedRatioPercentKind, "CONSERVATIVE_LOWER_BOUND_ESTIMATE");
++  assert.equal(total.feasibleMinRatioPercent, 120);
++  assert.equal(total.feasibleMinRatioKind, "EXACT_FEASIBLE_MIN");
++  assert.equal(total.possibleMaxRatioPercent, 120);
++  assert.ok(total.detail.includes(`실현 가능한 최소 합계 ${fmt(won(120))}`));
++  assert.ok(total.detail.includes("실현 가능한 최소 비율 120.0%"));
++  assert.ok(total.detail.includes(`조달금액 ${fmt(won(100))} 대비 DEFINITE_EXCESS`));
++  assert.equal(total.detail.includes("합산 투자금액 60,000,000,000원"), false, "보수 하한을 합산 최소로 쓰지 않는다");
++});
++
++test("ZK-06: 새 비율·금액 의미 필드는 행 순서 변경에도 불변(경고 신원 동일)", () => {
++  const forward = assessFinancialConsistency(extracted(conflictRows(), won(200))).warnings[0];
++  const backward = assessFinancialConsistency(extracted([...conflictRows()].reverse(), won(200))).warnings[0];
++  const pick = (w) => ({
++    identity: w.identity, detail: w.detail,
++    conservativeLowerBound: w.conservativeLowerBound, possibleTotalMin: w.possibleTotalMin, possibleTotalMax: w.possibleTotalMax,
++    fundingComparison: w.fundingComparison, derivedRatioPercent: w.derivedRatioPercent, derivedRatioPercentKind: w.derivedRatioPercentKind,
++    feasibleMinRatioPercent: w.feasibleMinRatioPercent, feasibleMinRatioKind: w.feasibleMinRatioKind,
++    possibleMaxRatioPercent: w.possibleMaxRatioPercent,
++  });
++  assert.deepEqual(pick(backward), pick(forward));
++});
++
++test("ZK-07: 0원 분모 — 비율은 계산하지 않고(null) 0원 분모 사유를 명시한다", () => {
++  const w = overlapOf(assessFinancialConsistency(extracted([
++    row({ allocationRowKey: "ROW-Z0A", ownershipRef: "G-Z0", investmentAmount: 0 }),
++    row({ allocationRowKey: "ROW-Z0B", ownershipRef: "G-Z0", investmentAmount: won(70) }),
++  ], 0)));
++  assert.ok(w);
++  assert.equal(w.derivedRatioPercent, undefined, "0원 분모 비율 미기록(기존 계약 유지)");
++  assert.equal(w.derivedRatioPercentKind, undefined);
++  assert.equal(w.feasibleMinRatioPercent, null);
++  assert.equal(w.feasibleMinRatioKind, "NOT_CALCULATED_ZERO_DENOMINATOR");
++  assert.equal(w.possibleMaxRatioPercent, null);
++  assert.ok(w.detail.includes("0원·미확인 분모로 비율은 계산하지 않습니다"));
++});
++
++test("ZK-08: 순수 서술기 — 실현 최소 미확정과 0원 분모에서 숫자를 최소·비율로 제시하지 않는다", () => {
++  assert.equal(
++    describeFinancialAmountRange({ conservativeLowerBound: won(70), possibleTotalMin: won(90), possibleTotalMax: won(180), feasibleMinStatus: "EXACT" }),
++    `보수적 하한 ${fmt(won(70))} · 실현 가능한 최소 합계 ${fmt(won(90))} · 가능한 최대 합계 ${fmt(won(180))}`,
++  );
++  assert.equal(
++    describeFinancialAmountRange({ conservativeLowerBound: won(70), possibleTotalMin: won(70), possibleTotalMax: won(180), feasibleMinStatus: "CONSERVATIVE_ONLY" }),
++    `보수적 하한 ${fmt(won(70))} · 실현 가능한 최소 합계 미확정(보수적 하한값만 제공) · 가능한 최대 합계 ${fmt(won(180))}`,
++  );
++  assert.equal(
++    describeFinancialRatioSemantics({ denominatorAmount: 0, derivedRatioPercent: undefined, feasibleMinStatus: "EXACT", feasibleMinRatioPercent: null, possibleMaxRatioPercent: null }),
++    "0원·미확인 분모로 비율은 계산하지 않습니다",
++  );
++  assert.equal(
++    describeFinancialRatioSemantics({ denominatorAmount: won(200), derivedRatioPercent: 35, feasibleMinStatus: "CONSERVATIVE_ONLY", feasibleMinRatioPercent: null, possibleMaxRatioPercent: 90 }),
++    "보수적 하한 비율 35.0%(하한 추정치) · 실현 가능한 최소 비율 미확정 · 가능한 최대 비율 90.0%",
++  );
++});
++
++/* ═══════════════ EXT-R11-02 — 이력 행 id 재결박 fail-closed (단위) ═══════════════ */
++
++const ENVELOPE_INPUT = {
++  submittedDraft: { legacyNote: "제출 초안" },
++  afterStored: { legacyNote: "실제 저장" },
++  source: "disclosure", operation: "EDIT", restoreOfCorrectionId: null,
++  originReceiptNo: "209912310001001", originDisclosureId: 77,
++};
++const sealedFor = (id, over = {}) => encodeCorrectionHistoryEnvelope({ ...ENVELOPE_INPUT, originCorrectionId: id, ...over });
++
++function fakeExec({ updated = [], reread = [], updateError, selectError, synchronousUpdateError = false } = {}) {
++  const calls = { update: 0, select: 0, set: null };
++  const exec = {
++    update() {
++      calls.update += 1;
++      return {
++        set(value) {
++          calls.set = value;
++          return {
++            where() {
++              return {
++                returning() {
++                  if (updateError && synchronousUpdateError) throw updateError;
++                  if (updateError) return Promise.reject(updateError);
++                  return Promise.resolve(updated);
++                },
++              };
++            },
++          };
++        },
++      };
++    },
++    select() {
++      calls.select += 1;
++      return {
++        from() {
++          return {
++            where() {
++              return {
++                limit() {
++                  if (selectError) return Promise.reject(selectError);
++                  return Promise.resolve(reread);
++                },
++              };
++            },
++          };
++        },
++      };
++    },
++  };
++  return { exec, calls };
++}
++
++test("HB-U01: INSERT 결과 0행 — CORRECTION_HISTORY_INSERT_FAILED 로 거부, UPDATE 미실행", async () => {
++  const { exec, calls } = fakeExec();
++  await assert.rejects(
++    () => bindInsertedCorrectionHistoryRowId(exec, { insertedRows: [], envelopeInput: ENVELOPE_INPUT }),
++    new RegExp(CORRECTION_HISTORY_BINDING_ERRORS.insertFailed),
++  );
++  assert.equal(calls.update, 0);
++  assert.equal(calls.select, 0);
++});
++
++test("HB-U02: INSERT 결과 누락·복수 행·비정상 id(0·소수·문자열) — 모두 INSERT_FAILED", async () => {
++  for (const insertedRows of [undefined, null, [{ id: 1 }, { id: 2 }], [{ id: 0 }], [{ id: 1.5 }], [{ id: "1" }], [{}]]) {
++    const { exec, calls } = fakeExec();
++    await assert.rejects(
++      () => bindInsertedCorrectionHistoryRowId(exec, { insertedRows, envelopeInput: ENVELOPE_INPUT }),
++      new RegExp(CORRECTION_HISTORY_BINDING_ERRORS.insertFailed),
++      JSON.stringify(insertedRows),
++    );
++    assert.equal(calls.update, 0);
++  }
++});
++
++test("HB-U03: UPDATE 0행 — CORRECTION_HISTORY_BINDING_FAILED, 재읽기 미실행", async () => {
++  const { exec, calls } = fakeExec({ updated: [] });
++  await assert.rejects(
++    () => bindInsertedCorrectionHistoryRowId(exec, { insertedRows: [{ id: 501 }], envelopeInput: ENVELOPE_INPUT }),
++    new RegExp(CORRECTION_HISTORY_BINDING_ERRORS.bindingFailed),
++  );
++  assert.equal(calls.update, 1);
++  assert.equal(calls.select, 0);
++});
++
++test("HB-U04: UPDATE 가 다른 행 id 반환 — CORRECTION_HISTORY_BINDING_FAILED", async () => {
++  const { exec, calls } = fakeExec({ updated: [{ id: 999, correctedExtracted: sealedFor(501) }] });
++  await assert.rejects(
++    () => bindInsertedCorrectionHistoryRowId(exec, { insertedRows: [{ id: 501 }], envelopeInput: ENVELOPE_INPUT }),
++    new RegExp(CORRECTION_HISTORY_BINDING_ERRORS.bindingFailed),
++  );
++  assert.equal(calls.select, 0);
++});
++
++test("HB-U05: UPDATE SQL 예외 — 예외 그대로 전파(재읽기 미실행)", async () => {
++  for (const synchronousUpdateError of [false, true]) {
++    const { exec, calls } = fakeExec({ updateError: new Error("R12A_FAULT_UPDATE_RAISED"), synchronousUpdateError });
++    await assert.rejects(
++      () => bindInsertedCorrectionHistoryRowId(exec, { insertedRows: [{ id: 501 }], envelopeInput: ENVELOPE_INPUT }),
++      /R12A_FAULT_UPDATE_RAISED/,
++    );
++    assert.equal(calls.select, 0);
++  }
++});
++
++test("HB-U06: UPDATE 반환 봉투에 originCorrectionId 결박 없음 — CORRECTION_HISTORY_BINDING_UNVERIFIED", async () => {
++  const unbound = encodeCorrectionHistoryEnvelope({ ...ENVELOPE_INPUT }); // originCorrectionId 없음
++  const { exec, calls } = fakeExec({ updated: [{ id: 501, correctedExtracted: unbound }] });
++  await assert.rejects(
++    () => bindInsertedCorrectionHistoryRowId(exec, { insertedRows: [{ id: 501 }], envelopeInput: ENVELOPE_INPUT }),
++    new RegExp(CORRECTION_HISTORY_BINDING_ERRORS.bindingUnverified),
++  );
++  assert.equal(calls.select, 0);
++});
++
++test("HB-U07: UPDATE 반환 봉투가 다른 행 id·접수번호·원천·처리 유형·초안에 결박 — 모두 BINDING_UNVERIFIED", async () => {
++  const variants = [
++    sealedFor(999),
++    sealedFor(501, { originReceiptNo: "209912319999999" }),
++    sealedFor(501, { originDisclosureId: 78 }),
++    sealedFor(501, { source: "backfill" }),
++    sealedFor(501, { operation: "RESTORE", restoreOfCorrectionId: 500 }),
++    sealedFor(501, { submittedDraft: { legacyNote: "바뀐 초안" } }),
++    sealedFor(501, { afterStored: { legacyNote: "바뀐 저장" } }),
++  ];
++  for (const correctedExtracted of variants) {
++    const { exec } = fakeExec({ updated: [{ id: 501, correctedExtracted }] });
++    await assert.rejects(
++      () => bindInsertedCorrectionHistoryRowId(exec, { insertedRows: [{ id: 501 }], envelopeInput: ENVELOPE_INPUT }),
++      new RegExp(CORRECTION_HISTORY_BINDING_ERRORS.bindingUnverified),
++    );
++  }
++});
++
++test("HB-U08: UPDATE 는 정상이나 재읽기 0행 — CORRECTION_HISTORY_BINDING_REREAD_FAILED", async () => {
++  const row = { id: 501, correctedExtracted: sealedFor(501) };
++  const { exec, calls } = fakeExec({ updated: [row], reread: [] });
++  await assert.rejects(
++    () => bindInsertedCorrectionHistoryRowId(exec, { insertedRows: [{ id: 501 }], envelopeInput: ENVELOPE_INPUT }),
++    new RegExp(CORRECTION_HISTORY_BINDING_ERRORS.rereadFailed),
++  );
++  assert.equal(calls.select, 1);
++});
++
++test("HB-U09: 재읽기 행이 다른 id 이거나 결박되지 않은 봉투 — REREAD_FAILED / BINDING_UNVERIFIED", async () => {
++  const updatedRow = { id: 501, correctedExtracted: sealedFor(501) };
++  {
++    const { exec } = fakeExec({ updated: [updatedRow], reread: [{ id: 777, correctedExtracted: sealedFor(501) }] });
++    await assert.rejects(
++      () => bindInsertedCorrectionHistoryRowId(exec, { insertedRows: [{ id: 501 }], envelopeInput: ENVELOPE_INPUT }),
++      new RegExp(CORRECTION_HISTORY_BINDING_ERRORS.rereadFailed),
++    );
++  }
++  {
++    const { exec } = fakeExec({ updated: [updatedRow], reread: [{ id: 501, correctedExtracted: sealedFor(501, { afterStored: { legacyNote: "변조" } }) }] });
++    await assert.rejects(
++      () => bindInsertedCorrectionHistoryRowId(exec, { insertedRows: [{ id: 501 }], envelopeInput: ENVELOPE_INPUT }),
++      new RegExp(CORRECTION_HISTORY_BINDING_ERRORS.bindingUnverified),
++    );
++  }
++});
++
++test("HB-U10: 재읽기 SQL 예외 — 예외 그대로 전파", async () => {
++  const row = { id: 501, correctedExtracted: sealedFor(501) };
++  const { exec } = fakeExec({ updated: [row], selectError: new Error("R12A_REREAD_FAILED") });
++  await assert.rejects(
++    () => bindInsertedCorrectionHistoryRowId(exec, { insertedRows: [{ id: 501 }], envelopeInput: ENVELOPE_INPUT }),
++    /R12A_REREAD_FAILED/,
++  );
++});
++
++test("HB-U11: 정상 경로 — UPDATE set 이 id 결박 v3 봉투를 쓰고, 재읽기 봉투를 반환한다", async () => {
++  const sealed = sealedFor(501);
++  const row = { id: 501, correctedExtracted: sealed };
++  const { exec, calls } = fakeExec({ updated: [row], reread: [row] });
++  const result = await bindInsertedCorrectionHistoryRowId(exec, { insertedRows: [{ id: 501 }], envelopeInput: ENVELOPE_INPUT });
++  assert.equal(calls.update, 1);
++  assert.equal(calls.select, 1);
++  const setPayload = calls.set.correctedExtracted;
++  const decodedSet = decodeCorrectionHistoryRecord({ correctedExtracted: setPayload, id: 501 });
++  assert.equal(decodedSet.kind, "direct");
++  assert.equal(decodedSet.envelopeVersion, 3);
++  assert.equal(decodedSet.originCorrectionId, 501);
++  assert.equal(decodedSet.originReceiptNo, ENVELOPE_INPUT.originReceiptNo);
++  assert.equal(decodedSet.originDisclosureId, ENVELOPE_INPUT.originDisclosureId);
++  assert.equal(result.id, 501);
++  assert.deepEqual(result.correctedExtracted, sealed);
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: result.correctedExtracted, id: 501 }).originCorrectionId, 501);
++});
