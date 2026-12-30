@@ -1,0 +1,185 @@
+{
+  "scenario": "F1-S4",
+  "title": "두 관리자 정정 동시 실행",
+  "startedAt": "2026-12-30T00:04:37.567Z",
+  "checks": [
+    {
+      "name": "S4a both 200",
+      "pass": true,
+      "detail": [
+        200,
+        200
+      ]
+    },
+    {
+      "name": "S4a both persisted (normal+backfill)",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "S4a both under timeout (<15s)",
+      "pass": true,
+      "detail": [
+        76,
+        74
+      ]
+    },
+    {
+      "name": "S4a schema init DDL ran concurrently without error",
+      "pass": true,
+      "detail": {
+        "ddlBefore": 188,
+        "ddlAfter": 190
+      }
+    },
+    {
+      "name": "S4b exactly one 200 and one 409",
+      "pass": true,
+      "detail": [
+        200,
+        409
+      ]
+    },
+    {
+      "name": "S4b single history row",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "name": "S4b stored extracted equals winner",
+      "pass": true,
+      "detail": {
+        "winner": 2000000000,
+        "stored": 2000000000
+      }
+    },
+    {
+      "name": "S4b both settled under timeout (<15s)",
+      "pass": true,
+      "detail": [
+        22,
+        17
+      ]
+    },
+    {
+      "name": "S4c both 200",
+      "pass": true,
+      "detail": [
+        200,
+        200
+      ]
+    },
+    {
+      "name": "S4c D persisted (reports path)",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "S4c E persisted (power-map path)",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "S4d exactly one 200 and one 409",
+      "pass": true,
+      "detail": [
+        200,
+        409
+      ]
+    },
+    {
+      "name": "S4d single history row",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "name": "S4d stored extracted equals winner (both copies consistent)",
+      "pass": true,
+      "detail": {
+        "winner": 2000000000,
+        "normal": 2000000000,
+        "backfill": 2000000000
+      }
+    },
+    {
+      "name": "no statement timeout / deadlock / ERROR in PG log during concurrency run",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "S4a",
+      "title": "콜드 스타트 동시 정정(서로 다른 보고서 2건)",
+      "statuses": [
+        200,
+        200
+      ],
+      "durationsMs": [
+        76,
+        74
+      ],
+      "ddlBefore": 188,
+      "ddlAfter": 190
+    },
+    {
+      "caseId": "S4b",
+      "title": "동일 보고서 동시 정정(같은 previousExtracted, 다른 값)",
+      "statuses": [
+        200,
+        409
+      ],
+      "sortedStatuses": [
+        200,
+        409
+      ],
+      "durationsMs": [
+        22,
+        17
+      ],
+      "history": 1
+    },
+    {
+      "caseId": "S4c",
+      "title": "서로 다른 보고서 · reports + power-map(disclosure) 동시 정정",
+      "statuses": [
+        200,
+        200
+      ],
+      "durationsMs": [
+        30,
+        27
+      ]
+    },
+    {
+      "caseId": "S4d",
+      "title": "같은 접수번호 · reports + power-map(disclosure) 동시 정정",
+      "statuses": [
+        200,
+        409
+      ],
+      "sortedStatuses": [
+        200,
+        409
+      ],
+      "durationsMs": [
+        18,
+        14
+      ],
+      "history": 1
+    }
+  ],
+  "fixturePrep": "pre-created dart_disclosure_issues (runtime-ensured table absent from 45-table fixture; production has it)",
+  "pgLog": {
+    "newErrorLines": [],
+    "errorLineCount": 0,
+    "lockWaitLineCount": 0,
+    "lockWaitSample": [],
+    "ddlTotalLines": 190
+  },
+  "summary": {
+    "pass": 15,
+    "total": 15,
+    "allPass": true
+  }
+}

@@ -1,0 +1,1402 @@
+diff --git a/artifacts/api-server/src/routes/admin/shared.ts b/artifacts/api-server/src/routes/admin/shared.ts
+index 88454a7..9227c0b 100644
+--- a/artifacts/api-server/src/routes/admin/shared.ts
++++ b/artifacts/api-server/src/routes/admin/shared.ts
+@@ -1836,24 +1836,32 @@ export type CorrectionSiblingCopy = {
+   stored: unknown;
+ };
+ 
+-/* ── D-03 P2-R6-B(EXT-R5-09) → P2-R7-B(EXT-R6-09·10·11·M05): 관리자 정정 후 금융 정합성 계약 ──
++/* ── D-03 P2-R6-B(EXT-R5-09) → P2-R7-B(EXT-R6-09·10·11·M05) → P2-R8-B(EXT-R7-06·07·08): 관리자 정정 후 금융 정합성 계약 ──
+  * 관리자 정정이 저장하는 최종 객체(정정 extracted + 병합된 동반 사본 모두)의 금융 범위·모순을 판정한다.
+- *   · 분모(조달액) 우선순위: fundingAmount → issuanceResult.issuedAmount → paidAmount → plannedAmount.
++ *   · 분모(조달액) 후보 — fundingAmount(결정) · issuanceResult.issuedAmount(발행 결과) · paidAmount(납입 결과) · plannedAmount(계획).
+  *     - 명시적 0원은 "미기재"가 아니라 "확인된 0원"이다(EXT-R6-10). 0원 분모에서도 양수 투자금액은 초과 모순이다.
+- *     - 실제 발행·납입 결과(issuedAmount/paidAmount)가 명시적 0원인데 결정·계획 금액이 양수이면
+- *       시점·결과가 달라 금액 비교를 확정하지 않고 UNVERIFIED_SCOPE(시점 불일치)로 기록한다.
+- *     - 외화(currency != KRW 또는 foreignAmount 존재)는 통화 범위가 달라 금액 비교를 확정하지 않고
+- *       UNVERIFIED_SCOPE(통화 불일치)로 기록한다.
+- *     - 공동·그룹 총액 소유 표식(ownership GROUP_TOTAL·EVENT_TOTAL 등)이 붙은 금액 행이 합산에 섞이면
+- *       단순 합계를 확정 모순으로 판정하지 않고 UNVERIFIED_SCOPE(소유권 중복 가능성)로 기록한다.
++ *     - 음수 후보는 확인된 0원과 구분되는 무효 금액이다(EXT-R7-06 반례 B, INVALID_DENOMINATOR_AMOUNT) — 0원으로 설명하지 않는다.
++ *     - 시점·결과 후보 금액이 서로 다르면 우선순위로 조용히 하나를 고르지 않고 UNVERIFIED_SCOPE(시점 불일치)로 기록한다
++ *       (EXT-R7-06 반례 A). 같은 금액일 때만 같은 시점·범위로 입증된 것으로 본다(별도 시점 계약 필드는 없다).
++ *     - 외화(currency != KRW 또는 foreignAmount 존재)는 통화 범위가 달라 금액 비교를 확정하지 않고 UNVERIFIED_SCOPE(통화 불일치)로 기록한다.
++ *     - 공동·그룹·사건 총액 소유 표식(ownership GROUP_TOTAL·EVENT_TOTAL·JOINT 등, amountStatus GROUP_TOTAL/EVENT_TOTAL)이 붙은 행은
++ *       개인 투자금액이 아니다 — 개별 초과 모순(INDIVIDUAL)으로 판정하지 않고(EXT-R7-06 반례 C), 같은 그룹 총액이 여러 행 반복되면
++ *       한 번만 합산한다(FD-07). 합산이 분모를 넘으면 확정 모순이 아닌 UNVERIFIED_SCOPE(소유권 중복 가능성)로 기록한다.
+  *   · 분모가 진짜 부재(전 키 null·미기재)이면 금액 비교는 불가(MISSING_DENOMINATOR)하지만,
+  *     명시 investmentRatio > 100 은 분모와 독립으로 검사한다(EXT-R6-09, INVALID_DECLARED_RATIO).
+- *   · 경고 비교는 표현(target index·name·detail)이 아니라 업무 신원(identity: 코드 + 금융 증거 + 물리 행 키 + 구성)으로
+- *     한다(EXT-R6-11). 이름 변경·순서 변경은 새 모순이 아니고, 합계 구성 변경은 새 모순이다.
++ *   · 경고 신원(identity)은 표현(target index·name·detail)이 아니라, 경고 종류별 업무 의미가 달라지는 필수 요소만 담는다(EXT-R7-07):
++ *     경고 종류 · 사건 참조(receiptNo) · 증권 신원(category·equityStockKind·exactIssuanceName·issueRound) · 물리 행 키 또는
++ *     명시적 호환 계약의 대체 신원(allocationRowKey 없으면 이름 — 배열 병합 계약 RECIPIENT_IDENTITY 와 같은 규칙) · 금액 소유권 ·
++ *     금액·통화 · 분모 역할(출처) · 기준 시점 후보 · 미확인 사유.
++ *     이름 변경·순서 변경은 새 모순이 아니고, 구성·소유권·증권 역할·기준 시점 변경은 새 모순이다.
+  *   · 모순이 있으면 기본 HTTP 400 code=FINANCIAL_CONSISTENCY_CONFLICT 로 명시 거부(무변경 롤백).
+  *   · acknowledgeFinancialConflict === true 인 경우에만 저장을 허용하고, 서버가 생성·소유하는
+  *     `financialConsistency` 메타(경고 신원·근거 해시·사유·시각·개정 번호)로 충돌 근거를 보존한다.
+  *     클라이언트가 초안에 넣은 `financialConsistency` 는 서버 메타가 아니므로 항상 제거·무시한다(EXT-R6-11).
++ *   · 기존 확인 표지는 신뢰 수준을 구분한다(EXT-R7-08): 서버 발급 검증 표지(generatedBy·warningIdentities·evidenceSha256 이
++ *     일치)만 확인 증거로 인정하고, 현재 저장본(baseline)의 그 표지가 현재 경고 신원을 모두 덮을 때만 승계한다.
++ *     경고 신원이 없는 레거시 표지(R6-B)·손상/불일치 표지·복원 스냅샷에서 유입된 과거 표지는 자동 승격하지 않고
++ *     명시 확인(acknowledgeFinancialConflict: true)을 요구한다(UNVERIFIED_LEGACY_ACKNOWLEDGEMENT 등).
+  *   · 이전 확인 표지는 현재 경고만으로 다시 구성한다 — 일부만 해소되면 해소된 경고를 표지에서 빼고
+  *     resolvedWarningIdentities 에 보존하며, 전체가 해소되면 표지를 제거한다.
+  *   · 금액 ≤ 조달금액인데 명시 investmentRatio(기재 비율)가 파생 비율과 다른 경우는 기존 계약(W-13) 유지 — 거절 대상 아님.
+@@ -1864,19 +1872,49 @@ export type FinancialConsistencyWarningCode =
+   | "DECLARED_INVESTMENT_RATIO_EXCEEDS_WHOLE"
+   | "UNVERIFIED_SCOPE_CURRENCY_MISMATCH"
+   | "UNVERIFIED_SCOPE_TIMEPOINT_MISMATCH"
+-  | "UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP";
++  | "UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP"
++  | "INVALID_DENOMINATOR_AMOUNT";
+ 
+-export type FinancialConsistencyClassification = "CONFLICT" | "INVALID_DECLARED_RATIO" | "UNVERIFIED_SCOPE";
++export type FinancialConsistencyClassification =
++  | "CONFLICT"
++  | "INVALID_DECLARED_RATIO"
++  | "INVALID_DENOMINATOR_AMOUNT"
++  | "UNVERIFIED_SCOPE";
+ 
+ export type FinancialConsistencyState =
+   | "CONSISTENT"
+   | "CONFLICT"
+   | "UNVERIFIED_SCOPE"
+   | "MISSING_DENOMINATOR"
+-  | "INVALID_DECLARED_RATIO";
++  | "INVALID_DECLARED_RATIO"
++  | "INVALID_DENOMINATOR_AMOUNT";
++
++export type FinancialConsistencyDenominatorCandidate = {
++  /** 분모 후보 출처(필드 경로). */
++  source: string;
++  /** 후보 금액(원). */
++  amount: number;
++  /** 기준 시점 역할 — 결정(decision)·계획(planned)·발행 결과(issued_result)·납입 결과(paid_result). */
++  timepoint: "decision" | "planned" | "issued_result" | "paid_result";
++};
++
++/** 기존 확인 표지의 신뢰 수준(EXT-R7-08). */
++export type FinancialConsistencyMarkerTrust =
++  | "ABSENT"
++  | "VERIFIED_SERVER"
++  | "UNVERIFIED_LEGACY_ACKNOWLEDGEMENT"
++  | "DAMAGED_ACKNOWLEDGEMENT";
++
++/** 확인이 필요한 사유. */
++export type FinancialConsistencyAckReason =
++  | "introduced_conflict"
++  | "unverified_legacy_acknowledgement"
++  | "damaged_acknowledgement"
++  | "acknowledgement_scope_mismatch"
++  | "acknowledgement_not_in_current_baseline";
+ 
+ export type FinancialConsistencyComponent = {
+-  /** 표현(index·name)을 제외한 구성요소 업무 신원(물리 키 또는 금액·비율). */
++  /** 표현(index·name)을 제외한 구성요소 업무 신원(행 신원·소유권·금액). */
+   componentIdentity: string;
+   target: string;
+   name?: string;
+@@ -1898,9 +1936,11 @@ export type FinancialConsistencyWarning = {
+   allocationRowKey?: string;
+   investmentAmount?: number;
+   totalInvestmentAmount?: number;
+-  /** 분모 조달금액 — 확인된 0원은 0, 분모 미확인(null)은 null. */
++  /** 분모 조달금액 — 확인된 0원은 0, 분모 미확인(null)은 null, 음수 무효 분모는 그 음수 값. */
+   fundingAmount: number | null;
+   denominatorSource?: string | null;
++  /** 시점 불일치일 때 서로 다른 분모 후보(출처·금액·기준 시점). */
++  denominatorCandidates?: FinancialConsistencyDenominatorCandidate[];
+   derivedRatioPercent?: number;
+   declaredRatioPercent?: number;
+   components?: FinancialConsistencyComponent[];
+@@ -1908,6 +1948,8 @@ export type FinancialConsistencyWarning = {
+   exchangeRate?: number;
+   foreignAmount?: number;
+   plannedAmount?: number;
++  /** 시점 불일치(실제 0원 vs 양수 계획)일 때 양수 결정·계획 금액의 출처. */
++  plannedSource?: string | null;
+   detail: string;
+ };
+ 
+@@ -1919,17 +1961,22 @@ export type FinancialConsistencyConflict = {
+   warnings: FinancialConsistencyWarning[];
+   /** 이번 정정이 새로 유입한 경고의 업무 신원 목록. */
+   introducedWarningIdentities: string[];
++  /** 확인이 필요한 사유 — 새 모순 유입 또는 기존 확인 표지의 신뢰·범위 미입증(EXT-R7-08). */
++  acknowledgementReason?: FinancialConsistencyAckReason;
++  /** 기존 확인 표지 신뢰 수준 — 현재 저장 기준선(baseline)과 저장 대상이 들고 있던 표지(carried). */
++  acknowledgementTrust?: { baseline: FinancialConsistencyMarkerTrust; carried: FinancialConsistencyMarkerTrust };
+ };
+ 
+ export type FinancialConsistencyAssessment = {
+   state: FinancialConsistencyState;
+   warnings: FinancialConsistencyWarning[];
+   denominator: {
+-    kind: "positive" | "zero" | "missing" | "timepoint_mismatch";
++    kind: "positive" | "zero" | "missing" | "timepoint_mismatch" | "invalid";
+     amount: number | null;
+     source: string | null;
+     plannedAmount?: number | null;
+     plannedSource?: string | null;
++    timepointCandidates?: FinancialConsistencyDenominatorCandidate[];
+   };
+   currencyScope: {
+     verified: boolean;
+@@ -1955,32 +2002,59 @@ function sha256Hex(text: string): string {
+   return createHash("sha256").update(text, "utf8").digest("hex");
+ }
+ 
+-function resolveConsistencyDenominator(record: Record<string, unknown>): FinancialConsistencyAssessment["denominator"] {
++type ConsistencyDenominatorTimepoint = FinancialConsistencyDenominatorCandidate["timepoint"];
++
++/** 분모 후보(출처·금액·기준 시점) — 같은 값이라도 시점 역할이 다르면 다른 후보다(EXT-R7-06·FD-03). */
++function consistencyDenominatorCandidates(record: Record<string, unknown>): FinancialConsistencyDenominatorCandidate[] {
+   const issuance = isPlainJsonObject(record.issuanceResult) ? record.issuanceResult : null;
+-  const funding = finiteNumber(record.fundingAmount);
+-  const issued = issuance ? finiteNumber(issuance.issuedAmount) : null;
+-  const paid = issuance ? finiteNumber(issuance.paidAmount) : null;
+-  const planned = issuance ? finiteNumber(issuance.plannedAmount) : null;
+-  // EXT-R6-10 반례 A: 실제 발행·납입 결과가 명시적 0원인데 결정·계획 금액이 양수이면
+-  //   계획 금액을 분모로 조용히 대체하지 않는다 — 시점·결과가 달라 금액 비교를 확정할 수 없다.
+-  const actualZeroSource = issued === 0 ? "issuanceResult.issuedAmount" : paid === 0 ? "issuanceResult.paidAmount" : null;
+-  const positivePlanSource = funding !== null && funding > 0 ? "fundingAmount"
+-    : planned !== null && planned > 0 ? "issuanceResult.plannedAmount" : null;
+-  const positivePlanAmount = funding !== null && funding > 0 ? funding : planned !== null && planned > 0 ? planned : null;
+-  if (actualZeroSource !== null && positivePlanSource !== null) {
+-    return {
+-      kind: "timepoint_mismatch",
+-      amount: 0,
+-      source: actualZeroSource,
+-      plannedAmount: positivePlanAmount,
+-      plannedSource: positivePlanSource,
+-    };
++  const candidates: FinancialConsistencyDenominatorCandidate[] = [];
++  const push = (value: unknown, source: string, timepoint: ConsistencyDenominatorTimepoint): void => {
++    const amount = finiteNumber(value);
++    if (amount !== null) candidates.push({ source, amount, timepoint });
++  };
++  push(record.fundingAmount, "fundingAmount", "decision");
++  if (issuance) {
++    push(issuance.issuedAmount, "issuanceResult.issuedAmount", "issued_result");
++    push(issuance.paidAmount, "issuanceResult.paidAmount", "paid_result");
++    push(issuance.plannedAmount, "issuanceResult.plannedAmount", "planned");
++  }
++  return candidates;
++}
++
++const CONSISTENCY_DENOMINATOR_PRIORITY: readonly ConsistencyDenominatorTimepoint[] = ["decision", "issued_result", "paid_result", "planned"];
++
++function resolveConsistencyDenominator(record: Record<string, unknown>): FinancialConsistencyAssessment["denominator"] {
++  const candidates = consistencyDenominatorCandidates(record);
++  // EXT-R7-06 반례 B: 음수는 "확인된 0원"과 다른 무효 금액이다 — 0원 분모로 설명하지 않는다.
++  const negative = candidates.find((candidate) => candidate.amount < 0);
++  if (negative) return { kind: "invalid", amount: negative.amount, source: negative.source };
++  // EXT-R7-06 반례 A·FD-02·FD-03: 시점·결과 후보 금액이 서로 다르면 우선순위로 조용히 고르지 않는다.
++  //   같은 금액일 때만 같은 시점·범위로 입증된 것이다.
++  if (new Set(candidates.map((candidate) => candidate.amount)).size > 1) {
++    const actualZero = candidates.find((candidate) => (candidate.timepoint === "issued_result" || candidate.timepoint === "paid_result") && candidate.amount === 0);
++    if (actualZero) {
++      // 기존 계약(EXT-R6-10 반례 A): 실제 발행·납입 결과 0원 vs 결정·계획 양수 — 같은 증거 필드를 유지한다(FC-03·FC-13).
++      const positivePlan = candidates.find((candidate) => candidate.timepoint === "decision" && candidate.amount > 0)
++        ?? candidates.find((candidate) => candidate.timepoint === "planned" && candidate.amount > 0)
++        ?? candidates.find((candidate) => candidate.amount > 0);
++      if (positivePlan) {
++        return {
++          kind: "timepoint_mismatch",
++          amount: 0,
++          source: actualZero.source,
++          plannedAmount: positivePlan.amount,
++          plannedSource: positivePlan.source,
++          timepointCandidates: candidates,
++        };
++      }
++    }
++    return { kind: "timepoint_mismatch", amount: null, source: null, timepointCandidates: candidates };
+   }
+   // 정상 우선순위 — 0 도 "확인된 금액"으로 선택한다(미기재 null 과 구분, EXT-R6-10 반례 A·FC-04).
+-  if (funding !== null) return { kind: funding > 0 ? "positive" : "zero", amount: funding, source: "fundingAmount" };
+-  if (issued !== null) return { kind: issued > 0 ? "positive" : "zero", amount: issued, source: "issuanceResult.issuedAmount" };
+-  if (paid !== null) return { kind: paid > 0 ? "positive" : "zero", amount: paid, source: "issuanceResult.paidAmount" };
+-  if (planned !== null) return { kind: planned > 0 ? "positive" : "zero", amount: planned, source: "issuanceResult.plannedAmount" };
++  for (const timepoint of CONSISTENCY_DENOMINATOR_PRIORITY) {
++    const chosen = candidates.find((candidate) => candidate.timepoint === timepoint);
++    if (chosen) return { kind: chosen.amount > 0 ? "positive" : "zero", amount: chosen.amount, source: chosen.source };
++  }
+   return { kind: "missing", amount: null, source: null };
+ }
+ 
+@@ -1992,8 +2066,27 @@ function rowOwnershipMarker(row: Record<string, unknown>): string | null {
+   return null;
+ }
+ 
+-function isJointOwnershipMarker(marker: string | null): boolean {
+-  return marker !== null && /(GROUP_TOTAL|EVENT_TOTAL|JOINT|SHARED|공동)/.test(marker);
++type ConsistencyRowOwnershipClass = "INDIVIDUAL" | "GROUP_TOTAL" | "EVENT_TOTAL" | "JOINT" | "UNSPECIFIED";
++
++/** 금액 소유권 분류 — 공동·그룹·사건 총액은 개인 투자금액이 아니다(EXT-R7-06 반례 C·FD-06·FD-07). */
++function classifyConsistencyOwnership(marker: string | null, amountStatus: unknown, fromGroupCandidate: boolean): ConsistencyRowOwnershipClass {
++  if (marker !== null) {
++    if (/GROUP_TOTAL/.test(marker)) return "GROUP_TOTAL";
++    if (/EVENT_TOTAL/.test(marker)) return "EVENT_TOTAL";
++    if (/(JOINT|SHARED|공동)/.test(marker)) return "JOINT";
++    if (/(INDIVIDUAL|개별)/.test(marker)) return "INDIVIDUAL";
++  }
++  if (typeof amountStatus === "string") {
++    const status = amountStatus.trim().toUpperCase();
++    if (status === "GROUP_TOTAL") return "GROUP_TOTAL";
++    if (status === "EVENT_TOTAL") return "EVENT_TOTAL";
++  }
++  if (fromGroupCandidate) return "JOINT";
++  return "UNSPECIFIED";
++}
++
++function isJointOwnershipClass(ownershipClass: ConsistencyRowOwnershipClass): boolean {
++  return ownershipClass === "GROUP_TOTAL" || ownershipClass === "EVENT_TOTAL" || ownershipClass === "JOINT";
+ }
+ 
+ function amountCandidateGroupOwnershipRefs(record: Record<string, unknown>): Set<string> {
+@@ -2002,7 +2095,7 @@ function amountCandidateGroupOwnershipRefs(record: Record<string, unknown>): Set
+   for (const entry of candidates) {
+     if (!isPlainJsonObject(entry)) continue;
+     const ownership = typeof entry.ownership === "string" ? entry.ownership.trim().toUpperCase() : "";
+-    if (!/(GROUP_TOTAL|EVENT_TOTAL|JOINT|SHARED)/.test(ownership)) continue;
++    if (!/(GROUP_TOTAL|EVENT_TOTAL|JOINT|SHARED|공동)/.test(ownership)) continue;
+     const key = typeof entry.allocationRowKey === "string" && entry.allocationRowKey.trim() ? entry.allocationRowKey.trim() : null;
+     if (key) refs.add(`key:${key}`);
+     const name = typeof entry.name === "string" ? entry.name.replace(/\s+/g, "") : "";
+@@ -2015,9 +2108,45 @@ function roundRatioPercent(value: number): number {
+   return Math.round(value * 10) / 10;
+ }
+ 
+-function rowComponentIdentity(input: { allocationRowKey?: string; investmentAmount: number }): string {
+-  // 구성요소 업무 신원 — 물리 행 키와 금액만 쓴다. 배열 순서·표현 이름·명시 비율(별도 경고로 다룸)은 구성 신원이 아니다.
+-  return input.allocationRowKey ? `key:${input.allocationRowKey}|amt:${input.investmentAmount}` : `amt:${input.investmentAmount}`;
++/** 행 업무 참조 — 물리 행 키가 있으면 키만(강한 신원). 없으면 배열 병합 계약(RECIPIENT_IDENTITY)과 같은 이름 대체 신원을 쓴다. */
++function resolveConsistencyRowReference(allocationRowKey: string | undefined, compactName: string): string | null {
++  if (allocationRowKey) return `key:${allocationRowKey}`;
++  return compactName ? `name:${compactName}` : null;
++}
++
++/** 사건 참조·증권 신원 — 경고 신원이 다른 사건·다른 증권 역할의 금액을 같은 확인 대상으로 묶지 않게 한다(EXT-R7-07·FD-10). */
++function financialFactScopeIdentity(record: Record<string, unknown>): Record<string, unknown> {
++  const text = (value: unknown): string | null => {
++    if (typeof value === "string" && value.trim().length > 0) return value.trim();
++    if (typeof value === "number" && Number.isFinite(value)) return String(value);
++    return null;
++  };
++  return {
++    eventRef: text(record.receiptNo),
++    securityRef: {
++      category: text(record.category),
++      equityStockKind: text(record.equityStockKind),
++      exactIssuanceName: text(record.exactIssuanceName),
++      issueRound: text(record.issueRound),
++    },
++  };
++}
++
++type ConsistencyRowEvidence = {
++  target: string;
++  name?: string;
++  allocationRowKey?: string;
++  amount: number | null;
++  declaredRatio: number | null;
++  ownershipMarker: string | null;
++  ownershipClass: ConsistencyRowOwnershipClass;
++  /** 물리 행 키 또는 명시적 호환 계약의 대체 신원(없으면 null — 미식별). */
++  rowRef: string | null;
++};
++
++/** 행 신원 토큰 — 업무 신원 비교용(표현 index·name 제외, 행 참조·금액·소유권 포함). */
++function consistencyRowToken(row: ConsistencyRowEvidence): string {
++  return `${row.rowRef ?? "unidentified"}|amt:${row.amount as number}|own:${row.ownershipClass}`;
+ }
+ 
+ /** 최종 저장 객체 하나의 금융 정합성 상태·경고를 평가한다(읽기 전용 — 금액·비율을 고치지 않는다). */
+@@ -2040,15 +2169,10 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+   const currencyVerified = currencyIsKrw && foreignAmount === null;
+   const currencyScope = { verified: currencyVerified, currency: currencyRaw, exchangeRate, foreignAmount };
+   const denominator = resolveConsistencyDenominator(record);
++  const factScope = financialFactScopeIdentity(record);
+   const warnings: FinancialConsistencyWarning[] = [];
+-  const rowEvidence: Array<{
+-    target: string;
+-    name?: string;
+-    allocationRowKey?: string;
+-    amount: number | null;
+-    declaredRatio: number | null;
+-    ownershipMarker: string | null;
+-  }> = [];
++  const groupRefs = amountCandidateGroupOwnershipRefs(record);
++  const rowEvidence: ConsistencyRowEvidence[] = [];
+   rows.forEach((row, index) => {
+     if (!isPlainJsonObject(row)) return;
+     const target = `recipientDetails[${index}]`;
+@@ -2056,24 +2180,39 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+     const allocationRowKey = typeof row.allocationRowKey === "string" && row.allocationRowKey.trim() ? row.allocationRowKey.trim() : undefined;
+     const amount = positiveFiniteNumber(row.investmentAmount);
+     const declaredRatio = finiteNumber(row.investmentRatio);
++    const ownershipMarker = rowOwnershipMarker(row);
++    const compactName = compactIdentityName(row.name);
++    const ownershipClass = classifyConsistencyOwnership(
++      ownershipMarker,
++      row.amountStatus,
++      (allocationRowKey !== undefined && groupRefs.has(`key:${allocationRowKey}`))
++        || (compactName.length > 0 && groupRefs.has(`name:${compactName}`)),
++    );
++    const rowRef = resolveConsistencyRowReference(allocationRowKey, compactName);
+     rowEvidence.push({
+       target,
+       ...(name ? { name } : {}),
+       ...(allocationRowKey ? { allocationRowKey } : {}),
+       amount,
+       declaredRatio,
+-      ownershipMarker: rowOwnershipMarker(row),
++      ownershipMarker,
++      ownershipClass,
++      rowRef,
+     });
+     // ① 명시 비율 자체의 계약 범위 위반 — 분모(조달금액)와 독립으로 검사한다(EXT-R6-09).
+     if (declaredRatio !== null && declaredRatio > 100) {
+-      const fundingForRatio = denominator.kind === "missing" ? null : denominator.amount;
+-      const denominatorSourceForRatio = denominator.kind === "missing" ? null : denominator.source;
++      const denominatorUsable = denominator.kind !== "missing" && denominator.kind !== "invalid";
++      const fundingForRatio = denominatorUsable ? denominator.amount : null;
++      const denominatorSourceForRatio = denominatorUsable ? denominator.source : null;
+       const identityPayload = {
+         code: "DECLARED_INVESTMENT_RATIO_EXCEEDS_WHOLE",
+-        rowRef: allocationRowKey ? `key:${allocationRowKey}` : null,
++        factScope,
++        rowRef,
++        ownership: ownershipClass,
+         declaredRatioPercent: declaredRatio,
+         investmentAmount: amount,
+         fundingAmount: fundingForRatio,
++        denominatorRole: denominatorSourceForRatio,
+       };
+       warnings.push({
+         code: "DECLARED_INVESTMENT_RATIO_EXCEEDS_WHOLE",
+@@ -2087,25 +2226,49 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+         denominatorSource: denominatorSourceForRatio,
+         declaredRatioPercent: declaredRatio,
+         detail: `${target}${name ? `(${name})` : ""}: 명시 투자 비율 ${declaredRatio}%가 전체 조달규모(100%)를 초과합니다`
+-          + (denominator.kind === "missing" ? " (조달금액 미기재 — 명시 비율 자체의 범위 위반으로 독립 판정)" : ""),
++          + (denominator.kind === "missing" ? " (조달금액 미기재 — 명시 비율 자체의 범위 위반으로 독립 판정)" : "")
++          + (denominator.kind === "invalid" ? " (조달금액 음수 무효 — 명시 비율 자체의 범위 위반으로 독립 판정)" : ""),
+       });
+     }
+   });
+   const positiveRows = rowEvidence.filter((row) => row.amount !== null && row.amount > 0);
+   const totalInvestmentAmount = positiveRows.reduce((sum, row) => sum + (row.amount as number), 0);
++  const rowTokens = (rowsIn: readonly ConsistencyRowEvidence[]): string[] => rowsIn.map(consistencyRowToken).sort();
+   const deriveRatio = (amount: number): number | undefined => (
+     denominator.amount !== null && denominator.amount > 0 ? roundRatioPercent((amount / denominator.amount) * 100) : undefined
+   );
++  if (denominator.kind === "invalid") {
++    // EXT-R7-06 반례 B — 음수 분모는 확인된 0원과 구분한다. 0원으로 설명하거나 초과 모순으로 확정하지 않는다.
++    const invalidAmount = denominator.amount as number;
++    warnings.push({
++      code: "INVALID_DENOMINATOR_AMOUNT",
++      classification: "INVALID_DENOMINATOR_AMOUNT",
++      identity: financialIdentityKey({
++        code: "INVALID_DENOMINATOR_AMOUNT",
++        factScope,
++        denominatorRole: denominator.source,
++        denominatorAmount: invalidAmount,
++        rows: rowTokens(positiveRows),
++      }),
++      target: "recipientDetails",
++      fundingAmount: invalidAmount,
++      denominatorSource: denominator.source,
++      totalInvestmentAmount,
++      detail: `조달금액 분모 무효: ${denominator.source} ${invalidAmount.toLocaleString("en-US")}원이 음수입니다 — 확인된 0원과 구분하며 음수 금액으로 투자금액 ${totalInvestmentAmount.toLocaleString("en-US")}원의 초과 여부·비율을 확정하지 않습니다 — 조달금액을 원문에 맞게 고치거나, 음수 표기의 사유가 있으면 acknowledgeFinancialConflict: true 로 무효 분모를 기록해 저장해 주세요`,
++    });
++  }
+   if (positiveRows.length > 0) {
+     if (!currencyVerified) {
+       // ② 통화 범위 미확인 — 외화·환산 근거만 있는 금액은 원화 분모와 같은 범위로 확정 비교하지 않는다(EXT-R6-10·FC-13).
+       const identityPayload = {
+         code: "UNVERIFIED_SCOPE_CURRENCY_MISMATCH",
++        factScope,
+         currency: currencyRaw,
+         foreignAmount,
+         exchangeRate,
++        denominatorRole: denominator.source,
+         fundingAmount: denominator.amount,
+-        rowAmounts: positiveRows.map((row) => row.amount).sort((a, b) => (a as number) - (b as number)),
++        rows: rowTokens(positiveRows),
+       };
+       warnings.push({
+         code: "UNVERIFIED_SCOPE_CURRENCY_MISMATCH",
+@@ -2121,14 +2284,18 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+         totalInvestmentAmount,
+         detail: `통화 범위 미확인: 표시 통화(${currencyRaw ?? "-"}${foreignAmount !== null ? `, 외화금액 ${foreignAmount.toLocaleString("en-US")}` : ""}${exchangeRate !== null ? `, 환율 ${exchangeRate.toLocaleString("en-US")}` : ""})가 원화 조달금액과 같은 범위임이 확인되지 않아 투자금액 ${totalInvestmentAmount.toLocaleString("en-US")}원과 조달금액을 확정 비교하지 않습니다 — 통화·환산 근거를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요`,
+       });
+-    } else if (denominator.kind === "timepoint_mismatch") {
+-      // ③ 시점·결과 미확인 — 실제 발행·납입 결과 0원 vs 결정·계획 양수(EXT-R6-10 반례 A·FC-03·FC-13).
++    } else if (denominator.kind === "timepoint_mismatch" && denominator.source !== null && denominator.plannedSource != null) {
++      // ③-a 시점·결과 미확인(기존 계약) — 실제 발행·납입 결과 0원 vs 결정·계획 양수(EXT-R6-10 반례 A·FC-03·FC-13).
++      const candidates = denominator.timepointCandidates ?? [];
+       const identityPayload = {
+         code: "UNVERIFIED_SCOPE_TIMEPOINT_MISMATCH",
++        factScope,
++        scopeReason: "timepoint_actual_zero_vs_positive_plan",
+         actualZeroSource: denominator.source,
+         plannedAmount: denominator.plannedAmount ?? null,
+         plannedSource: denominator.plannedSource ?? null,
+-        rowAmounts: positiveRows.map((row) => row.amount).sort((a, b) => (a as number) - (b as number)),
++        denominatorCandidates: candidates,
++        rows: rowTokens(positiveRows),
+       };
+       warnings.push({
+         code: "UNVERIFIED_SCOPE_TIMEPOINT_MISMATCH",
+@@ -2139,20 +2306,59 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+         fundingAmount: 0,
+         denominatorSource: denominator.source,
+         ...(denominator.plannedAmount != null ? { plannedAmount: denominator.plannedAmount } : {}),
++        plannedSource: denominator.plannedSource,
++        denominatorCandidates: candidates,
+         totalInvestmentAmount,
+         detail: `시점·결과 범위 미확인: 실제 발행·납입 결과 ${denominator.source}=0원과 ${denominator.plannedSource} ${Number(denominator.plannedAmount ?? 0).toLocaleString("en-US")}원이 시점·결과에서 달라 투자금액 ${totalInvestmentAmount.toLocaleString("en-US")}원의 초과 여부를 계획 금액으로 확정하지 않습니다 — 실제 발행·납입 결과를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요`,
+       });
++    } else if (denominator.kind === "timepoint_mismatch") {
++      // ③-b EXT-R7-06 반례 A: 결정·계획·발행·납입 후보 금액이 서로 다르다 — 어느 시점 금액인지 입증 없이 초과를 확정하지 않는다.
++      const candidates = denominator.timepointCandidates ?? [];
++      const identityPayload = {
++        code: "UNVERIFIED_SCOPE_TIMEPOINT_MISMATCH",
++        factScope,
++        scopeReason: "timepoint_amounts_disagree",
++        denominatorCandidates: candidates,
++        rows: rowTokens(positiveRows),
++      };
++      warnings.push({
++        code: "UNVERIFIED_SCOPE_TIMEPOINT_MISMATCH",
++        classification: "UNVERIFIED_SCOPE",
++        scopeReason: "timepoint_amounts_disagree",
++        identity: financialIdentityKey(identityPayload),
++        target: "recipientDetails",
++        fundingAmount: null,
++        denominatorSource: null,
++        denominatorCandidates: candidates,
++        totalInvestmentAmount,
++        detail: `시점·결과 범위 미확인: 조달금액 후보가 서로 다릅니다(${candidates.map((candidate) => `${candidate.source} ${candidate.amount.toLocaleString("en-US")}원`).join(", ")}) — 어느 시점·범위의 금액이 투자금액 ${totalInvestmentAmount.toLocaleString("en-US")}원과 같은 범위인지 입증되지 않아 초과 여부를 확정하지 않습니다 — 기준 시점을 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요`,
++      });
+     } else if (denominator.kind === "positive" || denominator.kind === "zero") {
+       const limit = denominator.amount as number;
+-      for (const row of positiveRows) {
++      // EXT-R7-06 반례 C: 비교 전에 금액 소유권을 먼저 확정한다 — 공동·그룹·사건 총액은 개인 투자금액이 아니다.
++      const individualRows = positiveRows.filter((row) => !isJointOwnershipClass(row.ownershipClass));
++      const jointRows = positiveRows.filter((row) => isJointOwnershipClass(row.ownershipClass));
++      // FD-07: 같은 그룹 총액이 여러 행에 반복되면 한 번만 합산한다.
++      const countedJointRows: ConsistencyRowEvidence[] = [];
++      const countedJointKeys = new Set<string>();
++      for (const row of jointRows) {
++        const key = `${row.ownershipClass}|${row.amount as number}`;
++        if (countedJointKeys.has(key)) continue;
++        countedJointKeys.add(key);
++        countedJointRows.push(row);
++      }
++      for (const row of individualRows) {
+         const amount = row.amount as number;
+         if (amount > limit) {
+           const derived = deriveRatio(amount);
+           const identityPayload = {
+             code: "INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING",
+-            rowRef: row.allocationRowKey ? `key:${row.allocationRowKey}` : null,
++            factScope,
++            rowRef: row.rowRef ?? null,
++            ownership: row.ownershipClass,
+             investmentAmount: amount,
+             fundingAmount: limit,
++            denominatorRole: denominator.source,
+             derivedRatioPercent: derived ?? null,
+             declaredRatioPercent: row.declaredRatio,
+           };
+@@ -2174,13 +2380,12 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+           });
+         }
+       }
+-      if (totalInvestmentAmount > limit) {
+-        const derived = deriveRatio(totalInvestmentAmount);
+-        const components: FinancialConsistencyComponent[] = positiveRows.map((row) => ({
+-          componentIdentity: rowComponentIdentity({
+-            ...(row.allocationRowKey ? { allocationRowKey: row.allocationRowKey } : {}),
+-            investmentAmount: row.amount as number,
+-          }),
++      const comparedRows: ConsistencyRowEvidence[] = [...individualRows, ...countedJointRows];
++      const comparedTotalAmount = comparedRows.reduce((sum, row) => sum + (row.amount as number), 0);
++      if (comparedTotalAmount > limit) {
++        const derived = deriveRatio(comparedTotalAmount);
++        const components: FinancialConsistencyComponent[] = comparedRows.map((row) => ({
++          componentIdentity: consistencyRowToken(row),
+           target: row.target,
+           ...(row.name ? { name: row.name } : {}),
+           ...(row.allocationRowKey ? { allocationRowKey: row.allocationRowKey } : {}),
+@@ -2188,21 +2393,18 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+           ...(row.declaredRatio !== null ? { declaredRatioPercent: row.declaredRatio } : {}),
+         }));
+         const compositionIdentities = components.map((component) => component.componentIdentity).sort();
+-        const groupRefs = amountCandidateGroupOwnershipRefs(record);
+-        const ownershipOverlapRows = positiveRows.filter((row) => (
+-          isJointOwnershipMarker(row.ownershipMarker)
+-          || (row.allocationRowKey !== undefined && groupRefs.has(`key:${row.allocationRowKey}`))
+-          || (row.name !== undefined && groupRefs.has(`name:${row.name.replace(/\s+/g, "")}`))
+-        ));
+-        if (ownershipOverlapRows.length > 0) {
+-          // ④ 공동·그룹 총액의 중복 귀속 가능성 — 단순 합계를 확정 모순으로 판정하지 않는다(EXT-R6-10 반례 B·FC-14).
++        if (countedJointRows.length > 0) {
++          // ④ 공동·그룹·사건 총액의 중복 귀속 가능성 — 개별 초과가 아닌 확정 모순이 아닌 UNVERIFIED_SCOPE(EXT-R7-06 반례 C·FC-14).
++          const ownershipRows = rowTokens(countedJointRows);
+           const identityPayload = {
+             code: "UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP",
+-            totalInvestmentAmount,
++            factScope,
++            totalInvestmentAmount: comparedTotalAmount,
+             fundingAmount: limit,
++            denominatorRole: denominator.source,
+             derivedRatioPercent: derived ?? null,
+             composition: compositionIdentities,
+-            ownershipRows: ownershipOverlapRows.map((row) => (row.allocationRowKey ? `key:${row.allocationRowKey}` : `amt:${row.amount}`)).sort(),
++            ownershipRows,
+           };
+           warnings.push({
+             code: "UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP",
+@@ -2210,18 +2412,20 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+             scopeReason: "joint_or_duplicate_ownership",
+             identity: financialIdentityKey(identityPayload),
+             target: "recipientDetails",
+-            totalInvestmentAmount,
++            totalInvestmentAmount: comparedTotalAmount,
+             fundingAmount: limit,
+             denominatorSource: denominator.source,
+             ...(derived !== undefined ? { derivedRatioPercent: derived } : {}),
+             components,
+-            detail: `소유권 범위 미확인: 합산 투자금액 ${totalInvestmentAmount.toLocaleString("en-US")}원이 조달금액 ${limit.toLocaleString("en-US")}원을 초과하지만 공동·그룹 총액 소유 표식이 있는 행 ${ownershipOverlapRows.length}건이 합산에 포함되어 개별 독립 금액의 단순 합계로 확정할 수 없습니다 — 공동 금액의 중복 귀속 여부를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요`,
++            detail: `소유권 범위 미확인: 합산 투자금액 ${comparedTotalAmount.toLocaleString("en-US")}원이 조달금액 ${limit.toLocaleString("en-US")}원을 초과하지만 공동·그룹 총액 소유 표식이 있는 행 ${countedJointRows.length}건은 개인 투자금액이 아닌 공동 금액으로 합산에 포함되어 개별 독립 금액의 단순 합계로 확정할 수 없습니다 — 공동 금액의 중복 귀속 여부를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요`,
+           });
+         } else {
+           const identityPayload = {
+             code: "TOTAL_INVESTMENT_EXCEEDS_FUNDING",
+-            totalInvestmentAmount,
++            factScope,
++            totalInvestmentAmount: comparedTotalAmount,
+             fundingAmount: limit,
++            denominatorRole: denominator.source,
+             derivedRatioPercent: derived ?? null,
+             composition: compositionIdentities,
+           };
+@@ -2230,14 +2434,14 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+             classification: "CONFLICT",
+             identity: financialIdentityKey(identityPayload),
+             target: "recipientDetails",
+-            totalInvestmentAmount,
++            totalInvestmentAmount: comparedTotalAmount,
+             fundingAmount: limit,
+             denominatorSource: denominator.source,
+             ...(derived !== undefined ? { derivedRatioPercent: derived } : {}),
+             components,
+             detail: limit > 0
+-              ? `recipientDetails 합산 투자금액 ${totalInvestmentAmount.toLocaleString("en-US")}원이 조달금액 ${limit.toLocaleString("en-US")}원을 초과합니다(합산 비율 ${derived!.toFixed(1)}%)`
+-              : `recipientDetails 합산 투자금액 ${totalInvestmentAmount.toLocaleString("en-US")}원이 확인된 조달금액 0원(${denominator.source})을 초과합니다 — 0원 분모로 비율은 계산하지 않습니다`,
++              ? `recipientDetails 합산 투자금액 ${comparedTotalAmount.toLocaleString("en-US")}원이 조달금액 ${limit.toLocaleString("en-US")}원을 초과합니다(합산 비율 ${derived!.toFixed(1)}%)`
++              : `recipientDetails 합산 투자금액 ${comparedTotalAmount.toLocaleString("en-US")}원이 확인된 조달금액 0원(${denominator.source})을 초과합니다 — 0원 분모로 비율은 계산하지 않습니다`,
+           });
+         }
+       }
+@@ -2247,6 +2451,7 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+   if (warnings.some((warning) => warning.classification === "CONFLICT")) state = "CONFLICT";
+   else if (warnings.some((warning) => warning.classification === "UNVERIFIED_SCOPE")) state = "UNVERIFIED_SCOPE";
+   else if (warnings.some((warning) => warning.classification === "INVALID_DECLARED_RATIO")) state = "INVALID_DECLARED_RATIO";
++  else if (warnings.some((warning) => warning.classification === "INVALID_DENOMINATOR_AMOUNT") || denominator.kind === "invalid") state = "INVALID_DENOMINATOR_AMOUNT";
+   else if (denominator.kind === "missing") state = "MISSING_DENOMINATOR";
+   return { state, warnings, denominator, currencyScope };
+ }
+@@ -2278,11 +2483,90 @@ function selectIntroducedFinancialWarnings(
+   return introduced;
+ }
+ 
+-/** 서버가 발급한 확인 표지인가 — R6-B 레거시 표지(status+basis)도 호환 인정한다. */
+-function isRecognizedAcknowledgedMarker(value: unknown): value is Record<string, unknown> {
+-  return isPlainJsonObject(value)
+-    && value.status === "ACKNOWLEDGED_CONFLICT"
+-    && value.basis === "admin_correction_acknowledgement";
++type ClassifiedFinancialConsistencyMarker = {
++  trust: FinancialConsistencyMarkerTrust;
++  /** 검증된 표지가 주장하는 확인 경고 신원(정렬·중복 제거). */
++  acknowledgedIdentities: string[];
++  /** 원본 표지 객체(개정 계보 재구성에 사용). */
++  raw: Record<string, unknown> | null;
++  reason: string | null;
++};
++
++/**
++ * 기존 `financialConsistency` 표지의 신뢰 수준을 판정한다(EXT-R7-08).
++ *   · VERIFIED_SERVER — 서버가 발급한 계약(generatedBy·warningIdentities·warnings·evidenceSha256·revision)이 서로 일치한다.
++ *   · UNVERIFIED_LEGACY_ACKNOWLEDGEMENT — R6-B 레거시 표지(status+basis 만, 경고 신원 없음): 확인 범위를 입증할 수 없다.
++ *   · DAMAGED_ACKNOWLEDGEMENT — 형상 손상·해시 불일치·경고 목록 불일치 등 확인 범위를 신뢰할 수 없다.
++ */
++function classifyFinancialConsistencyMarker(value: unknown): ClassifiedFinancialConsistencyMarker {
++  if (value === undefined || value === null) {
++    return { trust: "ABSENT", acknowledgedIdentities: [], raw: null, reason: null };
++  }
++  if (!isPlainJsonObject(value)) {
++    return { trust: "DAMAGED_ACKNOWLEDGEMENT", acknowledgedIdentities: [], raw: null, reason: "marker_not_object" };
++  }
++  if (value.status !== "ACKNOWLEDGED_CONFLICT" || value.basis !== "admin_correction_acknowledgement") {
++    return { trust: "DAMAGED_ACKNOWLEDGEMENT", acknowledgedIdentities: [], raw: value, reason: "marker_status_or_basis_unrecognized" };
++  }
++  const hasIdentities = Array.isArray(value.warningIdentities) && value.warningIdentities.every((entry) => typeof entry === "string");
++  const serverVerifiedShape = value.generatedBy === "server_financial_consistency_guard" && hasIdentities && typeof value.evidenceSha256 === "string";
++  if (!serverVerifiedShape) {
++    // R6-B 레거시 표지(status+basis) — 확인 범위(경고 신원)를 입증할 신원·근거 해시가 없다(신규 확인과 구분).
++    return { trust: "UNVERIFIED_LEGACY_ACKNOWLEDGEMENT", acknowledgedIdentities: [], raw: value, reason: "legacy_marker_without_warning_identities" };
++  }
++  const identities = [...new Set(value.warningIdentities as string[])].sort();
++  const warningsList = Array.isArray(value.warnings) ? value.warnings : null;
++  const warningIdentities = warningsList
++    ? warningsList.map((entry) => (isPlainJsonObject(entry) && typeof entry.identity === "string" ? entry.identity : null))
++    : null;
++  const warningsConsistent = warningsList !== null && warningIdentities !== null
++    && warningIdentities.every((entry): entry is string => entry !== null)
++    && [...new Set(warningIdentities as string[])].sort().join("\u0000") === identities.join("\u0000");
++  if (!warningsConsistent) {
++    return { trust: "DAMAGED_ACKNOWLEDGEMENT", acknowledgedIdentities: [], raw: value, reason: "warning_list_damaged" };
++  }
++  if (typeof value.revision !== "number" || !Number.isInteger(value.revision) || value.revision <= 0) {
++    return { trust: "DAMAGED_ACKNOWLEDGEMENT", acknowledgedIdentities: [], raw: value, reason: "revision_missing_or_invalid" };
++  }
++  if (value.evidenceSha256 !== sha256Hex(JSON.stringify(identities))) {
++    return { trust: "DAMAGED_ACKNOWLEDGEMENT", acknowledgedIdentities: [], raw: value, reason: "evidence_hash_mismatch" };
++  }
++  return { trust: "VERIFIED_SERVER", acknowledgedIdentities: identities, raw: value, reason: null };
++}
++
++/** 검증된 기존 확인 표지가 현재 경고 신원을 모두 덮는가(부분 해소 승계 허용 — 새 신원은 덮지 못한다). */
++function acknowledgedIdentitiesCoverWarnings(
++  acknowledged: readonly string[],
++  warnings: readonly FinancialConsistencyWarning[],
++): boolean {
++  const have = new Set(acknowledged);
++  for (const warning of warnings) {
++    if (!have.has(warning.identity)) return false;
++  }
++  return true;
++}
++
++/**
++ * 명시 확인(acknowledgeFinancialConflict: true) 없이 저장을 막아야 하는 사유를 판정한다(EXT-R7-08).
++ *   · 확인 표지 자체가 없는 선재 경고(baseline·carried 모두 없음)는 기존 동작대로 막지 않는다(표지 자동 생성도 없음).
++ *   · 현재 저장본의 검증 표지가 현재 경고를 모두 덮으면 승계한다(부분 해소 재구성).
++ *   · 그 밖에 표지가 있는데 승계할 수 없으면 사유를 돌려주고 명시 확인을 요구한다.
++ */
++function resolveAcknowledgementRequirement(input: {
++  warnings: readonly FinancialConsistencyWarning[];
++  baselineMarker: ClassifiedFinancialConsistencyMarker;
++  carriedMarker: ClassifiedFinancialConsistencyMarker;
++  covered: boolean;
++}): FinancialConsistencyAckReason | null {
++  if (input.warnings.length === 0) return null;
++  if (input.covered) return null;
++  const baselineTrust = input.baselineMarker.trust;
++  const carriedTrust = input.carriedMarker.trust;
++  if (baselineTrust === "ABSENT" && carriedTrust === "ABSENT") return null;
++  if (carriedTrust === "UNVERIFIED_LEGACY_ACKNOWLEDGEMENT" || baselineTrust === "UNVERIFIED_LEGACY_ACKNOWLEDGEMENT") return "unverified_legacy_acknowledgement";
++  if (carriedTrust === "DAMAGED_ACKNOWLEDGEMENT" || baselineTrust === "DAMAGED_ACKNOWLEDGEMENT") return "damaged_acknowledgement";
++  if (baselineTrust === "ABSENT") return "acknowledgement_not_in_current_baseline";
++  return "acknowledgement_scope_mismatch";
+ }
+ 
+ /** `financialConsistency` 는 서버 소유 필드 — 클라이언트 초안·기준선에서 제거해 사용자 변경 의도로 취급하지 않는다. */
+@@ -2492,11 +2776,14 @@ export function prepareCorrection(input: {
+   if (!isPlainJsonObject(finalExtracted)) {
+     return fail("final", "최종 저장 객체가 JSON 객체가 아닙니다.", ["extracted: 최종 저장 객체가 JSON 객체가 아닙니다"]);
+   }
+-  // ⑤ D-03 P2-R7-B(EXT-R6-09·10·11): 금융 정합성 — 최종 저장 객체(정정 extracted + 병합 사본 모두)를 평가한다.
++  // ⑤ D-03 P2-R7-B(EXT-R6-09·10·11) → P2-R8-B(EXT-R7-08): 금융 정합성 — 최종 저장 객체(정정 extracted + 병합 사본 모두)를 평가한다.
+   //    · 값은 깎거나 자르지 않는다. 이번 정정이 **새로 유입**한 경고(업무 신원 multiset 차이)가 있고
+   //      acknowledgeFinancialConflict !== true 이면 400 FINANCIAL_CONSISTENCY_CONFLICT(무변경 롤백).
+   //    · 비교 기준선은 현재 저장본(정본 consistencyBaseline ?? storedOriginal · 사본 siblingCopies[].stored)이다.
+   //      복원은 되돌릴 스냅샷이 아니라 현재 저장본 대비 새로 유입되는 모순인지로 판정한다(FC-16).
++  //    · EXT-R7-08 기존 확인 표지 승계 — 현재 저장본(baseline)의 서버 검증 표지가 현재 경고 신원을 모두 덮을 때만 승계한다.
++  //      경고 신원 없는 레거시 표지(R6-B)·손상/불일치 표지·복원 스냅샷에서 유입된 과거 표지는 확인 증거로 자동 승격하지 않고
++  //      명시 확인(acknowledgeFinancialConflict: true)을 요구한다.
+   //    · 저장을 허용하면 서버가 `financialConsistency` 표지를 실제 현재 경고만으로 다시 구성한다
+   //      (일부 해소 → 해소된 경고 제거·resolvedWarningIdentities 보존, 전체 해소 → 표지 삭제, 클라이언트 표지 무시).
+   if (input.storedOriginal !== undefined) {
+@@ -2521,8 +2808,20 @@ export function prepareCorrection(input: {
+         assessment.warnings,
+         assessFinancialConsistency(consistencyTargets[index]!.baseline).warnings,
+       ));
++    const ackAnalysis = consistencyTargets.map((target, index) => {
++      const baselineRecord = isPlainJsonObject(target.baseline) ? target.baseline : null;
++      const baselineMarker = classifyFinancialConsistencyMarker(baselineRecord ? baselineRecord.financialConsistency : undefined);
++      const carriedMarker = classifyFinancialConsistencyMarker(target.record.financialConsistency);
++      const warnings = assessments[index]!.warnings;
++      const covered = warnings.length > 0
++        && baselineMarker.trust === "VERIFIED_SERVER"
++        && acknowledgedIdentitiesCoverWarnings(baselineMarker.acknowledgedIdentities, warnings);
++      const requiredReason = resolveAcknowledgementRequirement({ warnings, baselineMarker, carriedMarker, covered });
++      return { baselineMarker, carriedMarker, warnings, covered, requiredReason };
++    });
+     const consistencyConflicts: FinancialConsistencyConflict[] = [];
+     consistencyTargets.forEach((target, index) => {
++      const analysis = ackAnalysis[index]!;
+       const introduced = introducedByTarget[index]!;
+       if (introduced.length > 0) {
+         consistencyConflicts.push({
+@@ -2530,6 +2829,17 @@ export function prepareCorrection(input: {
+           status: assessments[index]!.state,
+           warnings: introduced,
+           introducedWarningIdentities: introduced.map((warning) => warning.identity),
++          acknowledgementReason: "introduced_conflict",
++          acknowledgementTrust: { baseline: analysis.baselineMarker.trust, carried: analysis.carriedMarker.trust },
++        });
++      } else if (analysis.requiredReason !== null) {
++        consistencyConflicts.push({
++          label: target.label,
++          status: assessments[index]!.state,
++          warnings: analysis.warnings,
++          introducedWarningIdentities: [],
++          acknowledgementReason: analysis.requiredReason,
++          acknowledgementTrust: { baseline: analysis.baselineMarker.trust, carried: analysis.carriedMarker.trust },
+         });
+       }
+     });
+@@ -2537,37 +2847,42 @@ export function prepareCorrection(input: {
+       const detail = consistencyConflicts
+         .map((conflict) => `[${conflict.label}] ${conflict.warnings.map((warning) => warning.detail).join(" / ")}`)
+         .join(" ; ");
++      const requiresFreshAcknowledgement = consistencyConflicts.every((conflict) => conflict.introducedWarningIdentities.length === 0);
++      const trustReasons = [...new Set(consistencyConflicts.map((conflict) => conflict.acknowledgementReason ?? "introduced_conflict"))].join(", ");
++      const lead = requiresFreshAcknowledgement
++        ? `금융 정합성 충돌(FINANCIAL_CONSISTENCY_CONFLICT): 기존 확인 표지를 현재 경고의 확인 증거로 승계할 수 없습니다(사유: ${trustReasons})`
++        : "금융 정합성 충돌(FINANCIAL_CONSISTENCY_CONFLICT)";
+       return fail(
+         "final",
+-        `금융 정합성 충돌(FINANCIAL_CONSISTENCY_CONFLICT): ${detail} — 금액·비율을 자동으로 깎거나 100%로 자르지 않았습니다. 조달금액·대상자 투자금액·비율을 원문에 맞게 고치거나, 발행분·통화·합산 범위 차이 등 업무상 정당한 사유가 있으면 acknowledgeFinancialConflict: true 로 확인해 저장(충돌 근거 보존)해 주세요`,
++        `${lead}: ${detail} — 금액·비율을 자동으로 깎거나 100%로 자르지 않았습니다. 조달금액·대상자 투자금액·비율을 원문에 맞게 고치거나, 발행분·통화·합산 범위 차이 등 업무상 정당한 사유가 있으면 acknowledgeFinancialConflict: true 로 확인해 저장(충돌 근거 보존)해 주세요`,
+         [],
+         { code: "FINANCIAL_CONSISTENCY_CONFLICT", financialConsistencyConflicts: consistencyConflicts },
+       );
+     }
+     const nowIso = new Date().toISOString();
+     const reason = typeof input.correctionReason === "string" && input.correctionReason.trim() ? input.correctionReason.trim() : null;
++    const acknowledgeRequested = input.acknowledgeFinancialConflict === true;
+     consistencyTargets.forEach((target, index) => {
+-      const warnings = assessments[index]!.warnings;
+-      const currentMarker = target.record.financialConsistency;
+-      const previousMarker = isRecognizedAcknowledgedMarker(currentMarker) ? currentMarker : null;
+-      const hasUnrecognizedMarker = Object.prototype.hasOwnProperty.call(target.record, "financialConsistency") && previousMarker === null;
++      const analysis = ackAnalysis[index]!;
++      const warnings = analysis.warnings;
+       let nextRecord: Record<string, unknown> | null = null;
+       if (warnings.length > 0) {
+-        if (input.acknowledgeFinancialConflict === true || previousMarker !== null) {
++        if (acknowledgeRequested || analysis.covered) {
++          // 표지 개정 계보 — 명시 확인은 저장 대상이 들고 있는 검증 표지(복원 스냅샷의 과거 표지 포함)를 이어받고,
++          // 무확인 승계는 현재 저장본(baseline)의 검증 표지만 쓴다(EXT-R7-08).
++          const previous = acknowledgeRequested
++            ? (analysis.carriedMarker.trust === "VERIFIED_SERVER" ? analysis.carriedMarker.raw
++              : analysis.baselineMarker.trust === "VERIFIED_SERVER" ? analysis.baselineMarker.raw : null)
++            : analysis.baselineMarker.raw;
+           // 서버 생성 확인 표지 — 현재 경고만으로 매번 다시 구성한다(해소된 경고 잔존 금지·서버 소유권).
+           const marker = buildServerFinancialConsistencyMarker({
+             warnings,
+-            previous: previousMarker,
+-            acknowledgeRequested: input.acknowledgeFinancialConflict === true,
++            previous,
++            acknowledgeRequested,
+             reason,
+             nowIso,
+           });
+           nextRecord = { ...target.record, financialConsistency: marker };
+-        } else if (hasUnrecognizedMarker) {
+-          // 서버가 발급한 확인 표지가 아닌 값(클라이언트 위조·손상)은 서버 소유 필드에서 제거한다.
+-          const cleaned = { ...target.record };
+-          delete cleaned.financialConsistency;
+-          nextRecord = cleaned;
+         }
+       } else if (Object.prototype.hasOwnProperty.call(target.record, "financialConsistency")) {
+         // 모순이 해소된 최종 객체에는 이전 확인 표지를 남기지 않는다.
+diff --git a/artifacts/api-server/test/d03-r8b-admin-financial-scope.test.mjs b/artifacts/api-server/test/d03-r8b-admin-financial-scope.test.mjs
+new file mode 100644
+index 0000000..b0938ca
+--- /dev/null
++++ b/artifacts/api-server/test/d03-r8b-admin-financial-scope.test.mjs
+@@ -0,0 +1,573 @@
++/**
++ * D-03 P2-R8-B — 관리자 금융 정합성 분모 시점·공동 소유·경고 신원·확인 표지 승계 (외부 감사 v8.38 §9.2~9.4, EXT-R7-06·07·08 / FD-01~16).
++ *
++ * 실제 저장 경로(HTTP → prepareCorrection → 서버 표지)로 다음 계약을 시험한다.
++ *   EXT-R7-06 : 분모 후보(결정·발행결과·납입결과·계획) 금액이 다르면 우선순위로 고르지 않고 시점 불일치(UNVERIFIED_SCOPE)로 기록.
++ *               음수 분모는 확인된 0원과 구분(INVALID_DENOMINATOR_AMOUNT). 공동·그룹 총액은 개인 초과 모순으로 확정하지 않고,
++ *               같은 그룹 총액 반복 행은 한 번만 합산.
++ *   EXT-R7-07 : 경고 업무 신원에 사건·증권·물리 행 키(또는 이름 호환 계약)·소유권·분모 역할이 들어가, 행 키·증권 역할·대상자 변경을
++ *               기존 확인으로 승계하지 않는다(금액 배열만 비교하지 않음).
++ *   EXT-R7-08 : 서버 검증 표지가 현재 저장본에서 현재 경고를 모두 덮을 때만 승계. 레거시(status+basis)·손상·범위 불일치·
++ *               복원 스냅샷 유입 표지는 명시 확인을 요구한다.
++ *
++ * 사용: node ./build.mjs 이후 DATABASE_URL(격리 PG18.7) 설정 상태에서
++ *       node --test test/d03-r8b-admin-financial-scope.test.mjs
++ * DATABASE_URL 이 없으면 각 시험은 skip 되며 어떤 저장소도 건드리지 않는다.
++ */
++import assert from "node:assert/strict";
++import { createHash } from "node:crypto";
++import { createServer } from "node:http";
++import test from "node:test";
++
++const DB_URL = process.env.DATABASE_URL;
++const SKIP = DB_URL ? false : "DATABASE_URL 미설정 — 격리 PG18.7 통합 배치에서만 실행";
++
++const CORP = "알투비 사 R8B 검증 법인";
++const STOCK = "654329";
++const REPORT_DATE = "2099-12-31";
++const RECEIPT_PREFIX = "20991231";
++const TOKEN = "r8b-admin-financial-scope";
++const TOKEN_HASH = createHash("sha256").update(TOKEN).digest("hex");
++const COOKIE = `dart_admin_session=${encodeURIComponent(TOKEN)}`;
++const REASON = "R8-B 단위 시험 정정 사유 — 원문 대조 확인";
++const REASON_ACK = "R8-B 단위 시험 확인 사유 — 범위 확인 후 저장";
++
++const clone = (value) => JSON.parse(JSON.stringify(value));
++function stable(value) {
++  if (Array.isArray(value)) return value.map(stable);
++  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable(value[key])]));
++  return value;
++}
++const sameJson = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
++const sha256 = (text) => createHash("sha256").update(text, "utf8").digest("hex");
++const has = (obj, key) => Boolean(obj) && typeof obj === "object" && Object.prototype.hasOwnProperty.call(obj, key);
++const recips = (extracted) => (Array.isArray(extracted?.recipientDetails) ? extracted.recipientDetails : []);
++const ISSUANCE = (over = {}) => ({
++  subscriptionCompetitionRate: null, subscriptionShares: null, subscriptionRate: null, subscriptionAmount: null,
++  paidAmount: null, plannedAmount: null, issuedAmount: null, plannedShares: null, issuedShares: null,
++  resultDate: null, status: null, unissuedTreatment: null, ...over,
++});
++
++let harness = null;
++let receiptSeq = 0;
++function nextReceipt() {
++  receiptSeq += 1;
++  return `${RECEIPT_PREFIX}${String(receiptSeq).padStart(7, "0")}`;
++}
++
++async function createHarness() {
++  if (!DB_URL) throw new Error("DATABASE_URL missing");
++  const { default: pg } = await import("pg");
++  const { default: app } = await import("../dist/app.mjs");
++  const client = new pg.Client({ connectionString: DB_URL });
++  await client.connect();
++  await client.query("DELETE FROM dart_admin_sessions WHERE token_hash = $1", [TOKEN_HASH]);
++  await client.query(
++    "INSERT INTO dart_admin_sessions (token_hash, csrf_hash, expires_at) VALUES ($1, 'r8b-csrf', $2)",
++    [TOKEN_HASH, new Date("2199-01-01T00:00:00.000Z")],
++  );
++  const server = createServer(app);
++  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
++  const { port } = server.address();
++  const baseUrl = `http://127.0.0.1:${port}`;
++
++  const call = async ({ method = "POST", path, body, csrf = true, csrfToken }) => {
++    const headers = { cookie: COOKIE };
++    if (body !== undefined) headers["content-type"] = "application/json";
++    if (csrf && csrfToken) headers["x-csrf-token"] = csrfToken;
++    const response = await fetch(`${baseUrl}${path}`, {
++      method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(30000),
++    });
++    const text = await response.text();
++    let json = null;
++    try { json = text ? JSON.parse(text) : null; } catch { json = null; }
++    return { status: response.status, json, text };
++  };
++  const session = await call({ method: "GET", path: "/api/admin/auth/session", csrf: false });
++  assert.equal(session.status, 200, `세션 부트스트랩 실패: ${session.status} ${session.text.slice(0, 200)}`);
++  const csrfToken = session.json?.csrfToken;
++  assert.equal(typeof csrfToken, "string");
++
++  const seeds = [];
++  const seedPair = async (receiptNo, normalValue, backfillValue) => {
++    const inserted = await client.query(
++      `INSERT INTO dart_disclosures (receipt_no, report_date, title, category, corp_name, stock_code, extracted, summary, dart_url, status)
++       VALUES ($1, $2, '유상증자 결정', '유상증자', $3, $4, $5::jsonb, 'summary', $6, 'sent') RETURNING id`,
++      [receiptNo, REPORT_DATE, CORP, STOCK, JSON.stringify(normalValue), `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${receiptNo}`],
++    );
++    await client.query(
++      `INSERT INTO dart_power_map_disclosures (receipt_no, report_date, title, category, corp_name, stock_code, extracted, dart_url)
++       VALUES ($1, $2, '유상증자 결정', '유상증자', $3, $4, $5::jsonb, $6)`,
++      [receiptNo, REPORT_DATE, CORP, STOCK, JSON.stringify(backfillValue ?? normalValue), `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${receiptNo}`],
++    );
++    seeds.push(receiptNo);
++    return { id: inserted.rows[0].id, receiptNo };
++  };
++  const stored = async (receiptNo) => {
++    const normal = await client.query("SELECT extracted::text AS t FROM dart_disclosures WHERE receipt_no = $1", [receiptNo]);
++    const backfill = await client.query("SELECT extracted::text AS t FROM dart_power_map_disclosures WHERE receipt_no = $1", [receiptNo]);
++    return {
++      normal: normal.rows[0]?.t ? JSON.parse(normal.rows[0].t) : null,
++      backfill: backfill.rows[0]?.t ? JSON.parse(backfill.rows[0].t) : null,
++    };
++  };
++  const history = async (receiptNo) => (await client.query(
++    "SELECT id, corrected_extracted, reason FROM dart_disclosure_extraction_corrections WHERE receipt_no = $1 ORDER BY id",
++    [receiptNo],
++  )).rows;
++  const reportState = async (id) => {
++    const got = await call({ method: "GET", path: `/api/admin/reports/${id}`, csrf: false });
++    assert.equal(got.status, 200, `GET report ${id} failed: ${got.status}`);
++    return { display: got.json.extracted, version: got.json.extractionVersion };
++  };
++  const body = (display, version, mutate, reason = REASON, extra = {}) => {
++    const base = clone(display);
++    const draft = mutate(clone(base));
++    return { previousExtracted: base, previousVersion: clone(version), extracted: draft, reason, ...extra };
++  };
++  const postReport = (id, requestBody) => call({ method: "POST", path: `/api/admin/reports/${id}/extraction-corrections`, body: requestBody, csrfToken });
++  const conflictOf = (response, label = "정정 extracted") => {
++    const conflicts = Array.isArray(response.json?.financialConsistencyConflicts) ? response.json.financialConsistencyConflicts : [];
++    const picked = conflicts.filter((entry) => entry.label === label);
++    return { conflicts, picked, warnings: picked.flatMap((entry) => (Array.isArray(entry.warnings) ? entry.warnings : [])) };
++  };
++  const cleanup = async () => {
++    for (const receiptNo of seeds) {
++      await client.query("DELETE FROM dart_disclosure_extraction_corrections WHERE receipt_no = $1", [receiptNo]);
++      await client.query("DELETE FROM dart_disclosures WHERE receipt_no = $1", [receiptNo]);
++      await client.query("DELETE FROM dart_power_map_disclosures WHERE receipt_no = $1", [receiptNo]);
++    }
++    await client.query("DELETE FROM dart_admin_sessions WHERE token_hash = $1", [TOKEN_HASH]);
++    if (typeof server.closeAllConnections === "function") server.closeAllConnections();
++    await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
++    await client.end();
++  };
++  return { client, seedPair, stored, history, reportState, body, postReport, conflictOf, cleanup };
++}
++
++async function shared() {
++  if (!harness) harness = await createHarness();
++  return harness;
++}
++test.after(async () => {
++  if (harness) { const current = harness; harness = null; await current.cleanup(); }
++});
++
++/* ── FD-02 (EXT-R7-06 반례 A): 결정 100억·발행 60억·납입 60억·투자 80억 — 시점 계약 없이 정상 확정 금지 ── */
++test("R8B-01 FD-02: 결정 100억·발행/납입 60억·투자 80억 — 시점 불일치로 기록하고 명시 확인 시에만 저장", { skip: SKIP }, async () => {
++  const h = await shared();
++  const r = nextReceipt();
++  const original = { fundingAmount: null, issuanceResult: ISSUANCE({}), legacyNote: "시점 다름", recipientDetails: [] };
++  const { id } = await h.seedPair(r, original);
++  const mutate = (draft) => {
++    draft.fundingAmount = 100_000_000_000;
++    draft.issuanceResult = ISSUANCE({ issuedAmount: 60_000_000_000, paidAmount: 60_000_000_000, status: "발행결과" });
++    draft.recipientDetails = [{ name: "시점투자조합", allocationRowKey: "ROW-FD02", investmentAmount: 80_000_000_000, investmentRatio: 80 }];
++    return draft;
++  };
++  const state = await h.reportState(id);
++  const rejected = await h.postReport(id, h.body(state.display, state.version, mutate));
++  assert.equal(rejected.status, 400);
++  assert.equal(rejected.json?.code, "FINANCIAL_CONSISTENCY_CONFLICT");
++  const { picked, warnings } = h.conflictOf(rejected);
++  assert.equal(picked[0]?.status, "UNVERIFIED_SCOPE");
++  const warning = warnings.find((entry) => entry.code === "UNVERIFIED_SCOPE_TIMEPOINT_MISMATCH");
++  assert.ok(warning, "시점 불일치 경고가 있어야 합니다");
++  assert.equal(warning.classification, "UNVERIFIED_SCOPE");
++  assert.equal(warning.scopeReason, "timepoint_amounts_disagree");
++  assert.equal(warning.fundingAmount, null, "단일 분모를 임의 선택하지 않아야 합니다");
++  assert.equal(warning.denominatorSource, null);
++  assert.equal(warning.totalInvestmentAmount, 80_000_000_000);
++  const candidates = Array.isArray(warning.denominatorCandidates) ? warning.denominatorCandidates : [];
++  assert.ok(candidates.some((entry) => entry.source === "fundingAmount" && entry.amount === 100_000_000_000 && entry.timepoint === "decision"));
++  assert.ok(candidates.some((entry) => entry.source === "issuanceResult.issuedAmount" && entry.amount === 60_000_000_000 && entry.timepoint === "issued_result"));
++  assert.ok(candidates.some((entry) => entry.source === "issuanceResult.paidAmount" && entry.amount === 60_000_000_000 && entry.timepoint === "paid_result"));
++  assert.ok(warnings.every((entry) => entry.classification !== "CONFLICT"), "시점 불일치를 확정 모순으로 승격하지 않습니다");
++  const afterReject = await h.stored(r);
++  assert.ok(sameJson(afterReject.normal, original), "거부 시 정본 무변경");
++  assert.equal((await h.history(r)).length, 0);
++
++  const state2 = await h.reportState(id);
++  const accepted = await h.postReport(id, h.body(state2.display, state2.version, mutate, REASON_ACK, { acknowledgeFinancialConflict: true }));
++  assert.equal(accepted.status, 200, String(accepted.json?.error ?? "").slice(0, 300));
++  const afterAccept = await h.stored(r);
++  assert.equal(recips(afterAccept.normal)[0]?.investmentAmount, 80_000_000_000);
++  assert.equal(afterAccept.normal.fundingAmount, 100_000_000_000);
++  assert.equal(afterAccept.normal.issuanceResult?.issuedAmount, 60_000_000_000);
++  const marker = afterAccept.normal.financialConsistency;
++  assert.equal(marker?.status, "ACKNOWLEDGED_CONFLICT");
++  assert.equal(marker.warnings?.length, 1);
++  assert.equal(marker.warnings[0]?.code, "UNVERIFIED_SCOPE_TIMEPOINT_MISMATCH");
++});
++
++/* ── FD-04 (반례 B): 음수 분모는 확인된 0원과 구분 ── */
++test("R8B-02 FD-04: 음수 분모(-100억)는 INVALID_DENOMINATOR_AMOUNT · 명시 0원은 기존대로 초과 모순", { skip: SKIP }, async () => {
++  const h = await shared();
++  {
++    const r = nextReceipt();
++    const original = { fundingAmount: null, legacyNote: "음수 분모", recipientDetails: [] };
++    const { id } = await h.seedPair(r, original);
++    const state = await h.reportState(id);
++    const res = await h.postReport(id, h.body(state.display, state.version, (draft) => {
++      draft.fundingAmount = -100_000_000_000;
++      draft.recipientDetails = [{ name: "음수분모조합", allocationRowKey: "ROW-FD04A", investmentAmount: 50_000_000_000, investmentRatio: 50 }];
++      return draft;
++    }));
++    assert.equal(res.status, 400);
++    const { picked, warnings } = h.conflictOf(res);
++    assert.equal(picked[0]?.status, "INVALID_DENOMINATOR_AMOUNT");
++    const warning = warnings.find((entry) => entry.code === "INVALID_DENOMINATOR_AMOUNT");
++    assert.ok(warning);
++    assert.equal(warning.classification, "INVALID_DENOMINATOR_AMOUNT");
++    assert.equal(warning.fundingAmount, -100_000_000_000);
++    assert.ok(String(warning.detail).includes("음수"));
++    assert.ok(!String(warning.detail).includes("확인된 조달금액 0원"), "음수를 0원으로 설명하지 않습니다");
++    assert.ok(warnings.every((entry) => entry.code !== "INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING" && entry.code !== "TOTAL_INVESTMENT_EXCEEDS_FUNDING"));
++    assert.ok(sameJson((await h.stored(r)).normal, original));
++  }
++  {
++    const r = nextReceipt();
++    const { id } = await h.seedPair(r, { fundingAmount: 0, legacyNote: "영분모", recipientDetails: [] });
++    const state = await h.reportState(id);
++    const res = await h.postReport(id, h.body(state.display, state.version, (draft) => {
++      draft.recipientDetails = [{ name: "영분모조합", allocationRowKey: "ROW-FD04B", investmentAmount: 50_000_000_000, investmentRatio: 50 }];
++      return draft;
++    }));
++    assert.equal(res.status, 400);
++    const { warnings } = h.conflictOf(res);
++    const warning = warnings.find((entry) => entry.code === "INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING");
++    assert.ok(warning);
++    assert.equal(warning.classification, "CONFLICT");
++    assert.equal(warning.fundingAmount, 0);
++    assert.ok(String(warning.detail).includes("확인된 조달금액 0원"));
++  }
++});
++
++/* ── FD-06·FD-07 (반례 C): 그룹 총액은 개인 초과가 아니고 반복 행은 1회만 합산 ── */
++test("R8B-03 FD-06·FD-07: 그룹 총액은 개인 초과 모순이 아니며 반복된 같은 그룹 총액은 한 번만 합산", { skip: SKIP }, async () => {
++  const h = await shared();
++  {
++    const r = nextReceipt();
++    const { id } = await h.seedPair(r, { fundingAmount: 10_000_000_000, legacyNote: "그룹 총액", recipientDetails: [] });
++    const state = await h.reportState(id);
++    const res = await h.postReport(id, h.body(state.display, state.version, (draft) => {
++      draft.recipientDetails = [{ name: "대상자 A", allocationRowKey: "ROW-FD06G", ownership: "GROUP_TOTAL", investmentAmount: 12_000_000_000, investmentRatio: 120 }];
++      return draft;
++    }));
++    assert.equal(res.status, 400);
++    const { picked, warnings } = h.conflictOf(res);
++    assert.equal(picked[0]?.status, "UNVERIFIED_SCOPE");
++    const warning = warnings.find((entry) => entry.code === "UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP");
++    assert.ok(warning);
++    assert.equal(warning.classification, "UNVERIFIED_SCOPE");
++    assert.equal(warning.totalInvestmentAmount, 12_000_000_000);
++    assert.ok(warnings.every((entry) => entry.code !== "INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING" && entry.code !== "TOTAL_INVESTMENT_EXCEEDS_FUNDING"));
++  }
++  {
++    const r = nextReceipt();
++    const { id } = await h.seedPair(r, { fundingAmount: 10_000_000_000, legacyNote: "그룹 총액 반복", recipientDetails: [] });
++    const state = await h.reportState(id);
++    const res = await h.postReport(id, h.body(state.display, state.version, (draft) => {
++      draft.recipientDetails = [
++        { name: "그룹 총액", allocationRowKey: "ROW-FD07G1", ownership: "GROUP_TOTAL", investmentAmount: 6_000_000_000, investmentRatio: 60 },
++        { name: "그룹 총액", allocationRowKey: "ROW-FD07G2", ownership: "GROUP_TOTAL", investmentAmount: 6_000_000_000, investmentRatio: 60 },
++        { name: "구성원 A", allocationRowKey: "ROW-FD07A", investmentAmount: 3_000_000_000, investmentRatio: 30 },
++      ];
++      return draft;
++    }));
++    assert.equal(res.status, 200, `중복 제거 합계 90억 ≤ 100억: ${String(res.json?.error ?? "").slice(0, 300)}`);
++    const stored = await h.stored(r);
++    assert.equal(recips(stored.normal).length, 3);
++    assert.ok(!has(stored.normal, "financialConsistency"));
++  }
++  {
++    const r = nextReceipt();
++    const { id } = await h.seedPair(r, { fundingAmount: 10_000_000_000, legacyNote: "그룹 총액 반복 초과", recipientDetails: [] });
++    const state = await h.reportState(id);
++    const res = await h.postReport(id, h.body(state.display, state.version, (draft) => {
++      draft.recipientDetails = [
++        { name: "그룹 총액", allocationRowKey: "ROW-FD07H1", ownership: "GROUP_TOTAL", investmentAmount: 12_000_000_000, investmentRatio: 120 },
++        { name: "그룹 총액", allocationRowKey: "ROW-FD07H2", ownership: "GROUP_TOTAL", investmentAmount: 12_000_000_000, investmentRatio: 120 },
++      ];
++      return draft;
++    }));
++    assert.equal(res.status, 400);
++    const { warnings } = h.conflictOf(res);
++    const warning = warnings.find((entry) => entry.code === "UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP");
++    assert.ok(warning);
++    assert.equal(warning.totalInvestmentAmount, 12_000_000_000, "반복된 같은 그룹 총액을 두 번 더하지 않습니다");
++    assert.equal(warning.derivedRatioPercent, 120);
++  }
++});
++
++/* ── FD-09 (EXT-R7-07): 금액 동일·물리 행 키 전면 변경은 같은 확인 대상이 아니다 ── */
++test("R8B-04 FD-09: 외화 동일 금액·행 키 전면 변경 — 경고 신원이 물리 행 키를 담아 자동 승계하지 않는다", { skip: SKIP }, async () => {
++  const h = await shared();
++  const r = nextReceipt();
++  const original = {
++    fundingAmount: 2_000_000_000, currency: "USD", foreignAmount: 10_000_000, exchangeRate: 1300, legacyNote: "외화 행키",
++    recipientDetails: [
++      { name: "가외화조합", allocationRowKey: "ROW-FD09A", investmentAmount: 1_500_000_000, investmentRatio: 75 },
++      { name: "나외화조합", allocationRowKey: "ROW-FD09B", investmentAmount: 500_000_000, investmentRatio: 25 },
++    ],
++  };
++  const { id } = await h.seedPair(r, original);
++  const first = await h.reportState(id);
++  const acknowledged = await h.postReport(id, h.body(first.display, first.version, (draft) => { draft.legacyNote = "1차 확인"; return draft; }, REASON_ACK, { acknowledgeFinancialConflict: true }));
++  assert.equal(acknowledged.status, 200, String(acknowledged.json?.error ?? "").slice(0, 300));
++  const marker = (await h.stored(r)).normal.financialConsistency;
++  assert.equal(marker?.warnings?.[0]?.code, "UNVERIFIED_SCOPE_CURRENCY_MISMATCH");
++  const second = await h.reportState(id);
++  const res = await h.postReport(id, h.body(second.display, second.version, (draft) => {
++    draft.recipientDetails = [
++      { name: "가외화조합", allocationRowKey: "ROW-FD09C", investmentAmount: 1_500_000_000, investmentRatio: 75 },
++      { name: "나외화조합", allocationRowKey: "ROW-FD09D", investmentAmount: 500_000_000, investmentRatio: 25 },
++    ];
++    return draft;
++  }));
++  assert.equal(res.status, 400, "행 신원이 바뀐 경고를 기존 확인으로 승계하면 안 됩니다");
++  const { warnings } = h.conflictOf(res);
++  const warning = warnings.find((entry) => entry.code === "UNVERIFIED_SCOPE_CURRENCY_MISMATCH");
++  assert.ok(warning);
++  assert.ok(!marker.warningIdentities.includes(warning.identity));
++  const identity = JSON.parse(warning.identity);
++  assert.ok(Array.isArray(identity.rows) && identity.rows.length === 2);
++  assert.ok(identity.rows.some((entry) => String(entry).includes("key:ROW-FD09C") && String(entry).includes("amt:1500000000")));
++  assert.ok(identity.rows.some((entry) => String(entry).includes("key:ROW-FD09D") && String(entry).includes("amt:500000000")));
++  const after = await h.stored(r);
++  assert.equal(recips(after.normal)[0]?.allocationRowKey, "ROW-FD09A");
++  assert.equal(after.normal.financialConsistency?.revision, 1);
++});
++
++/* ── FD-10 (EXT-R7-07): 금액 동일·증권 역할 변경은 신원 재판정 ── */
++test("R8B-05 FD-10: 전체 금액 동일·증권 역할(equityStockKind) 변경 — 신원 factScope의 securityRef가 달라 재확인", { skip: SKIP }, async () => {
++  const h = await shared();
++  const r = nextReceipt();
++  const original = {
++    fundingAmount: 2_000_000_000, category: "유상증자", equityStockKind: "보통주", exactIssuanceName: "제1회 신주", legacyNote: "증권 역할",
++    recipientDetails: [{ name: "증권역할조합", allocationRowKey: "ROW-FD10", investmentAmount: 3_000_000_000, investmentRatio: 100 }],
++  };
++  const { id } = await h.seedPair(r, original);
++  const first = await h.reportState(id);
++  const acknowledged = await h.postReport(id, h.body(first.display, first.version, (draft) => { draft.legacyNote = "1차 확인"; return draft; }, REASON_ACK, { acknowledgeFinancialConflict: true }));
++  assert.equal(acknowledged.status, 200, String(acknowledged.json?.error ?? "").slice(0, 300));
++  const marker = (await h.stored(r)).normal.financialConsistency;
++  const second = await h.reportState(id);
++  const res = await h.postReport(id, h.body(second.display, second.version, (draft) => { draft.equityStockKind = "우선주"; return draft; }));
++  assert.equal(res.status, 400);
++  const { warnings } = h.conflictOf(res);
++  assert.equal(warnings.length, 2);
++  assert.ok(warnings.every((entry) => !marker.warningIdentities.includes(entry.identity)));
++  const individual = warnings.find((entry) => entry.code === "INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING");
++  assert.ok(individual);
++  const identity = JSON.parse(individual.identity);
++  assert.equal(identity.factScope?.securityRef?.equityStockKind, "우선주");
++  assert.equal(identity.factScope?.securityRef?.category, "유상증자");
++  assert.equal(identity.rowRef, "key:ROW-FD10");
++  assert.equal(identity.denominatorRole, "fundingAmount");
++  assert.ok(!has(identity, "target") && !has(identity, "name"), "표현(위치·이름)은 업무 신원이 아닙니다");
++  assert.equal((await h.stored(r)).normal.equityStockKind, "보통주");
++});
++
++/* ── FD-12 (EXT-R7-08): 경고 신원 없는 레거시 표지는 자동 승계하지 않는다 ── */
++test("R8B-06 FD-12: 레거시 확인 표지(status+basis만)는 자동 승계 금지 · 명시 확인 시 서버 검증 표지 발급", { skip: SKIP }, async () => {
++  const h = await shared();
++  const r = nextReceipt();
++  const original = {
++    fundingAmount: 2_000_000_000, legacyNote: "레거시 확인",
++    financialConsistency: { status: "ACKNOWLEDGED_CONFLICT", basis: "admin_correction_acknowledgement", codes: ["INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING"], warnings: [] },
++    recipientDetails: [{ name: "레거시투자조합", allocationRowKey: "ROW-FD12", investmentAmount: 3_000_000_000, investmentRatio: 100 }],
++  };
++  const { id } = await h.seedPair(r, original);
++  const state = await h.reportState(id);
++  const res = await h.postReport(id, h.body(state.display, state.version, (draft) => { draft.legacyNote = "레거시 승계 시도"; return draft; }));
++  assert.equal(res.status, 400);
++  assert.equal(res.json?.code, "FINANCIAL_CONSISTENCY_CONFLICT");
++  const { picked, warnings } = h.conflictOf(res);
++  assert.equal(picked[0]?.acknowledgementReason, "unverified_legacy_acknowledgement");
++  assert.equal(picked[0]?.acknowledgementTrust?.baseline, "UNVERIFIED_LEGACY_ACKNOWLEDGEMENT");
++  assert.equal(picked[0]?.introducedWarningIdentities?.length, 0);
++  assert.equal(warnings.length, 2);
++  assert.ok(String(res.json?.error).includes("unverified_legacy_acknowledgement"));
++  assert.ok(sameJson((await h.stored(r)).normal, original), "거부 시 레거시 표지 원본 보존");
++  assert.equal((await h.history(r)).length, 0);
++
++  const state2 = await h.reportState(id);
++  const accepted = await h.postReport(id, h.body(state2.display, state2.version, (draft) => { draft.legacyNote = "레거시 명시 재확인"; return draft; }, REASON_ACK, { acknowledgeFinancialConflict: true }));
++  assert.equal(accepted.status, 200, String(accepted.json?.error ?? "").slice(0, 300));
++  const marker = (await h.stored(r)).normal.financialConsistency;
++  assert.equal(marker.generatedBy, "server_financial_consistency_guard");
++  assert.equal(marker.revision, 1);
++  assert.equal(marker.warnings.length, 2);
++  assert.equal(marker.warningIdentities.length, 2);
++  assert.equal(marker.evidenceSha256, sha256(JSON.stringify([...marker.warningIdentities].sort())));
++});
++
++/* ── FD-13 (EXT-R7-08): 표지 목록·해시가 실제 모순과 어긋나면 신뢰 수준을 분리 ── */
++test("R8B-07 FD-13: 손상·범위 불일치 표지는 DAMAGED_ACKNOWLEDGEMENT / acknowledgement_scope_mismatch로 승계 거부", { skip: SKIP }, async () => {
++  const h = await shared();
++  {
++    const r = nextReceipt();
++    const broken = {
++      fundingAmount: 2_000_000_000, legacyNote: "해시 손상",
++      financialConsistency: {
++        status: "ACKNOWLEDGED_CONFLICT", basis: "admin_correction_acknowledgement", generatedBy: "server_financial_consistency_guard",
++        codes: ["INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING"], classifications: ["CONFLICT"], warnings: [{ code: "X", identity: "other-identity" }],
++        warningIdentities: ["first-identity"], resolvedWarningIdentities: [], revision: 1,
++        acknowledgedAt: "2026-12-30T00:00:00.000Z", acknowledgedReason: "손상", evidenceSha256: "0".repeat(64),
++      },
++      recipientDetails: [{ name: "손상투자조합", allocationRowKey: "ROW-FD13A", investmentAmount: 3_000_000_000, investmentRatio: 100 }],
++    };
++    const { id } = await h.seedPair(r, broken);
++    const state = await h.reportState(id);
++    const res = await h.postReport(id, h.body(state.display, state.version, (draft) => { draft.legacyNote = "손상 표지 승계 시도"; return draft; }));
++    assert.equal(res.status, 400);
++    const { picked } = h.conflictOf(res);
++    assert.equal(picked[0]?.acknowledgementReason, "damaged_acknowledgement");
++    assert.equal(picked[0]?.acknowledgementTrust?.baseline, "DAMAGED_ACKNOWLEDGEMENT");
++  }
++  {
++    const r = nextReceipt();
++    const original = {
++      fundingAmount: 2_000_000_000, legacyNote: "범위 불일치",
++      recipientDetails: [{ name: "에이조합", allocationRowKey: "ROW-FD13B", investmentAmount: 2_500_000_000, investmentRatio: 100 }],
++    };
++    const { id } = await h.seedPair(r, original);
++    const first = await h.reportState(id);
++    const acknowledged = await h.postReport(id, h.body(first.display, first.version, (draft) => {
++      draft.recipientDetails = [...draft.recipientDetails, { name: "비조합", allocationRowKey: "ROW-FD13C", investmentAmount: 3_000_000_000, investmentRatio: 100 }];
++      return draft;
++    }, REASON_ACK, { acknowledgeFinancialConflict: true }));
++    assert.equal(acknowledged.status, 200, String(acknowledged.json?.error ?? "").slice(0, 300));
++    // 표지 발급 뒤 저장본만 바뀐 상태(해시·목록은 유효하지만 현재 경고 신원을 다 덮지 못한다).
++    const changed = clone((await h.stored(r)).normal);
++    changed.recipientDetails[1].investmentAmount = 3_100_000_000;
++    await h.client.query("UPDATE dart_disclosures SET extracted = $2::jsonb WHERE receipt_no = $1", [r, JSON.stringify(changed)]);
++    const state = await h.reportState(id);
++    const res = await h.postReport(id, h.body(state.display, state.version, (draft) => { draft.legacyNote = "범위 불일치 저장 시도"; return draft; }));
++    assert.equal(res.status, 400);
++    const { picked } = h.conflictOf(res);
++    assert.equal(picked[0]?.acknowledgementReason, "acknowledgement_scope_mismatch");
++    assert.equal(picked[0]?.acknowledgementTrust?.baseline, "VERIFIED_SERVER");
++    assert.equal(picked[0]?.introducedWarningIdentities?.length, 0);
++  }
++});
++
++/* ── FD-14 (EXT-R7-08): 복원 스냅샷의 과거 확인 표지는 현재 변경 승인으로 자동 승격되지 않는다 ── */
++test("R8B-08 FD-14: 복원 스냅샷의 과거 확인 표지 자동 승격 금지 — 무확인 복원 400 · 확인 복원 200(개정 계보)", { skip: SKIP }, async () => {
++  const h = await shared();
++  const r = nextReceipt();
++  const original = { fundingAmount: 2_000_000_000, legacyNote: "복원 표지", recipientDetails: [{ name: "복원투자조합", allocationRowKey: "ROW-FD14", investmentAmount: 1_000_000_000, investmentRatio: 50 }] };
++  const { id } = await h.seedPair(r, original);
++  const first = await h.reportState(id);
++  const firstCorrection = await h.postReport(id, h.body(first.display, first.version, (draft) => {
++    draft.recipientDetails = [{ ...draft.recipientDetails[0], investmentAmount: 3_000_000_000, investmentRatio: 100 }];
++    return draft;
++  }, "FD-14 최초 모순 확인 저장", { acknowledgeFinancialConflict: true }));
++  assert.equal(firstCorrection.status, 200, String(firstCorrection.json?.error ?? "").slice(0, 300));
++  const historyId = (await h.history(r))[0]?.id;
++  assert.equal(typeof historyId, "number");
++  const withMarker = (await h.stored(r)).normal;
++  assert.equal(withMarker.financialConsistency?.revision, 1);
++  // 현재 저장본을 "같은 경고·확인 표지 없음" 상태로 만든다(미확인 경고 + 과거 스냅샷 표지 조합).
++  const withoutMarker = clone(withMarker);
++  delete withoutMarker.financialConsistency;
++  await h.client.query("UPDATE dart_disclosures SET extracted = $2::jsonb WHERE receipt_no = $1", [r, JSON.stringify(withoutMarker)]);
++
++  const state = await h.reportState(id);
++  const restoreBody = (extra = {}) => ({
++    previousExtracted: clone(state.display),
++    previousVersion: clone(state.version),
++    extracted: clone(state.version),
++    restoreCorrectionId: historyId,
++    reason: "FD-14 과거 표지 복원 시도",
++    ...extra,
++  });
++  const rejected = await h.postReport(id, restoreBody());
++  assert.equal(rejected.status, 400);
++  const { picked, warnings } = h.conflictOf(rejected);
++  assert.equal(picked[0]?.acknowledgementReason, "acknowledgement_not_in_current_baseline");
++  assert.equal(picked[0]?.acknowledgementTrust?.baseline, "ABSENT");
++  assert.equal(picked[0]?.acknowledgementTrust?.carried, "VERIFIED_SERVER");
++  assert.equal(picked[0]?.introducedWarningIdentities?.length, 0);
++  assert.equal(warnings.length, 2);
++  const afterReject = await h.stored(r);
++  assert.ok(!has(afterReject.normal, "financialConsistency"));
++  assert.equal(recips(afterReject.normal)[0]?.investmentAmount, 3_000_000_000);
++
++  const accepted = await h.postReport(id, restoreBody({ reason: "FD-14 과거 표지 복원 명시 확인", acknowledgeFinancialConflict: true }));
++  assert.equal(accepted.status, 200, String(accepted.json?.error ?? "").slice(0, 300));
++  const afterAccept = await h.stored(r);
++  const marker = afterAccept.normal.financialConsistency;
++  assert.equal(recips(afterAccept.normal)[0]?.investmentAmount, 3_000_000_000);
++  assert.equal(marker?.generatedBy, "server_financial_consistency_guard");
++  assert.equal(marker?.revision, 2, "과거 확인(rev1) 계보를 이어받습니다");
++  assert.equal(marker?.acknowledgedReason, "FD-14 과거 표지 복원 명시 확인");
++  const rows = await h.history(r);
++  const last = rows[rows.length - 1];
++  assert.equal(last?.corrected_extracted?.operation, "RESTORE");
++  assert.equal(last?.corrected_extracted?.restoreOfCorrectionId, historyId);
++  assert.equal(last?.corrected_extracted?.afterStored?.financialConsistency?.revision, 2);
++});
++
++/* ── FD-16 (EXT-R7-08): 확인된 경고를 해소했다가 재발하면 새 위험으로 재확인 ── */
++test("R8B-09 FD-16: 경고 2건 중 1건 해소(rev2·resolved 보존) 후 재발 — 새 모순으로 재확인 · 이력 보존", { skip: SKIP }, async () => {
++  const h = await shared();
++  const r = nextReceipt();
++  const original = {
++    fundingAmount: 20_000_000_000, legacyNote: "이중 경고",
++    recipientDetails: [
++      { name: "에이조합", allocationRowKey: "ROW-FD16A", investmentAmount: 1_000_000_000, investmentRatio: 150 },
++      { name: "비조합", allocationRowKey: "ROW-FD16B", investmentAmount: 1_000_000_000, investmentRatio: 150 },
++    ],
++  };
++  const { id } = await h.seedPair(r, original);
++  const first = await h.reportState(id);
++  const acknowledged = await h.postReport(id, h.body(first.display, first.version, (draft) => { draft.legacyNote = "1차 확인"; return draft; }, REASON_ACK, { acknowledgeFinancialConflict: true }));
++  assert.equal(acknowledged.status, 200, String(acknowledged.json?.error ?? "").slice(0, 300));
++  const marker1 = (await h.stored(r)).normal.financialConsistency;
++  assert.equal(marker1?.revision, 1);
++  assert.equal(marker1?.warnings?.length, 2);
++  const identityA = marker1.warnings.find((entry) => entry.allocationRowKey === "ROW-FD16A")?.identity;
++  assert.equal(typeof identityA, "string");
++
++  const second = await h.reportState(id);
++  const resolvedOne = await h.postReport(id, h.body(second.display, second.version, (draft) => {
++    draft.recipientDetails[0] = { ...draft.recipientDetails[0], investmentRatio: 50 };
++    return draft;
++  }, "FD-16 A 해소"));
++  assert.equal(resolvedOne.status, 200, String(resolvedOne.json?.error ?? "").slice(0, 300));
++  const marker2 = (await h.stored(r)).normal.financialConsistency;
++  assert.equal(marker2?.revision, 2);
++  assert.equal(marker2?.warnings?.length, 1);
++  assert.deepEqual(marker2?.resolvedWarningIdentities, [identityA]);
++
++  const third = await h.reportState(id);
++  const relapse = await h.postReport(id, h.body(third.display, third.version, (draft) => {
++    draft.recipientDetails[0] = { ...draft.recipientDetails[0], investmentRatio: 150 };
++    return draft;
++  }, "FD-16 A 재발"));
++  assert.equal(relapse.status, 400, "해소됐던 경고의 재발은 새 모순입니다");
++  const { picked, warnings } = h.conflictOf(relapse);
++  assert.equal(picked[0]?.acknowledgementReason, "introduced_conflict");
++  assert.ok(picked[0]?.introducedWarningIdentities?.includes(identityA));
++  assert.equal(warnings.length, 1);
++  assert.equal(warnings[0]?.allocationRowKey, "ROW-FD16A");
++  const afterRelapse = await h.stored(r);
++  assert.equal(recips(afterRelapse.normal)[0]?.investmentRatio, 50);
++  assert.equal(afterRelapse.normal.financialConsistency?.revision, 2);
++  assert.equal((await h.history(r)).length, 2);
++
++  const fourth = await h.reportState(id);
++  const reAcknowledged = await h.postReport(id, h.body(fourth.display, fourth.version, (draft) => {
++    draft.recipientDetails[0] = { ...draft.recipientDetails[0], investmentRatio: 150 };
++    return draft;
++  }, "FD-16 A 재발 재확인", { acknowledgeFinancialConflict: true }));
++  assert.equal(reAcknowledged.status, 200, String(reAcknowledged.json?.error ?? "").slice(0, 300));
++  const marker3 = (await h.stored(r)).normal.financialConsistency;
++  assert.equal(marker3?.revision, 3);
++  assert.equal(marker3?.warnings?.length, 2);
++  assert.ok(marker3?.warningIdentities?.includes(identityA));
++  assert.deepEqual(marker3?.resolvedWarningIdentities, []);
++  assert.equal((await h.history(r)).length, 3);
++});
