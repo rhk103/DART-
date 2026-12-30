@@ -1,0 +1,229 @@
+{
+ "record_type": "IAAS_REAL_EXECUTION_BRIDGE_01_R3_PRE_FIX_COUNTEREXAMPLES",
+ "schema": "reb.r3.pre-fix-counterexamples.1",
+ "generated_at_kst": "2026-12-30T13:02:27+09:00",
+ "target_generation": "IAAS-REAL-EXECUTION-BRIDGE-01-R2 (read-only import)",
+ "r2_baseline_file_count": 32,
+ "r2_sha256sums_entries": 31,
+ "r2_sha256_all_match": true,
+ "r2_file_count_after": 32,
+ "r1_baseline_file_count": 28,
+ "r1_sha256sums_entries": 27,
+ "r1_sha256_all_match": true,
+ "counterexample_count": 9,
+ "defect_reproduced_count": 9,
+ "all_defects_reproduced": true,
+ "prefix_temp_root_residue": 0,
+ "counterexamples": [
+  {
+   "id": "REB3-N01",
+   "severity": "High",
+   "requirement": "R3-PA01~PA05",
+   "title": "R2 PRE-A 관측 payload는 객체 타입만 확인 — 빈 객체를 digest 재스탬프만으로 통과",
+   "defect_reproduced": true,
+   "observation": {
+    "baseline_ok": true,
+    "empty_observed_payload_restamped_ok": true,
+    "empty_payload_issues": [],
+    "r2_default_observed_keys": [
+     "synthetic_measurement",
+     "value"
+    ],
+    "r2_requires_measurement_source_or_value_schema": false
+   },
+   "expected_after_fix": "빈 observed·필수 필드 누락·null/UNOBSERVED/UNKNOWN·합성/실측 혼합을 digest가 맞아도 거부."
+  },
+  {
+   "id": "REB3-N02",
+   "severity": "Medium",
+   "requirement": "R3-TS01~TS03",
+   "title": "R2 연결 레코드가 HK-D7 발급 시각보다 15초 먼저 생성되며 검증식도 link <= HK-D7을 허용",
+   "defect_reproduced": true,
+   "observation": {
+    "pre_a_completed_at_utc": "2026-12-30T03:59:55.697838Z",
+    "linked_at_utc": "2026-12-30T04:00:10.697838Z",
+    "hk_d7_issued_at_utc": "2026-12-30T04:00:25.697838Z",
+    "link_before_hk_d7_seconds": 15.0,
+    "r2_phase_order_ok": true,
+    "r2_check_HK_D7_NOT_BEFORE_LINK_present_and_true": true
+   },
+   "expected_after_fix": "PRE-A(T) < HK-D7 발급(T+15) < 내부 연결(T+30) < PRE-B(T+45) < DISPATCH(T+60); link가 HK-D7보다 앞서면 거부."
+  },
+  {
+   "id": "REB3-N03",
+   "severity": "High",
+   "requirement": "R3-GO01~GO05",
+   "title": "R2 Supervisor는 콜백 긍정 응답만으로 GO 성공 처리 — 원장 RUNNING·GO_SENT 영속 사건 미검증",
+   "defect_reproduced": true,
+   "observation": {
+    "gate_event_record_ok": true,
+    "execution_uncertain": false,
+    "classification": "NORMAL_EXIT_0",
+    "ledger_state_after_go": "DISPATCH_MARKED",
+    "go_sent_event_present": false,
+    "r2_has_go_persistent_verification_field": false
+   },
+   "expected_after_fix": "긍정 응답 후 원장 재조회로 RUNNING + child_pid + dispatch 소유권 + GO_SENT(execution_id/pid/owner) 일치를 확인; 실패 시 EXECUTION_UNCERTAIN·자동 재실행 금지."
+  },
+  {
+   "id": "REB3-N04",
+   "severity": "High",
+   "requirement": "R3-FT01~FT06",
+   "title": "R2는 최종 원장·파일 재검증 전에 COMPLETED를 영속 기록 — 검증 실패 시 반환은 미완료, 원장은 완료로 남음",
+   "defect_reproduced": true,
+   "observation": {
+    "pipeline_completed": false,
+    "stage_failed": "final_ledger_read",
+    "persistent_ledger_state_after_final_read_failure": "COMPLETED",
+    "recover_action_on_restart": "ALREADY_COMPLETED_REFUSE_RERUN",
+    "source_order_complete_before_final_get": true,
+    "source_index_complete": 49798,
+    "source_index_final_get": 50291,
+    "source_index_final_files_rehash": 51973
+   },
+   "expected_after_fix": "최종 사전검증(원장 무결성·결과/봉인 파일 재해시) 통과 후에만 COMPLETED; 전이 후 재검증 실패 시 COMPLETED→FINAL_ACCEPTANCE_UNCONFIRMED로 재개방."
+  },
+  {
+   "id": "REB3-N05",
+   "severity": "Medium",
+   "requirement": "R3-REC01~REC04",
+   "title": "R2 recover()는 실행 후 중간 상태 RESULT_CAPTURED·VERIFIED를 일반 사전 dispatch 상태로 분류",
+   "defect_reproduced": true,
+   "observation": {
+    "RESULT_CAPTURED": {
+     "state": "RESULT_CAPTURED",
+     "recover": {
+      "action": "PRE_DISPATCH_STATE:RESULT_CAPTURED",
+      "auto_resume_allowed": false
+     },
+     "classified_as_pre_dispatch": true
+    },
+    "VERIFIED": {
+     "state": "VERIFIED",
+     "recover": {
+      "action": "PRE_DISPATCH_STATE:VERIFIED",
+      "auto_resume_allowed": false
+     },
+     "classified_as_pre_dispatch": true
+    }
+   },
+   "expected_after_fix": "RESULT_CAPTURED·VERIFIED를 POST_EXECUTION_INTERMEDIATE 전용 분류 + 자동 재실행 금지 + 증거 재검증 전용 경로 명시."
+  },
+  {
+   "id": "REB3-N06",
+   "severity": "Medium",
+   "requirement": "R3-DEP01~DEP03",
+   "title": "A-01 신뢰 5핀과 원위치 측정 5핀이 공통 4 + 각 1 차이인데 동일 명칭으로 사용; AST 9와 관리 11 관계 미매핑",
+   "defect_reproduced": true,
+   "observation": {
+    "a01_trust_baseline_5": [
+     "ex01_approval_contract.py",
+     "iaas_exec_common.py",
+     "ex04_execution_ledger.py",
+     "ex06_supervisor.py",
+     "01-NEXT-REAL-EXECUTION-APPROVAL-PACKAGE-TRUST-CLOSURE.md"
+    ],
+    "r2_runtime_measure_5": [
+     "ex01_approval_contract.py",
+     "iaas_exec_common.py",
+     "ex04_execution_ledger.py",
+     "ex06_supervisor.py",
+     "approval-record-v1.1.schema.json"
+    ],
+    "common_4": [
+     "ex01_approval_contract.py",
+     "ex04_execution_ledger.py",
+     "ex06_supervisor.py",
+     "iaas_exec_common.py"
+    ],
+    "only_a01_1": [
+     "01-NEXT-REAL-EXECUTION-APPROVAL-PACKAGE-TRUST-CLOSURE.md"
+    ],
+    "only_r2_measure_1": [
+     "approval-record-v1.1.schema.json"
+    ],
+    "r2_manifest_has_separate_cb_final_set_ids": false,
+    "r2_ast_closure_count": 9,
+    "r2_managed_entries_count": 11,
+    "r2_managed_entries_not_in_ast_closure": [
+     "bridge_manifest_verify.py",
+     "bridge_test_child.py"
+    ],
+    "r2_has_explicit_non_ast_mapping": false
+   },
+   "expected_after_fix": "CB_FINAL_TRUST_BASELINE_5 / CB_FINAL_RUNTIME_MEASURE_5 / CB_FINAL_UNION_REFERENCE_6 분리 명시 + AST 9 vs 명시 3(합 12) 기계 매핑."
+  },
+  {
+   "id": "REB3-N07",
+   "severity": "High",
+   "requirement": "R3-OUT01~OUT06",
+   "title": "R2 실행기에는 요구 출력 루트 강제 가드가 없고 경로 상수가 보호 폴더를 가리킬 수 있었음(08:49 R1 4파일 덮어쓰기)",
+   "defect_reproduced": true,
+   "observation": {
+    "r2_runner_has_output_root_arg": false,
+    "r2_runner_imports_output_guard": false,
+    "r2_runner_has_argparse": false,
+    "r2_output_writes_hardcoded_to_R2_dir_constant": true,
+    "r2_dir_has_guard_module": false,
+    "r2_report_discloses_0849_incident_and_4_files": true,
+    "r3_guard_check_output_root_r2": {
+     "ok": false,
+     "code": "OUTPUT_ROOT_IS_PROTECTED",
+     "detail": "/workspace/downloads/iaas-real-execution-bridge-01-r2 -> /workspace/downloads/iaas-real-execution-bridge-01-r2",
+     "protected_hit": "/workspace/downloads/iaas-real-execution-bridge-01-r2",
+     "output_root": null
+    },
+    "r2_incident_affected_files": [
+     "test-results.json",
+     "test-log.txt",
+     "requirements-trace.json",
+     "trace-consistency-check.json"
+    ]
+   },
+   "expected_after_fix": "--output-root 필수 + R3 출력/임시 루트 외·보호 경로 realpath prefix 쓰기 전 rc 78 hard-fail + 단위 쓰기 재검사 + 사고 기록 보존."
+  },
+  {
+   "id": "REB3-OBS-01",
+   "severity": "Medium",
+   "requirement": "R3-POST01",
+   "title": "R2 TR-03은 R2 after 이전에 끝나며 최종 after·사후 대조가 별도 단계로 분리되지 않음",
+   "defect_reproduced": true,
+   "observation": {
+    "tr03_reads_r2_before": true,
+    "tr03_reads_r2_after": false,
+    "r2_has_post_validation_artifact": false,
+    "r2_test_results_has_observation_stage_separation": false,
+    "r2_tr03_test_time_relation": "TR-03 executed before R2 after snapshot (09:08:11 < 09:08:12)"
+   },
+   "expected_after_fix": "단계 시험은 최종 대조를 주장하지 않고, post_validate_r3.py가 별도 산출물 post-validation.json으로 최종 658엔트리 사후 대조."
+  },
+  {
+   "id": "REB3-OBS-02",
+   "severity": "Medium",
+   "requirement": "R3-POST02",
+   "title": "R2 시험 결과의 실제 활동 0 카운터 6개가 근거 없는 리터럴 선언값",
+   "defect_reproduced": true,
+   "observation": {
+    "r2_literal_zero_assignments_in_runner": [
+     "real_approval_issued",
+     "real_product_execution_count",
+     "real_pre_a_measurement_count",
+     "l3_applied_count",
+     "original_chmod_count",
+     "network_calls"
+    ],
+    "r2_test_results_has_counter_provenance": false,
+    "r2_counter_values": {
+     "real_approval_issued": 0,
+     "real_product_execution_count": 0,
+     "real_pre_a_measurement_count": 0,
+     "l3_applied_count": 0,
+     "original_chmod_count": 0,
+     "network_calls": 0
+    },
+    "r2_classification_enum_present": false
+   },
+   "expected_after_fix": "0 카운터마다 MEASURED / CODE_PATH_BLOCKED / DECLARED / UNOBSERVED 4분류와 측정 근거 명시."
+  }
+ ]
+}

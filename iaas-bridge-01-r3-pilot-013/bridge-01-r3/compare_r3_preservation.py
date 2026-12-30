@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""REB-R3-A / REB3-OBS-01 — before/after comparison of 658 protected entries (read-only).
+
+658 = existing 598 + R1 28 + R2 32 (management total, not deduplicated, 30,458,985 B).
+REB3-OBS-01 separates:
+  * stage test-run checks (this before/after observation of the run window)
+  * final post-run 658 comparison (post_validate_r3.py, separate artifact)
+  * prior-generation R2/R1 626 observations (read-only reference)
+--output-root is REQUIRED; all reads are read-only.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import bridge_output_guard as GRD  # noqa: E402
+
+KST = timezone(timedelta(hours=9))
+EXISTING_SETS = ("preserved_361", "legacy_26", "readiness01_19", "r1_36", "r2_41", "r3_43",
+                 "readiness_r4_39", "exec_pre_r1_9", "c1_feasibility_3", "bridge01_21")
+MANAGED_SETS = ("preserved_361", "legacy_26", "readiness01_19", "r1_36", "r2_41", "r3_43")
+HIST_SETS = ("readiness_r4_39", "exec_pre_r1_9", "c1_feasibility_3")
+
+
+def _dt(s: str) -> datetime:
+    return datetime.fromisoformat(s)
+
+
+def main(argv: list[str] | None = None) -> int:
+    def extra(ap):
+        ap.add_argument("--before", required=True)
+        ap.add_argument("--after", required=True)
+        ap.add_argument("--out", required=True)
+    args, root = GRD.require_cli_output_root(argv, extra_parser=extra)
+    for p in (args.out,):
+        try:
+            GRD.assert_write_target(p, root)
+        except GRD.OutputRootGuardError as exc:
+            print(json.dumps({"ok": False, "guard_refused": True, "code": exc.code, "detail": exc.detail},
+                             ensure_ascii=False))
+            return 78
+    before = json.loads(Path(args.before).read_text(encoding="utf-8"))
+    after = json.loads(Path(args.after).read_text(encoding="utf-8"))
+    sets_out = {}
+    total_changed = total_missing = total_added = 0
+    for name in before["sets"]:
+        b_map = {f["path"]: (f["bytes"], f["sha256"]) for f in before["sets"][name]["files"]}
+        a_map = {f["path"]: (f["bytes"], f["sha256"]) for f in after["sets"].get(name, {}).get("files", [])}
+        changed = sorted(p for p in b_map if p in a_map and b_map[p] != a_map[p])
+        missing = sorted(p for p in b_map if p not in a_map)
+        added = sorted(p for p in a_map if p not in b_map)
+        total_changed += len(changed); total_missing += len(missing); total_added += len(added)
+        sets_out[name] = {
+            "before_entries": len(b_map), "after_entries": len(a_map),
+            "before_bytes": sum(v[0] or 0 for v in b_map.values()),
+            "after_bytes": sum(v[0] or 0 for v in a_map.values()),
+            "before_aggregate_sha256": before["sets"][name].get("aggregate_sha256"),
+            "after_aggregate_sha256": after["sets"].get(name, {}).get("aggregate_sha256"),
+            "identical": (not changed and not missing and not added and len(b_map) > 0
+                          and before["sets"][name].get("aggregate_sha256")
+                          == after["sets"].get(name, {}).get("aggregate_sha256")),
+            "changed_count": len(changed), "missing_count": len(missing), "added_count": len(added),
+            "changed_sample": changed[:5], "missing_sample": missing[:5], "added_sample": added[:5],
+        }
+
+    def _agg(keys):
+        b = {"entries": sum(sets_out[k]["before_entries"] for k in keys),
+             "bytes": sum(sets_out[k]["before_bytes"] for k in keys)}
+        a = {"entries": sum(sets_out[k]["after_entries"] for k in keys),
+             "bytes": sum(sets_out[k]["after_bytes"] for k in keys)}
+        return b, a
+
+    managed_b, managed_a = _agg(MANAGED_SETS)
+    hist_b, hist_a = _agg(HIST_SETS)
+    existing_b, existing_a = _agg(EXISTING_SETS)
+    r1_b, r1_a = _agg(("r1_28",))
+    r2_b, r2_a = _agg(("r2_32",))
+    all_identical = (total_changed == 0 and total_missing == 0 and total_added == 0
+                     and all(v["identical"] for v in sets_out.values()))
+    before_dt, after_dt = _dt(before["captured_at_kst"]), _dt(after["captured_at_kst"])
+    window_s = (after_dt - before_dt).total_seconds()
+
+    out = {
+        "record_type": "IAAS_REAL_EXECUTION_BRIDGE_01_R3_PRESERVATION_COMPARISON",
+        "schema": "reb.r3.preservation-comparison.1",
+        "generated_at_kst": datetime.now(KST).isoformat(timespec="seconds"),
+        "before_captured_at_kst": before.get("captured_at_kst"),
+        "after_captured_at_kst": after.get("captured_at_kst"),
+        "comparison_rule": "FULL_VS_FULL_PER_FILE_SHA256",
+        "observation_window": {
+            "start_kst": before.get("captured_at_kst"),
+            "end_kst": after.get("captured_at_kst"),
+            "duration_seconds": window_s,
+            "note": ("이 전후 비교가 관측한 구간은 before~after 두 시점이다. 그 사이 또는 이전의 모든 시각에 변경이 "
+                     "없었다는 연속 보증이 아니다 (REB3-OBS-01)."),
+        },
+        "observation_stage_separation": {
+            "stage": "STAGE_TEST_RUN_WINDOW_OBSERVATION",
+            "prior_generation_reference": "R2 626-entry observation (read-only, unaffected)",
+            "final_post_validation": "post_validate_r3.py (separate step after tests)",
+            "note": "REB3-OBS-01: 이 대조는 시험 실행 구간 관측이며 최종 사후 대조(post-validation.json)와 별도 단계다.",
+        },
+        "claim_scope": {
+            "proven_same_two_observed_points": all_identical,
+            "proven_matches_existing_recorded_pins": bool(
+                before.get("sets", {}).get("r1_28", {}).get("sha256sums_all_match") is True
+                and before.get("sets", {}).get("r2_32", {}).get("sha256sums_all_match") is True),
+            "proven_whole_period_no_change_warranty": False,
+            "statement": ("입증 범위: ① 관측 시점 before·after의 파일별 SHA-256 동일성, ② 기존 기록 핀"
+                          "(R1 SHA256SUMS 27/27, R2 SHA256SUMS 31/31)과의 일치. 비입증: 관측 시점 사이·이전의 "
+                          "전 작업 기간 연속 무변경 보증. 관리상 합계 658엔트리/30,458,985B는 중복 미제거 "
+                          "관리 집계이며 신규 동결 범위 확정이 아니다."),
+        },
+        "all_identical": all_identical,
+        "total_changed": total_changed, "total_missing": total_missing, "total_added": total_added,
+        "existing_598_before": existing_b, "existing_598_after": existing_a,
+        "existing_598_identical": all(sets_out[k]["identical"] for k in EXISTING_SETS)
+                                  and existing_b == existing_a == {"entries": 598, "bytes": 27956627},
+        "managed_526_before": managed_b, "managed_526_after": managed_a,
+        "managed_526_identical": managed_b == managed_a == {"entries": 526, "bytes": 24682815},
+        "historical_51_before": hist_b, "historical_51_after": hist_a,
+        "historical_51_identical": hist_b == hist_a and hist_b["entries"] == 51,
+        "bridge01_21_identical": sets_out["bridge01_21"]["identical"],
+        "r1_28_before": r1_b, "r1_28_after": r1_a,
+        "r1_28_identical": sets_out["r1_28"]["identical"] and r1_b == r1_a == {"entries": 28, "bytes": 1098989},
+        "r2_32_before": r2_b, "r2_32_after": r2_a,
+        "r2_32_identical": sets_out["r2_32"]["identical"] and r2_b == r2_a == {"entries": 32, "bytes": 1403369},
+        "management_total_not_deduplicated_before": {
+            "entries": existing_b["entries"] + r1_b["entries"] + r2_b["entries"],
+            "bytes": existing_b["bytes"] + r1_b["bytes"] + r2_b["bytes"]},
+        "management_total_not_deduplicated_after": {
+            "entries": existing_a["entries"] + r1_a["entries"] + r2_a["entries"],
+            "bytes": existing_a["bytes"] + r1_a["bytes"] + r2_a["bytes"]},
+        "total_compared_entries": sum(v["before_entries"] for v in sets_out.values()),
+        "sets": sets_out,
+    }
+    Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(json.dumps({"all_identical": all_identical,
+                      "total_changed": total_changed, "total_missing": total_missing, "total_added": total_added,
+                      "total_compared_entries": out["total_compared_entries"],
+                      "r2_32_identical": out["r2_32_identical"],
+                      "observation_window_seconds": window_s}, ensure_ascii=False))
+    return 0 if (all_identical and out["existing_598_identical"] and out["r1_28_identical"]
+                 and out["r2_32_identical"]
+                 and out["management_total_not_deduplicated_after"] == {"entries": 658, "bytes": 30458985}) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
