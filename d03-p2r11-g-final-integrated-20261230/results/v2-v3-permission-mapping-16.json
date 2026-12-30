@@ -1,0 +1,519 @@
+{
+ "schema": "d03-r11a-v2-v3-permission-mapping-16/v1",
+ "subject": "EXT-R10-13 (v8.41 §12.1~12.2) — v2→v3 계약 전환으로 가려진 신규 실패 16건의 업무 의미 대응표",
+ "baseline": "r10g (cumulative-r10-from-head.patch, candidate 6214bcf5) → r11a",
+ "scopeContract": {
+  "V3_ROW_BOUND": "v3 봉투의 공시 행(disclosure row)·접수번호 출처 결박(EXT-R9-09, 역사적 이름). 이 값만으로 개별 정정 이력 행 결박을 주장하지 않는다.",
+  "eventRowBinding": {
+   "EXACT_ROW_ID_BOUND": "originCorrectionId(이 이력 행 id)를 씰로 결박해 대조(EXT-R10-12, 신규 라우트 쓰기)",
+   "DISCLOSURE_SCOPE_ONLY": "공시 출처만 결박(종전 v3 수동 봉투 — 행 결박 없음)",
+   "NOT_APPLICABLE": "v2·레거시·봉투 없음"
+  }
+ },
+ "testGroups": {
+  "FROZEN-V2": {
+   "description": "기존 4파일의 16건 실패는 삭제·기대 교체 없이 동결 유지",
+   "files": [
+    "d03-r5c-history-restore.test.mjs",
+    "d03-r6c-history-trust.test.mjs",
+    "d03-r7c-history-attribution.test.mjs",
+    "d03-r8c-restore-attribution.test.mjs"
+   ],
+   "tests": [
+    {
+     "oldTestFile": "d03-r5c-history-restore.test.mjs",
+     "oldTestName": "H-13/질의: DIRECT 봉투 행만 afterStored 를 노출하고 restorable=true·추정 참조 null"
+    },
+    {
+     "oldTestFile": "d03-r5c-history-restore.test.mjs",
+     "oldTestName": "H-03/질의: 원천 불일치(backfill 이력 → disclosure 기대)는 DIRECT 여도 restorable=false·SOURCE_MISMATCH"
+    },
+    {
+     "oldTestFile": "d03-r5c-history-restore.test.mjs",
+     "oldTestName": "H-13/판정: DIRECT + 원천 일치만 direct 결정(스냅샷·연산·복원 대상 id 반환)"
+    },
+    {
+     "oldTestFile": "d03-r5c-history-restore.test.mjs",
+     "oldTestName": "H-03/판정: DIRECT + 원천 불일치는 source_mismatch"
+    },
+    {
+     "oldTestFile": "d03-r6c-history-trust.test.mjs",
+     "oldTestName": "EXT-R5-11/정상 RESTORE: 선행 이력을 가리키는 씰 있는 RESTORE 봉투는 direct 로 유지된다"
+    },
+    {
+     "oldTestFile": "d03-r6c-history-trust.test.mjs",
+     "oldTestName": "EXT-R5-12/형상: 허용 외 키·필수 키 누락·버전 불일치는 코드별로 격리된다"
+    },
+    {
+     "oldTestFile": "d03-r6c-history-trust.test.mjs",
+     "oldTestName": "EXT-R5-13/원천 신뢰: 씰로 보호된 source 가 기대 원천과 다르면 조회 restorable=false·복원 source_mismatch"
+    },
+    {
+     "oldTestFile": "d03-r7c-history-attribution.test.mjs",
+     "oldTestName": "HT-01 동일 공시·동일 원천의 정상 직접 스냅샷 → 귀속 verified·DIRECT_SNAPSHOT·restorable"
+    },
+    {
+     "oldTestFile": "d03-r7c-history-attribution.test.mjs",
+     "oldTestName": "HT-02 동일 공시·다른 원천 → 귀속은 verified, 원천 불일치로 restorable=false·SOURCE_MISMATCH"
+    },
+    {
+     "oldTestFile": "d03-r7c-history-attribution.test.mjs",
+     "oldTestName": "HT-05 선행 ID이지만 다른 공시의 이력을 참조한 상태 → RESTORE_TARGET_FOREIGN_SCOPE"
+    },
+    {
+     "oldTestFile": "d03-r7c-history-attribution.test.mjs",
+     "oldTestName": "HT-07 이력 ID를 전달하지 않는 호출부 — describe 는 fail-closed, resolve 는 내용 direct + 귀속 미검증 플래그"
+    },
+    {
+     "oldTestFile": "d03-r7c-history-attribution.test.mjs",
+     "oldTestName": "HT-08 레거시 이력과 신규 이력이 혼재하는 조회 — 행별로 귀속·신뢰 근거를 분리해 표시한다"
+    },
+    {
+     "oldTestFile": "d03-r8c-restore-attribution.test.mjs",
+     "oldTestName": "HT-09·HT-10 RESTORE 대상이 범위 안(직접 조회) → verified authorized / 최근 50건 밖은 조회 partial 은닉 후 정확 조회로 복원 가능"
+    },
+    {
+     "oldTestFile": "d03-r8c-restore-attribution.test.mjs",
+     "oldTestName": "HT-18 RESTORE가 RESTORE를 참조 — 직접 대상이 범위 안 직접 스냅샷이면 1단계 신뢰, 범위 밖이면 거부"
+    },
+    {
+     "oldTestFile": "d03-r8c-restore-attribution.test.mjs",
+     "oldTestName": "HT-20 행 신원 없는 직접 복원 호출 — 내용 direct 는 단위 호환으로만 유지, 쓰기 권한은 authorized=false 로 거부"
+    },
+    {
+     "oldTestFile": "d03-r8c-restore-attribution.test.mjs",
+     "oldTestName": "HT-21 정상 disclosure·backfill 동일 접수번호 → 원천별 독립 처리"
+    }
+   ],
+   "preFailCount": 16,
+   "postFailCount": 16,
+   "sameNames": true
+  },
+  "LEGACY-V2": {
+   "file": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs",
+   "tests": [
+    {
+     "id": "LV2-01",
+     "name": "LV2-01: 과거 v2 봉투는 내용 스냅샷만 표시하고 자동 쓰기 복원 권한을 주지 않는다(UNVERIFIED_LEGACY_V2)"
+    },
+    {
+     "id": "LV2-02",
+     "name": "LV2-02: 과거 v2 의 원천 불일치는 원천 분기까지 가지 않고 v2 차단이 먼저 적용된다(가려짐 경계 보존)"
+    },
+    {
+     "id": "LV2-03",
+     "name": "LV2-03: 과거 v2 의 다른 공시 참조도 같은 v2 차단으로 보인다 — 업무 분기 검증은 SEMANTIC-V3 가 따로 입증"
+    },
+    {
+     "id": "LV2-04",
+     "name": "LV2-04: v2 봉투에 v3 출처 키를 덧붙이면 허용 키 위반으로 격리된다"
+    }
+   ],
+   "purpose": "과거 v2 봉투 내용 표시·자동 쓰기 복원 차단(UNVERIFIED_LEGACY_V2) 정책 검증"
+  },
+  "SEMANTIC-V3": {
+   "file": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs",
+   "tests": [
+    {
+     "id": "SV3-01",
+     "origin": "r5c H-13/질의",
+     "name": "SV3-01 ← r5c H-13/질의: v3 직접 스냅샷 행만 afterStored 노출 · restorable=true · 추정 참조 null"
+    },
+    {
+     "id": "SV3-02",
+     "origin": "r5c H-03/질의",
+     "name": "SV3-02 ← r5c H-03/질의: 원천 불일치(backfill 이력 → disclosure 기대)는 DIRECT 여도 restorable=false·SOURCE_MISMATCH"
+    },
+    {
+     "id": "SV3-03",
+     "origin": "r5c H-13/판정",
+     "name": "SV3-03 ← r5c H-13/판정: DIRECT + 원천 일치에서만 direct 결정(스냅샷·연산·복원 대상 id 반환)"
+    },
+    {
+     "id": "SV3-04",
+     "origin": "r5c H-03/판정",
+     "name": "SV3-04 ← r5c H-03/판정: DIRECT + 원천 불일치는 source_mismatch 결정"
+    },
+    {
+     "id": "SV3-05",
+     "origin": "r6c EXT-R5-11/정상 RESTORE",
+     "name": "SV3-05 ← r6c EXT-R5-11/정상 RESTORE: 선행 이력을 가리키는 v3 RESTORE 봉투는 direct 로 유지된다"
+    },
+    {
+     "id": "SV3-06",
+     "origin": "r6c EXT-R5-12/형상",
+     "name": "SV3-06 ← r6c EXT-R5-12/형상: v3 봉투의 허용 외 키·필수 키 누락·버전 불일치·형상 오류를 코드별로 격리한다"
+    },
+    {
+     "id": "SV3-07",
+     "origin": "r6c EXT-R5-13/원천 신뢰",
+     "name": "SV3-07 ← r6c EXT-R5-13/원천 신뢰: 씰로 보호된 source 가 기대 원천과 다르면 조회 restorable=false·복원 source_mismatch"
+    },
+    {
+     "id": "SV3-08",
+     "origin": "r7c HT-01",
+     "name": "SV3-08 ← r7c HT-01: 동일 공시·동일 원천의 정상 직접 스냅샷 → 귀속 verified·DIRECT_SNAPSHOT·restorable"
+    },
+    {
+     "id": "SV3-09",
+     "origin": "r7c HT-02",
+     "name": "SV3-09 ← r7c HT-02: 동일 공시·다른 원천 → 귀속 verified, 원천 불일치로 restorable=false·SOURCE_MISMATCH"
+    },
+    {
+     "id": "SV3-10",
+     "origin": "r7c HT-05",
+     "name": "SV3-10 ← r7c HT-05: 선행 ID 이지만 다른 공시의 이력을 참조 → RESTORE_TARGET_FOREIGN_SCOPE"
+    },
+    {
+     "id": "SV3-11",
+     "origin": "r7c HT-07",
+     "name": "SV3-11 ← r7c HT-07: 이력 ID를 전달하지 않는 호출부 — describe fail-closed, resolve 내용 direct + 귀속 미검증 플래그"
+    },
+    {
+     "id": "SV3-12",
+     "origin": "r7c HT-08",
+     "name": "SV3-12 ← r7c HT-08: 레거시 이력과 신규 이력 혼재 조회 — 행별 귀속·신뢰 근거 분리"
+    },
+    {
+     "id": "SV3-13",
+     "origin": "r8c HT-09·HT-10",
+     "name": "SV3-13 ← r8c HT-09·HT-10: 범위 안 직접 조회 verified authorized / 최근 50건 밖은 조회 partial 은닉 후 정확 조회로 복원"
+    },
+    {
+     "id": "SV3-14",
+     "origin": "r8c HT-18",
+     "name": "SV3-14 ← r8c HT-18: RESTORE가 RESTORE를 참조 — 대상이 범위 안 직접 스냅샷이면 1단계 신뢰, 범위 밖이면 거부"
+    },
+    {
+     "id": "SV3-15",
+     "origin": "r8c HT-20",
+     "name": "SV3-15 ← r8c HT-20: 행 신원 없는 직접 복원 호출 — 내용 direct 는 단위 호환으로만, 쓰기 권한은 authorized=false"
+    },
+    {
+     "id": "SV3-16",
+     "origin": "r8c HT-21",
+     "name": "SV3-16 ← r8c HT-21: 정상 disclosure·backfill 동일 접수번호 → 원천별 독립 처리"
+    }
+   ],
+   "purpose": "동결 16건이 보호하던 업무 의미를 현행 v3(공시 출처 + 개별 행 id 결박)에서 검증 — 차단 사유가 UNVERIFIED_LEGACY_V2 가 아닌 원래 업무 분기에 도달함을 단언"
+  }
+ },
+ "entries": [
+  {
+   "seq": 1,
+   "oldTestName": "H-13/질의: DIRECT 봉투 행만 afterStored 를 노출하고 restorable=true·추정 참조 null",
+   "businessMeaning": "복원 권한 — 정상 직접 스냅샷 행의 표시·복원 가능성",
+   "v2FailureCause": "v2 봉투(출처 미결박)가 UNVERIFIED_LEGACY_V2 로 자동 복원 차단되어 DIRECT_SNAPSHOT 기대 단언이 깨짐",
+   "semanticV3Test": "SV3-01",
+   "branchReached": [
+    "afterStoredBasis=DIRECT_SNAPSHOT",
+    "restorable=true",
+    "restoreBlockedReason=null",
+    "attributionStatus=verified",
+    "eventRowBinding=EXACT_ROW_ID_BOUND"
+   ],
+   "legacyV2": [
+    "LV2-01"
+   ],
+   "oldTestFile": "d03-r5c-history-restore.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-01 ← r5c H-13/질의: v3 직접 스냅샷 행만 afterStored 노출 · restorable=true · 추정 참조 null",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 2,
+   "oldTestName": "H-03/질의: 원천 불일치(backfill 이력 → disclosure 기대)는 DIRECT 여도 restorable=false·SOURCE_MISMATCH",
+   "businessMeaning": "원천 일치 — 원천 불일치 이력의 복원 제한",
+   "v2FailureCause": "v2 자동 차단이 원천 분기(SOURCE_MISMATCH)보다 먼저 걸림",
+   "semanticV3Test": "SV3-02",
+   "branchReached": [
+    "restorable=false",
+    "restoreBlockedReason=SOURCE_MISMATCH",
+    "attributionIssue≠UNVERIFIED_LEGACY_V2",
+    "expectedSource=null → restorable=true"
+   ],
+   "legacyV2": [
+    "LV2-02"
+   ],
+   "oldTestFile": "d03-r5c-history-restore.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-02 ← r5c H-03/질의: 원천 불일치(backfill 이력 → disclosure 기대)는 DIRECT 여도 restorable=false·SOURCE_MISMATCH",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 3,
+   "oldTestName": "H-13/판정: DIRECT + 원천 일치만 direct 결정(스냅샷·연산·복원 대상 id 반환)",
+   "businessMeaning": "복원 권한 — DIRECT+원천 일치만 direct 결정(스냅샷·연산·복원 대상 id)",
+   "v2FailureCause": "v2 자동 차단으로 resolve 가 direct 결정을 내지 않음",
+   "semanticV3Test": "SV3-03",
+   "branchReached": [
+    "kind=direct",
+    "snapshot·operation=RESTORE·restoreOfCorrectionId=7",
+    "authorized=true",
+    "행 신원 없는 합성 호출은 authorized=false(ROW_IDENTITY_ABSENT)"
+   ],
+   "legacyV2": [
+    "LV2-01"
+   ],
+   "oldTestFile": "d03-r5c-history-restore.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-03 ← r5c H-13/판정: DIRECT + 원천 일치에서만 direct 결정(스냅샷·연산·복원 대상 id 반환)",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 4,
+   "oldTestName": "H-03/판정: DIRECT + 원천 불일치는 source_mismatch",
+   "businessMeaning": "원천 불일치 — 복원 판정 source_mismatch",
+   "v2FailureCause": "v2 자동 차단이 source_mismatch 분기보다 먼저 걸림",
+   "semanticV3Test": "SV3-04",
+   "branchReached": [
+    "kind=source_mismatch",
+    "snapshotSource=backfill",
+    "expectedSource=disclosure"
+   ],
+   "legacyV2": [
+    "LV2-02"
+   ],
+   "oldTestFile": "d03-r5c-history-restore.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-04 ← r5c H-03/판정: DIRECT + 원천 불일치는 source_mismatch 결정",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 5,
+   "oldTestName": "EXT-R5-11/정상 RESTORE: 선행 이력을 가리키는 씰 있는 RESTORE 봉투는 direct 로 유지된다",
+   "businessMeaning": "이력 계보 — 선행 이력을 가리키는 RESTORE 봉투의 정상 유지",
+   "v2FailureCause": "v2 자동 차단으로 RESTORE 봉투가 direct 로 유지되지 않음",
+   "semanticV3Test": "SV3-05",
+   "branchReached": [
+    "decode kind=direct·operation=RESTORE·restoreOfCorrectionId=3",
+    "restorable=true",
+    "authorized=true"
+   ],
+   "legacyV2": [
+    "LV2-01"
+   ],
+   "oldTestFile": "d03-r6c-history-trust.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-05 ← r6c EXT-R5-11/정상 RESTORE: 선행 이력을 가리키는 v3 RESTORE 봉투는 direct 로 유지된다",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 6,
+   "oldTestName": "EXT-R5-12/형상: 허용 외 키·필수 키 누락·버전 불일치는 코드별로 격리된다",
+   "businessMeaning": "봉투 형상 — 허용 외 키·필수 키 누락·버전 불일치 격리",
+   "v2FailureCause": "버전 3 이 더 이상 미지원 버전이 아니고(v2 봉투 + version literal 3 단언 충돌) v3 형상 오류 코드가 달라짐",
+   "semanticV3Test": "SV3-06",
+   "branchReached": [
+    "UNEXPECTED_ENVELOPE_KEY",
+    "INVALID_ENVELOPE_SHAPE",
+    "UNSUPPORTED_ENVELOPE_VERSION(1,4,\"3\",null)",
+    "ENVELOPE_INTEGRITY_MISSING",
+    "v2+출처키 → UNEXPECTED_ENVELOPE_KEY"
+   ],
+   "legacyV2": [
+    "LV2-04"
+   ],
+   "oldTestFile": "d03-r6c-history-trust.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-06 ← r6c EXT-R5-12/형상: v3 봉투의 허용 외 키·필수 키 누락·버전 불일치·형상 오류를 코드별로 격리한다",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 7,
+   "oldTestName": "EXT-R5-13/원천 신뢰: 씰로 보호된 source 가 기대 원천과 다르면 조회 restorable=false·복원 source_mismatch",
+   "businessMeaning": "원천 일치 — 조회 restorable=false·복원 source_mismatch",
+   "v2FailureCause": "v2 자동 차단이 원천 분기보다 먼저 걸림",
+   "semanticV3Test": "SV3-07",
+   "branchReached": [
+    "restoreBlockedReason=SOURCE_MISMATCH",
+    "kind=source_mismatch",
+    "expectedSource=backfill → direct authorized=true"
+   ],
+   "legacyV2": [
+    "LV2-02"
+   ],
+   "oldTestFile": "d03-r6c-history-trust.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-07 ← r6c EXT-R5-13/원천 신뢰: 씰로 보호된 source 가 기대 원천과 다르면 조회 restorable=false·복원 source_mismatch",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 8,
+   "oldTestName": "HT-01 동일 공시·동일 원천의 정상 직접 스냅샷 → 귀속 verified·DIRECT_SNAPSHOT·restorable",
+   "businessMeaning": "복원 권한 — 동일 공시·동일 원천 정상 직접 스냅샷",
+   "v2FailureCause": "v2 자동 차단으로 verified·restorable 이 아니게 됨",
+   "semanticV3Test": "SV3-08",
+   "branchReached": [
+    "attributionStatus=verified",
+    "attributionIssue=null",
+    "afterStoredBasis=DIRECT_SNAPSHOT",
+    "restorable=true",
+    "resolve kind=direct authorized=true"
+   ],
+   "legacyV2": [
+    "LV2-01"
+   ],
+   "oldTestFile": "d03-r7c-history-attribution.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-08 ← r7c HT-01: 동일 공시·동일 원천의 정상 직접 스냅샷 → 귀속 verified·DIRECT_SNAPSHOT·restorable",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 9,
+   "oldTestName": "HT-02 동일 공시·다른 원천 → 귀속은 verified, 원천 불일치로 restorable=false·SOURCE_MISMATCH",
+   "businessMeaning": "원천 일치 — 동일 공시·다른 원천은 귀속 verified 이되 SOURCE_MISMATCH",
+   "v2FailureCause": "v2 자동 차단이 원천 분기보다 먼저 걸림",
+   "semanticV3Test": "SV3-09",
+   "branchReached": [
+    "attributionStatus=verified",
+    "restoreBlockedReason=SOURCE_MISMATCH",
+    "resolve kind=source_mismatch"
+   ],
+   "legacyV2": [
+    "LV2-02"
+   ],
+   "oldTestFile": "d03-r7c-history-attribution.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-09 ← r7c HT-02: 동일 공시·다른 원천 → 귀속 verified, 원천 불일치로 restorable=false·SOURCE_MISMATCH",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 10,
+   "oldTestName": "HT-05 선행 ID이지만 다른 공시의 이력을 참조한 상태 → RESTORE_TARGET_FOREIGN_SCOPE",
+   "businessMeaning": "귀속 범위 — 다른 공시 이력 참조 거부(RESTORE_TARGET_FOREIGN_SCOPE)",
+   "v2FailureCause": "v2 자동 차단이 대상 공시 범위 분기보다 먼저 걸림",
+   "semanticV3Test": "SV3-10",
+   "branchReached": [
+    "attributionIssue=RESTORE_TARGET_FOREIGN_SCOPE",
+    "대상 행 RECEIPT_SCOPE_MISMATCH",
+    "resolve issue=RESTORE_TARGET_FOREIGN_SCOPE",
+    "같은 접수번호 정상 대상 → verified"
+   ],
+   "legacyV2": [
+    "LV2-03"
+   ],
+   "oldTestFile": "d03-r7c-history-attribution.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-10 ← r7c HT-05: 선행 ID 이지만 다른 공시의 이력을 참조 → RESTORE_TARGET_FOREIGN_SCOPE",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 11,
+   "oldTestName": "HT-07 이력 ID를 전달하지 않는 호출부 — describe 는 fail-closed, resolve 는 내용 direct + 귀속 미검증 플래그",
+   "businessMeaning": "복원 권한 — 이력 ID 없는 호출부 fail-closed",
+   "v2FailureCause": "v2 자동 차단이 행 신원 부재 분기보다 먼저 걸림",
+   "semanticV3Test": "SV3-11",
+   "branchReached": [
+    "describe attributionIssue=ROW_IDENTITY_ABSENT·restorable=false",
+    "resolve kind=direct·attributionStatus=unverified·authorized=false",
+    "전체 행 정상 호출 → verified"
+   ],
+   "legacyV2": [
+    "LV2-01"
+   ],
+   "oldTestFile": "d03-r7c-history-attribution.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-11 ← r7c HT-07: 이력 ID를 전달하지 않는 호출부 — describe fail-closed, resolve 내용 direct + 귀속 미검증 플래그",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 12,
+   "oldTestName": "HT-08 레거시 이력과 신규 이력이 혼재하는 조회 — 행별로 귀속·신뢰 근거를 분리해 표시한다",
+   "businessMeaning": "귀속 범위 — 레거시·신규 혼재 조회의 행별 신뢰 근거 분리",
+   "v2FailureCause": "신규 정정이 v2 봉투로 직접 스냅샷이 아니게 됨",
+   "semanticV3Test": "SV3-12",
+   "branchReached": [
+    "신규 행 verified·DIRECT_SNAPSHOT·RESTORE·restorable=true",
+    "레거시 행 not_applicable·NEXT_BEFORE/CURRENT_INFERRED·INFERRED_BASIS"
+   ],
+   "legacyV2": [
+    "LV2-01"
+   ],
+   "oldTestFile": "d03-r7c-history-attribution.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-12 ← r7c HT-08: 레거시 이력과 신규 이력 혼재 조회 — 행별 귀속·신뢰 근거 분리",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 13,
+   "oldTestName": "HT-09·HT-10 RESTORE 대상이 범위 안(직접 조회) → verified authorized / 최근 50건 밖은 조회 partial 은닉 후 정확 조회로 복원 가능",
+   "businessMeaning": "귀속 범위 — 최근 50건 밖 partial 은닉과 정확 조회 복원",
+   "v2FailureCause": "v2 자동 차단으로 범위 안 RESTORE verified 가 깨짐",
+   "semanticV3Test": "SV3-13",
+   "branchReached": [
+    "범위 안 verified·authorized=true",
+    "범위 밖 partial·RESTORE_TARGET_OUT_OF_VIEW·afterStored=null",
+    "정확 조회 scopeRows → direct authorized=true"
+   ],
+   "legacyV2": [
+    "LV2-03"
+   ],
+   "oldTestFile": "d03-r8c-restore-attribution.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-13 ← r8c HT-09·HT-10: 범위 안 직접 조회 verified authorized / 최근 50건 밖은 조회 partial 은닉 후 정확 조회로 복원",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 14,
+   "oldTestName": "HT-18 RESTORE가 RESTORE를 참조 — 직접 대상이 범위 안 직접 스냅샷이면 1단계 신뢰, 범위 밖이면 거부",
+   "businessMeaning": "이력 계보 — RESTORE가 RESTORE를 참조하는 1단계 신뢰와 범위 밖 거부",
+   "v2FailureCause": "v2 자동 차단으로 범위 안 1단계 direct 가 깨짐",
+   "semanticV3Test": "SV3-14",
+   "branchReached": [
+    "inScope kind=direct·authorized=true",
+    "outScope issue=RESTORE_TARGET_MISSING"
+   ],
+   "legacyV2": [
+    "LV2-03"
+   ],
+   "oldTestFile": "d03-r8c-restore-attribution.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-14 ← r8c HT-18: RESTORE가 RESTORE를 참조 — 대상이 범위 안 직접 스냅샷이면 1단계 신뢰, 범위 밖이면 거부",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 15,
+   "oldTestName": "HT-20 행 신원 없는 직접 복원 호출 — 내용 direct 는 단위 호환으로만 유지, 쓰기 권한은 authorized=false 로 거부",
+   "businessMeaning": "복원 권한 — 행 신원 없는 직접 복원 쓰기 권한 거부",
+   "v2FailureCause": "v2 자동 차단으로 내용 direct 호환 자체가 사라짐",
+   "semanticV3Test": "SV3-15",
+   "branchReached": [
+    "kind=direct·attributionStatus=unverified·attributionIssue=ROW_IDENTITY_ABSENT",
+    "authorized=false",
+    "isCorrectionRestoreAuthorized=false"
+   ],
+   "legacyV2": [
+    "LV2-01"
+   ],
+   "oldTestFile": "d03-r8c-restore-attribution.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-15 ← r8c HT-20: 행 신원 없는 직접 복원 호출 — 내용 direct 는 단위 호환으로만, 쓰기 권한은 authorized=false",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  },
+  {
+   "seq": 16,
+   "oldTestName": "HT-21 정상 disclosure·backfill 동일 접수번호 → 원천별 독립 처리",
+   "businessMeaning": "원천 일치 — 동일 접수번호 disclosure·backfill 원천별 독립 처리",
+   "v2FailureCause": "v2 자동 차단으로 원천별 독립 귀속이 깨짐",
+   "semanticV3Test": "SV3-16",
+   "branchReached": [
+    "expectedSource=null → 둘 다 verified·restorable=true",
+    "disclosure 기대 → backfill 행 SOURCE_MISMATCH·disclosure 행 restorable=true",
+    "resolve backfill → direct / disclosure → source_mismatch"
+   ],
+   "legacyV2": [
+    "LV2-02"
+   ],
+   "oldTestFile": "d03-r8c-restore-attribution.test.mjs",
+   "legacyStatus": "FROZEN-V2",
+   "semanticV3TestName": "SV3-16 ← r8c HT-21: 정상 disclosure·backfill 동일 접수번호 → 원천별 독립 처리",
+   "semanticV3TestFile": "artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs"
+  }
+ ],
+ "regressionEvidence": {
+  "pre": "교정 전(r10g): ZJ 8/9 실패 · OW 10/10 실패 · HB 7/7 실패 · 매핑 5/20 실패 · HTTP 6/9 실패",
+  "post": "교정 후(r11a): ZJ 9/9 · OW 10/10 · HB 7/7 · 매핑 20/20 · HTTP 9/9 PASS · d10b_verify 18/18(41/41)",
+  "mutationsKilled": "20/20"
+ }
+}
