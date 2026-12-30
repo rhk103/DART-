@@ -1,0 +1,236 @@
+{
+ "record_type": "IAAS_C1_EXECUTION_ENVIRONMENT_REVALIDATION_MATRIX",
+ "schema": "iaas-c1.execution-environment-revalidation-matrix.1",
+ "generated_at_kst": "2026-12-31T08:01:18+09:00",
+ "layer_id": "C1_EXECUTION_ENVIRONMENT_REVALIDATION",
+ "position": "actual execution VM creation -> [this layer] -> PRE-B -> ledger approval consumption -> DURABLE GO -> product candidate",
+ "adds_pre_a_items": false,
+ "adds_pre_b_items": false,
+ "purpose": "DG-5 measurement VM (VM-B) and DG-6 execution VM (VM-C) are different ephemeral VMs; environment contract approved at PRE-A is revalidated on the actual execution VM before ledger consumption (C1D-N08).",
+ "categories": {
+  "IMMUTABLE_VALUE_EXACT_MATCH": "exact match (code SHA, candidate, command, plan, manifest hashes)",
+  "APPROVED_POLICY_VALUE_RANGE": "must satisfy approved condition (python version, uid/gid, L3, resource limits)",
+  "PER_RUN_VARIABLE_RECORD_ONLY": "new actual value recorded (run id, hostname, pid)",
+  "PER_RUN_MANDATORY_REMEASURE": "directly remeasured in current VM (mount, paths, slots, privilege, hashes, network)",
+  "APPROVAL_AUTHENTICITY_PRE_B": "HK approval binding/validity verified in PRE-B"
+ },
+ "on_mismatch": [
+  "block before ledger consumption (exit 78)",
+  "no automatic rerun",
+  "no edit of existing PRE-A evidence",
+  "decide whether new evidence is required",
+  "report difference to HK"
+ ],
+ "rows": [
+  {
+   "id": "RV-01",
+   "check": "runner_image_identifier_version",
+   "category": "PER_RUN_VARIABLE_RECORD_ONLY",
+   "approved_value_source_or_compare": "record exact image label + version",
+   "on_mismatch_or_policy": "recorded only; policy: same ubuntu-24.04 family, mismatch with approved policy -> block"
+  },
+  {
+   "id": "RV-02",
+   "check": "runner_application_version",
+   "category": "PER_RUN_VARIABLE_RECORD_ONLY",
+   "approved_value_source_or_compare": "record",
+   "on_mismatch_or_policy": "record only"
+  },
+  {
+   "id": "RV-03",
+   "check": "kernel_version",
+   "category": "PER_RUN_VARIABLE_RECORD_ONLY",
+   "approved_value_source_or_compare": "record uname -r",
+   "on_mismatch_or_policy": "record only"
+  },
+  {
+   "id": "RV-04",
+   "check": "python_path_realpath",
+   "category": "IMMUTABLE_VALUE_EXACT_MATCH",
+   "approved_value_source_or_compare": "/usr/local/bin/python3.12 -> resolve()",
+   "on_mismatch_or_policy": "must resolve to approved python3.12; mismatch -> block"
+  },
+  {
+   "id": "RV-05",
+   "check": "python_full_version",
+   "category": "APPROVED_POLICY_VALUE_RANGE",
+   "approved_value_source_or_compare": "approved python version policy (HK-D7/PRE-A)",
+   "on_mismatch_or_policy": "inside approved range -> ok else block"
+  },
+  {
+   "id": "RV-06",
+   "check": "python_executable_sha256",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "sha256 of resolved python binary",
+   "on_mismatch_or_policy": "record and compare to approved distribution identity; mismatch -> block"
+  },
+  {
+   "id": "RV-07",
+   "check": "sqlite_runtime_version",
+   "category": "PER_RUN_VARIABLE_RECORD_ONLY",
+   "approved_value_source_or_compare": "record sqlite3.sqlite_version",
+   "on_mismatch_or_policy": "record only"
+  },
+  {
+   "id": "RV-08",
+   "check": "uid_gid",
+   "category": "APPROVED_POLICY_VALUE_RANGE",
+   "approved_value_source_or_compare": "approved uid/gid policy",
+   "on_mismatch_or_policy": "satisfy approved policy else block"
+  },
+  {
+   "id": "RV-09",
+   "check": "umask",
+   "category": "APPROVED_POLICY_VALUE_RANGE",
+   "approved_value_source_or_compare": "approved umask policy",
+   "on_mismatch_or_policy": "satisfy else block"
+  },
+  {
+   "id": "RV-10",
+   "check": "capability_state",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "CapEff/CapPrm/CapInh/CapBnd/CapAmb for candidate uid",
+   "on_mismatch_or_policy": "all zero in candidate ctx else block"
+  },
+  {
+   "id": "RV-11",
+   "check": "mount_namespace",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "/proc/self/mountinfo read-only bind mount flags",
+   "on_mismatch_or_policy": "ro active on protected paths else block"
+  },
+  {
+   "id": "RV-12",
+   "check": "network_namespace",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "unshare -n / network none verified in candidate ctx",
+   "on_mismatch_or_policy": "isolated else block"
+  },
+  {
+   "id": "RV-13",
+   "check": "tmp_empty",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "/tmp entries count in namespace",
+   "on_mismatch_or_policy": "must be zero else block (never delete existing)"
+  },
+  {
+   "id": "RV-14",
+   "check": "workspace_layout",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "/workspace downloads layout paths exist & realpath",
+   "on_mismatch_or_policy": "exact layout else block"
+  },
+  {
+   "id": "RV-15",
+   "check": "input_445_hashes",
+   "category": "IMMUTABLE_VALUE_EXACT_MATCH",
+   "approved_value_source_or_compare": "execution-input-manifest.json 445 sha256",
+   "on_mismatch_or_policy": "all match else block"
+  },
+  {
+   "id": "RV-16",
+   "check": "baseline_361_26_hashes",
+   "category": "IMMUTABLE_VALUE_EXACT_MATCH",
+   "approved_value_source_or_compare": "aggregates fddf421e…/e9591cc2…",
+   "on_mismatch_or_policy": "match else block"
+  },
+  {
+   "id": "RV-17",
+   "check": "frozen_112_30_hashes",
+   "category": "IMMUTABLE_VALUE_EXACT_MATCH",
+   "approved_value_source_or_compare": "aggregates 708d637b…/773f7a6f…",
+   "on_mismatch_or_policy": "match else block"
+  },
+  {
+   "id": "RV-18",
+   "check": "l3_actual_enforcement_current_vm",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "actual mount state + dummy write denial on approved dummy path",
+   "on_mismatch_or_policy": "enforced else block; PRE-A support_possibility does not substitute"
+  },
+  {
+   "id": "RV-19",
+   "check": "candidate_uid_privilege_drop",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "effective uid/gid, groups, caps, no_new_privs in candidate ctx",
+   "on_mismatch_or_policy": "verified else block"
+  },
+  {
+   "id": "RV-20",
+   "check": "supervisor_token_unreachable_by_candidate",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "candidate reads /proc/<supervisor_pid>/environ -> EACCES; token file unreadable",
+   "on_mismatch_or_policy": "verified else block"
+  },
+  {
+   "id": "RV-21",
+   "check": "resource_limits_applied",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "rlimits/cgroup applied values observed",
+   "on_mismatch_or_policy": "match approved values else block"
+  },
+  {
+   "id": "RV-22",
+   "check": "output_slots_empty",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "12 exact slots existence/empty/no symlink",
+   "on_mismatch_or_policy": "empty/exclusive else block (no deletion)"
+  },
+  {
+   "id": "RV-23",
+   "check": "protected_roots_immutable",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "dummy write denial + real hash unchanged",
+   "on_mismatch_or_policy": "verified else block"
+  },
+  {
+   "id": "RV-24",
+   "check": "oidc_claims",
+   "category": "APPROVED_POLICY_VALUE_RANGE",
+   "approved_value_source_or_compare": "iss/aud/repo ids/workflow_ref@sha/ref/run_id/run_attempt/actor/event_name",
+   "on_mismatch_or_policy": "claim checks else block"
+  },
+  {
+   "id": "RV-25",
+   "check": "run_identity",
+   "category": "PER_RUN_VARIABLE_RECORD_ONLY",
+   "approved_value_source_or_compare": "run_id/run_attempt/runner_name/workflow ref@sha",
+   "on_mismatch_or_policy": "record only"
+  },
+  {
+   "id": "RV-26",
+   "check": "timezone_locale",
+   "category": "PER_RUN_VARIABLE_RECORD_ONLY",
+   "approved_value_source_or_compare": "TZ/LANG",
+   "on_mismatch_or_policy": "record only"
+  },
+  {
+   "id": "RV-27",
+   "check": "filesystem_type",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "statfs type of workspace/tmp",
+   "on_mismatch_or_policy": "single-host POSIX fs else block"
+  },
+  {
+   "id": "RV-28",
+   "check": "fmt_aslr_env_noise",
+   "category": "PER_RUN_VARIABLE_RECORD_ONLY",
+   "approved_value_source_or_compare": "locale/tz/umask recorded",
+   "on_mismatch_or_policy": "record only"
+  },
+  {
+   "id": "RV-29",
+   "check": "no_previous_run_state",
+   "category": "PER_RUN_MANDATORY_REMEASURE",
+   "approved_value_source_or_compare": "execution_id/candidate records absent in ledger, slots empty",
+   "on_mismatch_or_policy": "absent else block"
+  },
+  {
+   "id": "RV-30",
+   "check": "approval_authenticity_pre_b",
+   "category": "APPROVAL_AUTHENTICITY_PRE_B",
+   "approved_value_source_or_compare": "PRE-B 2 items + HK-D7 binding",
+   "on_mismatch_or_policy": "PRE-B must verify before consumption else block"
+  }
+ ]
+}

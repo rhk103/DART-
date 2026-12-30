@@ -1,0 +1,82 @@
+{
+ "record_type": "IAAS_C1_REAL_MEASUREMENT_VERIFICATION_CONTRACT",
+ "schema": "iaas-c1.real-measurement-verification.1",
+ "generated_at_kst": "2026-12-31T08:01:18+09:00",
+ "status": "R1_DESIGN_ONLY_NOT_IMPLEMENTED",
+ "addressed_findings": [
+  "C1D-N09",
+  "C1D-N08",
+  "C1D-N16"
+ ],
+ "frozen_module_reference": {
+  "path": "downloads/iaas-real-execution-bridge-01-r8-1/bridge_phase_evidence.py",
+  "bytes": 35017,
+  "sha256": "23a1e0b53d1c594098ba09a955d12bd5ce3af0c5b6ab06308590623b28c6f807",
+  "no_runtime_patch_rule": "동결 모듈 수정·monkeypatch·전역 레지스트리(REAL_MEASUREMENT_INDEPENDENT_VERIFICATION_PATHS) 변이 금지"
+ },
+ "roles": {
+  "measurer": "실행자(측정 job) — raw evidence 생산·해시 기록. independently_verified 생성 권한 없음",
+  "independent_verifier": "측정자와 분리된 검증자(Astra 독립 검토 또는 HK가 지정한 독립 검증자) — 고정 규칙으로 원자료 검증 후 검증 레코드 작성. 기록은 HK 통제 영역(iaas-anchors 또는 HK 앵커)에 보관",
+  "approval_authority": "HK 단독 (검증 결론을 근거로 HK-D7 발급)"
+ },
+ "raw_evidence_requirements": [
+  "승인된 방식으로 수집한 실제 근거(파일·명령 출력·해시)",
+  "정확한 바이트 기준 SHA-256",
+  "PRE-A ID와 1:1 매핑",
+  "runner image·run identity·실행 컨텍스트",
+  "측정자 신원 ≠ 검증자 신원",
+  "사전에 고정된 검증 규칙·규칙 핀"
+ ],
+ "verification_record_schema": {
+  "record_type": "IAAS_C1_REAL_MEASUREMENT_INDEPENDENT_VERIFICATION",
+  "schema": "iaas-c1.real-measurement-verification-record.1",
+  "fields": [
+   "item_id",
+   "metric",
+   "raw_evidence_sha256",
+   "raw_evidence_ref",
+   "measured_value",
+   "measurement_source(REAL_IN_PLACE_MEASUREMENT)",
+   "synthetic_measurement(false)",
+   "measured_by",
+   "measured_at_utc",
+   "measured_environment",
+   "verified_by",
+   "verified_at_utc",
+   "verification_rule_id",
+   "verification_rule_sha256",
+   "verifier_pin",
+   "conclusion(SATISFIED|NOT_SATISFIED|UNCONFIRMED)",
+   "independently_verified(true only by verifier)",
+   "independence_attestation_sha256(== raw_evidence_sha256)",
+   "attestation_signature_or_hk_anchor_ref"
+  ]
+ },
+ "conclusions": [
+  "SATISFIED",
+  "NOT_SATISFIED",
+  "UNCONFIRMED"
+ ],
+ "timing_rule": "검증 시각 < HK-D7 승인 발급 시각; PRE-A 레코드에는 approval_record_id·approval_sha256 포함 금지(중첩 필드·배열까지 검사)",
+ "frozen_module_wiring": {
+  "explicit_kwarg_path": "validate_observation_for_item(item_id, payload, verification_paths=c1_registry) — 동결 모듈이 제공하는 명시 인자 경로를 사용",
+  "unmodified_call_limit": "verify_pre_a_evidence(record)는 verification_paths 인자가 없어 모듈 전역 빈 레지스트리를 사용하므로 REAL 관측에 대해 실패한다 — 이는 우회 대상이 아니라 C1이 별도 어댑터 검증기를 둬야 하는 근거",
+  "c1_verifier_adapter": "c1_pre_a_verifier.py (new pinned file) — 동결 모듈의 공용 함수·상수(validate_observation_for_item, observation_source_summary, compute_pre_a_evidence_digest, recompute_protection_ready, PRE_A_ITEMS, 금지 키)를 import해 그대로 사용하고, verification_paths=c1_registry를 명시 전달. 동결 모듈의 나머지 검사 항목(5필드·타입·metric·수치 sentinel·합성/실측 혼합 금지·28개 ID 누락/중복/미등록)을 동일하게 적용하고 동등성 차등 시험(frozen synthetic fixtures)으로 입증",
+  "upward_propagation": "C1 PRE-A evidence record(REAL_IN_PLACE_MEASUREMENT 28개 관측)→pre_a_evidence_sha256→HK-D7 승인 레코드(pre_a_evidence_sha256 참조)→PRE_A_APPROVAL_LINK→PRE-B→DISPATCH. 상위 검증은 C1 검증 어댑터+독립 검증 레지스트리로 수행하고 결과 레코드를 evidence로 커밋"
+ },
+ "independence_proof_rules": [
+  "independently_verified=true 는 측정자 기록이 아니라 독립 검증자의 검증 레코드에만 존재",
+  "검증 레코드는 측정자가 쓸 수 없는 경로(iaas-anchors 또는 HK 앵커로 고정된 레코드)에 존재하고 해시가 원자료 해시와 일치해야 함",
+  "측정자가 임의로 true를 쓰거나 자기기록을 제출하면 검증 레코드 부재로 REAL_MEASUREMENT_REQUIRES_INDEPENDENT_VERIFICATION_PATH 거부",
+  "합성과 실측 관측 혼합 금지(한 PRE-A 레코드 안에서 SYNTHETIC_TEST와 REAL_IN_PLACE_MEASUREMENT 혼합 거부)"
+ ],
+ "synthetic_vs_real_distinction": {
+  "synthetic_product_execution": "합성 fixture를 실행한 결과",
+  "real_review_of_synthetic_report": "실제 검증자가 제출된 합성 증거를 읽고 대조한 사실 — 이 검증 행위의 관측 출처는 REAL_IN_PLACE_MEASUREMENT(검증 경로 레코드 필요), 검사 대상 문서가 합성이라는 사실과 검증 행위의 실제성을 분리"
+ },
+ "status_now": {
+  "registry_records_present": false,
+  "verifier_adapter_built": false,
+  "PRE_A_SATISFIED": 0
+ }
+}
