@@ -1,0 +1,198 @@
+{
+ "schema": "d03-r8c-check-truth-v1",
+ "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+ "constraintOld": "(operation IS NULL AND restore_of_correction_id IS NULL)\n  OR (operation = 'EDIT' AND restore_of_correction_id IS NULL)\n  OR (operation = 'RESTORE' AND restore_of_correction_id IS NOT NULL\n      AND restore_of_correction_id > 0\n      AND restore_of_correction_id < id)",
+ "constraintNew": "(\n\n  (operation IS NULL AND restore_of_correction_id IS NULL)\n  OR (operation = 'EDIT' AND restore_of_correction_id IS NULL)\n  OR (operation = 'RESTORE' AND restore_of_correction_id IS NOT NULL\n      AND restore_of_correction_id > 0\n      AND restore_of_correction_id < id)\n\n) IS TRUE",
+ "tablesAfterReset": 45,
+ "oldConstraint": [
+  {
+   "operation": "NULL",
+   "restoreOf": "NULL",
+   "expected": "레거시 허용",
+   "expectedAllowed": true,
+   "allowed": true,
+   "match": true,
+   "error": null
+  },
+  {
+   "operation": "NULL",
+   "restoreOf": "7",
+   "expected": "거부",
+   "expectedAllowed": false,
+   "allowed": true,
+   "match": false,
+   "error": null
+  },
+  {
+   "operation": "EDIT",
+   "restoreOf": "NULL",
+   "expected": "허용",
+   "expectedAllowed": true,
+   "allowed": true,
+   "match": true,
+   "error": null
+  },
+  {
+   "operation": "EDIT",
+   "restoreOf": "7",
+   "expected": "거부",
+   "expectedAllowed": false,
+   "allowed": false,
+   "match": true,
+   "error": "DETAIL:  Failing row contains (100, EDIT, 7)."
+  },
+  {
+   "operation": "RESTORE",
+   "restoreOf": "NULL",
+   "expected": "거부",
+   "expectedAllowed": false,
+   "allowed": false,
+   "match": true,
+   "error": "DETAIL:  Failing row contains (100, RESTORE, null)."
+  },
+  {
+   "operation": "RESTORE",
+   "restoreOf": "0",
+   "expected": "거부",
+   "expectedAllowed": false,
+   "allowed": false,
+   "match": true,
+   "error": "DETAIL:  Failing row contains (100, RESTORE, 0)."
+  },
+  {
+   "operation": "RESTORE",
+   "restoreOf": "100",
+   "expected": "거부(자기 ID)",
+   "expectedAllowed": false,
+   "allowed": false,
+   "match": true,
+   "error": "DETAIL:  Failing row contains (100, RESTORE, 100)."
+  },
+  {
+   "operation": "RESTORE",
+   "restoreOf": "200",
+   "expected": "거부(미래 ID)",
+   "expectedAllowed": false,
+   "allowed": false,
+   "match": true,
+   "error": "DETAIL:  Failing row contains (100, RESTORE, 200)."
+  },
+  {
+   "operation": "RESTORE",
+   "restoreOf": "97",
+   "expected": "허용(선행 ID)",
+   "expectedAllowed": true,
+   "allowed": true,
+   "match": true,
+   "error": null
+  },
+  {
+   "operation": "PATCH",
+   "restoreOf": "7",
+   "expected": "거부(미지원 연산)",
+   "expectedAllowed": false,
+   "allowed": false,
+   "match": true,
+   "error": "DETAIL:  Failing row contains (100, PATCH, 7)."
+  }
+ ],
+ "newConstraint": [
+  {
+   "operation": "NULL",
+   "restoreOf": "NULL",
+   "expected": "레거시 허용",
+   "expectedAllowed": true,
+   "allowed": true,
+   "match": true,
+   "error": null
+  },
+  {
+   "operation": "NULL",
+   "restoreOf": "7",
+   "expected": "거부",
+   "expectedAllowed": false,
+   "allowed": false,
+   "match": true,
+   "error": "DETAIL:  Failing row contains (100, null, 7)."
+  },
+  {
+   "operation": "EDIT",
+   "restoreOf": "NULL",
+   "expected": "허용",
+   "expectedAllowed": true,
+   "allowed": true,
+   "match": true,
+   "error": null
+  },
+  {
+   "operation": "EDIT",
+   "restoreOf": "7",
+   "expected": "거부",
+   "expectedAllowed": false,
+   "allowed": false,
+   "match": true,
+   "error": "DETAIL:  Failing row contains (100, EDIT, 7)."
+  },
+  {
+   "operation": "RESTORE",
+   "restoreOf": "NULL",
+   "expected": "거부",
+   "expectedAllowed": false,
+   "allowed": false,
+   "match": true,
+   "error": "DETAIL:  Failing row contains (100, RESTORE, null)."
+  },
+  {
+   "operation": "RESTORE",
+   "restoreOf": "0",
+   "expected": "거부",
+   "expectedAllowed": false,
+   "allowed": false,
+   "match": true,
+   "error": "DETAIL:  Failing row contains (100, RESTORE, 0)."
+  },
+  {
+   "operation": "RESTORE",
+   "restoreOf": "100",
+   "expected": "거부(자기 ID)",
+   "expectedAllowed": false,
+   "allowed": false,
+   "match": true,
+   "error": "DETAIL:  Failing row contains (100, RESTORE, 100)."
+  },
+  {
+   "operation": "RESTORE",
+   "restoreOf": "200",
+   "expected": "거부(미래 ID)",
+   "expectedAllowed": false,
+   "allowed": false,
+   "match": true,
+   "error": "DETAIL:  Failing row contains (100, RESTORE, 200)."
+  },
+  {
+   "operation": "RESTORE",
+   "restoreOf": "97",
+   "expected": "허용(선행 ID)",
+   "expectedAllowed": true,
+   "allowed": true,
+   "match": true,
+   "error": null
+  },
+  {
+   "operation": "PATCH",
+   "restoreOf": "7",
+   "expected": "거부(미지원 연산)",
+   "expectedAllowed": false,
+   "allowed": false,
+   "match": true,
+   "error": "DETAIL:  Failing row contains (100, PATCH, 7)."
+  }
+ ],
+ "oldAllMatch": false,
+ "newAllMatch": true,
+ "null7OldAllowed": true,
+ "null7NewAllowed": false,
+ "restoreSelfOldAllowed": false,
+ "restoreSelfNewAllowed": false,
+ "leftoverScratchTables": []
+}

@@ -1,0 +1,22 @@
+PASS RB-35 transaction_resolution_unknown(08007) → COMMIT_OUTCOME_UNKNOWN rc 5 · databaseChanged=null · 재대조 COMMITTED · 롤백 단정 금지
+PASS RB-36 statement_completion_unknown(40003) → COMMIT_OUTCOME_UNKNOWN rc 5 · databaseChanged=null · 재대조 COMMITTED · 롤백 단정 금지
+PASS RB-37 connection_failure(08006) → COMMIT_OUTCOME_UNKNOWN rc 5 · databaseChanged=null · 재대조 COMMITTED · 롤백 단정 금지
+PASS RB-38 Node 오류코드(EPIPE) → COMMIT_OUTCOME_UNKNOWN rc 5 · databaseChanged=null · 재대조 COMMITTED · 롤백 단정 금지
+PASS RB-40 internal_error(XX000) → COMMIT_OUTCOME_UNKNOWN rc 5 · databaseChanged=null · 재대조 COMMITTED · 롤백 단정 금지
+PASS RB-41 serialization_failure(commit 단계)(40001) → COMMIT_OUTCOME_UNKNOWN rc 5 · databaseChanged=null · 재대조 COMMITTED · 롤백 단정 금지
+PASS RB-42 deadlock_detected(commit 단계)(40P01) → COMMIT_OUTCOME_UNKNOWN rc 5 · databaseChanged=null · 재대조 COMMITTED · 롤백 단정 금지
+PASS RB-39 서버 종료 57P01·57P03 → COMMIT_OUTCOME_UNKNOWN rc 5 · 확정 롤백 오분류 금지
+PASS RB-43 restore-backup COMMIT 08007 → COMMIT_OUTCOME_UNKNOWN rc 5 · restored=null(0건 단정 금지) · 재대조 COMMITTED
+PASS RB-44 restore-backup COMMIT 실제 서버 거부(23514) → ROLLED_BACK rc 1 · restored 0 · DB 원본 유지
+PASS RB-45 restore-backup 성공 → restoreSucceeded=true·operationSucceeded=true 이되 rollbackAllowed=false·legacyCompatible=false·remainingV2Count>0
+PASS RB-46 restore-backup 멱등 재실행 → idempotentNoop·restoreSucceeded=true 이되 rollbackAllowed=false·legacyCompatible=false·remainingV2Count>0
+PASS RB-47 정상 downgrade → COMMITTED·rollbackAllowed=true·legacyCompatible=true·remainingV2Count=0 (분리 필드 회귀)
+PASS RB-48 재대조(downgrade) 행 disclosure_id 불일치 → ROW_IDENTITY_MISMATCH 거부(COMMITTED 단정 금지)
+FAIL RB-49 재대조(restore) 행 disclosure_id 불일치 → ROW_IDENTITY_MISMATCH 거부(COMMITTED 단정 금지) :: {"phase":"post","downgradeCode":0,"code":5,"apparentState":"COMMITTED","identityStatus":"MATCH","rowIdentityMismatchIds":[],"rowStates":[{"id":2,"state":"restored"},{"id":3,"state":"restored"}],"envelopes":2,"ids":{"id1":1,"id2":2,"id3":3}}
+PASS RB-50 커밋 성공 후 외부 재확인 disclosure_id 불일치 → COMMITTED_RECHECK_FAILED rc 5 · rollbackAllowed=false
+PASS RB-51 재대조(downgrade) 대상 환경 신원 불일치 → TARGET_IDENTITY_MISMATCH 거부(COMMITTED 단정 금지)
+PASS RB-52 재대조(restore) 대상 환경 신원 불일치 → TARGET_IDENTITY_MISMATCH 거부(COMMITTED 단정 금지)
+PASS RB-53 restore-backup 커밋 후 외부 재확인 disclosure_id 불일치 → COMMITTED_RECHECK_FAILED rc 5 · restoreSucceeded=false
+PASS RB-54 코드 없는 COMMIT 오류 → COMMIT_OUTCOME_UNKNOWN rc 5 · 재대조 COMMITTED (회귀)
+PASS RB-55 COMMIT 불명확 후 재대조 연결 자체 실패 → UNKNOWN rc 5 유지 · apparentState=UNREACHABLE · 변경 0건 단정 금지
+SUMMARY {"total":21,"pass":20,"fail":1,"failed":["RB-49"]}

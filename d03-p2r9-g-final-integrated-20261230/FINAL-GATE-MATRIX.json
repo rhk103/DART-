@@ -1,0 +1,420 @@
+{
+ "schema": "d03-r9g-final-gate-matrix-v1",
+ "generatedAt": "2026-12-30T14:18:31+09:00",
+ "task": "D-03 P2-R9-G — R9-A + R9-B + R9-C on R8-G baseline (final single fingerprint integration)",
+ "allPass": true,
+ "gateCount": 34,
+ "failedGates": [],
+ "gates": [
+  {
+   "id": "G01",
+   "gate": "통합 패치 적용 순서",
+   "expected": "R8-G(99)+R9-A(2)+R9-B(3)+R9-C guard(1) 무충돌 · 겹침 0 · 추적 1,495 · HEAD 대비 100 · DDL 0",
+   "actual": "tracked 1495 · changed 100 · overlap 0 · DDL 0",
+   "pass": true,
+   "evidence": [
+    "results/patch-verification.json",
+    "logs/apply-check-r8g.log",
+    "logs/apply-check-r9a.log",
+    "logs/apply-check-r9b.log",
+    "logs/apply-check-r9c.log"
+   ]
+  },
+  {
+   "id": "G02",
+   "gate": "산출 패치",
+   "expected": "delta 5 · cumulative 100 · clean apply diff -rq 0 · delta 바이트=R9-A+R9-B 합 · r9c patch → guard dcbb8f84",
+   "actual": "delta 5 files 114646B ba27aff82f68… · cum 100 files 9135b4941558… · deltaDiff 0 · cumDiff 0",
+   "pass": true,
+   "evidence": [
+    "r9-delta-from-r8g.patch",
+    "cumulative-r9-from-head.patch",
+    "logs/delta-diff.txt",
+    "logs/cum-diff.txt",
+    "logs/r9c-guard-apply.txt"
+   ]
+  },
+  {
+   "id": "G03",
+   "gate": "tsc ×4",
+   "expected": "루트 build + 루트/api/admin noEmit exit 0 (0B)",
+   "actual": "4종 전부 rc 0 · 0B",
+   "pass": true,
+   "evidence": [
+    "logs/tsc-root-build.log",
+    "logs/tsc-root.log",
+    "logs/tsc-api.log",
+    "logs/tsc-admin.log"
+   ]
+  },
+  {
+   "id": "G04",
+   "gate": "build api/admin",
+   "expected": "exit 0 · 194/104 · commit b2e3ffe",
+   "actual": "api 194 (`version=20261230-1342 commit=b2e3ffe buildTime=2026-12-30T13:42:17+09:00`) · admin 104",
+   "pass": true,
+   "evidence": [
+    "logs/build-api.log",
+    "logs/build-admin.log"
+   ]
+  },
+  {
+   "id": "G05",
+   "gate": "지문 4값 + 계약(EXT-R8-15 first 선동결)",
+   "expected": "first raw · final raw · 스탬프 정규화=first raw · 경로+스탬프 · 1,793줄 · allPass true · 동결 사본 무결",
+   "actual": "first 0b5a00b90c7c… · final bcce74d50c23… · stamp-norm 0b5a00b90c7c…(=first True) · path+stamp 1d35c4001376… · manifestContract allPass True errors 0 · frozen api/admin match True/True",
+   "pass": true,
+   "evidence": [
+    "results/fingerprint-separation.json",
+    "results/manifest-contract-check.json",
+    "results/final-single-fingerprint-first.manifest.sha256",
+    "results/final-single-fingerprint-final.manifest.sha256",
+    "results/final-single-fingerprint-normalized.manifest.sha256",
+    "results/final-single-fingerprint-pathstamp-normalized.manifest.sha256",
+    "results/fingerprint-timeline.jsonl",
+    "results/first-frozen-integrity.json"
+   ]
+  },
+  {
+   "id": "G06",
+   "gate": "전체 node --test + force-exit registry",
+   "expected": "1,569 · 1,499P · 59F · 11S · 실패 이름 diff 0 · registry ok(219=219) · 플래그 미사용",
+   "actual": "1569 tests · 1499P · 59F · 11S · failNewNotOld 0 · failOldNotNew 0 · added 19 · missing 1 · registry ok True (219=219)",
+   "pass": true,
+   "evidence": [
+    "results/full-node-test-summary.json",
+    "results/full-node-test-compare-vs-r8g.json",
+    "results/full-node-test-fail-names.txt",
+    "results/force-exit-registry-check.json",
+    "logs/full-node-test-group_00..03.log"
+   ]
+  },
+  {
+   "id": "G07",
+   "gate": "골든63",
+   "expected": "changedDocs 0 · changedFields 0",
+   "actual": "docs 63 · changedDocs 0 · changedFields 0",
+   "pass": true,
+   "evidence": [
+    "results/golden63-r9g.json",
+    "results/golden63-compare.json",
+    "logs/golden63.log"
+   ]
+  },
+  {
+   "id": "G08",
+   "gate": "R9-A 회귀 ZH-01~18",
+   "expected": "18/18",
+   "actual": "ZH 18/18",
+   "pass": true,
+   "evidence": [
+    "results/designated-regressions.json",
+    "logs/test-d03-r9a-finance-scope-zh.log"
+   ]
+  },
+  {
+   "id": "G09",
+   "gate": "ZG 15 · ZF 18 · ZE 18 · ZC 18 · R5-A 30",
+   "expected": "전건 PASS",
+   "actual": "ZG 15/15 · ZF 18/18 · ZE 18/18 · ZC 18/18 · R5-A 30/30",
+   "pass": true,
+   "evidence": [
+    "results/designated-regressions.json",
+    "logs/test-d03-r8a-finance-identity-zg.log",
+    "logs/test-d03-r7a-finance-identity-zf.log",
+    "logs/test-d03-r6a-finance-identity-ze.log",
+    "logs/test-d03-r4a-attribution-zc.log",
+    "logs/test-d03-r5a-financial-cell-authority.log"
+   ]
+  },
+  {
+   "id": "G10",
+   "gate": "지정 회귀 확장",
+   "expected": "ZB/FB 22 · ZA 10 · P2-A 18 · PX 4 · P2-C 36 · P1-D 14 · R1-B 6 · parser 17 · dart-golden 14 diff 0 · parse-golden 3/4(기존) · R5-C 11 · R6-C 14 · R7-C 8 · R8-C 11",
+   "actual": "d03-r3a-attribution-fallback=22/22 · d03-r2a-event-attribution=10/10 · d03-p2a-price-regression=18/18 · d03-r1b-price-conflict=4/4 · d03-p2c-identity-evidence=36/36 · d03-p1d-structural-fixes=14/14 · d03-r1b-rc2-semantic=6/6 · parser-root-cause=17/17 · dart-golden=1/1 · parse-golden-corpus=3/4 · d03-r5c-history-restore=11/11 · d03-r6c-history-trust=14/14 · d03-r7c-history-attribution=8/8 · d03-r8c-restore-attribution=11/11",
+   "pass": true,
+   "evidence": [
+    "results/designated-regressions.json"
+   ]
+  },
+  {
+   "id": "G11",
+   "gate": "DB54 51파일(실 PG18.7 55461)",
+   "expected": "372 · 319P · 52F · 1S · dart-template 72/72 · timedOut 0 · 배치 서버 로그 3종",
+   "actual": "files 51 · 372 tests · 319P · 52F · 1S · dart-template 72/72 · timedOut 0 · 57014/deadlock 0 · egress 39 · unref 70",
+   "pass": true,
+   "evidence": [
+    "results/db54-final/state.json",
+    "results/db54-final/postgres-server-batch-20261230-135153.log",
+    "results/db54-final/postgres-server-batch-20261230-135541.log",
+    "results/db54-final/postgres-server-batch-20261230-135824.log",
+    "logs/db54-batch1..3.log",
+    "logs/db54-timer-unref.jsonl"
+   ]
+  },
+  {
+   "id": "G12",
+   "gate": "DB54 실패 시그니처 vs R8-G",
+   "expected": "신규 0 · 해소 0 · 실패 이름 52/52 동일 · strict/날짜정규화 51/52(1건 기존 비결정 실패시험 변동)",
+   "actual": "newFailures 52 · baseline 52 · newOnly 0 · resolved 0 · sameStrict 51/52 · sameDateNorm 51/52 · changedSignatures ['세력지도 대량 응답은 근거 전문을 생략하고 선택 시 전체 근거를 복원한다']",
+   "pass": true,
+   "evidence": [
+    "results/db54-failure-signatures-vs-r8g.json"
+   ]
+  },
+  {
+   "id": "G13",
+   "gate": "R9-B r9b_verify",
+   "expected": "15/15 (42/42)",
+   "actual": "15/15 (42/42) · fs 15/15",
+   "pass": true,
+   "evidence": [
+    "results/r9b-post/r9b-verify.json",
+    "results/r9b-fs/r9b-verify.json"
+   ]
+  },
+  {
+   "id": "G14",
+   "gate": "R8-B r8b_verify(R9-B 갱신 사본)",
+   "expected": "18/18 (65/65)",
+   "actual": "18/18 (65/65)",
+   "pass": true,
+   "evidence": [
+    "results/r8b-final/r8b-verify.json"
+   ]
+  },
+  {
+   "id": "G15",
+   "gate": "FC · M05 · W+W2",
+   "expected": "16/16·65/65 · 5/5·12/12 · 33/33·172/172",
+   "actual": "16/16 (65/65) · 5/5 (12/12) · 33/33 (172/172)",
+   "pass": true,
+   "evidence": [
+    "results/fc-final/r7b-fc-verify.json",
+    "results/m05-final/r7b-m05-verify.json",
+    "results/w-final/r5b-w.json"
+   ]
+  },
+  {
+   "id": "G16",
+   "gate": "r6b · r3b · r2b",
+   "expected": "20/20·70/70 · 22/22·104/104 · 26/26·111/111",
+   "actual": "20/20 (70/70) · 22/22 (104/104) · 26/26 (111/111)",
+   "pass": true,
+   "evidence": [
+    "results/r6b-final/r6b-verify.json",
+    "results/r3b-final/r3b-verify.json",
+    "results/r2b-final/r2b-api.json"
+   ]
+  },
+  {
+   "id": "G17",
+   "gate": "F6 3경로",
+   "expected": "51/51 (17/17/17)",
+   "actual": "{\"total\": 51, \"pass\": 51, \"fail\": 0, \"byPath\": {\"reports\": {\"total\": 17, \"pass\": 17}, \"pm-disclosure\": {\"total\": 17, \"pass\": 17}, \"pm-backfill\": {\"total\": 17, \"pass\": 17}}}",
+   "pass": true,
+   "evidence": [
+    "results/f6-final/f6.json"
+   ]
+  },
+  {
+   "id": "G18",
+   "gate": "F1 7태그 · unit-admin",
+   "expected": "76/76 · 358/358",
+   "actual": "F1 76/76 · unit-admin 358/358",
+   "pass": true,
+   "evidence": [
+    "results/f1/",
+    "logs/f1-*-run.log",
+    "results/f1/unit-admin-postpatch/run_tsx_test.py.log"
+   ]
+  },
+  {
+   "id": "G19",
+   "gate": "R8-B 저장소 시험(실 PG)",
+   "expected": "9/9",
+   "actual": "{\"tests\": 9, \"pass\": 9, \"fail\": 0, \"skipped\": 0, \"durationMs\": 11092.724269}",
+   "pass": true,
+   "evidence": [
+    "results/repo-r8b/state.json"
+   ]
+  },
+  {
+   "id": "G20",
+   "gate": "r8c_route_verify(구 기대값 R8C-R08 전환 투명 기재)",
+   "expected": "9/10 — R8C-R08만 409→200로 기대 뒤집힘(EXT-R8-08 교정 결과, 신규 r9b_verify가 새 계약 실측)",
+   "actual": "9/10 (23/25) failed ['R8C-R08']",
+   "pass": true,
+   "evidence": [
+    "results/route-final/r8c-route.json"
+   ]
+  },
+  {
+   "id": "G21",
+   "gate": "HT-01~22",
+   "expected": "22/22 · knownLimitations [HT-17]",
+   "actual": "22/22 · knownLimitations ['HT-17']",
+   "pass": true,
+   "evidence": [
+    "results/ht-final/r8c-ht.json",
+    "results/ht-fs/r8c-ht.json"
+   ]
+  },
+  {
+   "id": "G22",
+   "gate": "H-01~14 · R6C-01~04",
+   "expected": "14/14·113/113 · 4/4·34/34",
+   "actual": "14/14 (113/113) · 4/4 (34/34)",
+   "pass": true,
+   "evidence": [
+    "results/h-final/r5c-h.json",
+    "results/r6c-final/r6c-verify.json"
+   ]
+  },
+  {
+   "id": "G23",
+   "gate": "RB-01~16(+09b) · RB-17~34 · RB-35~55(r9c-1)",
+   "expected": "17/17 · 18/18 · 21/21",
+   "actual": "17/17 · 18/18 · 21/21 (guard dcbb8f84abd8…)",
+   "pass": true,
+   "evidence": [
+    "results/rblegacy-final/r7c-rb-post.json",
+    "results/rb18-final/r8c-rb.json",
+    "results/rb-r9c-final/r9c-rb.json"
+   ]
+  },
+  {
+   "id": "G24",
+   "gate": "롤백 호환 가드 통합 실행",
+   "expected": "22/22 (HEAD·R4-G 실 dist + r9c-1 가드)",
+   "actual": "22/22",
+   "pass": true,
+   "evidence": [
+    "results/rollback-final/r7c-rollback-legacy.json"
+   ]
+  },
+  {
+   "id": "G25",
+   "gate": "EXT-R7-15 IS TRUE CHECK",
+   "expected": "실 PG18.7 10/10 (기존 CHECK 9/10)",
+   "actual": "new True · old False · leftoverScratchTables []",
+   "pass": true,
+   "evidence": [
+    "results/ext-r7-15-check-truth.json",
+    "logs/check-truth-run.log"
+   ]
+  },
+  {
+   "id": "G26",
+   "gate": "Chromium 관리자 종단",
+   "expected": "R6-B 15/15 · 이력 25/25 · identity 20/20 · console 0 · 대표 PNG",
+   "actual": "R6-B 15/15 (console 0, blocked 8) · history 25/25 (console 0, blocked 4) · identity 20/20 (console 0, blocked 12)",
+   "pass": true,
+   "evidence": [
+    "results/r6b-browser/",
+    "results/browser-history/",
+    "results/identity-browser/",
+    "downloads/d03-r9g-admin-final.png"
+   ]
+  },
+  {
+   "id": "G27",
+   "gate": "신규 변이 48건 전수",
+   "expected": "R9-A 20 + R9-B 13 + R9-C 15 = 48/48 KILLED · SURVIVED 0 · ANCHOR_FAIL 0 · 원복",
+   "actual": "R9-A 20/20 (restored True) · R9-B 13/13 (anchorFail 0, restored True) · R9-C 15/15 (final dcbb8f84abd8… match True)",
+   "pass": true,
+   "evidence": [
+    "results/mutations-r9a.json",
+    "results/mutations-r9b.json",
+    "results/mutations-r9c/mutations-r9c.json",
+    "logs/mut-r9a.log",
+    "logs/mut-r9b.log",
+    "logs/mut-r9c.log"
+   ]
+  },
+  {
+   "id": "G28",
+   "gate": "원복 뒤 클린 재빌드·최종 sanity",
+   "expected": "클린 2회(14:13:26/14:13:31) · stamp-norm=first raw · 최종 sanity 전건 PASS · final unit 19/19",
+   "actual": "FS: r9b 15/15 · r8b 18/18 · FC 16/16 · M05 5/5 · W 33/33 · r6b 20/20 · r3b 22/22 · r2b 26/26 · H 14/14 · R6C 4/4 · RB 17+18+21 · rollback 22/22 · F6 51/51 · HT 22/22 · route 9/10(기대 전환 1건) · finalUnit 19종 전건 PASS",
+   "pass": true,
+   "evidence": [
+    "results/final-sanity-summary.json",
+    "results/final-unit-sanity.json",
+    "logs/build-api-clean1.log",
+    "logs/build-api-final.log"
+   ]
+  },
+  {
+   "id": "G29",
+   "gate": "경계·정리·체크섬",
+   "expected": "repo 무변경 · 동결 8폴더 3,229줄 OK/FAILED 0 · 입력 7종 sha 일치 · PG stop · 55461 FREE · tmp 삭제 · SHA256SUMS 전건 OK",
+   "actual": "productUnchanged True · inputsMatch True · frozen 3229 lines failed 0 · 55461Free True · tmpExists False · pre-cleanup 2421463375 B",
+   "pass": true,
+   "evidence": [
+    "results/boundary-check.json",
+    "results/cleanup.json",
+    "results/resource-accounting-pre-cleanup.json",
+    "SHA256SUMS.txt"
+   ]
+  },
+  {
+   "id": "G30",
+   "gate": "EXT-R6-02 제품 기준선 vs 격리 후보 분리",
+   "expected": "patch-verification.json에 productRepo와 isolatedCandidate 분리",
+   "actual": "productRepo 2d06f523 vs isolatedCandidate b2e3ffe (tree d1cab9cd)",
+   "pass": true,
+   "evidence": [
+    "results/patch-verification.json",
+    "results/boundary-check.json"
+   ]
+  },
+  {
+   "id": "G31",
+   "gate": "EXT-R6-03 · M03/M04",
+   "expected": "DB54 배치별 서버 로그 3종 · 시각 순서 · 임시 공간 최대 사용량 기록",
+   "actual": "batch logs 3 · pre-cleanup 2,421,463,375 B (2.255 GiB) · files 131,520",
+   "pass": true,
+   "evidence": [
+    "results/db54-final/",
+    "results/resource-accounting-pre-cleanup.json",
+    "results/cleanup.json"
+   ]
+  },
+  {
+   "id": "G32",
+   "gate": "EXT-R7-16 공개 고지",
+   "expected": "기존 변이 재실행 122건 미실행 · 127건 영향도 매트릭스 미갱신(공개)",
+   "actual": "공개(이번 재실행은 신규 48건 전부)",
+   "pass": true,
+   "evidence": [
+    "00-R9G-INTEGRATED-REPORT.md §한계"
+   ]
+  },
+  {
+   "id": "G33",
+   "gate": "EXT-R7-17 공개 고지",
+   "expected": "배치별 서버 로그 3종 보존(권고 반영) · 전역 타이머 unref 하네스 그대로(호출 위치 허용목록 미구현 공개)",
+   "actual": "배치 로그 3종 보존 · unref 70건 기록 · 허용목록 미구현 공개",
+   "pass": true,
+   "evidence": [
+    "results/db54-final/postgres-server-batch-*.log",
+    "logs/db54-timer-unref.jsonl"
+   ]
+  },
+  {
+   "id": "G34",
+   "gate": "EXT-R8-15 최초 빌드 지문 선동결·동결 사본 무결성·first↔final 대조",
+   "expected": "최초 클린 빌드 직후 first 매니페스트 즉시 동결 + 읽기전용 dist 사본 · 변이 전 이 산출물로 전체 비변이 시험 실행 · 변이 원복 후 최종 빌드 final과 스탬프 정규화 동일",
+   "actual": "first frozen 13:42:44 (빌드 13:42:17) → full tests·golden·DB54·Chromium·회귀 모두 first 산출물 사용 → 변이 48건 → 클린 재빌드 14:13:26/14:13:31 → final frozen 14:13:40 · raw-first 0b5a00b90c7c… vs raw-final bcce74d50c23… 차이는 api dist 3파일(app.mjs·index.mjs·routes/health.mjs) 스탬프 2토큰뿐 · 스탬프 정규화 194/194 일치 = first raw · 동결 사본 api 194/admin 104 무변경",
+   "pass": true,
+   "evidence": [
+    "results/fingerprint-timeline.jsonl",
+    "results/fingerprint-separation.json",
+    "results/first-frozen-integrity.json",
+    "results/final-single-fingerprint-first.manifest.sha256",
+    "results/final-single-fingerprint-final.manifest.sha256"
+   ]
+  }
+ ]
+}

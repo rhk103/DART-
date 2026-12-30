@@ -1,0 +1,930 @@
+{
+  "summary": {
+    "phase": "post",
+    "tag": "r9b-fs",
+    "tree": "/workspace/.tmp/d03_r9g/dart",
+    "startedAt": "2026-12-30T05:14:24.732Z",
+    "finishedAt": "2026-12-30T05:14:25.379Z",
+    "total": 15,
+    "pass": 15,
+    "fail": 0,
+    "checks": 42,
+    "checksPass": 42,
+    "failedCases": [],
+    "passedCases": [
+      "R9B-01",
+      "R9B-02",
+      "R9B-03",
+      "R9B-04",
+      "R9B-05",
+      "R9B-06",
+      "R9B-07",
+      "R9B-08",
+      "R9B-09",
+      "R9B-10",
+      "R9B-11",
+      "R9B-12",
+      "R9B-13",
+      "R9B-14",
+      "R9B-15"
+    ]
+  },
+  "cases": [
+    {
+      "caseId": "R9B-01",
+      "title": "power-map 정상 RESTORE — reports 복원으로 만든 RESTORE 봉투를 power-map(disclosure)에서 복원 → 200·정본/사본 복원·이력 RESTORE 봉투·목록 verified",
+      "checks": [
+        {
+          "name": "사전: reports 편집 2건·복원 200 → RESTORE 봉투 생성(restoreOf=#1)",
+          "pass": true,
+          "detail": {
+            "c1": 200,
+            "c2": 200,
+            "restore": 200,
+            "op": "RESTORE"
+          }
+        },
+        {
+          "name": "교정 후: power-map 복원 200(정상 RESTORE — 이전 409 RESTORE_SNAPSHOT_UNVERIFIED 차단 해소)",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "error": ""
+          }
+        },
+        {
+          "name": "정본·사본 legacyNote 가 스냅샷 값으로 복원",
+          "pass": true,
+          "detail": {
+            "normalNote": "R9B01 정정#1",
+            "backfillNote": "R9B01 정정#1",
+            "snapshotNote": "R9B01 정정#1"
+          }
+        },
+        {
+          "name": "이력 +1 · 새 봉투 operation RESTORE · restoreOfCorrectionId=복원 대상 RESTORE 행",
+          "pass": true,
+          "detail": {
+            "before": 3,
+            "after": 4,
+            "op": "RESTORE",
+            "of": 3,
+            "target": 3
+          }
+        },
+        {
+          "name": "power-map 이력 목록 GET: 새 RESTORE 행 attributionStatus verified · restorable true",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "s": "verified",
+            "op": "RESTORE",
+            "r": true
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-02",
+      "title": "power-map RESTORE 봉투가 다른 공시 이력 참조 → 교정 후 409 RESTORE_TARGET_FOREIGN_SCOPE·무변경",
+      "checks": [
+        {
+          "name": "교정 후: 409 RESTORE_SNAPSHOT_UNVERIFIED · attributionIssue=RESTORE_TARGET_FOREIGN_SCOPE",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "code": "RESTORE_SNAPSHOT_UNVERIFIED",
+            "issue": "RESTORE_TARGET_FOREIGN_SCOPE",
+            "error": "복구 대상 이력의 범위 귀속을 확인할 수 없습니다(RESTORE_TARGET_FOREIGN_SCOPE). 검증되지 않은 스냅샷으로는 자동 복원하지 않습니다."
+          }
+        },
+        {
+          "name": "거부 후 A·B 정본·사본·이력 변경 0",
+          "pass": true,
+          "detail": {
+            "before": {
+              "normal": {
+                "209912300000002": "808fd2f656827350a01ec9bb3bca0f0ef5730b8037ef22729709a46a0b804102",
+                "209912300000003": "a6e281465cd2d2a4b99ea7d8c88be321df474c25060a8ba04778137de236fed9"
+              },
+              "backfill": {
+                "209912300000002": "808fd2f656827350a01ec9bb3bca0f0ef5730b8037ef22729709a46a0b804102",
+                "209912300000003": "a6e281465cd2d2a4b99ea7d8c88be321df474c25060a8ba04778137de236fed9"
+              },
+              "history": {
+                "209912300000002": "aa11863e2cda89aee91961e856ace4742ce07f97e30e740c401d2778e5975593",
+                "209912300000003": "334be491720b3b0f504da2a0d3567b0f25c375c1b12bf68eea1bd2d9cf0f3506"
+              }
+            },
+            "after": {
+              "normal": {
+                "209912300000002": "808fd2f656827350a01ec9bb3bca0f0ef5730b8037ef22729709a46a0b804102",
+                "209912300000003": "a6e281465cd2d2a4b99ea7d8c88be321df474c25060a8ba04778137de236fed9"
+              },
+              "backfill": {
+                "209912300000002": "808fd2f656827350a01ec9bb3bca0f0ef5730b8037ef22729709a46a0b804102",
+                "209912300000003": "a6e281465cd2d2a4b99ea7d8c88be321df474c25060a8ba04778137de236fed9"
+              },
+              "history": {
+                "209912300000002": "aa11863e2cda89aee91961e856ace4742ce07f97e30e740c401d2778e5975593",
+                "209912300000003": "334be491720b3b0f504da2a0d3567b0f25c375c1b12bf68eea1bd2d9cf0f3506"
+              }
+            }
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-03",
+      "title": "power-map RESTORE 봉투가 존재하지 않는 대상 참조 → 교정 후 409 RESTORE_TARGET_MISSING·무변경",
+      "checks": [
+        {
+          "name": "교정 후: 409 · attributionIssue=RESTORE_TARGET_MISSING",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "code": "RESTORE_SNAPSHOT_UNVERIFIED",
+            "issue": "RESTORE_TARGET_MISSING"
+          }
+        },
+        {
+          "name": "거부 후 변경 0",
+          "pass": true,
+          "detail": {
+            "before": {
+              "normal": {
+                "209912300000004": "002d29d250e0904724ef9e944c02da4b3ca54f8dfda6c0afe0148d61f135f46c"
+              },
+              "backfill": {
+                "209912300000004": "002d29d250e0904724ef9e944c02da4b3ca54f8dfda6c0afe0148d61f135f46c"
+              },
+              "history": {
+                "209912300000004": "603aaf513940a6e92a281f8b3ef6d24602cd73e77334b896efd3e59384a7abf3"
+              }
+            },
+            "after": {
+              "normal": {
+                "209912300000004": "002d29d250e0904724ef9e944c02da4b3ca54f8dfda6c0afe0148d61f135f46c"
+              },
+              "backfill": {
+                "209912300000004": "002d29d250e0904724ef9e944c02da4b3ca54f8dfda6c0afe0148d61f135f46c"
+              },
+              "history": {
+                "209912300000004": "603aaf513940a6e92a281f8b3ef6d24602cd73e77334b896efd3e59384a7abf3"
+              }
+            }
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-04",
+      "title": "power-map RESTORE 봉투가 레거시 이력 참조 → 교정 후 409 RESTORE_TARGET_UNVERIFIED·무변경",
+      "checks": [
+        {
+          "name": "교정 후: 409 · attributionIssue=RESTORE_TARGET_UNVERIFIED",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "code": "RESTORE_SNAPSHOT_UNVERIFIED",
+            "issue": "RESTORE_TARGET_UNVERIFIED"
+          }
+        },
+        {
+          "name": "거부 후 변경 0",
+          "pass": true,
+          "detail": {
+            "before": {
+              "normal": {
+                "209912300000005": "d0ea1cce77beb06d1cd80e40e382be6fcd844944d27257880e063f5d5a3b12e0"
+              },
+              "backfill": {
+                "209912300000005": "d0ea1cce77beb06d1cd80e40e382be6fcd844944d27257880e063f5d5a3b12e0"
+              },
+              "history": {
+                "209912300000005": "d9d90826e79950e3393adf46cfded6d7bb622aa69bedc4a690ba96ec115a42ea"
+              }
+            },
+            "after": {
+              "normal": {
+                "209912300000005": "d0ea1cce77beb06d1cd80e40e382be6fcd844944d27257880e063f5d5a3b12e0"
+              },
+              "backfill": {
+                "209912300000005": "d0ea1cce77beb06d1cd80e40e382be6fcd844944d27257880e063f5d5a3b12e0"
+              },
+              "history": {
+                "209912300000005": "d9d90826e79950e3393adf46cfded6d7bb622aa69bedc4a690ba96ec115a42ea"
+              }
+            }
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-05",
+      "title": "power-map disclosure RESTORE→backfill 대상 참조 409 SOURCE_ATTRIBUTION_MISMATCH · 원천 일치 backfill RESTORE 200",
+      "checks": [
+        {
+          "name": "사전: backfill 정정 200(backfill EDIT 봉투 생성)",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "error": ""
+          }
+        },
+        {
+          "name": "교정 후: 409 · attributionIssue=RESTORE_SOURCE_ATTRIBUTION_MISMATCH · 무변경",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "code": "RESTORE_SNAPSHOT_UNVERIFIED",
+            "issue": "RESTORE_SOURCE_ATTRIBUTION_MISMATCH"
+          }
+        },
+        {
+          "name": "원천 일치 backfill RESTORE → 200 · 사본 legacyNote 복원",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "note": "R9B05 원천 일치 복원 직후",
+            "error": ""
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-06",
+      "title": "power-map 대상 이력 disclosure_id=NULL(기대 공시 ID 있는데 누락) → 교정 후 409 DISCLOSURE_IDENTITY_ABSENT·무변경",
+      "checks": [
+        {
+          "name": "교정 후: 409 · attributionIssue=DISCLOSURE_IDENTITY_ABSENT",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "code": "RESTORE_SNAPSHOT_UNVERIFIED",
+            "issue": "DISCLOSURE_IDENTITY_ABSENT"
+          }
+        },
+        {
+          "name": "거부 후 변경 0",
+          "pass": true,
+          "detail": {
+            "before": {
+              "normal": {
+                "209912300000007": "21be19c0bae8c34f8eef41e6ee9008921215719de7e5f43b5f8b278483db7578"
+              },
+              "backfill": {
+                "209912300000007": "21be19c0bae8c34f8eef41e6ee9008921215719de7e5f43b5f8b278483db7578"
+              },
+              "history": {
+                "209912300000007": "196e2b0d61469eb06b66386576586cffe3f93cd0f2fcbca79180ca4da8d64c77"
+              }
+            },
+            "after": {
+              "normal": {
+                "209912300000007": "21be19c0bae8c34f8eef41e6ee9008921215719de7e5f43b5f8b278483db7578"
+              },
+              "backfill": {
+                "209912300000007": "21be19c0bae8c34f8eef41e6ee9008921215719de7e5f43b5f8b278483db7578"
+              },
+              "history": {
+                "209912300000007": "196e2b0d61469eb06b66386576586cffe3f93cd0f2fcbca79180ca4da8d64c77"
+              }
+            }
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-07",
+      "title": "power-map 이력 목록 범위 귀속 — 다른 접수번호 행 RECEIPT_SCOPE_MISMATCH·50건 밖 RESTORE 대상 partial 은닉·정확 조회 복원 200",
+      "checks": [
+        {
+          "name": "power-map 목록 GET 50건 · 범위 밖 RESTORE 행 partial·afterStored=null·restorable=false·ATTRIBUTION_MISMATCH",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "len": 50,
+            "show": {
+              "s": "partial",
+              "i": "RESTORE_TARGET_OUT_OF_VIEW",
+              "after": null,
+              "r": false
+            }
+          }
+        },
+        {
+          "name": "같은 접수번호·다른 공시 ID(disclosure_id) 행 → DISCLOSURE_SCOPE_MISMATCH·restorable=false",
+          "pass": true,
+          "detail": {
+            "s": "unverified",
+            "i": "DISCLOSURE_SCOPE_MISMATCH",
+            "r": false
+          }
+        },
+        {
+          "name": "50건 밖 대상을 참조하는 RESTORE 행 power-map 복원 200(정확 조회·verified)",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "error": ""
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-08",
+      "title": "power-map 정상 편집 복원(EDIT 봉투) 유지 — 편집 1건 후 외부 변경 → 복원 200",
+      "checks": [
+        {
+          "name": "사전: 정정 200 · power-map EDIT 복원 200 · 정본 legacyNote 복원",
+          "pass": true,
+          "detail": {
+            "c1": 200,
+            "status": 200,
+            "note": "R9B08 정정#1"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-09",
+      "title": "결정·발행·납입 60억 동일 금액 3후보 — NUMERICALLY_EQUIVALENT(시점 입증 아님) 표시 + 후보 시점 신원 결박 → 후보 구성 변경 시 기존 확인 승계 400",
+      "checks": [
+        {
+          "name": "POST 400 · INDIVIDUAL 경고에 denominatorTimepointVerification=NUMERICALLY_EQUIVALENT · denominatorCandidates 3건",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "v": "NUMERICALLY_EQUIVALENT",
+            "cands": [
+              {
+                "source": "fundingAmount",
+                "amount": 60000000000,
+                "timepoint": "decision"
+              },
+              {
+                "source": "issuanceResult.issuedAmount",
+                "amount": 60000000000,
+                "timepoint": "issued_result"
+              },
+              {
+                "source": "issuanceResult.paidAmount",
+                "amount": 60000000000,
+                "timepoint": "paid_result"
+              }
+            ]
+          }
+        },
+        {
+          "name": "신원 JSON: denominatorTimepointVerification · denominatorCandidateTimepoints(3건 정렬) 결박 · 같은 금액 비교 결과(CONFLICT 133.3%)는 유지",
+          "pass": true,
+          "detail": {
+            "code": "INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING",
+            "declaredRatioPercent": 133.3,
+            "denominatorCandidateTimepoints": [
+              "fundingAmount:decision:60000000000",
+              "issuanceResult.issuedAmount:issued_result:60000000000",
+              "issuanceResult.paidAmount:paid_result:60000000000"
+            ],
+            "denominatorRole": "fundingAmount",
+            "denominatorTimepointVerification": "NUMERICALLY_EQUIVALENT",
+            "derivedRatioPercent": 133.3,
+            "factScope": {
+              "eventRef": null,
+              "securityRef": {
+                "category": null,
+                "equityStockKind": null,
+                "exactIssuanceName": null,
+                "issueRound": null
+              }
+            },
+            "fundingAmount": 60000000000,
+            "investmentAmount": 80000000000,
+            "ownership": "UNSPECIFIED",
+            "rowIdentityBasis": "ROW_KEY",
+            "rowRef": "key:ROW-R9B09"
+          }
+        },
+        {
+          "name": "ack=true 저장 200 · 표지 경고에 NUMERICALLY_EQUIVALENT·후보 3건 보존",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "error": "",
+            "v": "NUMERICALLY_EQUIVALENT"
+          }
+        },
+        {
+          "name": "후보 구성 변경(3후보 → 결정 단일 후보 60억) → 같은 금액이지만 400 · 새 신원(SINGLE_SOURCE) · 기존 확인 자동 승계 0",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "code": "FINANCIAL_CONSISTENCY_CONFLICT",
+            "v": "SINGLE_SOURCE",
+            "w": [
+              {
+                "code": "DECLARED_INVESTMENT_RATIO_EXCEEDS_WHOLE",
+                "classification": "INVALID_DECLARED_RATIO",
+                "identity": "{\"code\":\"DECLARED_INVESTMENT_RATIO_EXCEEDS_WHOLE\",\"declaredRatioPercent\":133.3,\"denominatorRole\":\"fundingAmount\",\"denominatorTimepointVerification\":\"SINGLE_SOURCE\",\"factScope\":{\"eventRef\":null,\"securityRef\":{\"category\":null,\"equityStockKind\":null,\"exactIssuanceName\":null,\"issueRound\":null}},\"fundingAmount\":60000000000,\"investmentAmount\":80000000000,\"ownership\":\"UNSPECIFIED\",\"rowIdentityBasis\":\"ROW_KEY\",\"rowRef\":\"key:ROW-R9B09\"}",
+                "target": "recipientDetails[0]",
+                "name": "동일금액조합",
+                "allocationRowKey": "ROW-R9B09",
+                "investmentAmount": 80000000000,
+                "fundingAmount": 60000000000,
+                "denominatorSource": "fundingAmount",
+                "declaredRatioPercent": 133.3,
+                "denominatorTimepointVerification": "SINGLE_SOURCE",
+                "rowIdentityBasis": "ROW_KEY",
+                "detail": "recipientDetails[0](동일금액조합): 명시 투자 비율 133.3%가 전체 조달규모(100%)를 초과합니다"
+              },
+              {
+                "code": "INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING",
+                "classification": "CONFLICT",
+                "identity": "{\"code\":\"INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING\",\"declaredRatioPercent\":133.3,\"denominatorRole\":\"fundingAmount\",\"denominatorTimepointVerification\":\"SINGLE_SOURCE\",\"derivedRatioPercent\":133.3,\"factScope\":{\"eventRef\":null,\"securityRef\":{\"category\":null,\"equityStockKind\":null,\"exactIssuanceName\":null,\"issueRound\":null}},\"fundingAmount\":60000000000,\"investmentAmount\":80000000000,\"ownership\":\"UNSPECIFIED\",\"rowIdentityBasis\":\"ROW_KEY\",\"rowRef\":\"key:ROW-R9B09\"}",
+                "target": "recipientDetails[0]",
+                "name": "동일금액조합",
+                "allocationRowKey": "ROW-R9B09",
+                "investmentAmount": 80000000000,
+                "fundingAmount": 60000000000,
+                "denominatorSource": "fundingAmount",
+                "denominatorTimepointVerification": "SINGLE_SOURCE",
+                "rowIdentityBasis": "ROW_KEY",
+                "derivedRatioPercent": 133.3,
+                "declaredRatioPercent": 133.3,
+                "detail": "recipientDetails[0](동일금액조합): 투자금액 80,000,000,000원이 조달금액 60,000,000,000원을 초과해 전체 조달규모 대비 비율이 133.3%(>100%)가 됩니다"
+              }
+            ]
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-10",
+      "title": "행 키 없는 대상자 — rowIdentityBasis=NAME_FALLBACK·identityNotice 명시·토큰 dr 포함 · 행 키 있는 대상자는 ROW_KEY",
+      "checks": [
+        {
+          "name": "키 없는 행: INDIVIDUAL 경고 rowIdentityBasis=NAME_FALLBACK · identityNotice 존재 · 신원 JSON rowIdentityBasis=NAME_FALLBACK",
+          "pass": true,
+          "detail": {
+            "rowIdentityBasis": "NAME_FALLBACK",
+            "notice": "물리 행 키(allocationRowKey)가 없는 대상자 행은 이름 기반 대체 신원으로 경고를 식별합니다 — 같은 이름·금액의 다른 대상자는 구분하지 못합니다.",
+            "payload": {
+              "b": "NAME_FALLBACK",
+              "r": "name:이름만조합"
+            }
+          }
+        },
+        {
+          "name": "합계 경고에도 NAME_FALLBACK·identityNotice · rows 토큰에 dr(선언 비율) 포함(같은 이름 대상을 더 구분)",
+          "pass": true,
+          "detail": {
+            "total": {
+              "b": "NAME_FALLBACK",
+              "comp": [
+                "name:이름만조합|amt:3000000000|own:UNSPECIFIED|dr:100"
+              ]
+            }
+          }
+        },
+        {
+          "name": "행 키 있는 대상자: rowIdentityBasis=ROW_KEY · identityNotice 없음 · 토큰에 dr 없음",
+          "pass": true,
+          "detail": {
+            "b": "ROW_KEY",
+            "payload": {
+              "code": "INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING",
+              "declaredRatioPercent": 100,
+              "denominatorRole": "fundingAmount",
+              "denominatorTimepointVerification": "SINGLE_SOURCE",
+              "derivedRatioPercent": 150,
+              "factScope": {
+                "eventRef": null,
+                "securityRef": {
+                  "category": null,
+                  "equityStockKind": null,
+                  "exactIssuanceName": null,
+                  "issueRound": null
+                }
+              },
+              "fundingAmount": 2000000000,
+              "investmentAmount": 3000000000,
+              "ownership": "UNSPECIFIED",
+              "rowIdentityBasis": "ROW_KEY",
+              "rowRef": "key:ROW-R9B10"
+            }
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-11",
+      "title": "resolvedWarningIdentities 상한 — 과거 해소 60건 + 새 해소 1건 → 50건만 보존·resolvedWarningIdentitiesOmitted=11 명시",
+      "checks": [
+        {
+          "name": "A 해소 저장 200 · 표지 경고 1건(B) · revision 2",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "error": "",
+            "rev": 2,
+            "warns": 1
+          }
+        },
+        {
+          "name": "resolvedWarningIdentities 상한 50건만 보존 · resolvedWarningIdentitiesOmitted=11 명시(60 과거 + 1 신규 = 61)",
+          "pass": true,
+          "detail": {
+            "len": 50,
+            "omitted": 11
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-12",
+      "title": "revision 계보 역행 금지 — 현재 저장본 rev8 · 복원 스냅샷 rev2 에서 명시 확인 복원 → rev3 이 아니라 rev9 · revisionLineage 보존",
+      "checks": [
+        {
+          "name": "사전: ack 저장 8회 → 현재 표지 revision 8 · 스냅샷 #2 의 afterStored 표지 revision 2",
+          "pass": true,
+          "detail": {
+            "rev8": 8,
+            "hist": 8,
+            "snapRev2": 2
+          }
+        },
+        {
+          "name": "ack 복원 200 · legacyNote rev2 로 복원 · 표지 revision 9(현재 계보 8 이어받음 — 3 으로 역행하지 않음)",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "note": "rev2",
+            "rev": 9,
+            "error": ""
+          }
+        },
+        {
+          "name": "revisionLineage: baselineRevision 8 · carriedRevision 2 · continuedFrom 8 보존",
+          "pass": true,
+          "detail": {
+            "continuedFrom": 8,
+            "carriedRevision": 2,
+            "baselineRevision": 8
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-13",
+      "title": "안전 정수 경계 — 분모 2^53 무효(INVALID_DENOMINATOR_AMOUNT) · 투자금액 합계 안전 정수 초과 → 보류(UNVERIFIED_SCOPE_UNSAFE_INTEGER_AMOUNT)",
+      "checks": [
+        {
+          "name": "분모 2^53 → 400 INVALID_DENOMINATOR_AMOUNT · detail 안전 정수 · 초과 모순 확정 0",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "warnings": [
+              {
+                "code": "INVALID_DENOMINATOR_AMOUNT",
+                "classification": "INVALID_DENOMINATOR_AMOUNT",
+                "identity": "{\"code\":\"INVALID_DENOMINATOR_AMOUNT\",\"denominatorAmount\":9007199254740992,\"denominatorInvalidReason\":\"unsafe_integer\",\"denominatorRole\":\"fundingAmount\",\"factScope\":{\"eventRef\":null,\"securityRef\":{\"category\":null,\"equityStockKind\":null,\"exactIssuanceName\":null,\"issueRound\":null}},\"rows\":[\"key:ROW-R9B13A|amt:1000000000|own:UNSPECIFIED\"]}",
+                "target": "recipientDetails",
+                "fundingAmount": 9007199254740992,
+                "denominatorSource": "fundingAmount",
+                "totalInvestmentAmount": 1000000000,
+                "detail": "조달금액 분모 무효: fundingAmount 9,007,199,254,740,992원이 안전 정수 범위(2^53-1)를 벗어났거나 정수가 아닙니다 — 확인된 금액으로 보지 않으며 투자금액 1,000,000,000원의 초과 여부·비율을 확정하지 않습니다 — 조달금액을 원문에 맞는 원 단위 정수로 고치거나, 그 사유가 있으면 acknowledgeFinancialConflict: true 로 무효 분모를 기록해 저장해 주세요"
+              }
+            ]
+          }
+        },
+        {
+          "name": "합계 1e16(안전 정수 초과) → 400 UNVERIFIED_SCOPE_UNSAFE_INTEGER_AMOUNT(UNVERIFIED_SCOPE) · 확정 CONFLICT 0",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "warnings": [
+              {
+                "code": "UNVERIFIED_SCOPE_UNSAFE_INTEGER_AMOUNT",
+                "classification": "UNVERIFIED_SCOPE",
+                "scopeReason": "unsafe_integer_amount",
+                "identity": "{\"code\":\"UNVERIFIED_SCOPE_UNSAFE_INTEGER_AMOUNT\",\"denominatorRole\":\"fundingAmount\",\"denominatorTimepointVerification\":\"SINGLE_SOURCE\",\"factScope\":{\"eventRef\":null,\"securityRef\":{\"category\":null,\"equityStockKind\":null,\"exactIssuanceName\":null,\"issueRound\":null}},\"fundingAmount\":9000000000000000,\"rowIdentityBasis\":\"ROW_KEY\",\"rows\":[\"key:ROW-R9B13B|amt:5000000000000000|own:UNSPECIFIED\",\"key:ROW-R9B13C|amt:5000000000000000|own:UNSPECIFIED\"],\"scopeReason\":\"unsafe_integer_amount\"}",
+                "target": "recipientDetails",
+                "fundingAmount": 9000000000000000,
+                "denominatorSource": "fundingAmount",
+                "totalInvestmentAmount": 10000000000000000,
+                "denominatorTimepointVerification": "SINGLE_SOURCE",
+                "rowIdentityBasis": "ROW_KEY",
+                "detail": "안전 정수 범위 미확인: 투자금액 합계가 안전 정수(2^53-1) 범위를 벗어났거나 정수가 아닌 금액이 있어 조달금액 9,000,000,000,000,000원과의 초과 여부를 숫자 덧셈으로 확정하지 않습니다 — 금액을 원 단위 안전 정수로 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요"
+              }
+            ]
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-14",
+      "title": "EXT-R8-04 — 같은 금액 다른 그룹 독립 합산(120억) · 같은 원문 셀만 1회 · 근거 없으면 범위 보류(최소~최대)·행 순서 불변 · 같은 그룹 다른 금액 충돌 보류",
+      "checks": [
+        {
+          "name": "(a) 서로 다른 두 그룹(다른 소유 단위 셀) 60억+60억 → 각각 합산 120억(120%) · PROVEN · 범위 120억~120억",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "w": {
+              "code": "UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP",
+              "classification": "UNVERIFIED_SCOPE",
+              "scopeReason": "joint_or_duplicate_ownership",
+              "identity": "{\"code\":\"UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP\",\"composition\":[\"key:ROW-R9B14A|amt:6000000000|own:GROUP_TOTAL\",\"key:ROW-R9B14B|amt:6000000000|own:GROUP_TOTAL\"],\"denominatorRole\":\"fundingAmount\",\"denominatorTimepointVerification\":\"SINGLE_SOURCE\",\"derivedRatioPercent\":120,\"factScope\":{\"eventRef\":null,\"securityRef\":{\"category\":null,\"equityStockKind\":null,\"exactIssuanceName\":null,\"issueRound\":null}},\"fundingAmount\":10000000000,\"ownershipEvidenceStatus\":\"PROVEN\",\"ownershipRows\":[\"key:ROW-R9B14A|amt:6000000000|own:GROUP_TOTAL\",\"key:ROW-R9B14B|amt:6000000000|own:GROUP_TOTAL\"],\"ownershipUnits\":[\"ref:cell:doc-r9b14:t0:r1:c2|amts:6000000000|rows:key:ROW-R9B14A|amt:6000000000|own:GROUP_TOTAL\",\"ref:cell:doc-r9b14:t0:r2:c2|amts:6000000000|rows:key:ROW-R9B14B|amt:6000000000|own:GROUP_TOTAL\"],\"possibleTotalMax\":12000000000,\"possibleTotalMin\":12000000000,\"rowIdentityBasis\":\"ROW_KEY\",\"scopeReason\":\"joint_or_duplicate_ownership\",\"totalInvestmentAmount\":12000000000}",
+              "target": "recipientDetails",
+              "totalInvestmentAmount": 12000000000,
+              "possibleTotalMin": 12000000000,
+              "possibleTotalMax": 12000000000,
+              "fundingAmount": 10000000000,
+              "denominatorSource": "fundingAmount",
+              "denominatorTimepointVerification": "SINGLE_SOURCE",
+              "ownershipEvidenceStatus": "PROVEN",
+              "derivedRatioPercent": 120,
+              "rowIdentityBasis": "ROW_KEY",
+              "components": [
+                {
+                  "componentIdentity": "key:ROW-R9B14A|amt:6000000000|own:GROUP_TOTAL",
+                  "target": "recipientDetails[0]",
+                  "name": "투자그룹 A",
+                  "allocationRowKey": "ROW-R9B14A",
+                  "investmentAmount": 6000000000,
+                  "declaredRatioPercent": 60
+                },
+                {
+                  "componentIdentity": "key:ROW-R9B14B|amt:6000000000|own:GROUP_TOTAL",
+                  "target": "recipientDetails[1]",
+                  "name": "투자그룹 B",
+                  "allocationRowKey": "ROW-R9B14B",
+                  "investmentAmount": 6000000000,
+                  "declaredRatioPercent": 60
+                }
+              ],
+              "detail": "소유권 범위 미확인: 합산 투자금액 12,000,000,000원이 조달금액 10,000,000,000원을 초과할 수 있지만 공동·그룹 총액 소유 표식이 있는 행 2건은 개인 투자금액이 아닌 공동 금액으로 합산에 포함되어 개별 독립 금액의 단순 합계로 확정할 수 없습니다 — 공동 금액의 중복 귀속 여부를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요"
+            }
+          }
+        },
+        {
+          "name": "(b) 같은 원문 금액 셀 60억×2 → 1회만 집계 60억 ≤ 100억 → 200",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "error": ""
+          }
+        },
+        {
+          "name": "(c) 소유 단위 근거 없는 같은 금액 60억×2 → 60억으로 축약하지 않고 범위 보류(최소 60억~최대 120억 · UNVERIFIED) · 하한 60% 기준 400",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "w": {
+              "code": "UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP",
+              "classification": "UNVERIFIED_SCOPE",
+              "scopeReason": "joint_or_duplicate_ownership",
+              "identity": "{\"code\":\"UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP\",\"composition\":[\"key:ROW-R9B14U1|amt:6000000000|own:GROUP_TOTAL\",\"key:ROW-R9B14U2|amt:6000000000|own:GROUP_TOTAL\"],\"denominatorRole\":\"fundingAmount\",\"denominatorTimepointVerification\":\"SINGLE_SOURCE\",\"derivedRatioPercent\":60,\"factScope\":{\"eventRef\":null,\"securityRef\":{\"category\":null,\"equityStockKind\":null,\"exactIssuanceName\":null,\"issueRound\":null}},\"fundingAmount\":10000000000,\"ownershipEvidenceStatus\":\"UNVERIFIED\",\"ownershipRows\":[\"key:ROW-R9B14U1|amt:6000000000|own:GROUP_TOTAL\",\"key:ROW-R9B14U2|amt:6000000000|own:GROUP_TOTAL\"],\"ownershipUnits\":[\"unverified|amt:6000000000|rows:key:ROW-R9B14U1|amt:6000000000|own:GROUP_TOTAL;key:ROW-R9B14U2|amt:6000000000|own:GROUP_TOTAL\"],\"possibleTotalMax\":12000000000,\"possibleTotalMin\":6000000000,\"rowIdentityBasis\":\"ROW_KEY\",\"scopeReason\":\"joint_or_duplicate_ownership\",\"totalInvestmentAmount\":6000000000}",
+              "target": "recipientDetails",
+              "totalInvestmentAmount": 6000000000,
+              "possibleTotalMin": 6000000000,
+              "possibleTotalMax": 12000000000,
+              "fundingAmount": 10000000000,
+              "denominatorSource": "fundingAmount",
+              "denominatorTimepointVerification": "SINGLE_SOURCE",
+              "ownershipEvidenceStatus": "UNVERIFIED",
+              "derivedRatioPercent": 60,
+              "rowIdentityBasis": "ROW_KEY",
+              "components": [
+                {
+                  "componentIdentity": "key:ROW-R9B14U1|amt:6000000000|own:GROUP_TOTAL",
+                  "target": "recipientDetails[0]",
+                  "name": "미확인 그룹 A",
+                  "allocationRowKey": "ROW-R9B14U1",
+                  "investmentAmount": 6000000000,
+                  "declaredRatioPercent": 60
+                },
+                {
+                  "componentIdentity": "key:ROW-R9B14U2|amt:6000000000|own:GROUP_TOTAL",
+                  "target": "recipientDetails[1]",
+                  "name": "미확인 그룹 B",
+                  "allocationRowKey": "ROW-R9B14U2",
+                  "investmentAmount": 6000000000,
+                  "declaredRatioPercent": 60
+                }
+              ],
+              "detail": "소유권 범위 미확인: 합산 투자금액 6,000,000,000원 (소유 단위 근거에 따라 가능한 합계 범위: 최소 6,000,000,000원 ~ 최대 12,000,000,000원)이 조달금액 10,000,000,000원을 초과할 수 있지만 공동·그룹 총액 소유 표식이 있는 행 2건은 개인 투자금액이 아닌 공동 금액으로 합산에 포함되어 개별 독립 금액의 단순 합계로 확정할 수 없습니다 — 공동 금액의 중복 귀속 여부를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요"
+            }
+          }
+        },
+        {
+          "name": "(d) 행 순서 반전에도 경고 신원(identity) 동일 — 순서 의존 없음",
+          "pass": true,
+          "detail": {
+            "same": true
+          }
+        },
+        {
+          "name": "(e) 같은 소유 단위 근거에 다른 금액 70억·90억 → 충돌 보류(범위 70억~90억 · CONFLICT)",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "w": {
+              "code": "UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP",
+              "classification": "UNVERIFIED_SCOPE",
+              "scopeReason": "joint_or_duplicate_ownership",
+              "identity": "{\"code\":\"UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP\",\"composition\":[\"key:ROW-R9B14C1|amt:7000000000|own:GROUP_TOTAL\",\"key:ROW-R9B14C2|amt:9000000000|own:GROUP_TOTAL\"],\"denominatorRole\":\"fundingAmount\",\"denominatorTimepointVerification\":\"SINGLE_SOURCE\",\"derivedRatioPercent\":87.5,\"factScope\":{\"eventRef\":null,\"securityRef\":{\"category\":null,\"equityStockKind\":null,\"exactIssuanceName\":null,\"issueRound\":null}},\"fundingAmount\":8000000000,\"ownershipEvidenceStatus\":\"CONFLICT\",\"ownershipRows\":[\"key:ROW-R9B14C1|amt:7000000000|own:GROUP_TOTAL\",\"key:ROW-R9B14C2|amt:9000000000|own:GROUP_TOTAL\"],\"ownershipUnits\":[\"ref:cell:doc-r9b14c:t0:r1:c2|amts:7000000000,9000000000|rows:key:ROW-R9B14C1|amt:7000000000|own:GROUP_TOTAL;key:ROW-R9B14C2|amt:9000000000|own:GROUP_TOTAL\"],\"possibleTotalMax\":9000000000,\"possibleTotalMin\":7000000000,\"rowIdentityBasis\":\"ROW_KEY\",\"scopeReason\":\"joint_or_duplicate_ownership\",\"totalInvestmentAmount\":7000000000}",
+              "target": "recipientDetails",
+              "totalInvestmentAmount": 7000000000,
+              "possibleTotalMin": 7000000000,
+              "possibleTotalMax": 9000000000,
+              "fundingAmount": 8000000000,
+              "denominatorSource": "fundingAmount",
+              "denominatorTimepointVerification": "SINGLE_SOURCE",
+              "ownershipEvidenceStatus": "CONFLICT",
+              "derivedRatioPercent": 87.5,
+              "rowIdentityBasis": "ROW_KEY",
+              "components": [
+                {
+                  "componentIdentity": "key:ROW-R9B14C1|amt:7000000000|own:GROUP_TOTAL",
+                  "target": "recipientDetails[0]",
+                  "name": "같은 그룹",
+                  "allocationRowKey": "ROW-R9B14C1",
+                  "investmentAmount": 7000000000,
+                  "declaredRatioPercent": 87.5
+                },
+                {
+                  "componentIdentity": "key:ROW-R9B14C2|amt:9000000000|own:GROUP_TOTAL",
+                  "target": "recipientDetails[1]",
+                  "name": "같은 그룹",
+                  "allocationRowKey": "ROW-R9B14C2",
+                  "investmentAmount": 9000000000,
+                  "declaredRatioPercent": 112.5
+                }
+              ],
+              "detail": "소유권 범위 미확인: 합산 투자금액 7,000,000,000원 (소유 단위 근거에 따라 가능한 합계 범위: 최소 7,000,000,000원 ~ 최대 9,000,000,000원)이 조달금액 8,000,000,000원을 초과할 수 있지만 공동·그룹 총액 소유 표식이 있는 행 2건은 개인 투자금액이 아닌 공동 금액으로 합산에 포함되어 개별 독립 금액의 단순 합계로 확정할 수 없습니다 — 공동 금액의 중복 귀속 여부를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요"
+            }
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R9B-15",
+      "title": "EXT-R8-05 — 강한 물리 행 키 우선: 키 있는 행은 키 일치만(같은 이름 후보여도 개인 금액 초과 INDIVIDUAL 검출) · 키 있는 그룹 후보 이름이 다른 행에 번지지 않음",
+      "checks": [
+        {
+          "name": "키 있는 ROW-02(같은 이름 '투자조합 A') — 이름 OR 로 공동 소유 분류되지 않고 개인 초과 INDIVIDUAL CONFLICT 검출",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "warnings": [
+              {
+                "code": "DECLARED_INVESTMENT_RATIO_EXCEEDS_WHOLE",
+                "classification": "INVALID_DECLARED_RATIO",
+                "identity": "{\"code\":\"DECLARED_INVESTMENT_RATIO_EXCEEDS_WHOLE\",\"declaredRatioPercent\":120,\"denominatorRole\":\"fundingAmount\",\"denominatorTimepointVerification\":\"SINGLE_SOURCE\",\"factScope\":{\"eventRef\":null,\"securityRef\":{\"category\":null,\"equityStockKind\":null,\"exactIssuanceName\":null,\"issueRound\":null}},\"fundingAmount\":10000000000,\"investmentAmount\":12000000000,\"ownership\":\"UNSPECIFIED\",\"rowIdentityBasis\":\"ROW_KEY\",\"rowRef\":\"key:ROW-02\"}",
+                "target": "recipientDetails[1]",
+                "name": "투자조합 A",
+                "allocationRowKey": "ROW-02",
+                "investmentAmount": 12000000000,
+                "fundingAmount": 10000000000,
+                "denominatorSource": "fundingAmount",
+                "declaredRatioPercent": 120,
+                "denominatorTimepointVerification": "SINGLE_SOURCE",
+                "rowIdentityBasis": "ROW_KEY",
+                "detail": "recipientDetails[1](투자조합 A): 명시 투자 비율 120%가 전체 조달규모(100%)를 초과합니다"
+              },
+              {
+                "code": "INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING",
+                "classification": "CONFLICT",
+                "identity": "{\"code\":\"INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING\",\"declaredRatioPercent\":120,\"denominatorRole\":\"fundingAmount\",\"denominatorTimepointVerification\":\"SINGLE_SOURCE\",\"derivedRatioPercent\":120,\"factScope\":{\"eventRef\":null,\"securityRef\":{\"category\":null,\"equityStockKind\":null,\"exactIssuanceName\":null,\"issueRound\":null}},\"fundingAmount\":10000000000,\"investmentAmount\":12000000000,\"ownership\":\"UNSPECIFIED\",\"rowIdentityBasis\":\"ROW_KEY\",\"rowRef\":\"key:ROW-02\"}",
+                "target": "recipientDetails[1]",
+                "name": "투자조합 A",
+                "allocationRowKey": "ROW-02",
+                "investmentAmount": 12000000000,
+                "fundingAmount": 10000000000,
+                "denominatorSource": "fundingAmount",
+                "denominatorTimepointVerification": "SINGLE_SOURCE",
+                "rowIdentityBasis": "ROW_KEY",
+                "derivedRatioPercent": 120,
+                "declaredRatioPercent": 120,
+                "detail": "recipientDetails[1](투자조합 A): 투자금액 12,000,000,000원이 조달금액 10,000,000,000원을 초과해 전체 조달규모 대비 비율이 120.0%(>100%)가 됩니다"
+              },
+              {
+                "code": "TOTAL_INVESTMENT_EXCEEDS_FUNDING",
+                "classification": "CONFLICT",
+                "identity": "{\"code\":\"TOTAL_INVESTMENT_EXCEEDS_FUNDING\",\"composition\":[\"key:ROW-02|amt:12000000000|own:UNSPECIFIED\"],\"denominatorRole\":\"fundingAmount\",\"denominatorTimepointVerification\":\"SINGLE_SOURCE\",\"derivedRatioPercent\":120,\"factScope\":{\"eventRef\":null,\"securityRef\":{\"category\":null,\"equityStockKind\":null,\"exactIssuanceName\":null,\"issueRound\":null}},\"fundingAmount\":10000000000,\"rowIdentityBasis\":\"ROW_KEY\",\"totalInvestmentAmount\":12000000000}",
+                "target": "recipientDetails",
+                "totalInvestmentAmount": 12000000000,
+                "fundingAmount": 10000000000,
+                "denominatorSource": "fundingAmount",
+                "denominatorTimepointVerification": "SINGLE_SOURCE",
+                "rowIdentityBasis": "ROW_KEY",
+                "derivedRatioPercent": 120,
+                "components": [
+                  {
+                    "componentIdentity": "key:ROW-02|amt:12000000000|own:UNSPECIFIED",
+                    "target": "recipientDetails[1]",
+                    "name": "투자조합 A",
+                    "allocationRowKey": "ROW-02",
+                    "investmentAmount": 12000000000,
+                    "declaredRatioPercent": 120
+                  }
+                ],
+                "detail": "recipientDetails 합산 투자금액 12,000,000,000원이 조달금액 10,000,000,000원을 초과합니다(합산 비율 120.0%)"
+              }
+            ]
+          }
+        },
+        {
+          "name": "같은 경우 OWNERSHIP_OVERLAP(공동 소유) 경고 없음 — ROW-02 는 개인 금액, ROW-01 은 HELD(금액 null)로 합산 대상 아님",
+          "pass": true,
+          "detail": [
+            "DECLARED_INVESTMENT_RATIO_EXCEEDS_WHOLE",
+            "INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING",
+            "TOTAL_INVESTMENT_EXCEEDS_FUNDING"
+          ]
+        },
+        {
+          "name": "같은 이름의 키 있는 그룹 후보(ROW-03)가 있어도 키 없는 ROW 없음 행은 이름으로 공동 소유 분류되지 않음 — 개인 초과 INDIVIDUAL 검출 · OWNERSHIP_OVERLAP 없음",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "error": "금융 정합성 충돌(FINANCIAL_CONSISTENCY_CONFLICT): [정정 extracted] recipientDetails[1](투자조합 C): 명시 투자 비율 120%가 전체 조달규모(100%)를 초과합니다 / recipientDetails[1](투자조합 C): 투자금액 12,000,000,000원이 조달금액 10,000,000,000원을 초과해 전체 조달규모 대비 비율이 120.0%(>100%)가 됩니다 / recipientDetails 합산 투자금액 12,000,000,000원이 조달금액 10,000,000,000원",
+            "warnings": [
+              {
+                "code": "DECLARED_INVESTMENT_RATIO_EXCEEDS_WHOLE",
+                "classification": "INVALID_DECLARED_RATIO",
+                "identity": "{\"code\":\"DECLARED_INVESTMENT_RATIO_EXCEEDS_WHOLE\",\"declaredRatioPercent\":120,\"denominatorRole\":\"fundingAmount\",\"denominatorTimepointVerification\":\"SINGLE_SOURCE\",\"factScope\":{\"eventRef\":null,\"securityRef\":{\"category\":null,\"equityStockKind\":null,\"exactIssuanceName\":null,\"issueRound\":null}},\"fundingAmount\":10000000000,\"investmentAmount\":12000000000,\"ownership\":\"UNSPECIFIED\",\"rowIdentityBasis\":\"NAME_FALLBACK\",\"rowRef\":\"name:투자조합C\"}",
+                "target": "recipientDetails[1]",
+                "name": "투자조합 C",
+                "investmentAmount": 12000000000,
+                "fundingAmount": 10000000000,
+                "denominatorSource": "fundingAmount",
+                "declaredRatioPercent": 120,
+                "denominatorTimepointVerification": "SINGLE_SOURCE",
+                "rowIdentityBasis": "NAME_FALLBACK",
+                "identityNotice": "물리 행 키(allocationRowKey)가 없는 대상자 행은 이름 기반 대체 신원으로 경고를 식별합니다 — 같은 이름·금액의 다른 대상자는 구분하지 못합니다.",
+                "detail": "recipientDetails[1](투자조합 C): 명시 투자 비율 120%가 전체 조달규모(100%)를 초과합니다"
+              },
+              {
+                "code": "INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING",
+                "classification": "CONFLICT",
+                "identity": "{\"code\":\"INDIVIDUAL_INVESTMENT_EXCEEDS_FUNDING\",\"declaredRatioPercent\":120,\"denominatorRole\":\"fundingAmount\",\"denominatorTimepointVerification\":\"SINGLE_SOURCE\",\"derivedRatioPercent\":120,\"factScope\":{\"eventRef\":null,\"securityRef\":{\"category\":null,\"equityStockKind\":null,\"exactIssuanceName\":null,\"issueRound\":null}},\"fundingAmount\":10000000000,\"investmentAmount\":12000000000,\"ownership\":\"UNSPECIFIED\",\"rowIdentityBasis\":\"NAME_FALLBACK\",\"rowRef\":\"name:투자조합C\"}",
+                "target": "recipientDetails[1]",
+                "name": "투자조합 C",
+                "investmentAmount": 12000000000,
+                "fundingAmount": 10000000000,
+                "denominatorSource": "fundingAmount",
+                "denominatorTimepointVerification": "SINGLE_SOURCE",
+                "rowIdentityBasis": "NAME_FALLBACK",
+                "identityNotice": "물리 행 키(allocationRowKey)가 없는 대상자 행은 이름 기반 대체 신원으로 경고를 식별합니다 — 같은 이름·금액의 다른 대상자는 구분하지 못합니다.",
+                "derivedRatioPercent": 120,
+                "declaredRatioPercent": 120,
+                "detail": "recipientDetails[1](투자조합 C): 투자금액 12,000,000,000원이 조달금액 10,000,000,000원을 초과해 전체 조달규모 대비 비율이 120.0%(>100%)가 됩니다"
+              },
+              {
+                "code": "TOTAL_INVESTMENT_EXCEEDS_FUNDING",
+                "classification": "CONFLICT",
+                "identity": "{\"code\":\"TOTAL_INVESTMENT_EXCEEDS_FUNDING\",\"composition\":[\"name:투자조합C|amt:12000000000|own:UNSPECIFIED|dr:120\"],\"denominatorRole\":\"fundingAmount\",\"denominatorTimepointVerification\":\"SINGLE_SOURCE\",\"derivedRatioPercent\":120,\"factScope\":{\"eventRef\":null,\"securityRef\":{\"category\":null,\"equityStockKind\":null,\"exactIssuanceName\":null,\"issueRound\":null}},\"fundingAmount\":10000000000,\"rowIdentityBasis\":\"NAME_FALLBACK\",\"totalInvestmentAmount\":12000000000}",
+                "target": "recipientDetails",
+                "totalInvestmentAmount": 12000000000,
+                "fundingAmount": 10000000000,
+                "denominatorSource": "fundingAmount",
+                "denominatorTimepointVerification": "SINGLE_SOURCE",
+                "rowIdentityBasis": "NAME_FALLBACK",
+                "identityNotice": "물리 행 키(allocationRowKey)가 없는 대상자 행은 이름 기반 대체 신원으로 경고를 식별합니다 — 같은 이름·금액의 다른 대상자는 구분하지 못합니다.",
+                "derivedRatioPercent": 120,
+                "components": [
+                  {
+                    "componentIdentity": "name:투자조합C|amt:12000000000|own:UNSPECIFIED|dr:120",
+                    "target": "recipientDetails[1]",
+                    "name": "투자조합 C",
+                    "investmentAmount": 12000000000,
+                    "declaredRatioPercent": 120
+                  }
+                ],
+                "detail": "recipientDetails 합산 투자금액 12,000,000,000원이 조달금액 10,000,000,000원을 초과합니다(합산 비율 120.0%)"
+              }
+            ]
+          }
+        }
+      ],
+      "pass": true
+    }
+  ]
+}
