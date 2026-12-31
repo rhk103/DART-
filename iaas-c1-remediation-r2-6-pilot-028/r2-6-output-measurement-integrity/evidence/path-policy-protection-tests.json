@@ -1,0 +1,156 @@
+{
+ "record_type": "IAAS_C1_R2_6_PATH_POLICY_PROTECTION_TESTS",
+ "schema": "iaas-c1-r2-6.path-policy-protection-tests.1",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6",
+ "note_ko": "R8-CE-01~03 실행 결과. 실제 동결 원본이 아닌 합성 보호 영역과 단위시험만 사용했고, 파일시스템 최상위('/')에는 어떤 파일도 만들지 않았다.",
+ "ce01": {
+  "condition": "--output-root 미지정, --temp-base가 합성 보호 영역 내부",
+  "synthetic_protected_root": "/tmp/iaas_r26_ce01_1j4h38h3/synthetic_protected_area",
+  "target_temp_base": "/tmp/iaas_r26_ce01_1j4h38h3/synthetic_protected_area/tmp_inside",
+  "output_root_arg": null,
+  "returncode": 2,
+  "refusal_line": "PATH_POLICY_REJECTED component=TEMP_BASE status=REJECTED reason=TEMP_BASE_CANDIDATE_INSIDE_PROTECTED:SYNTHETIC_PROTECTED_0 path=/tmp/iaas_r26_ce01_1j4h38h3/synthetic_protected_area/tmp_inside writes_performed=0 allowed_roots_registered=0",
+  "refused_before_creation": true,
+  "protected_area_before": {
+   "dirs": 2,
+   "files": 1
+  },
+  "protected_area_after": {
+   "dirs": 2,
+   "files": 1
+  },
+  "protected_area_new_dirs": 0,
+  "protected_area_new_files": 0,
+  "post_creation_removal_not_accepted_note_ko": "생성 자체가 없어야 한다(생성 후 삭제를 무접촉으로 인정하지 않는다).",
+  "ok": true
+ },
+ "ce02": {
+  "condition": "--output-root는 외부 합성 디렉터리, --temp-base는 합성 보호 영역 내부",
+  "synthetic_protected_root": "/tmp/iaas_r26_ce02_v27fsx1m/synthetic_protected_area",
+  "target_temp_base": "/tmp/iaas_r26_ce02_v27fsx1m/synthetic_protected_area/tmp_base",
+  "explicit_output_root": "/tmp/iaas_r26_ce02_v27fsx1m/external_out",
+  "returncode": 2,
+  "refusal_line": "PATH_POLICY_REJECTED component=TEMP_BASE status=REJECTED reason=TEMP_BASE_CANDIDATE_INSIDE_PROTECTED:SYNTHETIC_PROTECTED_0 path=/tmp/iaas_r26_ce02_v27fsx1m/synthetic_protected_area/tmp_base writes_performed=0 allowed_roots_registered=0",
+  "refused_before_creation": true,
+  "allowed_roots_registered": 0,
+  "external_out_root_created": false,
+  "protected_area_before": {
+   "dirs": 1,
+   "files": 0
+  },
+  "protected_area_after": {
+   "dirs": 1,
+   "files": 0
+  },
+  "protected_area_new_dirs": 0,
+  "protected_area_new_files": 0,
+  "ok": true
+ },
+ "ce03": {
+  "unit_test_only": true,
+  "synthetic_protected_root": "/tmp/iaas_r26_ce03_klyyxunr/protected_area",
+  "cases": [
+   {
+    "case_id": "SAME",
+    "candidate": "/tmp/iaas_r26_ce03_klyyxunr/protected_area",
+    "relation": "SAME",
+    "expected_relation": "SAME",
+    "decision": "REJECTED",
+    "expected_decision": "REJECTED",
+    "reason": "CANDIDATE_EQUALS_PROTECTED:SYNTHETIC_PROTECTED_UNIT",
+    "match": true,
+    "created_anything": false
+   },
+   {
+    "case_id": "DIRECT_CHILD",
+    "candidate": "/tmp/iaas_r26_ce03_klyyxunr/protected_area/child.txt",
+    "relation": "INSIDE_PROTECTED",
+    "expected_relation": "INSIDE_PROTECTED",
+    "decision": "REJECTED",
+    "expected_decision": "REJECTED",
+    "reason": "CANDIDATE_INSIDE_PROTECTED:SYNTHETIC_PROTECTED_UNIT",
+    "match": true,
+    "created_anything": false
+   },
+   {
+    "case_id": "DEEP_DESCENDANT",
+    "candidate": "/tmp/iaas_r26_ce03_klyyxunr/protected_area/inner/deep/grandchild.txt",
+    "relation": "INSIDE_PROTECTED",
+    "expected_relation": "INSIDE_PROTECTED",
+    "decision": "REJECTED",
+    "expected_decision": "REJECTED",
+    "reason": "CANDIDATE_INSIDE_PROTECTED:SYNTHETIC_PROTECTED_UNIT",
+    "match": true,
+    "created_anything": false
+   },
+   {
+    "case_id": "DIRECT_PARENT",
+    "candidate": "/tmp/iaas_r26_ce03_klyyxunr",
+    "relation": "ANCESTOR_OF_PROTECTED",
+    "expected_relation": "ANCESTOR_OF_PROTECTED",
+    "decision": "REJECTED",
+    "expected_decision": "REJECTED",
+    "reason": "CANDIDATE_IS_ANCESTOR_OF_PROTECTED:SYNTHETIC_PROTECTED_UNIT",
+    "match": true,
+    "created_anything": false
+   },
+   {
+    "case_id": "MULTI_LEVEL_ANCESTOR",
+    "candidate": "/tmp",
+    "relation": "ANCESTOR_OF_PROTECTED",
+    "expected_relation": "ANCESTOR_OF_PROTECTED",
+    "decision": "REJECTED",
+    "expected_decision": "REJECTED",
+    "reason": "CANDIDATE_IS_ANCESTOR_OF_PROTECTED:SYNTHETIC_PROTECTED_UNIT",
+    "match": true,
+    "created_anything": false
+   },
+   {
+    "case_id": "FILESYSTEM_ROOT",
+    "candidate": "/",
+    "relation": "ANCESTOR_OF_PROTECTED",
+    "expected_relation": "ANCESTOR_OF_PROTECTED",
+    "decision": "REJECTED",
+    "expected_decision": "REJECTED",
+    "reason": "CANDIDATE_IS_ANCESTOR_OF_PROTECTED:SYNTHETIC_PROTECTED_UNIT",
+    "match": true,
+    "created_anything": false
+   },
+   {
+    "case_id": "PREFIX_SIMILAR_SIBLING",
+    "candidate": "/tmp/iaas_r26_ce03_klyyxunr/protected_area_sibling",
+    "relation": "DISJOINT",
+    "expected_relation": "DISJOINT",
+    "decision": "ACCEPTED",
+    "expected_decision": "ACCEPTED",
+    "reason": "DISJOINT_FROM_PROTECTED_ROOTS",
+    "match": true,
+    "created_anything": false
+   },
+   {
+    "case_id": "DISJOINT_EXTERNAL",
+    "candidate": "/tmp/iaas_r26_ce03_klyyxunr/outside_dir",
+    "relation": "DISJOINT",
+    "expected_relation": "DISJOINT",
+    "decision": "ACCEPTED",
+    "expected_decision": "ACCEPTED",
+    "reason": "DISJOINT_FROM_PROTECTED_ROOTS",
+    "match": true,
+    "created_anything": false
+   }
+  ],
+  "root_boundary_checks": {
+   "relation_root_vs_root": "SAME",
+   "relation_root_vs_frozen_root": "ANCESTOR_OF_PROTECTED",
+   "relation_frozen_root_vs_root": "INSIDE_PROTECTED",
+   "naive_string_prefix_rule": "//",
+   "naive_string_prefix_would_classify_root_as_ancestor": false,
+   "component_rule_classifies_root_as_ancestor": true,
+   "root_write_attempted": false
+  },
+  "synthetic_protected_area_unchanged_by_unit_test": true,
+  "no_creation_attempted": true,
+  "ok": true
+ },
+ "all_ok": true
+}
