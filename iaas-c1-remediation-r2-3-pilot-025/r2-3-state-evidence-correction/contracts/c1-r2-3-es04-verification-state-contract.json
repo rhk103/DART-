@@ -1,0 +1,148 @@
+{
+ "record_type": "IAAS_C1_R2_3_ES04_VERIFICATION_STATE_CONTRACT",
+ "schema": "iaas-c1-r2-3.es04-verification-state.1",
+ "generated_at_kst": "2026-12-31T22:00:00+09:00",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.3",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-025",
+ "source_round": 5,
+ "title_ko": "R2.3 N04 정정: ES04-01~05 증거 존재(present)와 내용 검증 성공(verdict PASS)의 분리 — 실효 권한 검증 성공은 모든 필수 증거의 present·readable·binding_matches·verdict=PASS·fresh 모두 충족일 때만",
+ "addressed_findings": [
+  "C1R22-N04"
+ ],
+ "related_closed": [
+  "C1R21-N03"
+ ],
+ "supersedes": {
+  "r2_2_contract": {
+   "path": "downloads/iaas-c1-r2-2-entry-evidence-correction-20261231/contracts/c1-r2-2-credential-lifecycle-and-single-execution-sequence-order-contract.json",
+   "sha256": "2cbb4987b0160d0ab2479e2edc1dbc59b7bae507892101fe56de0bf5de68e805",
+   "superseded_sections": [
+    "s04_g1_outcome_rules (증거 존재만으로 POST_ISSUANCE_EFFECTIVE_PERMISSION_VERIFIED=true로 두는 조건 대체)",
+    "ES04 입력 형식 (es04_evidence_present 불리언 맵 -> es04_evidence[id] 상태 객체)"
+   ],
+   "retained_sections": [
+    "strict_order_chain",
+    "applied_s04_action_order_r2_2",
+    "s08_entry_gate_and_dispatch_order",
+    "vm_separation",
+    "s04_g1_evidence_ids"
+   ]
+  },
+  "originals_modified": false
+ },
+ "boundary": {
+  "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.3",
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-025",
+  "source_round": 5,
+  "source_commit": "9ac5245362ec09d0fad278a6a0e15aaa0d070a77",
+  "parent_reference_commit": "dd2727a04ec8ebb019f2fa4669d8a769edbb12c8",
+  "status": "R2_3_DESIGN_ONLY_NOT_IMPLEMENTED_NOT_APPROVED",
+  "approval_issued": false,
+  "real_execution_layer_ready": false,
+  "pre_a": "NOT_RUN",
+  "hk_d7": "NOT_ISSUED",
+  "real_product_663": "NOT_RUN",
+  "execution": "BLOCKED",
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "iaas_only": true,
+  "c1_implementation": "NOT_IMPLEMENTED",
+  "grandparent_reference_commit": "c90dbcafc27fb422e255cb0178a4c62b76d1ba03"
+ },
+ "r5_refs": {
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-024",
+  "reply_sha256": "fc76774a78245d65ecbdf14f3733cb548943f2852791fb7aafd244cb04cfea8c",
+  "sections": [
+   "§6.4",
+   "§13",
+   "§14",
+   "§17.2"
+  ],
+  "counterexamples": [
+   "R5-CE-04"
+  ],
+  "legacy_negative_controls": [
+   "R4-CE-05 R2.2 input_state_positive (es04_evidence_present 불리언 전부 true만으로 CONSUMPTION_ELIGIBLE=true를 기대한 구 양성)"
+  ]
+ },
+ "root_cause_ko": "R2.2 evaluate_consumption_eligibility는 es04_evidence_present 불리언 5개가 참이고 자격이 발급됐으면 evidence_produced=true, 그 값을 그대로 verified=POST_ISSUANCE_EFFECTIVE_PERMISSION_VERIFIED로 사용했다. 증거가 존재하지만 내용 검증 결과가 FAIL 또는 UNKNOWN인 상태를 표현할 수 없었다.",
+ "es04_evidence_ids": [
+  "ES04-01",
+  "ES04-02",
+  "ES04-03",
+  "ES04-04",
+  "ES04-05"
+ ],
+ "strict_order_chain": {
+  "elements": [
+   "credential_issued",
+   "effective_permission_evidence_produced",
+   "effective_permission_verified",
+   "consumption_eligibility_evaluated",
+   "crr_created"
+  ],
+  "relation": "credential_issued < effective_permission_evidence_produced < effective_permission_verified < consumption_eligibility_evaluated < crr_created",
+  "definitions": {
+   "credential_issued": "HK-D7 이후 실제 자격(CRED-EVIDENCE-WRITER·CRED-HK-READER) 발급·등록 완료(비밀값 아닌 credential_id·시각)",
+   "effective_permission_evidence_produced": "ES04-01~05 증거 생산 완료",
+   "effective_permission_verified": "POST_ISSUANCE_EFFECTIVE_PERMISSION_VERIFIED=true 생산(S04-G1b)",
+   "consumption_eligibility_evaluated": "CONSUMPTION_ELIGIBLE 평가 실행·기록",
+   "crr_created": "S05 consumption-requests/v1 CRR 독점 생성(S04에서는 생성하지 않는다)"
+  }
+ },
+ "es04_evidence_state_schema": {
+  "entry_type": "object",
+  "required_keys": {
+   "present": "boolean — 증거가 생산·존재함",
+   "readable": "boolean — 판독 가능",
+   "binding_matches": "boolean — 해당 승인·자격·시도(run/attempt)와 결합 일치",
+   "verdict": "PASS | FAIL | UNKNOWN — 내용 검증 판정",
+   "fresh": "boolean — 유효기간·관측시점 충족"
+  },
+  "missing_or_malformed_ko": "항목 누락·null·필수 키 누락·타입 오류는 상태 UNKNOWN으로 분류한다(검증 성공 아님).",
+  "legacy_boolean_form_ko": "R2.2 형식의 es04_evidence_present 불리언 맵은 '존재만 주장'으로 해석해 verdict=UNKNOWN, readble·binding·fresh 미관측으로 분류한다. 따라서 존재만으로는 검증 성공이 될 수 없다."
+ },
+ "es04_state_classification": {
+  "VERIFIED_PASS": "present=true ∧ readable=true ∧ binding_matches=true ∧ verdict=PASS ∧ fresh=true",
+  "ABSENT": "present=false",
+  "PRESENT_VERIFICATION_FAILED": "present=true ∧ (verdict=FAIL ∨ readable=false ∨ binding_matches=false ∨ fresh=false 중 하나 이상이 관측상 불충족)",
+  "UNKNOWN": "항목 누락·형식 오류·verdict=UNKNOWN 또는 하위 필드 미관측"
+ },
+ "effective_permission_rules": {
+  "evidence_produced": "credential_issued=true ∧ ES04-01~05 전부 present=true",
+  "effective_permission_verified": "credential_issued=true ∧ ES04-01~05 전부 VERIFIED_PASS",
+  "POST_ISSUANCE_EFFECTIVE_PERMISSION_VERIFIED": "effective_permission_verified (증거 존재만으로는 참이 아니다)",
+  "CONSUMPTION_ELIGIBLE": "적용 eligibility 뷰 CONSUMPTION_ELIGIBLE.all_of의 모든 원소가 참일 때만 (POST_ISSUANCE_EFFECTIVE_PERMISSION_VERIFIED 자리에는 effective_permission_verified 값을 넣는다)",
+  "reason_codes": {
+   "CREDENTIAL_NOT_ISSUED": "credential_issued=false",
+   "S04_G1_EVIDENCE_INCOMPLETE": "present=false인 ES04가 하나 이상",
+   "S04_G1_VERIFICATION_FAILED": "모두 존재하나 하나 이상 verdict=FAIL 또는 readable/binding_matches/fresh 불충족",
+   "S04_G1_VERIFICATION_UNKNOWN": "모두 존재하나 하나 이상 UNKNOWN(형식·판독·판정 미확인)",
+   "OTHER_ATOM_FALSE": "그 밖의 CONSUMPTION_ELIGIBLE 원소가 거짓"
+  },
+  "no_presence_equals_verified_ko": "present=true를 내용 검증 성공과 동일시하지 않는다. verified는 다섯 속성의 논리곱이다."
+ },
+ "s04_outcome_projection": {
+  "CRR_CREATED": false,
+  "APPROVAL_CONSUMED": false,
+  "consumption_state_not_eligible": "NOT_REQUESTED",
+  "consumption_state_eligible": "ELIGIBLE_NOT_YET_CONSUMED"
+ },
+ "r5_counterexample_coverage": [
+  {
+   "id": "R5-CE-04",
+   "finding": "C1R22-N04",
+   "scenario": "ES04 전부 존재, 하나의 검증 결과 FAIL(ES04-03)",
+   "required_result": "effective_permission_evidence_produced=true, POST_ISSUANCE_EFFECTIVE_PERMISSION_VERIFIED=false, CONSUMPTION_ELIGIBLE=false, S04_G1_VERIFICATION_FAILED",
+   "covered_by": [
+    "effective_permission_rules"
+   ]
+  }
+ ],
+ "verifier_checks": {
+  "V-N04-R23-01": "R5-CE-04(ES04-03 FAIL)에서 produced=true·verified=false·CONSUMPTION_ELIGIBLE=false이며 R2.2 검사기는 같은 의미 상태를 eligible=true로 판정함을 재현한다.",
+  "V-N04-R23-02": "verdict=UNKNOWN, readable=false, binding_matches=false, fresh=false 각각에서 verified=false로 차단된다.",
+  "V-N04-R23-03": "ES04 전부 VERIFIED_PASS인 양성에서 verified=true·CONSUMPTION_ELIGIBLE=true다.",
+  "V-N04-R23-04": "R2.2 형식 존재-only 불리언 맵(전부 true)은 CONSUMPTION_ELIGIBLE=false다(존재≠검증)."
+ }
+}
