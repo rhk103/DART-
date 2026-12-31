@@ -1,0 +1,463 @@
+{
+ "record_type": "IAAS_C1_R2_2_ANCHOR_A2_REASON_PAYLOAD_CONTRACT",
+ "schema": "iaas-c1-r2-2.anchor-a2-reason-payload.1",
+ "generated_at_kst": "2026-12-31T21:00:00+09:00",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.2",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-023",
+ "source_round": 4,
+ "title_ko": "R2.2 N02 정정: A2 사유별 완전 payload 계약 — A1 이전 RECOVERY_RESOLUTION과 영수증 0 FIRST_DISPATCH_FIXED 허용, 동일 앵커 재열람과 신규 발급 구분",
+ "addressed_findings": [
+  "C1R21-N02"
+ ],
+ "related_closed": [
+  "C1R2-N03",
+  "C1R1-N01"
+ ],
+ "supersedes": {
+  "r2_1_contract": {
+   "path": "downloads/iaas-c1-r2-1-integrated-correction-20261231/contracts/c1-r2-1-anchor-seq-and-checkpoint-contract.json",
+   "sha256": "c41bb3f8c225d7eb377885baae8a3e8f402dd24db59982756be0000082e76b2d",
+   "superseded_sections": [
+    "anchor_fields_r2_1.kind_specific_fields.A2_EXECUTION_PROGRESS",
+    "selective_checkpoints.FIRST_DISPATCH_FIXED.evidence_field",
+    "selective_checkpoints.CANDIDATE_PROGRESS.evidence_field",
+    "selective_checkpoints.PRE_FINAL_ACCEPTANCE.evidence_field",
+    "selective_checkpoints.RECOVERY_RESOLUTION.evidence_field"
+   ],
+   "retained_sections": [
+    "anchor_kind_enum",
+    "checkpoint_reason_enum",
+    "kind_to_allowed_reasons",
+    "anchor_seq_rule",
+    "normal_example_sequence",
+    "recovery_example_sequence",
+    "validity_rules"
+   ]
+  },
+  "r2_1_patch": {
+   "patch_id": "PATCH-03",
+   "applied_view_sha256": "59c05e0a95f264a76f258bba42340cef06989ededc70383da2098a256bd84fe7",
+   "superseded_pointers": [
+    "/anchors/A2/fields_specific",
+    "/anchors/A2"
+   ],
+   "note": "R2.2 PATCH-R2-2-01이 R2.1 PATCH-03 적용 뷰 위에 누적 적용된다."
+  },
+  "originals_modified": false
+ },
+ "boundary": {
+  "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.2",
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-023",
+  "source_round": 4,
+  "source_commit": "dd2727a04ec8ebb019f2fa4669d8a769edbb12c8",
+  "parent_reference_commit": "c90dbcafc27fb422e255cb0178a4c62b76d1ba03",
+  "status": "R2_2_DESIGN_ONLY_NOT_IMPLEMENTED_NOT_APPROVED",
+  "approval_issued": false,
+  "real_execution_layer_ready": false,
+  "pre_a": "NOT_RUN",
+  "hk_d7": "NOT_ISSUED",
+  "real_product_663": "NOT_RUN",
+  "execution": "BLOCKED",
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "iaas_only": true,
+  "c1_implementation": "NOT_IMPLEMENTED"
+ },
+ "r4_refs": {
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-023",
+  "reply_sha256": "f96ebd9a290849abb27b7d9bb8bd48eba59951c6555d9b4104d973f13f998639",
+  "sections": [
+   "§6.1",
+   "§6.2",
+   "§6.3",
+   "§10.3",
+   "§14"
+  ],
+  "counterexamples": [
+   "R4-CE-03",
+   "R4-CE-04",
+   "R4-CE-11"
+  ]
+ },
+ "root_cause_ko": "R2.1 PATCH-03은 A2 사유별 사전조건은 분리했지만, A2 공통 fields_specific에 hash_chain_from_a1_head_ok=true와 후보 영수증 포함 head를 남겼다. 그래서 A1 이전 RECOVERY_RESOLUTION A2와 S09 직후(영수증 0) FIRST_DISPATCH_FIXED A2는 유효한 payload를 완성할 수 없었다.",
+ "a2_common_required": [
+  "anchor_kind",
+  "anchor_seq",
+  "execution_id",
+  "checkpoint_reason",
+  "previous_checkpoint_ref",
+  "previous_receipt_sha256",
+  "ledger_instance_id",
+  "genesis_commit_oid",
+  "ledger_epoch",
+  "last_trusted_head_oid",
+  "last_trusted_event_seq",
+  "previous_anchor_commit",
+  "issued_by_actor",
+  "issued_at_utc",
+  "recovery_status",
+  "evidence_repo_ref_snapshot"
+ ],
+ "a1_chain_check_rule": {
+  "evaluated_on": "anchor issuance",
+  "a1_present_at_issuance_true": {
+   "applicable": true,
+   "field": "hash_chain_from_a1_head_ok",
+   "required_value": true
+  },
+  "a1_present_at_issuance_false": {
+   "applicable": false,
+   "field_state": "null_or_absent",
+   "forbidden_value": true,
+   "applicability_code": "A1_CHAIN_CHECK_APPLICABILITY=NOT_APPLICABLE_BEFORE_A1",
+   "required_alternative_fields": [
+    "previous_trusted_anchor_basis",
+    "resolution_of",
+    "resolution_target_ref",
+    "hk_resolution_decision_ref",
+    "ownership_epoch_after"
+   ],
+   "rule_ko": "A1이 없는 경우 단순히 검사를 생략하는 것이 아니라 A0 또는 직전 신뢰 앵커와 복소 대상, HK 해소 결정의 연결을 증명해야 한다."
+  }
+ },
+ "reason_required_payload": {
+  "FIRST_DISPATCH_FIXED": {
+   "anchor_kind": "A2_EXECUTION_PROGRESS",
+   "a1_present_required": true,
+   "required_fields": [
+    "dispatch_record_sha256",
+    "dispatch_record_path",
+    "completed_candidates",
+    "latest_candidate_receipts",
+    "hash_chain_from_a1_head_ok"
+   ],
+   "field_constraints": {
+    "hash_chain_from_a1_head_ok": {
+     "op": "eq",
+     "value": true
+    },
+    "completed_candidates": {
+     "op": "eq",
+     "value": 0
+    },
+    "latest_candidate_receipts": {
+     "op": "eq",
+     "value": []
+    },
+    "dispatch_record_sha256": {
+     "op": "non_empty_string"
+    },
+    "dispatch_record_path": {
+     "op": "prefix",
+     "value": "dispatch/"
+    }
+   },
+   "required_precondition_evidence": [
+    "S09 dispatch record가 원장 head에 포함: plan AUTHORIZED→DISPATCH_MARKED, dispatch/<execution_id>/1-<candidate_id>.json, CANDIDATE_DISPATCH_MARKED 이벤트"
+   ],
+   "explicitly_not_required": [
+    "후보 영수증(candidate receipt) — S09 시점에는 존재할 수 없다",
+    "GO_SENT",
+    "ownership_outcome"
+   ],
+   "allowed_zero_receipts": true
+  },
+  "CANDIDATE_PROGRESS": {
+   "anchor_kind": "A2_EXECUTION_PROGRESS",
+   "a1_present_required": true,
+   "required_fields": [
+    "subject_candidate_order",
+    "latest_candidate_receipts",
+    "completed_candidates",
+    "hash_chain_from_a1_head_ok"
+   ],
+   "field_constraints": {
+    "hash_chain_from_a1_head_ok": {
+     "op": "eq",
+     "value": true
+    },
+    "subject_candidate_order": {
+     "op": "int_in",
+     "range": [
+      1,
+      3
+     ]
+    },
+    "latest_candidate_receipts": {
+     "op": "non_empty_list"
+    },
+    "completed_candidates": {
+     "op": "int_ge",
+     "value": 1
+    }
+   },
+   "required_precondition_evidence": [
+    "해당 후보(subject_candidate_order)의 candidate receipt 커밋이 원장 head에 포함(후보 k = VERIFIED)"
+   ],
+   "explicitly_not_required": [],
+   "allowed_zero_receipts": false
+  },
+  "PRE_FINAL_ACCEPTANCE": {
+   "anchor_kind": "A2_EXECUTION_PROGRESS",
+   "a1_present_required": true,
+   "required_fields": [
+    "latest_candidate_receipts",
+    "completed_candidates",
+    "execution_state_snapshot",
+    "hash_chain_from_a1_head_ok"
+   ],
+   "field_constraints": {
+    "hash_chain_from_a1_head_ok": {
+     "op": "eq",
+     "value": true
+    },
+    "latest_candidate_receipts": {
+     "op": "non_empty_list"
+    },
+    "completed_candidates": {
+     "op": "int_ge",
+     "value": 1
+    },
+    "execution_state_snapshot": {
+     "op": "non_empty_object"
+    }
+   },
+   "required_precondition_evidence": [
+    "모든(또는 STOP_ON_FIRST_FAILURE 종결 후보까지) 후보 receipt가 원장 head에 포함",
+    "plan_state ∈ {COMPLETED, VERIFIED, BLOCKED, EXECUTION_UNCERTAIN}"
+   ],
+   "explicitly_not_required": [],
+   "allowed_zero_receipts": false
+  },
+  "RECOVERY_RESOLUTION": {
+   "anchor_kind": "A2_EXECUTION_PROGRESS",
+   "may_precede_a1": true,
+   "a1_present_required": false,
+   "a1_conditional": "A1이 있으면 hash_chain_from_a1_head_ok=true 필수. A1이 없으면 적용 제외(null 또는 생략), hash_chain_from_a1_head_ok=true는 ANCHOR_PAYLOAD_CONTRADICTION이다.",
+   "required_fields": [
+    "resolution_of",
+    "resolution_target_ref",
+    "hk_resolution_decision_ref",
+    "resolution_outcome",
+    "ownership_epoch_after",
+    "previous_trusted_anchor_basis"
+   ],
+   "field_constraints": {
+    "resolution_of": {
+     "op": "non_empty_string"
+    },
+    "resolution_target_ref": {
+     "op": "non_empty_string"
+    },
+    "hk_resolution_decision_ref": {
+     "op": "non_empty_string"
+    },
+    "resolution_outcome": {
+     "op": "non_empty_string"
+    },
+    "ownership_epoch_after": {
+     "op": "int_ge",
+     "value": 1
+    },
+    "previous_trusted_anchor_basis": {
+     "op": "non_empty_string"
+    }
+   },
+   "required_precondition_evidence": [
+    "해소 대상 레코드 존재(resolution_target_ref)",
+    "HK의 명시적 결정 기록(hk_resolution_decision_ref)",
+    "A0 또는 직전 신뢰 앵커 연결(previous_trusted_anchor_basis)"
+   ],
+   "alternative_trust_basis": [
+    "A0 또는 직전 신뢰 앵커(previous_checkpoint_ref·previous_anchor_commit)와 해소 대상(resolution_target_ref), HK 해소 결정(hk_resolution_decision_ref)의 연결"
+   ],
+   "explicitly_not_required": [
+    "후보 영수증(0 허용)",
+    "hash_chain_from_a1_head_ok (A1 부재 시)"
+   ],
+   "allowed_zero_receipts": true
+  }
+ },
+ "payload_contradiction_rules": [
+  {
+   "id": "A2-PC-01",
+   "when": "a1_present_at_issuance == false AND hash_chain_from_a1_head_ok == true",
+   "result": "ANCHOR_PAYLOAD_CONTRADICTION",
+   "verdict": "INVALID"
+  },
+  {
+   "id": "A2-PC-02",
+   "when": "reason in (FIRST_DISPATCH_FIXED, CANDIDATE_PROGRESS, PRE_FINAL_ACCEPTANCE) AND a1_present_at_issuance == false",
+   "result": "ANCHOR_PAYLOAD_CONTRADICTION",
+   "verdict": "INVALID"
+  },
+  {
+   "id": "A2-PC-03",
+   "when": "reason == FIRST_DISPATCH_FIXED AND (latest_candidate_receipts non-empty OR completed_candidates != 0)",
+   "result": "FIRST_DISPATCH_RECEIPT_INCONSISTENT",
+   "verdict": "INVALID"
+  },
+  {
+   "id": "A2-PC-04",
+   "when": "reason == RECOVERY_RESOLUTION AND a1_present_at_issuance == false AND previous_trusted_anchor_basis missing",
+   "result": "RECOVERY_ALTERNATIVE_BASIS_MISSING",
+   "verdict": "INVALID"
+  },
+  {
+   "id": "A2-PC-05",
+   "when": "reason == FIRST_DISPATCH_FIXED AND dispatch_record_sha256/path missing",
+   "result": "REQUIRED_FIELD_MISSING",
+   "verdict": "INVALID"
+  },
+  {
+   "id": "A2-PC-06",
+   "when": "reason == CANDIDATE_PROGRESS AND (subject_candidate_order missing OR subject receipt not in latest_candidate_receipts)",
+   "result": "SUBJECT_RECEIPT_MISSING",
+   "verdict": "INVALID"
+  },
+  {
+   "id": "A2-PC-07",
+   "when": "reason == PRE_FINAL_ACCEPTANCE AND required receipts incomplete",
+   "result": "PRE_FINAL_RECEIPTS_INCOMPLETE",
+   "verdict": "INVALID"
+  }
+ ],
+ "validation_result_shape": {
+  "seq_check": {
+   "values": [
+    "VALID",
+    "INVALID"
+   ],
+   "invalid_codes": [
+    "VR-01",
+    "VR-02",
+    "VR-04",
+    "VR-05",
+    "VR-06",
+    "VR-08",
+    "ANCHOR_CONFLICT",
+    "ANCHOR_REISSUE_CONFLICT"
+   ]
+  },
+  "payload_check": {
+   "values": [
+    "VALID",
+    "INVALID"
+   ],
+   "invalid_codes": [
+    "REQUIRED_FIELD_MISSING",
+    "ANCHOR_PAYLOAD_CONTRADICTION",
+    "FIRST_DISPATCH_RECEIPT_INCONSISTENT",
+    "RECOVERY_ALTERNATIVE_BASIS_MISSING",
+    "SUBJECT_RECEIPT_MISSING",
+    "PRE_FINAL_RECEIPTS_INCOMPLETE"
+   ]
+  },
+  "rule_ko": "순번 검증(seq_check)과 실제 payload 검증(payload_check)을 서로 다른 검사 결과로 표시한다. overall = VALID iff 둘 다 VALID."
+ },
+ "reobservation_vs_issuance": {
+  "issuance_sequence_field": "anchor_seq",
+  "identity_unit": [
+   "ledger_instance_id",
+   "anchor_seq"
+  ],
+  "reobservation_predicate": "same (ledger_instance_id, anchor_seq) AND same payload_sha256 AND same anchor_commit_oid",
+  "reobservation_result": {
+   "classification": "REOBSERVATION_OF_EXISTING_ANCHOR",
+   "allowed": true,
+   "new_issuance": false,
+   "consumes_new_seq": false,
+   "quota_impact": 0
+  },
+  "conflict_predicates": [
+   {
+    "when": "same seq AND different payload_sha256",
+    "result": "ANCHOR_CONFLICT",
+    "verdict": "INVALID"
+   },
+   {
+    "when": "same seq AND same payload_sha256 AND different anchor_commit_oid",
+    "result": "ANCHOR_REISSUE_CONFLICT",
+    "verdict": "INVALID"
+   }
+  ],
+  "structure_rule_ko": "발급된 고유 앵커의 순서 목록(issuance_sequence)과 같은 앵커를 여러 번 읽은 관측 목록(observations)을 구분한다. 관측 목록의 항목은 발급 순번을 소비하지 않는다."
+ },
+ "fixtures": [
+  {
+   "fixture_id": "FIX-RECOVERY-RESOLUTION-PRE-A1",
+   "path": "fixtures/fixture-recovery-resolution-pre-a1.json",
+   "counterexample": "R4-CE-03"
+  },
+  {
+   "fixture_id": "FIX-FIRST-DISPATCH-ZERO-RECEIPTS",
+   "path": "fixtures/fixture-first-dispatch-zero-receipts.json",
+   "counterexample": "R4-CE-04"
+  },
+  {
+   "fixture_id": "FIX-CANDIDATE-PROGRESS",
+   "path": "fixtures/fixture-candidate-progress.json",
+   "counterexample": "R2.2-MR-02"
+  },
+  {
+   "fixture_id": "FIX-PRE-FINAL-ACCEPTANCE",
+   "path": "fixtures/fixture-pre-final-acceptance.json",
+   "counterexample": "R2.2-MR-02"
+  },
+  {
+   "fixture_id": "FIX-ANCHOR-REOBSERVATION",
+   "path": "fixtures/fixture-anchor-reobservation.json",
+   "counterexample": "R4-CE-11"
+  }
+ ],
+ "counterexample_coverage": [
+  {
+   "id": "R4-CE-03",
+   "finding": "C1R21-N02",
+   "scenario": "A1 이전 RECOVERY_RESOLUTION A2",
+   "result": "payload_check VALID (A1 기반 검증 성공 요구 없음, A0 연결·해소 대상·HK 결정·전치 epoch 대체 근거 충족)",
+   "covered_by": [
+    "C-01",
+    "C-02",
+    "C-09"
+   ]
+  },
+  {
+   "id": "R4-CE-04",
+   "finding": "C1R21-N02",
+   "scenario": "S09 직후 FIRST_DISPATCH_FIXED A2, 영수증 0",
+   "result": "payload_check VALID (dispatch record 근거, latest_candidate_receipts=[] 허용)",
+   "covered_by": [
+    "C-03",
+    "C-04"
+   ]
+  },
+  {
+   "id": "R4-CE-11",
+   "finding": "C1R21-N02",
+   "scenario": "동일 앵커·동일 payload 반복 관측",
+   "result": "REOBSERVATION_OF_EXISTING_ANCHOR — 재열람 허용, 신규 발급 아님(순번 소비 0)",
+   "covered_by": [
+    "C-10"
+   ]
+  },
+  {
+   "id": "CE-15b",
+   "finding": "C1R21-N02",
+   "scenario": "정상 연속 A2 고유 순번 수락",
+   "result": "VALID",
+   "covered_by": [
+    "C-10",
+    "A-07"
+   ]
+  }
+ ],
+ "verifier_checks": {
+  "V-N02-01": "reason_required_payload에 4사유가 모두 있고, RECOVERY_RESOLUTION만 may_precede_a1=true·a1_present_required=false이다.",
+  "V-N02-02": "a1_chain_check_rule에 A1 부재 시 적용 제외(null/생략, true 금지)와 대체 근거 필수 필드 5종이 있다.",
+  "V-N02-03": "FIRST_DISPATCH_FIXED의 latest_candidate_receipts 제약 eq []와 completed_candidates eq 0이며 영수증을 요구하지 않는다.",
+  "V-N02-04": "payload 검증기가 A1 부재 + hash_chain_from_a1_head_ok=true를 ANCHOR_PAYLOAD_CONTRADICTION으로 거부한다.",
+  "V-N02-05": "reobservation_vs_issuance가 재열람(동일 seq·payload·commit)과 충돌(다른 payload 또는 다른 commit)을 구분한다.",
+  "V-N02-06": "R2.1 PATCH-03 적용 뷰의 A2 공통 필드에 무조건적 hash_chain_from_a1_head_ok: true가 남아 있음을 음성 대조로 재현한다."
+ }
+}
