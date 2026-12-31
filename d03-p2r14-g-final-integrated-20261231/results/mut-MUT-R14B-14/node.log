@@ -1,0 +1,27 @@
+PASS RB-120 EXT-R13-05 동일 행 형상 손상(봉인 훼손)+출처 충돌(originCorrectionId 불일치) 복합 + 대체 초안 + --allow-untrusted → 강제 격리(rc 3·UNTRUSTED_PROVENANCE_QUARANTINED·provenanceStatus=conflict·대체 초안 미보존·DB 무변경)
+PASS RB-121 EXT-R13-05 동일 행 형상 손상+공시 출처 불일치(타 공시) 복합 + 대체 초안 + --allow-untrusted → 강제 격리(rc 3·ORIGIN_PROVENANCE_MISMATCH·DB 무변경)
+PASS RB-122 EXT-R13-05 출처 필드 자체가 해독되지 않는 경우(출처 누락·형식 오류·originCorrectionId 형식 오류) → 출처 미입증 강제 격리(--allow-untrusted 불가·대체 초안 미보존·DB 무변경)
+PASS RB-123 EXT-R13-05 operation/restore 대상 링크 불일치(EDIT+restoreOf·RESTORE restoreOf=null·RESTORE 미래 대상) → 형상+계보 미입증/충돌 강제 격리(--allow-untrusted 불가·DB 무변경)
+PASS RB-124 EXT-R13-05 지원되지 않는 봉투 버전(v4) + 대체 초안 + --allow-untrusted → 출처 미입증 강제 격리(기본·allow 모두 rc 3·UNTRUSTED_PROVENANCE_QUARANTINED·대체 초안 미보존·DB 무변경)
+PASS RB-125 EXT-R13-05 원천 입증 불가 손상 v2 봉투(출처 미결박·대체 초안)는 강제 격리(--allow-untrusted 불가) · 정상 v2 direct·레거시 평문은 기존 호환 계약대로 정상 다운그레이드(구분 유지)
+PASS RB-126 EXT-R13-05 형상 손상 + 출처 독립 입증(RESTORE 계보 일치)만 기존 호환 예외 유지 · 같은 손상이라도 계보 미입증(대상 부재)이면 강제 격리
+PASS RB-127 EXT-R13-05 복합 집합(레거시+정상 v3+손상·출처입증+손상·출처충돌+미지원 v4) + --allow-untrusted → 강제 격리 행 존재 시 전체 rc 3 차단·업무 데이터 전체 무변경(부분 다운그레이드 0)
+PASS RB-128 EXT-R13-06 downgrade 트랜잭션 내부 물리 행 신원 변조(receipt_no) → 트랜잭션 내부 재대조에서 검출(POST_UPDATE_IDENTITY_MISMATCH)·전체 원복 rc 1·DB 신원·봉투 무변경
+PASS RB-129 EXT-R13-06 restore-backup 트랜잭션 내부 물리 행 신원 변조(disclosure_id) → 트랜잭션 내부 재대조에서 검출(POST_RESTORE_IDENTITY_MISMATCH)·전체 원복 rc 1·DB 다운그레이드 상태 무변경
+PASS RB-130 EXT-R13-07 COMMIT 불명확 + 기존 boolean(dbReconciliationRequired·evidenceRepairRequired)=false 의미 모순 → stateContractValid=false·위반 기록·fail-closed·rc 0 금지(1 강제)
+PASS RB-131 EXT-R13-07 상태 계약 의미 모순 반례 5종(split-false·rc 0 미해결 재대조·재확인 실패인데 전체 성공·COMMIT 거부인데 DB 성공·타입 오류) → 전부 stateContractValid=false·fail-closed·rc 0 금지
+PASS RB-132 EXT-R13-07 정상 분기(check·downgrade·restore·idempotent no-op) 전부 stateContractValid=true·위반 0 · r14b-1 버전·R14-B 문서(rc 7 포함)·신규 축(writeRequired·commitConfirmed·resultDelivery.runId) 존재
+PASS RB-133 EXT-R13-08 writeRequired·commitConfirmed 매트릭스 — 조회·정상 무변경(false/null, 기존 databaseOperationSucceeded=true 호환 유지) / 실제 변경(true/true) / COMMIT 불명확(true/null) / 서버 거부(true/false) / COMMIT 확정 후 증거 실패(true/true, 전체 성공 false)
+PASS RB-134 (OUT-01) EXT-R13-09 stdout 정상 — 결과 JSON 에 runId·resultDelivery(runId 대응·primaryChannel=stdout·fallback 미설정·기본 마감 30000ms)·상태 계약 유효
+PASS RB-135 (OUT-02) EXT-R13-09 부분 쓰기·느린 소비자(256B/3ms) — 1,200행 결과 JSON 전체 도착·파싱 성공·resultDelivery.runId 대응·마감시간 내 완료
+PASS RB-136 (OUT-03) EXT-R13-09 stdout 실패(/dev/full)·fallback 정상 — 전용 경로 O_EXCL 생성·재읽기 sha 일치·stderr 병행·resultDelivery(stdoutWritten=false·fallbackWritten=true·delivered/durable=true·runId 대응)·원래 rc 2 유지
+PASS RB-137 (OUT-04) EXT-R13-09 stdout 실패·fallback 미설정 — stderr JSON 으로 전달(delivered=true·durable=false·fallbackConfigured=false)·마커 fallback=none·원래 rc 2 유지
+PASS RB-138 (OUT-05) EXT-R13-09 stdout·stderr·fallback 동시 실패 — 원래 rc 0 이면 rc 7(RESULT_DELIVERY_FAILED) 강제(증거 미수신을 정상 종료로 오인 금지)·이미 비정상 rc 2 는 유지
+PASS RB-139 (OUT-06) EXT-R13-09 fallback 기록 중 저장 공간 부족(ENOSPC) — 부분 쓰기 실패를 fallbackWritten=false·fallbackError=ENOSPC 로 기록·부분 파일 제거(!exists)·stderr 전달로 원래 rc 2 유지
+PASS RB-140 (OUT-07) EXT-R13-09 fallback 경로가 백업 파일과 동일 — 덮어쓰기 거부(FALLBACK_PATH_CONFLICTS_BACKUP)·백업 원본 무손상·stderr 전달로 rc 0 유지
+PASS RB-141 (OUT-07 완료기록) EXT-R13-09 fallback 경로가 완료 기록(<backup>.committed.json)과 동일 — 덮어쓰기 거부(FALLBACK_PATH_CONFLICTS_COMMIT_RECORD)·완료 기록 원본 무손상·stderr 전달로 rc 0 유지
+PASS RB-142 (OUT-08) EXT-R13-09 COMMIT 확정 이후 전달 실패 — (a) fallback 정상: COMMIT 사실·dbChanged 보존·rc 0 (b) 전 채널 실패: DB COMMIT 유지(롤백 아님)·rc 0 대신 rc 7
+FAIL RB-143 (OUT-09) EXT-R13-09 이전 실행의 결과 파일 존재 — O_EXCL 로 덮어쓰기 거부(FALLBACK_EXISTS)·오래된 파일 내용 보존·새 runId 로 구분(마커·JSON 대응)·stderr 전달로 rc 2 유지 :: {"phase":"post","code":2,"rd":{"runId":"90f3732b-0d16-41ea-83f2-0c47cb643d1d","primaryChannel":"stdout","fallbackConfigured":true,"fallbackPath":"/workspace/.tmp/d03_r14g/results/mut-MUT-R14B-14/rb-tmp/rb-143.fallback.json","deliveryTimeoutMs":30000,"channel":"stderr","stdoutAttempted":true,"stdoutWritten":false,"stdoutError":"ENOSPC","stderrAttempted":true,"stderrWritten":true,"stderrError":null,"fallbackAttempted":true,"fallbackWritten":true,"fallbackError":null,"delivered":true,"durable":true,"exitCode":2},"staleIntact":false,"runId":"90f3732b-0d16-41ea-83f2-0c47cb643d1d","marker":"ROLLBACK_GUARD_STDOUT_WRITE_FAILED:ENOSPC:exitCode=2:fallback=/workspace/.tmp/d03_r14g/results/mut-MUT-R14B-14/rb-tmp/rb-143.fallback.json:runId=90f3732b-0d16-41ea-83f2-0c47cb643d1d:stderrWritten=true:stderrError=none:fallbackWritten=true:fallbackError=none:delivered=true:durable=true:deliveryFailed=false:exitCodeEnforcedByDelivery=false","stateErrors":[]}
+PASS RB-144 (OUT-10) EXT-R13-09 읽는 소비자가 중단된 장시간 대기 — stdout 마감시간(700ms) 초과 시 DELIVERY_TIMEOUT 으로 포기·fallback 기록(durable)·stderr 전달로 rc 2·5초 내 종료(무한 대기 금지)
+PASS RB-145 EXT-R13-09 실행 ID 고유·대응 — 연속 실행은 서로 다른 runId, 실패 사본 JSON·stderr 마커·fallback 파일이 같은 실행 runId 로 묶이고 sha256 일치
+SUMMARY {"total":26,"pass":25,"fail":1,"failed":["RB-143 (OUT-09)"]}

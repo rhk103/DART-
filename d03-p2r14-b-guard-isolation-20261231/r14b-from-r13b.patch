@@ -1,0 +1,800 @@
+diff --git a/scripts/rollback_guard.mjs b/scripts/rollback_guard.mjs
+index ef806b5..a2bb049 100644
+--- a/scripts/rollback_guard.mjs
++++ b/scripts/rollback_guard.mjs
+@@ -1,6 +1,31 @@
+ #!/usr/bin/env node
+ /**
+- * D-03 P2-R6-C → P2-R7-C → P2-R8-C → P2-R9-C → P2-R10-C → P2-R11-B → P2-R12-B → P2-R13-B — 정정 이력 봉투 v2/v3 롤백 안전 가드 (무DDL 다운그레이드 도구).
++ * D-03 P2-R6-C → P2-R7-C → P2-R8-C → P2-R9-C → P2-R10-C → P2-R11-B → P2-R12-B → P2-R13-B → P2-R14-B — 정정 이력 봉투 v2/v3 롤백 안전 가드 (무DDL 다운그레이드 도구).
++ *
++ * R14-B (v8.44 EXT-R13-05·06·07·08·09) 교정:
++ *   · EXT-R13-05 (BLOCKER): 형상(shape)과 원천 귀속(provenance)을 상호 배타적 단일 분류가 아니라 두 축으로 분리한다.
++ *     제품 분류기가 비신뢰(malformed/unsupported)로 판정한 행도 원시 봉투의 v3 출처(originReceiptNo·originDisclosureId·
++ *     originCorrectionId)와 RESTORE 계보를 씰(integrity)과 독립으로 재판정한다. 형상 손상 + 출처 독립 입증(v3 출처가
++ *     이 행과 일치하고 계보가 확인됨)만 기존 호환 예외(--allow-untrusted + 대체 초안)를 유지한다. 형상 손상 + 출처
++ *     충돌/미입증(출처 필드 부재·형상 오류, OPERATION_TARGET_LINK_MISMATCH, 미지원 버전, v2 출처 미결박)은 단일 행에서
++ *     두 문제가 겹쳐도 강제 격리(issueClass=provenance·fallbackDraft 미보존·exemptibleWithAllowUntrusted=false·
++ *     --allow-untrusted 로도 해제 불가)한다. check 응답 nonLegacyRows 와 blocking[] 에 shapeIssue·provenanceStatus·
++ *     provenanceIssue 를 함께 보고한다.
++ *   · EXT-R13-06: downgrade·restore 의 트랜잭션 내부 변경 후 재조회에서 제품 R13-A 와 대칭으로 물리 행 신원을 재대조한다 —
++ *     rowIdentityMatches(row, dbRow) + 전체 행 신원 집합 지문(identitySetFingerprint) + 처리 행 수를 함께 비교하고,
++ *     불일치 시 같은 트랜잭션에서 전체 원복한다(POST_UPDATE_IDENTITY_MISMATCH / POST_RESTORE_IDENTITY_MISMATCH).
++ *   · EXT-R13-07: applyStateContract 를 모든 출력의 공통 불변식 경계로 강제한다 — commitOutcome 과 모순되는
++ *     기존 boolean(databaseReconciliationRequired·evidenceRepairRequired·operatorInterventionRequired·reconciliationRequired),
++ *     COMMIT 불명확·확정·거부 별 databaseChanged/databaseOperationSucceeded, 재확인 실패에서의 전체 성공 주장,
++ *     정상 종료(rc 0)의 미해결 재대조 상태를 모두 위반으로 기록하고 fail-closed(operationSucceeded=false·자동 기동 불허·
++ *     재대조 요구)로 강하한다. 상태 계약이 잘못되면 out() 은 rc 0 을 유지하지 않는다.
++ *   · EXT-R13-08: 정상 무변경(no-op)·조회 작업의 DB 성공 의미 혼재를 분리한다 — 기존 호환 필드는 유지하되
++ *     writeRequired(쓰기 필요 여부) · commitConfirmed(COMMIT 확정 여부, null=해당 없음/불명확)를 모든 결과에 추가한다.
++ *   · EXT-R13-09: 결과 JSON 전달을 별도 축(resultDelivery)으로 관리한다 — stdout 장애 시 stderr + 전용 fallback 경로에
++ *     보존하되 fallback 은 O_CREAT|O_EXCL 신규 생성(기존 파일 덮어쓰기 금지·이전 실행 결과 오인 방지), 백업·완료 기록
++ *     경로와의 충돌 금지, 쓰기 후 fsync·재읽기 검증, 실행 ID(runId) 대응을 기록한다. 출력 대기는 벽시계 마감시간
++ *     (ROLLBACK_GUARD_RESULT_DELIVERY_TIMEOUT_MS, 기본 30초)으로 제한하고, 모든 전달 수단이 실패하면 rc 0 을 유지하지
++ *     않고 rc 7(RESULT_DELIVERY_FAILED)로 종료한다(이미 비정상 rc 5·6 은 COMMIT 사실을 담으므로 유지).
+  *
+  * R13-B (v8.43 EXT-R12-01·02·04·05·06·M04) 교정:
+  *   · EXT-R12-01 (BLOCKER): 시작 계약 검사(validateRollbackModule) — 제품 모듈의 필수 인터페이스
+@@ -140,15 +165,18 @@
+  *   ... --mode downgrade --backup rollback-backup.json [--allow-untrusted] [--work-id ID] [--environment LABEL]
+  *   ... --mode restore-backup --backup rollback-backup.json [--environment LABEL] [--allow-resume]
+  *
+- *   --allow-untrusted 는 형상이 손상된 봉투(issueClass=shape)에 대체 초안(submittedDraft)이 있을 때만 동작하는
+- *   기존 호환 예외다. v3 원천 귀속 충돌(originCorrectionId·출처·RESTORE 계보 불일치, issueClass=provenance)은
+- *   이 예외로 해제되지 않는다(강제 격리·별도 데이터 교정 승인 대상).
++ *   --allow-untrusted 는 형상이 손상된 봉투(issueClass=shape) 가운데 출처가 독립적으로 입증된 경우에만
++ *   대체 초안(submittedDraft)으로의 기존 호환 예외로 동작한다. v3 원천 귀속 충돌·미입증(issueClass=provenance)과
++ *   형상 손상+출처 미입증/충돌 복합 행은 이 예외로 해제되지 않는다(강제 격리·별도 데이터 교정 승인 대상).
+  *
+  * 환경 변수(시험 전용 장애 주입 — 설정하지 않으면 정상 경로와 완전히 동일):
+  *   ROLLBACK_GUARD_TEST_FAULT=backup-write-enospc|backup-fsync-fail|backup-readback-corrupt|
+- *                               crash-after-backup|crash-mid-update|crash-after-commit
++ *                               crash-after-backup|crash-mid-update|crash-after-commit|
++ *                               result-fallback-enospc|state-contract-corrupt:<variant>
+  *   ROLLBACK_GUARD_TEST_HOLD_MS=<N>  락 획득·백업 검증 뒤 UPDATE 전까지 N ms 보유(동시 쓰기 차단 실측용)
+- *   ROLLBACK_GUARD_RESULT_FALLBACK=<path>  stdout 출력 채널 장애 시 같은 결과 JSON 을 보존할 경로(선택)
++ *   ROLLBACK_GUARD_RESULT_FALLBACK=<path>  stdout 출력 채널 장애 시 같은 결과 JSON 을 보존할 전용 결과 파일 경로(선택).
++ *                               O_CREAT|O_EXCL 로만 신규 생성하며(기존 파일·백업·완료 기록 덮어쓰기 거부) 기록 후 재읽기 검증한다.
++ *   ROLLBACK_GUARD_RESULT_DELIVERY_TIMEOUT_MS=<N>  결과 출력 대기 마감시간(기본 30000ms — 소비자가 멈춘 파이프에서 무한 대기 금지)
+  *
+  * 종료코드: 0 안전/완료 · 2 봉투 잔존(무다운그레이드 롤백 불가) · 3 비신뢰 봉투로 차단(원천 귀속 충돌은 --allow-untrusted 로도 차단) ·
+  *           4 복원 대상 신원/상태 불일치(원자적 무변경) · 1 오류(백업 실패·모듈 계약 미충족·초기화 실패 등 DB 무변경) ·
+@@ -156,16 +184,18 @@
+  *           6 DB COMMIT 확정 · 전체 후처리 성공 미입증(외부 재확인 성공 후 완료 기록 미완성, 또는 COMMIT 확정 직후
+  *             예상 외 처리 예외) — 자동 재실행 금지 · 구버전 기동 불허 · 별도 상태 대조 필요(reconciliationRequired=true).
+  *             rc 6 은 "외부 재확인까지 성공했다"는 뜻이 아니다(외부 재확인 실패는 rc 5).
++ *           7 결과 JSON 전달 실패 — stdout·stderr·fallback 모든 채널에 결과를 남기지 못했고 원래 종료코드가 0 이었다.
++ *             (원래 rc 가 5·6 등 비정상이면 COMMIT 사실을 담고 있으므로 그 코드를 유지한다.)
+  */
+ import { createRequire } from "node:module";
+-import { createHash } from "node:crypto";
++import { createHash, randomUUID } from "node:crypto";
+ import {
+   closeSync, constants as fsConstants, fsyncSync, openSync, readFileSync, unlinkSync, writeSync, writeFileSync,
+ } from "node:fs";
+-import { dirname } from "node:path";
++import { dirname, resolve as resolvePath } from "node:path";
+ import { pathToFileURL } from "node:url";
+ 
+-const TOOL_VERSION = "r13b-1";
++const TOOL_VERSION = "r14b-1";
+ const BACKUP_VERSION = 2;
+ /** EXT-R10-14: 실제 DML 대상과 환경 신원 조회·락 식별의 단일 근거(SSOT).
+  *  이전 구현은 DML 은 `public.dart_disclosure_extraction_corrections` 로 고정하면서
+@@ -198,19 +228,28 @@ const STATE_CONTRACT_DEFAULTS = Object.freeze({
+ const STATE_CONTRACT_KEYS = Object.freeze(Object.keys(STATE_CONTRACT_DEFAULTS));
+ const STATE_TRI_STATE_KEYS = Object.freeze(["databaseOperationSucceeded", "dataCompatibleWithLegacyCode", "databaseChanged"]);
+ const STATE_BOOLEAN_KEYS = Object.freeze(["operationalEvidenceComplete", "operationalCutoverPrerequisitesMet", "legacyCodeStartAllowed", "reconciliationRequired"]);
+-/** EXT-R12-04·05: 상태 필드 의미 계약(단일 정의).
+- *   · databaseOperationSucceeded — 서버가 DB COMMIT 을 확정했는가(COMMITTED/COMMITTED_RECHECK_FAILED → true, 확정 거부 → false, 불명확 → null).
++/** EXT-R12-04·05 + EXT-R13-07·08: 상태 필드 의미 계약(단일 정의) — 모든 출력의 공통 불변식 경계.
++ *   · databaseOperationSucceeded — (호환 필드) 서버가 DB COMMIT 을 확정했는가. 실제 COMMIT 이 없는 정상 무변경(no-op)·조회
++ *       작업에서는 기존 호환을 위해 true 일 수 있으므로, 쓰기 필요 여부는 writeRequired, COMMIT 확정 여부는 commitConfirmed 로
++ *       분리해 읽는다(EXT-R13-08).
++ *   · writeRequired — 이번 요청 처리에 DB 쓰기가 필요했는가(false: 조회·정상 무변경·차단·초기화 실패).
++ *   · commitConfirmed — 서버가 COMMIT 을 확정했는가(true: COMMITTED/COMMITTED_RECHECK_FAILED, false: COMMIT 시도 후 거부·원복,
++ *       null: 해당 없음(쓰기 없음) 또는 COMMIT 결과 불명확).
+  *   · externalRecheckVerified    — 다른 연결에서 원하는 결과를 재확인했는가.
+  *   · operationSucceeded(=restoreSucceeded) — 요청한 작업의 전체 성공 조건(재확인 + 운영 증거 완성)을 충족했는가.
+  *   · operationalEvidenceComplete — 운영상 필요한 결과 기록이 완성됐는가.
+  *   · databaseReconciliationRequired — DB 실제 상태를 별도 대조해야 하는가(확정 후 재확인 미성공 또는 COMMIT 불명확).
+  *   · evidenceRepairRequired — 운영 증거(완료 기록·후처리 증거) 복구가 필요한가.
+  *   · operatorInterventionRequired = databaseReconciliationRequired || evidenceRepairRequired.
+- *   · reconciliationRequired = 자동 재실행 금지·운영자 개입 필요(위 둘의 합) — rc 6·rc 5·COMMIT 후 예외에서 항상 true. */
+-function applyStateContract(payload) {
+-  const result = { ...payload };
++ *   · reconciliationRequired = operatorInterventionRequired (양방향 동치) — 자동 재실행 금지·운영자 개입 필요.
++ *  EXT-R13-07: 필드가 이미 올바른 타입으로 존재해도 commitOutcome 과 의미상 모순되면 위반으로 기록하고 fail-closed 로 강하한다.
++ *   위반이 하나라도 있으면 stateContractValid=false · 자동 기동 불허(legacyCodeStartAllowed=false) · 정상 완료 판정 금지
++ *   (operationSucceeded/restoreSucceeded=false) · 재대조/개입 요구를 강제하며, out() 은 rc 0 을 유지하지 않는다. */
++function applyStateContract(payload, exitCode = null) {
++  const source = payload ?? {};
++  const result = { ...source };
+   const violations = [];
+-  const hasOwn = (key) => Object.prototype.hasOwnProperty.call(payload ?? {}, key);
++  const hasOwn = (key) => Object.prototype.hasOwnProperty.call(source, key);
+   for (const key of STATE_CONTRACT_KEYS) {
+     if (!Object.prototype.hasOwnProperty.call(result, key)) result[key] = STATE_CONTRACT_DEFAULTS[key];
+   }
+@@ -235,50 +274,208 @@ function applyStateContract(payload) {
+     violations.push(`commitOutcome:type:${typeof result.commitOutcome}`);
+     result.commitOutcome = "NOT_STARTED";
+   }
++  if (typeof result.externalRecheckVerified !== "boolean") {
++    if (hasOwn("externalRecheckVerified")) violations.push(`externalRecheckVerified:type:${typeof result.externalRecheckVerified}`);
++    result.externalRecheckVerified = false;
++  }
+   if (result.legacyCodeStartAllowed === true
+     && !(result.dataCompatibleWithLegacyCode === true && result.operationalEvidenceComplete === true)) {
+     violations.push("legacyCodeStartAllowed:without-compatible+evidence");
+     result.legacyCodeStartAllowed = false;
+   }
+-  // EXT-R12-05: 재대조·증거 복구 요구 필드를 단일 경계에서 파생해 전 분기에 일관되게 채운다.
+-  const commitConfirmed = result.commitOutcome === "COMMITTED" || result.commitOutcome === "COMMITTED_RECHECK_FAILED";
+-  const commitUnknown = result.commitOutcome === "COMMIT_OUTCOME_UNKNOWN";
++  const commitConfirmedOutcome = result.commitOutcome === "COMMITTED" || result.commitOutcome === "COMMITTED_RECHECK_FAILED";
++  const commitUnknownOutcome = result.commitOutcome === "COMMIT_OUTCOME_UNKNOWN";
++  const commitRejectedOutcome = result.commitOutcome === "ROLLED_BACK";
++  const notStartedOutcome = result.commitOutcome === "NOT_STARTED";
++  // EXT-R13-07 불변식: COMMIT 상태별 사실관계.
++  if (commitUnknownOutcome) {
++    if (result.databaseChanged !== null) { violations.push(`databaseChanged:must-be-null-when-commit-unknown:${JSON.stringify(result.databaseChanged)}`); result.databaseChanged = null; }
++    if (result.databaseOperationSucceeded !== null) { violations.push(`databaseOperationSucceeded:must-be-null-when-commit-unknown:${JSON.stringify(result.databaseOperationSucceeded)}`); result.databaseOperationSucceeded = null; }
++    if (result.operationSucceeded === true) { violations.push("operationSucceeded:must-not-be-true-when-commit-unknown"); result.operationSucceeded = null; }
++    if (result.restoreSucceeded === true) { violations.push("restoreSucceeded:must-not-be-true-when-commit-unknown"); result.restoreSucceeded = null; }
++  }
++  if (commitConfirmedOutcome) {
++    if (result.databaseOperationSucceeded !== true) { violations.push(`databaseOperationSucceeded:must-be-true-when-commit-confirmed:${JSON.stringify(result.databaseOperationSucceeded)}`); result.databaseOperationSucceeded = true; }
++    if (result.databaseChanged !== true) { violations.push(`databaseChanged:must-be-true-when-commit-confirmed:${JSON.stringify(result.databaseChanged)}`); result.databaseChanged = true; }
++    if (result.commitOutcome === "COMMITTED_RECHECK_FAILED" && result.externalRecheckVerified === true) {
++      violations.push("externalRecheckVerified:must-be-false-when-committed-recheck-failed");
++      result.externalRecheckVerified = false;
++    }
++    const fullSuccessAllowed = commitConfirmedOutcome && result.externalRecheckVerified === true && result.operationalEvidenceComplete === true;
++    if (result.operationSucceeded === true && !fullSuccessAllowed) {
++      violations.push("operationSucceeded:true-without-recheck+evidence");
++      result.operationSucceeded = false;
++    }
++    if (result.restoreSucceeded === true && !fullSuccessAllowed) {
++      violations.push("restoreSucceeded:true-without-recheck+evidence");
++      result.restoreSucceeded = false;
++    }
++  }
++  if (commitRejectedOutcome) {
++    if (result.databaseOperationSucceeded === true) { violations.push("databaseOperationSucceeded:must-be-false-when-commit-rejected"); result.databaseOperationSucceeded = false; }
++    if (result.databaseChanged !== false) { violations.push(`databaseChanged:must-be-false-when-commit-rejected:${JSON.stringify(result.databaseChanged)}`); result.databaseChanged = false; }
++    if (result.operationSucceeded === true) { violations.push("operationSucceeded:must-be-false-when-commit-rejected"); result.operationSucceeded = false; }
++    if (result.restoreSucceeded === true) { violations.push("restoreSucceeded:must-be-false-when-commit-rejected"); result.restoreSucceeded = false; }
++  }
++  if (notStartedOutcome && result.databaseChanged !== false) {
++    violations.push(`databaseChanged:must-be-false-when-not-started:${JSON.stringify(result.databaseChanged)}`);
++    result.databaseChanged = false;
++  }
++  // EXT-R13-08: writeRequired · commitConfirmed 를 단일 경계에서 파생하고, 제공된 값의 의미 모순을 검사한다.
++  const expectedWriteRequired = !notStartedOutcome;
++  const expectedCommitConfirmed = commitConfirmedOutcome ? true : (commitRejectedOutcome ? false : null);
++  if (hasOwn("writeRequired")) {
++    if (typeof result.writeRequired !== "boolean") { violations.push(`writeRequired:type:${typeof result.writeRequired}`); result.writeRequired = expectedWriteRequired; }
++    else if (result.writeRequired !== expectedWriteRequired) { violations.push(`writeRequired:contradicts-commitOutcome:${result.writeRequired}:expected:${expectedWriteRequired}`); result.writeRequired = expectedWriteRequired; }
++  } else {
++    result.writeRequired = expectedWriteRequired;
++  }
++  if (hasOwn("commitConfirmed")) {
++    const okType = result.commitConfirmed === true || result.commitConfirmed === false || result.commitConfirmed === null;
++    if (!okType) { violations.push(`commitConfirmed:type:${typeof result.commitConfirmed}`); result.commitConfirmed = expectedCommitConfirmed; }
++    else if (result.commitConfirmed !== expectedCommitConfirmed) { violations.push(`commitConfirmed:contradicts-commitOutcome:${JSON.stringify(result.commitConfirmed)}:expected:${JSON.stringify(expectedCommitConfirmed)}`); result.commitConfirmed = expectedCommitConfirmed; }
++  } else {
++    result.commitConfirmed = expectedCommitConfirmed;
++  }
++  if (result.commitConfirmed === true && result.writeRequired !== true) {
++    violations.push("commitConfirmed:true-with-writeRequired:false");
++  }
++  // EXT-R12-05 + EXT-R13-07: 재대조·증거 복구 요구 필드를 commitOutcome 사실에서 파생하고 기존 값과 의미 대조한다.
++  const expectedDatabaseReconciliation = commitUnknownOutcome
++    ? true
++    : (commitConfirmedOutcome ? result.externalRecheckVerified !== true : false);
++  const expectedEvidenceRepair = (commitConfirmedOutcome || commitUnknownOutcome)
++    ? result.operationalEvidenceComplete !== true
++    : false;
+   if (!hasOwn("databaseReconciliationRequired")) {
+-    result.databaseReconciliationRequired = commitUnknown
+-      ? true
+-      : (commitConfirmed ? result.externalRecheckVerified !== true : false);
++    result.databaseReconciliationRequired = expectedDatabaseReconciliation;
+   } else if (typeof result.databaseReconciliationRequired !== "boolean") {
+     violations.push("databaseReconciliationRequired:type");
+-    result.databaseReconciliationRequired = true;
++    result.databaseReconciliationRequired = expectedDatabaseReconciliation;
++  } else if (result.databaseReconciliationRequired !== expectedDatabaseReconciliation) {
++    violations.push(`databaseReconciliationRequired:contradicts-commitOutcome:${result.databaseReconciliationRequired}:expected:${expectedDatabaseReconciliation}`);
++    result.databaseReconciliationRequired = expectedDatabaseReconciliation;
+   }
+   if (!hasOwn("evidenceRepairRequired")) {
+-    result.evidenceRepairRequired = (commitConfirmed || commitUnknown) ? result.operationalEvidenceComplete !== true : false;
++    result.evidenceRepairRequired = expectedEvidenceRepair;
+   } else if (typeof result.evidenceRepairRequired !== "boolean") {
+     violations.push("evidenceRepairRequired:type");
++    result.evidenceRepairRequired = expectedEvidenceRepair;
++  } else if (result.evidenceRepairRequired !== expectedEvidenceRepair) {
++    violations.push(`evidenceRepairRequired:contradicts-commitOutcome:${result.evidenceRepairRequired}:expected:${expectedEvidenceRepair}`);
++    result.evidenceRepairRequired = expectedEvidenceRepair;
++  }
++  const expectedOperatorIntervention = result.databaseReconciliationRequired === true || result.evidenceRepairRequired === true;
++  if (hasOwn("operatorInterventionRequired")) {
++    if (typeof result.operatorInterventionRequired !== "boolean") {
++      violations.push(`operatorInterventionRequired:type:${typeof result.operatorInterventionRequired}`);
++    } else if (result.operatorInterventionRequired !== expectedOperatorIntervention) {
++      violations.push(`operatorInterventionRequired:not-equal-derived:${result.operatorInterventionRequired}:expected:${expectedOperatorIntervention}`);
++    }
++  }
++  result.operatorInterventionRequired = expectedOperatorIntervention;
++  if (hasOwn("reconciliationRequired")) {
++    if (result.reconciliationRequired !== expectedOperatorIntervention) {
++      violations.push(`reconciliationRequired:not-equal-operatorInterventionRequired:${result.reconciliationRequired}:expected:${expectedOperatorIntervention}`);
++    }
++  }
++  result.reconciliationRequired = expectedOperatorIntervention;
++  // EXT-R13-07: 정상 종료(rc 0)에는 미해결 재대조 상태가 없어야 한다.
++  if (exitCode === 0 && (result.reconciliationRequired === true || result.operatorInterventionRequired === true
++    || result.databaseReconciliationRequired === true || result.evidenceRepairRequired === true)) {
++    violations.push("exitCode:0-with-unresolved-reconciliation");
++  }
++  if (violations.length > 0) {
++    // fail-closed: 상태 계약 자체가 잘못됨 → 자동 기동·정상 완료 판정 금지, 재대조·개입 요구.
++    result.legacyCodeStartAllowed = false;
++    result.operationalCutoverPrerequisitesMet = false;
++    result.operationalCutoverReady = false;
++    result.operationalCutoverComplete = false;
++    result.databaseReconciliationRequired = true;
+     result.evidenceRepairRequired = true;
++    result.operatorInterventionRequired = true;
++    result.reconciliationRequired = true;
++    if (Object.prototype.hasOwnProperty.call(result, "operationSucceeded")) result.operationSucceeded = false;
++    if (Object.prototype.hasOwnProperty.call(result, "restoreSucceeded")) result.restoreSucceeded = false;
++    if (Object.prototype.hasOwnProperty.call(result, "restorationVerified")) result.restorationVerified = false;
++    result.stateContractValid = false;
++    result.stateContractViolations = violations;
++  } else {
++    result.stateContractValid = true;
++    if (Object.prototype.hasOwnProperty.call(result, "stateContractViolations")) delete result.stateContractViolations;
+   }
+-  result.operatorInterventionRequired = result.databaseReconciliationRequired === true || result.evidenceRepairRequired === true;
+-  if (result.operatorInterventionRequired) result.reconciliationRequired = true;
+-  result.stateContractValid = violations.length === 0;
+-  if (violations.length > 0) result.stateContractViolations = violations;
+   return result;
+ }
+-/** EXT-R12-06: stdout 전체 바이트를 동기 writeSyscall 로 기록한다.
++/** EXT-R13-09: 실행 단일 ID — 모든 결과 JSON 과 fallback 파일·stderr 마커를 같은 실행에 묶는다(이전 실행 결과 오인 방지). */
++const EXECUTION_ID = randomUUID();
++/** EXT-R13-09: 결과 출력 대기 마감시간(벽시계). 소비자가 멈춘 파이프에서 무기한 대기하지 않는다(기본 30초). */
++const RESULT_DELIVERY_TIMEOUT_MS = (() => {
++  const raw = process.env.ROLLBACK_GUARD_RESULT_DELIVERY_TIMEOUT_MS;
++  if (raw === undefined || raw === "") return 30000;
++  const parsed = Number(raw);
++  return Number.isFinite(parsed) && parsed >= 0 ? Math.trunc(parsed) : 30000;
++})();
++/** EXT-R13-07 시험 전용 상태 계약 모순 주입(ROLLBACK_GUARD_TEST_FAULT 에 포함될 때만 동작). */
++function injectStateContractContradiction(payload, variant) {
++  const p = { ...payload };
++  if (variant === "unknown-derived-false") {
++    return { ...p, commitOutcome: "COMMIT_OUTCOME_UNKNOWN", databaseChanged: false, databaseOperationSucceeded: false,
++      operationalEvidenceComplete: false,
++      databaseReconciliationRequired: false, evidenceRepairRequired: false, operatorInterventionRequired: false, reconciliationRequired: false };
++  }
++  if (variant === "split-false") {
++    return { ...p, commitOutcome: "COMMITTED_RECHECK_FAILED", databaseChanged: true, databaseOperationSucceeded: true,
++      externalRecheckVerified: false, operationSucceeded: false, restoreSucceeded: false, operationalEvidenceComplete: false,
++      databaseReconciliationRequired: true, evidenceRepairRequired: true, operatorInterventionRequired: false, reconciliationRequired: false };
++  }
++  if (variant === "rc0-unresolved-reconciliation") {
++    return { ...p, commitOutcome: "COMMITTED_RECHECK_FAILED", databaseChanged: true, databaseOperationSucceeded: true,
++      externalRecheckVerified: false, operationSucceeded: false, restoreSucceeded: false, operationalEvidenceComplete: false,
++      legacyCodeStartAllowed: false, dataCompatibleWithLegacyCode: null,
++      databaseReconciliationRequired: true, evidenceRepairRequired: true, operatorInterventionRequired: true, reconciliationRequired: true };
++  }
++  if (variant === "recheck-failed-with-success") {
++    return { ...p, commitOutcome: "COMMITTED_RECHECK_FAILED", databaseChanged: true, databaseOperationSucceeded: true,
++      externalRecheckVerified: false, operationSucceeded: true, restoreSucceeded: true, operationalEvidenceComplete: true,
++      databaseReconciliationRequired: false, evidenceRepairRequired: false, operatorInterventionRequired: false, reconciliationRequired: false };
++  }
++  if (variant === "rejected-with-db-success") {
++    return { ...p, commitOutcome: "ROLLED_BACK", databaseOperationSucceeded: true, databaseChanged: true };
++  }
++  if (variant === "type-invalid") {
++    return { ...p, reconciliationRequired: "yes", databaseChanged: "no" };
++  }
++  return p;
++}
++/** EXT-R12-06: fd 전체 바이트를 동기 writeSyscall 로 기록한다.
+  *  process.stdout.write 는 파이프에서 비동기 버퍼링되어 곧바로 process.exit 하면 잘릴 수 있다(공식 문서 경고).
+- *  out() 은 이 함수로 전체 텍스트를 fd 1 에 기록 완료한 뒤에만 종료한다. */
+-function writeAllSyncFd(fd, buffer) {
++ *  out() 은 이 함수로 전체 텍스트를 fd 1 에 기록 완료한 뒤에만 종료한다.
++ *  EXT-R13-09: EAGAIN 대기는 벽시계 마감시간(timeoutMs)으로 제한한다 — 읽지 않는 소비자에서 무한 대기하지 않는다. */
++function writeAllSyncFd(fd, buffer, timeoutMs = RESULT_DELIVERY_TIMEOUT_MS) {
++  // EXT-R13-09: 파이프 stdout/stderr 를 비차단으로 전환해 커널 블로킹 write 로 마감시간이 무력화되지 않게 한다(EAGAIN 은 아래 루프가 마감까지 재시도).
++  try {
++    if (fd === 1 && process.stdout?._handle && typeof process.stdout._handle.setBlocking === "function") process.stdout._handle.setBlocking(false);
++    if (fd === 2 && process.stderr?._handle && typeof process.stderr._handle.setBlocking === "function") process.stderr._handle.setBlocking(false);
++  } catch {}
+   let offset = 0;
+   let spins = 0;
+-  // 파이프 fd 는 libuv 가 O_NONBLOCK 으로 열어 두므로 버퍼가 차면 writeSync 가 EAGAIN 을 던진다 — 완료까지 재시도한다.
++  const deadline = Date.now() + Math.max(0, timeoutMs);
++  // 파이프 fd 는 libuv 가 O_NONBLOCK 으로 열어 두므로 버퍼가 차면 writeSync 가 EAGAIN 을 던진다 — 완료 또는 마감까지 재시도한다.
+   const sleeper = new Int32Array(new SharedArrayBuffer(4));
+   while (offset < buffer.length) {
+     let written;
+     try {
+       written = writeSync(fd, buffer, offset, buffer.length - offset);
+     } catch (error) {
+-      if (error && (error.code === "EAGAIN" || error.code === "EWOULDBLOCK") && spins < 200000) {
++      if (error && (error.code === "EAGAIN" || error.code === "EWOULDBLOCK")) {
++        const remaining = deadline - Date.now();
++        if (remaining <= 0) {
++          const e = new Error(`result delivery timeout after ${timeoutMs}ms waiting for fd ${fd} (${buffer.length - offset} bytes pending)`);
++          e.code = "DELIVERY_TIMEOUT";
++          throw e;
++        }
+         spins += 1;
+-        Atomics.wait(sleeper, 0, 0, Math.min(25, 1 + spins));
++        Atomics.wait(sleeper, 0, 0, Math.min(25, 1 + spins, remaining));
+         continue;
+       }
+       throw error;
+@@ -288,27 +485,159 @@ function writeAllSyncFd(fd, buffer) {
+     spins = 0;
+   }
+ }
++/** EXT-R13-09: 결과 전달 축의 정적 정보(1차 stdout JSON 및 실패 사본에 공통). */
++function resultDeliveryBase() {
++  const fb = process.env.ROLLBACK_GUARD_RESULT_FALLBACK || "";
++  return {
++    runId: EXECUTION_ID,
++    primaryChannel: "stdout",
++    fallbackConfigured: Boolean(fb),
++    fallbackPath: fb || null,
++    deliveryTimeoutMs: RESULT_DELIVERY_TIMEOUT_MS,
++  };
++}
++/** EXT-R13-09: fallback 결과 파일 전용 쓰기.
++ *  · 실행 ID(runId)가 담긴 텍스트를 O_CREAT|O_EXCL 로만 신규 생성한다 — 기존 파일(이전 실행 결과·증거)은 절대 덮어쓰지 않는다.
++ *  · 백업 파일·완료 기록 경로와 같으면 기록하지 않고 충돌 오류를 돌려준다.
++ *  · writeAll → fsync(파일) → 부모 디렉터리 fsync(best-effort 기록) → 재읽기 바이트 일치 검증.
++ *  · 실패 시 이번 호출이 만든 파일만 제거한다. 성공 여부(sha256·bytes)를 실제 결과로 돌려준다. */
++function writeFallbackResult(fallbackPathValue, text) {
++  const info = { configured: Boolean(fallbackPathValue), path: fallbackPathValue || null, written: false, error: null,
++    bytes: null, sha256: null, removed: false, dirFsync: null };
++  if (!fallbackPathValue) return info;
++  const resolved = resolvePath(fallbackPathValue);
++  const forbidden = new Map();
++  if (backupPath) {
++    forbidden.set(resolvePath(backupPath), "BACKUP");
++    forbidden.set(resolvePath(`${backupPath}.committed.json`), "COMMIT_RECORD");
++  }
++  if (forbidden.has(resolved)) {
++    info.error = `FALLBACK_PATH_CONFLICTS_${forbidden.get(resolved)}`;
++    return info;
++  }
++  const bytes = Buffer.from(text, "utf8");
++  let fd = null;
++  let created = false;
++  try {
++    try {
++      fd = openSync(fallbackPathValue, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL, 0o600);
++      created = true;
++    } catch (error) {
++      info.error = error && error.code === "EEXIST" ? "FALLBACK_EXISTS" : `FALLBACK_OPEN_FAILED:${error?.code ?? "ERR"}`;
++      return info;
++    }
++    const tokens = TEST_FAULT.split(",").map((x) => x.trim()).filter(Boolean);
++    if (tokens.includes("result-fallback-enospc")) {
++      writeSync(fd, bytes, 0, Math.floor(bytes.length / 2));
++      const e = new Error("fault injected: ENOSPC during result fallback write");
++      e.code = "ENOSPC";
++      throw e;
++    }
++    writeAllSyncFd(fd, bytes, RESULT_DELIVERY_TIMEOUT_MS);
++    fsyncSync(fd);
++    closeSync(fd);
++    fd = null;
++    try {
++      const dfd = openSync(dirname(fallbackPathValue), "r");
++      try { fsyncSync(dfd); info.dirFsync = "ok"; } catch (error) { info.dirFsync = `ERR:${error?.code ?? "ERR"}`; } finally { closeSync(dfd); }
++    } catch (error) { info.dirFsync = `OPEN_ERR:${error?.code ?? "ERR"}`; }
++    const readBack = readFileSync(fallbackPathValue);
++    if (!readBack.equals(bytes)) {
++      const e = new Error("result fallback read-back verification failed: bytes differ from written content");
++      e.code = "FALLBACK_READBACK_MISMATCH";
++      throw e;
++    }
++    info.written = true;
++    info.bytes = bytes.length;
++    info.sha256 = sha256Hex(text);
++    return info;
++  } catch (error) {
++    if (fd !== null) { try { closeSync(fd); } catch {} }
++    if (created) {
++      try { unlinkSync(fallbackPathValue); info.removed = true; } catch { info.removed = false; }
++    }
++    info.written = false;
++    info.error = error?.code ?? String(error?.message ?? error);
++    return info;
++  }
++}
+ let finalResultEmitted = false;
+ const out = (obj, code) => {
+   const exitCode = Number.isInteger(code) ? code : 1;
++  let payloadInput = { ...obj, runId: obj?.runId ?? EXECUTION_ID };
++  // EXT-R13-07 시험 전용: 상태 계약 모순 조합 주입(정상 경로에서는 TEST_FAULT 에 해당 토큰이 없어 동작하지 않는다).
++  const faultTokens = TEST_FAULT.split(",").map((x) => x.trim()).filter(Boolean);
++  const scFault = faultTokens.find((t) => t.startsWith("state-contract-corrupt:"));
++  if (scFault) payloadInput = injectStateContractContradiction(payloadInput, scFault.slice("state-contract-corrupt:".length));
+   // 직렬화는 플래그 설정 전에 수행한다 — 직렬화 예외(시험 주입 포함)가 나면 호출자의 catch 가 다시 out() 으로 보고할 수 있어야 한다.
+-  const text = JSON.stringify(applyStateContract(obj)) + "\n";
+-  if (finalResultEmitted) return process.exit(exitCode);
++  const contracted = applyStateContract(payloadInput, exitCode);
++  let effectiveCode = exitCode;
++  let exitCodeEnforcedByState = false;
++  if (contracted.stateContractValid !== true && effectiveCode === 0) {
++    effectiveCode = 1; // 상태 계약 위반: 정상 종료(0) 금지.
++    exitCodeEnforcedByState = true;
++  }
++  const primaryPayload = {
++    ...contracted,
++    exitCode: effectiveCode,
++    ...(exitCodeEnforcedByState ? { stateContractEnforcedExitCode: effectiveCode, stateContractOriginalExitCode: exitCode } : {}),
++    resultDelivery: resultDeliveryBase(),
++  };
++  const text = JSON.stringify(primaryPayload) + "\n";
++  if (finalResultEmitted) return process.exit(effectiveCode);
+   finalResultEmitted = true;
+   const bytes = Buffer.from(text, "utf8");
+   try {
+-    writeAllSyncFd(1, bytes);
++    writeAllSyncFd(1, bytes, RESULT_DELIVERY_TIMEOUT_MS);
+   } catch (error) {
+-    // 출력 채널 장애: 같은 결과 JSON 을 stderr 와 (설정된 경우) 별도 증거 파일에 보존한다.
++    // 출력 채널 장애: 같은 결과 JSON 을 전용 fallback 파일과 stderr 에 보존한다.
++    // EXT-R13-09: 결과 전달 상태를 별도 축(resultDelivery)으로 관리하고, 모든 채널 실패 시 rc 0 을 유지하지 않는다.
++    // 순서: ① fallback 파일(전용 O_EXCL, 내용은 자기 기록 성공을 전제로 한 최종 상태) ② stderr JSON(실제 fallback 결과 반영,
++    // 자기 자신의 전달 성공은 파일이 도달한 경우에만 참이 되는 자기실현 표기) ③ stderr 마커(실측 stderr/fullback 결과).
+     const reason = error?.code ?? String(error?.message ?? error);
+-    try { writeAllSyncFd(2, bytes); } catch {}
+-    const fallbackPath = process.env.ROLLBACK_GUARD_RESULT_FALLBACK;
+-    if (fallbackPath) { try { writeFileSync(fallbackPath, text); } catch {} }
+-    try { writeAllSyncFd(2, Buffer.from(`ROLLBACK_GUARD_STDOUT_WRITE_FAILED:${reason}:exitCode=${exitCode}:fallback=${fallbackPath ?? "none"}\n`, "utf8")); } catch {}
++    const fbPath = process.env.ROLLBACK_GUARD_RESULT_FALLBACK || null;
++    const baseDelivery = resultDeliveryBase();
++    let fallback = { configured: Boolean(fbPath), path: fbPath || null, written: false, error: null, bytes: null, sha256: null };
++    if (fbPath) {
++      const fbPayload = {
++        ...primaryPayload,
++        resultDelivery: {
++          ...baseDelivery, channel: "stderr+fallback",
++          stdoutAttempted: true, stdoutWritten: false, stdoutError: reason,
++          stderrAttempted: true, stderrWritten: true, stderrError: null,
++          fallbackAttempted: true, fallbackWritten: true, fallbackError: null,
++          delivered: true, durable: true, exitCode: effectiveCode,
++        },
++      };
++      const fbText = JSON.stringify(fbPayload) + "\n";
++      fallback = writeFallbackResult(fbPath, fbText);
++    }
++    const stderrPayload = {
++      ...primaryPayload,
++      resultDelivery: {
++        ...baseDelivery, channel: "stderr",
++        stdoutAttempted: true, stdoutWritten: false, stdoutError: reason,
++        stderrAttempted: true, stderrWritten: true, stderrError: null,
++        fallbackAttempted: Boolean(fbPath), fallbackWritten: fallback.written, fallbackError: fallback.error,
++        delivered: true, durable: Boolean(fallback.written), exitCode: effectiveCode,
++      },
++    };
++    let stderrWritten = false;
++    let stderrError = null;
++    try { writeAllSyncFd(2, Buffer.from(JSON.stringify(stderrPayload) + "\n", "utf8"), RESULT_DELIVERY_TIMEOUT_MS); stderrWritten = true; }
++    catch (e2) { stderrError = e2?.code ?? String(e2?.message ?? e2); }
++    const delivered = stderrWritten || fallback.written;
++    // 모든 전달 수단 실패: 정상 종료(0)를 반환하지 않는다(rc 7 = RESULT_DELIVERY_FAILED).
++    // 이미 비정상 rc(5·6 등)는 COMMIT 사실을 담고 있으므로 유지한다.
++    let exitCodeEnforcedByDelivery = false;
++    if (!delivered && effectiveCode === 0) { effectiveCode = 7; exitCodeEnforcedByDelivery = true; }
++    // 마커: 기존 형식(ROLLBACK_GUARD_STDOUT_WRITE_FAILED:<reason>:exitCode=<n>:fallback=<path>) 유지 + runId·전달 상태 확장.
++    const marker = `ROLLBACK_GUARD_STDOUT_WRITE_FAILED:${reason}:exitCode=${effectiveCode}:fallback=${fbPath ?? "none"}:runId=${EXECUTION_ID}:stderrWritten=${stderrWritten}:stderrError=${stderrError ?? "none"}:fallbackWritten=${fallback.written}:fallbackError=${fallback.error ?? "none"}:delivered=${delivered}:durable=${Boolean(fallback.written)}:deliveryFailed=${!delivered}:exitCodeEnforcedByDelivery=${exitCodeEnforcedByDelivery}\n`;
++    try { writeAllSyncFd(2, Buffer.from(marker, "utf8"), Math.min(RESULT_DELIVERY_TIMEOUT_MS, 5000)); } catch {}
+   }
+   // DB 연결 정리는 비동기로 요청만 하고, stdout 은 이미 전체 기록됐으므로 곧바로 종료해도 절단이 없다.
+   try { if (client && typeof client.end === "function") { client.end().catch(() => {}); } } catch {}
+-  process.exit(exitCode);
++  process.exit(effectiveCode);
+ };
+ 
+ const dsn = arg("dsn") || process.env.DATABASE_URL;
+@@ -1083,40 +1412,155 @@ function rollbackTrustIssue(record, action, rowsById) {
+   }
+   return null;
+ }
+-/** EXT-R12-02: v3 원천 귀속(provenance) 충돌 issue — 일반 호환 예외(--allow-untrusted)로 해제 금지(강제 격리).
++/** EXT-R12-02 + EXT-R13-05: v3 원천 귀속(provenance) 충돌·미입증 issue — 일반 호환 예외(--allow-untrusted)로 해제 금지(강제 격리).
+  *  이런 issue 는 "복원 가능한 초안 JSON 이 있다"는 사실만으로 현재 행/현재 공시에 귀속될 권한이 없다.
+- *  자동으로 신뢰 가능한 업무 초안(downgrade_to_draft)으로 승격하지 않도록 fallbackDraft 를 보존하지 않는다. */
++ *  자동으로 신뢰 가능한 업무 초안(downgrade_to_draft)으로 승격하지 않도록 fallbackDraft 를 보존하지 않는다.
++ *  EXT-R13-05: 형상 손상 행에서 독립 재판정으로 나오는 출처 미입증/충돌 issue 도 같은 강제 격리 집합에 넣는다. */
+ const PROVENANCE_QUARANTINE_ISSUES = Object.freeze(new Set([
+   "ORIGIN_ROW_ID_MISMATCH", "ORIGIN_PROVENANCE_ABSENT", "ORIGIN_PROVENANCE_MISMATCH",
+   "RESTORE_TARGET_MISSING", "RESTORE_TARGET_FOREIGN_SCOPE", "RESTORE_TARGET_UNVERIFIED",
+   "RESTORE_SOURCE_ATTRIBUTION_MISMATCH", "ENVELOPE_DECODE_FAILED", "ENV_CONTRACT_MISSING",
++  // EXT-R13-05: 형상 손상 + 출처 미입증/충돌 복합 경로의 독립 재판정 issue.
++  "ORIGIN_PROVENANCE_INVALID", "OPERATION_TARGET_LINK_MISMATCH", "RESTORE_TARGET_NOT_PRECEDING",
++  "V2_ORIGIN_UNBOUND", "UNSUPPORTED_ENVELOPE_VERSION", "UNVERIFIED_ENVELOPE",
+ ]));
++const PROVENANCE_UNPROVEN_ISSUES = Object.freeze(new Set([
++  "ORIGIN_PROVENANCE_ABSENT", "ORIGIN_PROVENANCE_INVALID", "ENVELOPE_DECODE_FAILED", "ENV_CONTRACT_MISSING",
++  "RESTORE_TARGET_UNVERIFIED", "OPERATION_TARGET_LINK_MISMATCH", "V2_ORIGIN_UNBOUND",
++  "UNSUPPORTED_ENVELOPE_VERSION", "UNVERIFIED_ENVELOPE",
++]));
++const provenanceStatusForIssue = (issue) => (PROVENANCE_UNPROVEN_ISSUES.has(issue) ? "unproven" : "conflict");
++function rawSubmittedDraftOf(record) {
++  const raw = record?.correctedExtracted;
++  return raw && typeof raw === "object" && !Array.isArray(raw)
++    && raw.submittedDraft && typeof raw.submittedDraft === "object" && !Array.isArray(raw.submittedDraft)
++    ? raw.submittedDraft : null;
++}
++/** EXT-R13-05: 형상이 손상된(제품 분류기가 비신뢰로 판정한) 행의 출처를 씰(integrity)과 독립으로 재판정한다.
++ *  형상과 원천 신뢰도를 상호 배타적 단일 분류로 처리하지 않고 두 축으로 분리하기 위한 근거다.
++ *   · v3 원시 봉투: originReceiptNo·originDisclosureId·originCorrectionId(선택)·operation/restoreOf 계보를
++ *     행의 id·접수번호·공시 id 와 직접 대조한다(봉인 검증에 의존하지 않는다).
++ *       - 모두 일치하고 계보가 확인되면 "proven" (손상+독립 입증 → 제한적 기존 호환 계약 검토 대상)
++ *       - 출처 값이 없거나 형식이 유효하지 않거나 확인 불가하면 "unproven"
++ *       - 출처 값이 이 행과 다르면 "conflict"
++ *   · v2 봉투(출처 미결박)·미지원 버전·비객체: 출처를 입증할 수 없다 → "unproven".
++ *   · 검증 기준 §9.3.5: 출처 필드 자체가 해독되지 않는 경우, 지원하지 않는 버전, 원천 입증 불가 자료 구분. */
++function independentShapeProvenance(record, rowsById) {
++  const raw = record?.correctedExtracted;
++  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
++    return { status: "unproven", issue: "ORIGIN_PROVENANCE_ABSENT", envelopeVersion: null };
++  }
++  const version = raw.__d03CorrectionHistory;
++  const envelopeVersion = typeof version === "number" && Number.isSafeInteger(version) ? version : null;
++  const rowId = typeof record.id === "number" && Number.isSafeInteger(record.id) && record.id > 0 ? record.id : null;
++  const receiptRaw = record.receiptNo !== undefined ? record.receiptNo : record.receipt_no;
++  const receipt = typeof receiptRaw === "string" && receiptRaw.trim().length > 0 ? receiptRaw : null;
++  const disclosureRaw = record.disclosureId !== undefined ? record.disclosureId : record.disclosure_id;
++  const disclosureId = typeof disclosureRaw === "number" && Number.isSafeInteger(disclosureRaw) && disclosureRaw > 0 ? disclosureRaw : null;
++  if (version !== 3) {
++    if (version === 2) return { status: "unproven", issue: "V2_ORIGIN_UNBOUND", envelopeVersion };
++    return { status: "unproven", issue: "UNSUPPORTED_ENVELOPE_VERSION", envelopeVersion };
++  }
++  if (rowId === null || receipt === null || disclosureId === null) {
++    return { status: "unproven", issue: "ORIGIN_PROVENANCE_ABSENT", envelopeVersion: 3 };
++  }
++  if (Object.prototype.hasOwnProperty.call(raw, "originCorrectionId")) {
++    const oc = raw.originCorrectionId;
++    if (!(typeof oc === "number" && Number.isSafeInteger(oc) && oc > 0)) {
++      return { status: "unproven", issue: "ORIGIN_PROVENANCE_INVALID", envelopeVersion: 3 };
++    }
++    if (oc !== rowId) return { status: "conflict", issue: "ORIGIN_ROW_ID_MISMATCH", envelopeVersion: 3 };
++  }
++  const originReceipt = typeof raw.originReceiptNo === "string" && raw.originReceiptNo.trim().length > 0 ? raw.originReceiptNo.trim() : null;
++  const originDisclosure = typeof raw.originDisclosureId === "number" && Number.isSafeInteger(raw.originDisclosureId) && raw.originDisclosureId > 0
++    ? raw.originDisclosureId : null;
++  if (originReceipt === null || originDisclosure === null) {
++    return { status: "unproven", issue: "ORIGIN_PROVENANCE_ABSENT", envelopeVersion: 3 };
++  }
++  if (originReceipt !== receipt || originDisclosure !== disclosureId) {
++    return { status: "conflict", issue: "ORIGIN_PROVENANCE_MISMATCH", envelopeVersion: 3 };
++  }
++  const operation = raw.operation;
++  const restoreOf = raw.restoreOfCorrectionId;
++  if (operation === "EDIT") {
++    if (restoreOf !== null) return { status: "conflict", issue: "OPERATION_TARGET_LINK_MISMATCH", envelopeVersion: 3 };
++  } else if (operation === "RESTORE") {
++    if (!(typeof restoreOf === "number" && Number.isSafeInteger(restoreOf) && restoreOf > 0)) {
++      return { status: "unproven", issue: "OPERATION_TARGET_LINK_MISMATCH", envelopeVersion: 3 };
++    }
++    if (restoreOf >= rowId) return { status: "conflict", issue: "RESTORE_TARGET_NOT_PRECEDING", envelopeVersion: 3 };
++    const target = rowsById ? rowsById.get(restoreOf) : undefined;
++    if (!target) return { status: "conflict", issue: "RESTORE_TARGET_MISSING", envelopeVersion: 3 };
++    const targetReceiptRaw = target.receiptNo !== undefined ? target.receiptNo : target.receipt_no;
++    const targetDisclosureRaw = target.disclosureId !== undefined ? target.disclosureId : target.disclosure_id;
++    if (targetReceiptRaw !== undefined && targetReceiptRaw !== null && String(targetReceiptRaw) !== receipt) {
++      return { status: "conflict", issue: "RESTORE_TARGET_FOREIGN_SCOPE", envelopeVersion: 3 };
++    }
++    if (typeof targetDisclosureRaw === "number" && Number.isSafeInteger(targetDisclosureRaw) && targetDisclosureRaw !== disclosureId) {
++      return { status: "conflict", issue: "RESTORE_TARGET_FOREIGN_SCOPE", envelopeVersion: 3 };
++    }
++    let targetDecoded = null;
++    try {
++      targetDecoded = decodeCorrectionHistoryRecord({ correctedExtracted: target.correctedExtracted, id: target.id ?? restoreOf });
++    } catch (error) { targetDecoded = null; }
++    if (!targetDecoded || targetDecoded.kind !== "direct") return { status: "unproven", issue: "RESTORE_TARGET_UNVERIFIED", envelopeVersion: 3 };
++    if (targetDecoded.source !== raw.source) return { status: "conflict", issue: "RESTORE_SOURCE_ATTRIBUTION_MISMATCH", envelopeVersion: 3 };
++  } else {
++    return { status: "unproven", issue: "ORIGIN_PROVENANCE_INVALID", envelopeVersion: 3 };
++  }
++  return { status: "proven", issue: null, envelopeVersion: 3 };
++}
+ function classifyRowForRollback(record, rowsById) {
+   const base = classifyCorrectionHistoryRowForRollback(record);
+-  if (!base || base.kind !== "downgrade_to_draft") {
+-    if (base && base.kind === "block_untrusted") {
+-      // 제품 분류기의 형상·봉인 손상 봉투(기존 호환 예외 경로 유지 — 대체 초안 보유 시에만 --allow-untrusted 가능).
+-      return { ...base, issueClass: "shape", exemptibleWithAllowUntrusted: Boolean(base.fallbackDraft) };
++  if (!base || base.kind === "keep_legacy") return base;
++  if (base.kind === "downgrade_to_draft") {
++    const issue = rollbackTrustIssue(record, base, rowsById);
++    if (issue === null) return base;
++    const rawFallback = rawSubmittedDraftOf(record);
++    // rollbackTrustIssue 는 base 가 direct(형상·봉인 정상)인데도 v3 귀속 판정에 실패한 경우에만 non-null 을 반환한다.
++    // 따라서 여기서 나오는 issue 는 모두 원천 귀속(provenance) 충돌·미입증이며, 목록 밖의 새 issue 도 기본 격리(fail-closed)한다.
++    return {
++      kind: "block_untrusted", rowId: base.rowId ?? (typeof record.id === "number" ? record.id : null), issue,
++      shapeIssue: null,
++      issueClass: "provenance",
++      provenanceStatus: provenanceStatusForIssue(issue),
++      provenanceIssue: issue,
++      knownProvenanceIssue: PROVENANCE_QUARANTINE_ISSUES.has(issue),
++      // EXT-R12-02: 강제 격리 대상은 대체 초안을 결과에 싣지 않는다(자동 다운그레이드 금지).
++      fallbackDraft: null,
++      fallbackDraftWithheld: rawFallback !== null,
++      exemptibleWithAllowUntrusted: false,
++    };
++  }
++  if (base.kind === "block_untrusted") {
++    const shapeIssue = base.issue ?? "UNVERIFIED_ENVELOPE";
++    const rawFallback = rawSubmittedDraftOf(record);
++    // EXT-R13-05: 형상 손상/미지원 행도 출처를 독립 재판정한다 — 형상 오류를 이유로 출처 검사를 건너뛰지 않는다.
++    const provenance = independentShapeProvenance(record, rowsById);
++    if (provenance.status === "proven") {
++      // 형상 손상 + 출처 독립 입증: 제한적 기존 호환 계약(--allow-untrusted + 대체 초안) 유지.
++      return {
++        ...base, rowId: base.rowId ?? (typeof record.id === "number" ? record.id : null),
++        issue: shapeIssue, shapeIssue,
++        issueClass: "shape", provenanceStatus: "proven", provenanceIssue: null,
++        fallbackDraft: rawFallback,
++        fallbackDraftWithheld: false,
++        exemptibleWithAllowUntrusted: Boolean(rawFallback),
++      };
+     }
+-    return base;
++    // 형상 손상/미지원 + 출처 충돌·미입증 → 강제 격리. 대체 초안은 보존하지 않는다(신규 원본으로 승격 금지).
++    const provenanceIssue = provenance.issue ?? "ORIGIN_PROVENANCE_ABSENT";
++    return {
++      kind: "block_untrusted", rowId: base.rowId ?? (typeof record.id === "number" ? record.id : null),
++      issue: provenanceIssue, shapeIssue,
++      issueClass: "provenance", provenanceStatus: provenance.status, provenanceIssue,
++      knownProvenanceIssue: PROVENANCE_QUARANTINE_ISSUES.has(provenanceIssue),
++      fallbackDraft: null,
++      fallbackDraftWithheld: rawFallback !== null,
++      exemptibleWithAllowUntrusted: false,
++    };
+   }
+-  const issue = rollbackTrustIssue(record, base, rowsById);
+-  if (issue === null) return base;
+-  const raw = record.correctedExtracted;
+-  const rawFallback = raw && typeof raw === "object" && !Array.isArray(raw)
+-    && raw.submittedDraft && typeof raw.submittedDraft === "object" && !Array.isArray(raw.submittedDraft)
+-    ? raw.submittedDraft : null;
+-  // rollbackTrustIssue 는 base 가 direct(형상·봉인 정상)인데도 v3 귀속 판정에 실패한 경우에만 non-null 을 반환한다.
+-  // 따라서 여기서 나오는 issue 는 모두 원천 귀속(provenance) 충돌이며, 목록 밖의 새 issue 도 기본 격리(fail-closed)한다.
+-  return {
+-    kind: "block_untrusted", rowId: base.rowId ?? (typeof record.id === "number" ? record.id : null), issue,
+-    issueClass: "provenance",
+-    knownProvenanceIssue: PROVENANCE_QUARANTINE_ISSUES.has(issue),
+-    // EXT-R12-02: 강제 격리 대상은 대체 초안을 결과에 싣지 않는다(자동 다운그레이드 금지).
+-    fallbackDraft: null,
+-    fallbackDraftWithheld: rawFallback !== null,
+-    exemptibleWithAllowUntrusted: false,
+-  };
++  return base;
+ }
+ function planRollbackRows(records) {
+   const rowsById = new Map();
+@@ -1473,6 +1917,10 @@ try {
+         issue: x.action.kind === "block_untrusted" ? x.action.issue : null,
+         issueClass: x.action.kind === "block_untrusted" ? (x.action.issueClass ?? "shape") : null,
+         exemptibleWithAllowUntrusted: x.action.kind === "block_untrusted" ? Boolean(x.action.exemptibleWithAllowUntrusted) : null,
++        // EXT-R13-05: 형상 축과 원천 귀속 축을 분리 보고한다.
++        shapeIssue: x.action.kind === "block_untrusted" ? (x.action.shapeIssue ?? null) : null,
++        provenanceStatus: x.action.kind === "block_untrusted" ? (x.action.provenanceStatus ?? null) : null,
++        provenanceIssue: x.action.kind === "block_untrusted" ? (x.action.provenanceIssue ?? null) : null,
+       }));
+     const remainingV2Count = summary.envelopeRows;
+     // EXT-R10-15: check 는 "이번 연결이 읽은 public 대상 내부의 관찰"이다.
+@@ -1601,11 +2049,14 @@ try {
+           mode, toolVersion: TOOL_VERSION, blocked: true, summary,
+           code: provenanceQuarantined ? "UNTRUSTED_PROVENANCE_QUARANTINED" : "UNTRUSTED_ENVELOPE_BLOCKED",
+           reason: provenanceQuarantined
+-            ? "v3 원천 귀속(originCorrectionId·공시 출처·RESTORE 계보)이 충돌하는 봉투는 강제 격리 대상입니다 — 일반 호환 예외(--allow-untrusted)로 해제할 수 없으며 별도 데이터 교정 승인이 필요합니다."
++            ? "v3 원천 귀속(originCorrectionId·공시 출처·RESTORE 계보)이 충돌하거나 입증되지 않는 봉투(형상 손상과 겹친 복합 행·미지원 버전 포함)는 강제 격리 대상입니다 — 일반 호환 예외(--allow-untrusted)로 해제할 수 없으며 별도 데이터 교정 승인이 필요합니다."
+             : (forcedQuarantine.length > 0
+               ? "비신뢰 봉투 중 대체 초안(submittedDraft)이 없는 행이 있어 자동 다운그레이드할 수 없습니다."
+               : "비신뢰 봉투가 있어 기본 차단합니다(--allow-untrusted 는 형상 손상 봉투의 submittedDraft 대체에만 적용됩니다)."),
+           blocking: blocking.map((x) => ({ id: x.record.id, issue: x.action.issue, issueClass: x.action.issueClass ?? "shape",
++            shapeIssue: x.action.shapeIssue ?? null,
++            provenanceStatus: x.action.provenanceStatus ?? null,
++            provenanceIssue: x.action.provenanceIssue ?? null,
+             hasFallbackDraft: Boolean(x.action.fallbackDraft), fallbackDraftWithheld: Boolean(x.action.fallbackDraftWithheld),
+             exemptibleWithAllowUntrusted: Boolean(x.action.exemptibleWithAllowUntrusted) })),
+           allowUntrustedRequested: allowUntrusted,
+@@ -1737,18 +2188,39 @@ try {
+       }
+       changedRowsCount = updated;
+ 
+-      // 8. 같은 트랜잭션 안 검증: 잔여 봉투 0 · 치환값 일치 · 요약
++      // 8. 같은 트랜잭션 안 검증: 잔여 봉투 0 · 치환값 일치 · 물리 행 신원·처리 행 수 일치 · 요약
++      // EXT-R13-06: 제품 R13-A 와 대칭으로 변경 후 트랜잭션 내부 재조회에 물리 행 신원 대조(rowIdentityMatches +
++      //   전체 행 신원 집합 지문)를 적용한다 —— 외부 재확인 전에 같은 트랜잭션에서 전체 원복하기 위해서다.
+       const rowsAfter = await selectAll();
+       const remaining = rowsAfter.filter((r) => hasEnvelopeMarker(r.correctedExtracted));
+       const remainingEnvelopeRows = remaining.length;
+       const afterById = new Map(rowsAfter.map((r) => [r.id, r]));
++      const identityBefore = identitySetFingerprint(dbNow);
++      const identityAfter = identitySetFingerprint(rowsAfter);
++      const identityMismatchRows = [];
++      const valueMismatchRows = [];
+       for (const row of onDisk.rows) {
+         const dbRow = afterById.get(row.id);
+-        if (!dbRow || !jsonEqual(dbRow.correctedExtracted, row.downgradedDraft)) {
+-          const e = new Error(`post-update verification failed for row ${row.id}`);
+-          e.code = "POST_UPDATE_VERIFY_FAILED";
+-          throw e;
+-        }
++        if (!dbRow) { identityMismatchRows.push(row.id); valueMismatchRows.push(row.id); continue; }
++        if (!rowIdentityMatches(row, dbRow)) { identityMismatchRows.push(row.id); continue; }
++        if (!jsonEqual(dbRow.correctedExtracted, row.downgradedDraft)) valueMismatchRows.push(row.id);
++      }
++      if (identityMismatchRows.length > 0 || identityBefore !== identityAfter) {
++        const e = new Error(`post-update physical row identity verification failed (rows=[${identityMismatchRows.join(",")}], identitySetStable=${identityBefore === identityAfter}) — rolling back`);
++        e.code = "POST_UPDATE_IDENTITY_MISMATCH";
++        e.identityMismatchRowIds = identityMismatchRows;
++        e.identitySetStable = identityBefore === identityAfter;
++        throw e;
++      }
++      if (changedRowsCount !== onDisk.rows.length) {
++        const e = new Error(`post-update processed row count mismatch (updated=${changedRowsCount}, expected=${onDisk.rows.length}) — rolling back`);
++        e.code = "POST_UPDATE_ROW_COUNT_MISMATCH";
++        throw e;
++      }
++      if (valueMismatchRows.length > 0) {
++        const e = new Error(`post-update verification failed for rows [${valueMismatchRows.join(",")}]`);
++        e.code = "POST_UPDATE_VERIFY_FAILED";
++        throw e;
+       }
+       if (remainingEnvelopeRows !== 0) {
+         const e = new Error(`post-update verification failed: ${remainingEnvelopeRows} envelope row(s) remain`);
+@@ -2212,13 +2684,30 @@ try {
+         restoredIds.push(row.id);
+       }
+       changedRowsCount = restored;
+-      // 같은 트랜잭션 안 재검증: 모든 백업 행이 원 봉투와 일치해야 한다.
++      // 같은 트랜잭션 안 재검증: 모든 백업 행의 물리 신원·처리 행 수·원 봉투 일치를 대조한다(EXT-R13-06).
+       const rowsAfter = await selectAll();
+       const afterById = new Map(rowsAfter.map((r) => [r.id, r]));
++      const identityBefore = identitySetFingerprint(dbNow);
++      const identityAfter = identitySetFingerprint(rowsAfter);
++      const identityFailures = [];
+       const verifyFailures = [];
+       for (const row of backup.rows) {
+         const dbRow = afterById.get(row.id);
+-        if (!dbRow || !jsonEqual(dbRow.correctedExtracted, row.originalCorrectedExtracted)) verifyFailures.push(row.id);
++        if (!dbRow) { verifyFailures.push(row.id); continue; }
++        if (!rowIdentityMatches(row, dbRow)) { identityFailures.push(row.id); continue; }
++        if (!jsonEqual(dbRow.correctedExtracted, row.originalCorrectedExtracted)) verifyFailures.push(row.id);
++      }
++      if (identityFailures.length > 0 || identityBefore !== identityAfter) {
++        const e = new Error(`post-restore physical row identity verification failed (rows=[${identityFailures.join(",")}], identitySetStable=${identityBefore === identityAfter}) — rolling back`);
++        e.code = "POST_RESTORE_IDENTITY_MISMATCH";
++        e.identityMismatchRowIds = identityFailures;
++        e.identitySetStable = identityBefore === identityAfter;
++        throw e;
++      }
++      if (restored !== needs.length) {
++        const e = new Error(`post-restore processed row count mismatch (restored=${restored}, expected=${needs.length}) — rolling back`);
++        e.code = "POST_RESTORE_ROW_COUNT_MISMATCH";
++        throw e;
+       }
+       if (verifyFailures.length > 0) {
+         const e = new Error(`post-restore verification failed for rows [${verifyFailures.join(",")}] — rolling back`);

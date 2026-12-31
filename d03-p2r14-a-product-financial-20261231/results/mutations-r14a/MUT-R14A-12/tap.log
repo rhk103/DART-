@@ -1,0 +1,170 @@
+TAP version 13
+# Subtest: F13-01: 세 후보 집합의 쌍별 교집합만 존재 — 단일 소유권 결합 금지, 실제 최소 2단위 = 180억 EXACT (교정 전 90억)
+ok 1 - F13-01: 세 후보 집합의 쌍별 교집합만 존재 — 단일 소유권 결합 금지, 실제 최소 2단위 = 180억 EXACT (교정 전 90억)
+  ---
+  duration_ms: 8.819736
+  ...
+# Subtest: F13-02: 세 후보 전체에 실제 공통 G 존재 — 정상 단일 단위 90억 보존
+ok 2 - F13-02: 세 후보 전체에 실제 공통 G 존재 — 정상 단일 단위 90억 보존
+  ---
+  duration_ms: 0.734931
+  ...
+# Subtest: F13-03: 모든 후보가 서로소 — 세 독립 단위 270억 합산
+ok 3 - F13-03: 모든 후보가 서로소 — 세 독립 단위 270억 합산
+  ---
+  duration_ms: 0.64857
+  ...
+# Subtest: F13-04: 일부 후보는 동일 G, 일부는 다른 H — 실제 귀속에 따라 2단위 180억
+ok 4 - F13-04: 일부 후보는 동일 G, 일부는 다른 H — 실제 귀속에 따라 2단위 180억
+  ---
+  duration_ms: 0.693491
+  ...
+# Subtest: F13-05: 동일 금액·동일 후보 집합 반복 — 물리 근거 중복을 한 단위로 처리(90억)
+ok 5 - F13-05: 동일 금액·동일 후보 집합 반복 — 물리 근거 중복을 한 단위로 처리(90억)
+  ---
+  duration_ms: 0.46247
+  ...
+# Subtest: F13-06: 강한 그룹과 물리 셀 후보가 혼재 — 양쪽 근거 의미 유지(2단위 180억)
+ok 6 - F13-06: 강한 그룹과 물리 셀 후보가 혼재 — 양쪽 근거 의미 유지(2단위 180억)
+  ---
+  duration_ms: 0.601201
+  ...
+# Subtest: F13-07: 선택된 그룹 금액과 후보 행 금액 상충 — 성립 가능한 해석만 인정(불가능 해석 제외)하고 160억 EXACT
+ok 7 - F13-07: 선택된 그룹 금액과 후보 행 금액 상충 — 성립 가능한 해석만 인정(불가능 해석 제외)하고 160억 EXACT
+  ---
+  duration_ms: 0.627201
+  ...
+# Subtest: F13-08: 여러 금액 버킷에서 같은 키 반복(2버킷·2키) — 실제 공동 배정 가능 확인, 200억 EXACT
+ok 8 - F13-08: 여러 금액 버킷에서 같은 키 반복(2버킷·2키) — 실제 공동 배정 가능 확인, 200억 EXACT
+  ---
+  duration_ms: 0.42428
+  ...
+# Subtest: F13-09: 금액이 다른 세 버킷·두 키 — 불가능한 배정의 EXACT 금지, CONSERVATIVE_ONLY 강등
+ok 9 - F13-09: 금액이 다른 세 버킷·두 키 — 불가능한 배정의 EXACT 금지, CONSERVATIVE_ONLY 강등
+  ---
+  duration_ms: 0.525001
+  ...
+# Subtest: F13-10: 내부 탐색 예산 강제 소진(단일 조합) — 보수 하한만 표시, EXACT 승격 금지, 재계산 시 회복
+not ok 10 - F13-10: 내부 탐색 예산 강제 소진(단일 조합) — 보수 하한만 표시, EXACT 승격 금지, 재계산 시 회복
+  ---
+  duration_ms: 0.9044
+  location: '/workspace/.tmp/d03_r14a/dart/artifacts/api-server/test/d03-r14a-ownership-cover-exactness.test.mjs:309:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r14a/dart/artifacts/api-server/test/d03-r14a-ownership-cover-exactness.test.mjs:327:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: F13-10B: 격리 시험용 환경변수 DART_OWNERSHIP_COVER_SEARCH_BUDGET 로도 예산을 강제할 수 있다
+ok 11 - F13-10B: 격리 시험용 환경변수 DART_OWNERSHIP_COVER_SEARCH_BUDGET 로도 예산을 강제할 수 있다
+  ---
+  duration_ms: 1.063691
+  ...
+# Subtest: F13-11: 상위 조합이 여러 개·내부 탐색 중단 — 상태를 상위로 전파해 EXACT 금지, 정상 예산이면 회복
+not ok 12 - F13-11: 상위 조합이 여러 개·내부 탐색 중단 — 상태를 상위로 전파해 EXACT 금지, 정상 예산이면 회복
+  ---
+  duration_ms: 0.47525
+  location: '/workspace/.tmp/d03_r14a/dart/artifacts/api-server/test/d03-r14a-ownership-cover-exactness.test.mjs:367:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r14a/dart/artifacts/api-server/test/d03-r14a-ownership-cover-exactness.test.mjs:378:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: F13-11B: 상위 조합 1,024개(경계)·내부 탐색 중단 상태 전달 — 예산 소진이면 EXACT 금지, 정상 예산이면 EXACT
+not ok 13 - F13-11B: 상위 조합 1,024개(경계)·내부 탐색 중단 상태 전달 — 예산 소진이면 EXACT 금지, 정상 예산이면 EXACT
+  ---
+  duration_ms: 0.574021
+  location: '/workspace/.tmp/d03_r14a/dart/artifacts/api-server/test/d03-r14a-ownership-cover-exactness.test.mjs:394:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r14a/dart/artifacts/api-server/test/d03-r14a-ownership-cover-exactness.test.mjs:406:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: F13-12: 기존 70/90/180억 사례 — 90억 EXACT 계약 유지, 배정 증거 포함
+ok 14 - F13-12: 기존 70/90/180억 사례 — 90억 EXACT 계약 유지, 배정 증거 포함
+  ---
+  duration_ms: 0.36453
+  ...
+# Subtest: F13-13: 정상적인 별도 소유권 2건 — 180억 정상 합산 보존
+ok 15 - F13-13: 정상적인 별도 소유권 2건 — 180억 정상 합산 보존
+  ---
+  duration_ms: 0.24125
+  ...
+# Subtest: F13-14: 물리 행 순서만 변경 — 판정·금액·배정 증거·신원 불변
+ok 16 - F13-14: 물리 행 순서만 변경 — 판정·금액·배정 증거·신원 불변
+  ---
+  duration_ms: 1.118111
+  ...
+# Subtest: F13-15: 소유권 키 명칭만 일대일 변경 — 판정·금액 불변, 배정은 새 키의 유효한 후보
+ok 17 - F13-15: 소유권 키 명칭만 일대일 변경 — 판정·금액 불변, 배정은 새 키의 유효한 후보
+  ---
+  duration_ms: 1.273891
+  ...
+# Subtest: F13-16: 조달액이 실제 최소보다 작음/사이/큼 — 초과 판정 정확성
+ok 18 - F13-16: 조달액이 실제 최소보다 작음/사이/큼 — 초과 판정 정확성
+  ---
+  duration_ms: 0.39157
+  ...
+# Subtest: F13-17: 정확성 미입증 상태 — 확정 비율·확정 최소 생성 금지
+ok 19 - F13-17: 정확성 미입증 상태 — 확정 비율·확정 최소 생성 금지
+  ---
+  duration_ms: 0.307331
+  ...
+# Subtest: F13-18: 정상 근거와 보류 근거 혼재 — 정상 정보 보존·보류 구분(배정 증거 포함 180억 EXACT)
+ok 20 - F13-18: 정상 근거와 보류 근거 혼재 — 정상 정보 보존·보류 구분(배정 증거 포함 180억 EXACT)
+  ---
+  duration_ms: 0.3111
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 17
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 227.545723
