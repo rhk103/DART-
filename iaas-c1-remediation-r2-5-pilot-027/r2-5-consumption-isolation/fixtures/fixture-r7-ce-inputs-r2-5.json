@@ -1,0 +1,123 @@
+{
+ "fixture_id": "FIX-R7-CE-INPUTS-R2-5",
+ "schema": "iaas-c1-r2-5.r7-ce-inputs.1",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.5",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-026",
+ "source_round": 7,
+ "note_ko": "Round 7 §18 폐쇄형 반례 R7-CE-01~07 입력과 기대 결과. 정상 경로 fixture는 R2.4 동결 fixtures/fixture-connected-normal-path-r2-4.json을 읽기 전용으로 사용한다.",
+ "base_fixture_ref": "downloads/iaas-c1-r2-4-state-binding-correction-20261231/fixtures/fixture-connected-normal-path-r2-4.json",
+ "R7-CE-01": {
+  "description_ko": "CP-04 소비 정상(CRQ-001), CP-05 A1 요청만 CRQ-002로 불일치 -> 소비 1 보존·A1/EOL/dispatch 0·미소비 반환 금지",
+  "a1_request_override": "CRQ-002",
+  "expected": {
+   "terminated_at": "CP-05",
+   "failed_reason": "REQUEST_IDENTITY_MISMATCH",
+   "blocked": true,
+   "transitions": {
+    "crr_created": 1,
+    "approval_consumed": 1,
+    "a1_fixed": 0,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   },
+   "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_NOT_FIXED",
+   "consumption_state": "CONSUMED_CONFIRMED",
+   "consumption_preserved": true,
+   "approval_reuse": "REUSE_FORBIDDEN",
+   "auto_reconsume": 0,
+   "auto_resume": 0,
+   "not_returned_as": [
+    "NOT_APPLICABLE_BEFORE_CONSUMPTION",
+    "NOT_CONSUMED"
+   ]
+  }
+ },
+ "R7-CE-02": {
+  "description_ko": "별도 출력 루트 지정 후 격리 사본에서 재현 -> 모든 신규 결과가 출력 루트에만 기록·동결 입력 변경 0",
+  "expected": {
+   "child_gate_result": "PASS",
+   "returncode": 0,
+   "package_copy_unmodified": true,
+   "frozen_roots_unchanged": true,
+   "output_root_only": true,
+   "child_audit_writes_outside_allowed_roots": 0
+  }
+ },
+ "R7-CE-03": {
+  "description_ko": "명시적 합성 보존 범위에 신규 파일 1개 추가 -> 추가 1 검출 또는 미측정 상태 명시·0 고정 금지",
+  "expected": {
+   "baseline_added": 0,
+   "after_extra_added": 1,
+   "after_extra_added_paths": [
+    "scopeA/sub/added-extra.json"
+   ],
+   "outside_scope_added": 1,
+   "not_measured_added": null,
+   "not_measured_status": "NOT_MEASURED"
+  }
+ },
+ "R7-CE-04": {
+  "description_ko": "정상·실행 신원 불일치·환경 재검증 실패 3분기 -> 각 분기 공통 CP-01~05 호출 1회·동일 CP-05 상태 인계",
+  "expected": {
+   "branch_common_prefix_invocation_counts": {
+    "s08_normal": 1,
+    "s08_run_identity_mismatch": 1,
+    "s08_revalidation_fail": 1
+   },
+   "standalone_normal_path_prefix_invocations": 1,
+   "normal_path_prefix_invocation_count_inside_branch": 0,
+   "normal_path_prefix_source": "HANDED_OFF_FROM_BRANCH_PREFIX",
+   "cp06_input_equals_cp05_output": true,
+   "blocked_derived_from_s08_normal_prefix": "COMPUTED_NORMAL_PATH"
+  }
+ },
+ "R7-CE-05": {
+  "description_ko": "과거 결함 모델이 더 이상 결함을 재현하지 않는 대조 입력 -> defect_model_rejected=true 고정 금지·음성 대조 실패",
+  "control_input": {
+   "mutation": "state_s04_entry_initial.effects.crr_present = True (S04 최초 진입 게이트 실패 → R2.3 consume_to_s07이 접두를 실행하지 않음)"
+  },
+  "expected_legacy_defect_signature": {
+   "legacy_step_ids": [
+    "CP-01"
+   ],
+   "legacy_cp02_present": false,
+   "legacy_transitions": {
+    "crr_created": 1,
+    "approval_consumed": 1,
+    "a1_fixed": 1,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   },
+   "new_path_blocks_at_cp02_zero_transitions": true
+  },
+  "expected": {
+   "control_defect_model_rejected": false,
+   "control_status": "NOT_REPRODUCED",
+   "control_legacy_transitions": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "a1_fixed": 0,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   },
+   "same_judge_real_defect_status": "DEFECT_REPRODUCED"
+  }
+ },
+ "R7-CE-06": {
+  "description_ko": "동결 원본과 동일하거나 그 내부·상위인 출력 루트 지정 -> 실행 전 거부 또는 완전한 별도 임시 사본으로 격리",
+  "expected": {
+   "all_targets_returncode": 2,
+   "all_targets_refused_before_execution": true,
+   "all_targets_unchanged": true
+  }
+ },
+ "R7-CE-07": {
+  "description_ko": "CP-04 이전 실패·CP-05 실패·S08 실패 비교 -> 부작용 경계에 맞는 소비 상태, 소비 보존 및 차단 결과",
+  "expected": {
+   "truth_table_rows_min": 7,
+   "all_rows_match": true,
+   "closure_condition_satisfied": true,
+   "closure_violations": []
+  }
+ }
+}
