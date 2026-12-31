@@ -1,0 +1,356 @@
+{
+ "patch_id": "PATCH-05",
+ "schema": "iaas-c1-r2-1.patch.1",
+ "generated_at_kst": "2026-12-31T18:30:00+09:00",
+ "target_original": {
+  "path": "downloads/iaas-c1-r2-a-sequence-ledger-20261231/contracts/c1-r2a-candidate-go-and-parent-invariants-contract.json",
+  "sha256": "3e0f28d4d169fdd50faad260a69b28231a1e5c0187c54a15e0661a808fda7716",
+  "bytes": 16269
+ },
+ "findings": [
+  "C1R2-N02"
+ ],
+ "summary_ko": "후보 단계에 CANDIDATE_PRESTART_ALLOWED → CHILD_FORK → RUNNING 영속 → GO_RELEASE_ALLOWED → GO 신호 → GO_SENT → GO_INVARIANTS_VERIFIED(사후) → GO_RECORD_ACCEPTED 순서를 명시하고 후보 1 dispatch를 S09 단일 지점으로 고정한다.",
+ "operations": [
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/candidate_stages",
+   "expected_old_canonical_sha256": "2847bcef2fed997614d83ab17f7a99524e73b11ce5fb9a6a966dbd52481493fa",
+   "value": {
+    "CANDIDATE_ELIGIBILITY": {
+     "purpose": "후보 k가 지금 GO 자격이 있는지 읽기 전용으로 판정한다. 상태를 바꾸지 않는다.",
+     "allowed_parent_plan_states": {
+      "candidate_1": [
+       "AUTHORIZED",
+       "DISPATCH_MARKED"
+      ],
+      "candidate_k_gt_1": [
+       "RUNNING"
+      ]
+     },
+     "allowed_candidate_substates": {
+      "candidate_1": [
+       "PENDING"
+      ],
+      "candidate_k_gt_1": [
+       "PENDING"
+      ]
+     },
+     "required_checks": [
+      "CHK-CG-01",
+      "CHK-CG-04",
+      "CHK-CG-05",
+      "CHK-CG-06"
+     ],
+     "evaluated_conditions": [
+      "DISPATCH_ELIGIBLE 유지",
+      "공통 GO 조건 전부",
+      "후보 순서·정책·실행 자격",
+      "k>1: 이전 후보 전원 VERIFIED·영수증 존재·failure_policy 미발동"
+     ],
+     "note": "후보 1 Eligibility는 S09에서만 평가한다. S10의 후보 1은 Candidate Running(GO_ALLOWED 진입)부터 시작한다(C1R2-N02 S09/S10 dispatch 유일성). 다른 run의 DISPATCH_MARKED는 허용하지 않는다.",
+     "evaluated_at_stages": {
+      "candidate_1": "S09 (정확히 1회, S10에서 재평가하지 않는다)",
+      "candidate_k_gt_1": "S10"
+     }
+    },
+    "CANDIDATE_DISPATCH": {
+     "purpose": "해당 후보의 dispatch 표식(소유권·명령 핀·슬롯)을 원장에 영속한다.",
+     "allowed_parent_plan_states": {
+      "candidate_1": [
+       "AUTHORIZED"
+      ],
+      "candidate_k_gt_1": [
+       "RUNNING"
+      ]
+     },
+     "allowed_candidate_substates": {
+      "candidate_1": [
+       "PENDING",
+       "GO_ALLOWED"
+      ],
+      "candidate_k_gt_1": [
+       "PENDING",
+       "GO_ALLOWED"
+      ]
+     },
+     "required_checks": [
+      "CHK-CG-02",
+      "CHK-CG-01"
+     ],
+     "state_change_written": "candidate_1: plan AUTHORIZED→DISPATCH_MARKED + candidate 1 GO_ALLOWED + CANDIDATE_DISPATCH_MARKED 이벤트(candidate_plan_sha256, command_pin_sha256, expected_count, expected_id_list_sha256, slots). candidate_k_gt_1: plan 변화 없음 + candidate k GO_ALLOWED + dispatch 기록.",
+     "note": "dispatch 표식은 GO_SENT보다 먼저 영속된다(DISPATCH_MARK_DURABLE). 후보당 dispatch 전이는 정확히 1회다.",
+     "dispatch_point": {
+      "candidate_1": "S09 (단일 지점)",
+      "candidate_k_gt_1": "S10"
+     },
+     "dispatch_record_path_template": "dispatch/<execution_id>/<order>-<candidate_id>.json",
+     "create_only_cas": true,
+     "duplicate_result": "DISPATCH_ALREADY_PERSISTED — 재dispatch 0, GO 신호 0, fail-closed."
+    },
+    "CANDIDATE_RUNNING": {
+     "purpose": "child를 spawn하고 실행 표식과 GO_SENT를 영속한 뒤 GO 불변조건 8개를 재조회로 검증한다.",
+     "allowed_parent_plan_states": {
+      "candidate_1": [
+       "DISPATCH_MARKED"
+      ],
+      "candidate_k_gt_1": [
+       "RUNNING"
+      ]
+     },
+     "allowed_candidate_substates": {
+      "candidate_1": [
+       "GO_ALLOWED"
+      ],
+      "candidate_k_gt_1": [
+       "GO_ALLOWED"
+      ]
+     },
+     "required_checks": [
+      "CHK-CG-02",
+      "CHK-CG-03",
+      "CHK-CG-07",
+      "CHK-CG-09",
+      "CHK-CG-10",
+      "CHK-CG-11"
+     ],
+     "state_changes": [
+      "CANDIDATE_PRESTART_ALLOWED(=PRODUCT_START_ALLOWED) 평가 — 모든 원소가 child fork 이전에 존재하는 근거로 평가된다(CHK-CG-09). false → 미시작.",
+      "child fork(iaas_exec uid, GO 파이프 대기) — PRODUCT_START_ALLOWED 통과 후에만.",
+      "candidate_1: plan DISPATCH_MARKED→RUNNING(child_pid, dispatch ownership, fence_epoch) / k>1: sub-state GO_ALLOWED→RUNNING(child_pid) 영속 + readback.",
+      "GO_RELEASE_ALLOWED 평가 — CHILD_PREPARED_OBSERVED, RUNNING_RECORD_PERSISTED, GO_NOT_YET_SENT, COMMON_GO_CONDITIONS_REVALIDATED(CG-01~CG-12), NO_REVOCATION_OR_EXPIRY, EXECUTION_OWNERSHIP_HELD_BY_THIS_RUN, INV_D03 (CHK-CG-10). false → GO 미전송, child 유한 종료.",
+      "GO_SIGNAL_WRITTEN — GO_RELEASE_ALLOWED 통과 후에만.",
+      "GO_SENT 이벤트 영속(execution_id, child_pid, owner_token digest) + readback.",
+      "GO_INVARIANTS_VERIFIED(사후 조건): CHILD_START_OBSERVED·RUNNING_RECORD_PERSISTED·GO_SENT_RECORD_PERSISTED·8개 불변조건(state_is_running, child_pid_matches, dispatch_ownership_matches, go_sent_event_present, go_sent_execution_id_matches, go_sent_child_pid_matches, go_sent_owner_token_matches, ledger_read_ok) 재조회 → GO_RECORD_ACCEPTED (CHK-CG-11). 실패 → EXECUTION_UNCERTAIN."
+     ],
+     "post_go_required_plan_state": "RUNNING",
+     "note": "PRODUCT_START_ALLOWED는 child fork 이전 사전 자격이며 GO_INVARIANTS_VERIFIED를 포함하지 않는다. GO_INVARIANTS_VERIFIED는 GO_SENT 영속 이후 사후 검증 전용이다(C1R2-N02 순환 제거).",
+     "gate_sequence": [
+      "CANDIDATE_PRESTART_ALLOWED",
+      "CHILD_FORK",
+      "RUNNING_RECORD_PERSISTED",
+      "GO_RELEASE_ALLOWED",
+      "GO_SIGNAL_WRITTEN",
+      "GO_SENT_PERSISTED",
+      "GO_INVARIANTS_VERIFIED",
+      "GO_RECORD_ACCEPTED"
+     ]
+    },
+    "CANDIDATE_COMPLETION": {
+     "purpose": "결과를 확보·검증하고 후보 영수증을 영속한다.",
+     "allowed_parent_plan_states": {
+      "candidate_1": [
+       "RUNNING"
+      ],
+      "candidate_k_gt_1": [
+       "RUNNING"
+      ]
+     },
+     "allowed_candidate_substates": {
+      "candidate_1": [
+       "RUNNING"
+      ],
+      "candidate_k_gt_1": [
+       "RUNNING"
+      ]
+     },
+     "required_checks": [
+      "CHK-CG-08",
+      "CHK-CG-04"
+     ],
+     "state_changes": [
+      "결과 readback·기대 건수/기대 ID 목록 해시 대조·분류",
+      "candidate sub-state: RUNNING→RESULT_CAPTURED→VERIFIED (또는 FAILED/TIMEOUT_KILLED/BLOCKED/ABORTED; 실행 상태 불확실은 sub-state BLOCKED + classification EXECUTION_UNCERTAIN)",
+      "candidate_receipts/<execution_id>/<order>-<candidate_id>.json 영속(receipt_sha256)",
+      "STOP_ON_FIRST_FAILURE: 비성공이면 남은 후보 즉시 NOT_RUN_BLOCKED_BY_PRIOR_CANDIDATE, 후보 0건 추가 실행"
+     ],
+     "note": "후보 영수증 커밋 후 A2(선택) 가능. 후보 k+1은 후보 k가 VERIFIED일 때만 Eligibility로 진행."
+    }
+   },
+   "original_lines": "L38-82",
+   "reason_ko": "후보 4단계에 N02 사전/GO/사후 분리와 dispatch 단일 지점 반영."
+  },
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/common_go_conditions",
+   "expected_old_canonical_sha256": "61bef9bb39b6679c70271b357b7320dcf91ec9fbf11d126359226eedfcd8b2be",
+   "value": [
+    {
+     "id": "CG-01",
+     "condition": "DISPATCH_ELIGIBLE 재평가 true (DISPATCH_ELIGIBLE의 모든 원소를 이 시점 기준으로 다시 확인)",
+     "check": "CHK-CG-01"
+    },
+    {
+     "id": "CG-02",
+     "condition": "승인 만료·철회 최신 확인(NO_REVOCATION_OR_EXPIRY) — 후보 GO 직전 매번 재확인(이전 후보의 확인을 재사용하지 않는다)",
+     "check": "CHK-EX-03"
+    },
+    {
+     "id": "CG-03",
+     "condition": "EXECUTION_OWNERSHIP_HELD_BY_THIS_RUN: lease 보유(run_id·run_attempt 일치) 및 fence_epoch == A1.ownership_epoch",
+     "check": "LS-02"
+    },
+    {
+     "id": "CG-04",
+     "condition": "보호 상태 유효: 이 후보 GO 시점의 RV-11·RV-18·RV-23 판정이 유효(재검증 이후 무효화 사건 없음)",
+     "check": "CHK-CG-06"
+    },
+    {
+     "id": "CG-05",
+     "condition": "자원 집행 상태 유효: RV-21",
+     "check": "CHK-CG-06"
+    },
+    {
+     "id": "CG-06",
+     "condition": "네트워크 경계 유효: RV-12",
+     "check": "CHK-CG-06"
+    },
+    {
+     "id": "CG-07",
+     "condition": "독립 앵커·원장 정합성: A1 유효, 현재 head가 A1.head의 자손, 해시 체인·event_seq 정상, 앵커 충돌·롤백 없음",
+     "check": "CHK-CG-01"
+    },
+    {
+     "id": "CG-08",
+     "condition": "후보 순서·정책 바인딩: execution_order == ordered_candidate_ids[k-1], candidate_plan_sha256·command_pin_sha256·slots·expected_count·expected_id_list_sha256 일치",
+     "check": "CHK-CG-07"
+    },
+    {
+     "id": "CG-09",
+     "condition": "CANDIDATE_NEVER_STARTED_BEFORE: 이 후보의 sub-state가 PENDING/GO_ALLOWED(현 시도)이며 이전 시작 표식·영수증 부재",
+     "check": "CHK-CG-05"
+    },
+    {
+     "id": "CG-10",
+     "condition": "dispatch 표식 영속(CANDIDATE_DISPATCH_PERSISTED) 후에만 spawn/GO",
+     "check": "CHK-CG-02"
+    },
+    {
+     "id": "CG-11",
+     "condition": "COMMON_REPO_INDEPENDENT_FRESHNESS_CONFIRMED — HK_RSC(RSC-V1)·HSA 기록과 원장 상태가 모순되지 않음(N01)",
+     "check": "CHK-CG-01"
+    },
+    {
+     "id": "CG-12",
+     "condition": "CANDIDATE_CREDENTIAL_ISOLATION_RECHECK — 후보 컨텍스트 자격 0·supervisor root 전용 보유(N05)",
+     "check": "CHK-CG-06"
+    }
+   ],
+   "original_lines": "L83-94",
+   "reason_ko": "CG-11(N01)·CG-12(N05) 추가."
+  },
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/candidate_1_additional",
+   "expected_old_canonical_sha256": "29f1f90e9ce7dee4cf90f5a6f15eb99ec893a53918a13b496315a5a069c8be0e",
+   "value": [
+    "allowed_parent_plan_states ∈ {AUTHORIZED, DISPATCH_MARKED}",
+    "A1 확인(소비 후 앵커)",
+    "후보 1 Eligibility·Dispatch는 S09에서 완료된 상태(GO_ALLOWED)로 S10에 진입한다"
+   ],
+   "original_lines": "L95",
+   "reason_ko": "후보 1 S09 완료 상태 진입."
+  },
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/parent_state_invariants",
+   "expected_old_canonical_sha256": "2e29dbd5e52ab33aac96c74495f63eabcf049d94c313ffee35d4876de981889c",
+   "value": [
+    "INV-P1: 후보 하위 상태 변화는 아래 parent_state_transition_mapping에 열거된 상위 전이만 동반한다. 그 외 상위 상태 변경 금지.",
+    "INV-P2: plan_state == DISPATCH_MARKED는 후보 1 Dispatch 완료 시점부터 후보 1 Running의 DISPATCH_MARKED→RUNNING 전이 전까지만 존재한다.",
+    "INV-P3: plan_state == RUNNING은 후보 1 Running 진입부터 후보 4(또는 첫 실패 후보) Completion 종료까지 유지된다. 후보 2~4는 plan 전이 없이 sub-state만으로 진행한다.",
+    "INV-P4: 후보 k>1의 Candidate Eligibility는 plan_state == RUNNING AND sub-state[k-1] == VERIFIED AND receipt[k-1] 존재일 때만 통과한다.",
+    "INV-P5: plan_state == RESULT_CAPTURED는 마지막 후보(또는 STOP_ON_FIRST_FAILURE로 종결된 후보)의 결과가 확보된 뒤에만 진입한다. RUNNING을 벗어난 뒤에는 어떤 후보도 시작되지 않는다.",
+    "INV-P6: GO 불변조건 state_is_running은 Candidate Running(post-GO 재조회)에서만 요구된다. Candidate Eligibility·Candidate Dispatch에서는 요구하지 않는다.",
+    "INV-P7: 공통 GO 조건(CG-01~CG-10)은 후보 1~4 모두에서 매 후보마다 새로 평가한다. 이전 후보의 평가 결과를 재사용하지 않는다.",
+    "INV-P8: 어떤 후보도 승인을 소비하지 않는다(independent_from_approval_consumption=true 유지). 승인 소비는 S06 1회뿐이다.",
+    "INV-P9: sub-state가 PENDING/GO_ALLOWED가 아닌 후보(시작 표식·영수증 존재)는 재실행할 수 없다.",
+    "INV-P10: 후보 sub-state 전이는 R1 candidate_subrecord_states의 허용 전이(PENDING→GO_ALLOWED→RUNNING→RESULT_CAPTURED→VERIFIED, 또는 RUNNING→FAILED/TIMEOUT_KILLED/BLOCKED/ABORTED, PENDING→NOT_RUN_BLOCKED_BY_PRIOR_CANDIDATE, GO_ALLOWED→BLOCKED)만 허용한다. 실행 상태 불확실은 후보 sub-state BLOCKED + classification EXECUTION_UNCERTAIN으로 기록하고 plan_state를 EXECUTION_UNCERTAIN으로 전이한다.",
+    "INV-P11: 후보별 dispatch 전이(dispatch record create-only CAS)는 정확히 1회다. 두 번째 시도는 DISPATCH_ALREADY_PERSISTED로 거부되며 상태·GO 신호를 만들지 않는다(C1R2-N02).",
+    "INV-P12: GO_INVARIANTS_VERIFIED는 GO_SENT 영속 이후 사후 조건이며 어떤 사전 자격의 원소도 아니다. 실패는 EXECUTION_UNCERTAIN으로 보존하고 product_started는 실측 전 UNKNOWN이다(C1R2-N02)."
+   ],
+   "original_lines": "L97-108",
+   "reason_ko": "INV-P11, INV-P12 추가."
+  },
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/verification_checks",
+   "expected_old_canonical_sha256": "37a5a4bb115ac650a8987bfee8d65bcffcf9edd24a5ac4a96bfb930e17875460",
+   "value": {
+    "CHK-CG-01": {
+     "rule": "Candidate Eligibility: DISPATCH_ELIGIBLE 재평가 true + 앵커·원장 정합성(CG-01, CG-07) + allowed_parent_plan_states 일치 + allowed_candidate_substates 일치.",
+     "on_fail": "CANDIDATE_ELIGIBLE=false → 후보 BLOCKED, 후속 후보 NOT_RUN_BLOCKED_BY_PRIOR_CANDIDATE"
+    },
+    "CHK-CG-02": {
+     "rule": "CANDIDATE_DISPATCH: dispatch 표식(후보별 소유권·명령 핀·슬롯·기대 ID 목록 해시)이 원장에 영속되고 readback 확인(Http 200·파일 존재). dispatch 표식 이전 spawn 금지(DISPATCH_MARK_DURABLE).",
+     "on_fail": "spawn 금지, BLOCKED"
+    },
+    "CHK-CG-03": {
+     "rule": "Candidate Running post-GO: R8.1 GO 불변조건 8항목(_verify_persistent_go_record): state_is_running, child_pid_matches, dispatch_ownership_matches, go_sent_event_present, go_sent_execution_id_matches, go_sent_child_pid_matches, go_sent_owner_token_matches, ledger_read_ok. 하나라도 실패 → EXECUTION_UNCERTAIN.",
+     "on_fail": "plan EXECUTION_UNCERTAIN, 후보 sub-state BLOCKED+classification EXECUTION_UNCERTAIN, 자동 재개 0"
+    },
+    "CHK-CG-04": {
+     "rule": "k>1: 이전 후보 전원 VERIFIED, 영수증 존재, failure_policy_triggered=false.",
+     "on_fail": "후보 미시작"
+    },
+    "CHK-CG-05": {
+     "rule": "CANDIDATE_NEVER_STARTED_BEFORE: 후보 sub-state가 PENDING/GO_ALLOWED(현 시도)이고 시작 표식·영수증 부재. 기존 영수증/시작 표식 존재 → 거부.",
+     "on_fail": "후보 미시작, BLOCKED"
+    },
+    "CHK-CG-06": {
+     "rule": "보호·자원·네트워크 판정 유효성(재검증 시점 판정이 현재 GO 시점에도 유효, 무효화 사건 없음) + candidate_1의 DISPATCH_MARKED 재확인은 동일 run·동일 fence인지 확인.",
+     "on_fail": "후보 BLOCKED"
+    },
+    "CHK-CG-07": {
+     "rule": "후보 순서·바인딩 일치(execution_order, candidate_plan_sha256, command_pin_sha256, slots, expected_count, expected_id_list_sha256) + allowed_parent_plan_states 일치.",
+     "on_fail": "후보 BLOCKED"
+    },
+    "CHK-CG-08": {
+     "rule": "Candidate Completion: 결과 readback·기대 건수/ID 목록 해시 대조·분류 일치 후 영수증 영속(receipt_sha256).",
+     "on_fail": "해당 후보 비성공 처리, 영수증은 기록"
+    },
+    "CHK-CG-09": {
+     "rule": "CANDIDATE_PRESTART_ALLOWED(=PRODUCT_START_ALLOWED, child fork 직전): all_of 원소 전부가 fork 이전 근거로 충족. GO_INVARIANTS_VERIFIED·GO_SENT는 원소가 아니다.",
+     "on_fail": "child fork 0, 후보 BLOCKED, 후속 NOT_RUN_BLOCKED_BY_PRIOR_CANDIDATE"
+    },
+    "CHK-CG-10": {
+     "rule": "GO_RELEASE_ALLOWED(GO 신호 직전): child 준비·RUNNING 영속·GO 미전송·CG-01~CG-12 새 평가·만료/철회·fence·D03.",
+     "on_fail": "GO 신호 0, 후보 BLOCKED/EXECUTION_UNCERTAIN"
+    },
+    "CHK-CG-11": {
+     "rule": "GO_RECORD_ACCEPTED(GO_SENT 영속 후): CHILD_START_OBSERVED + RUNNING_RECORD_PERSISTED + GO_SENT_RECORD_PERSISTED + GO_INVARIANTS_VERIFIED(8).",
+     "on_fail": "EXECUTION_UNCERTAIN, product_started=UNKNOWN 보존, 자동 재개 0"
+    }
+   },
+   "original_lines": "L134-143",
+   "reason_ko": "CHK-CG-09~11 추가."
+  },
+  {
+   "op": "json_add_pointer",
+   "pointer": "/r2_1_correction",
+   "value": {
+    "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.1",
+    "patch_id": "PATCH-05",
+    "addressed_findings": [
+     "C1R2-N02"
+    ],
+    "originals_modified": false
+   },
+   "reason_ko": "R2.1 식별."
+  }
+ ],
+ "changed_pointers": [
+  "/candidate_stages",
+  "/common_go_conditions",
+  "/candidate_1_additional",
+  "/parent_state_invariants",
+  "/verification_checks",
+  "/r2_1_correction"
+ ],
+ "applied_view": {
+  "note": "R2.1 뷰는 R2 원본 파일을 수정하지 않고 위 op를 메모리/사본에 적용한 결과다.",
+  "serialization": "json.dumps(ensure_ascii=False, indent=1) + '\\n'",
+  "bytes": 20617,
+  "sha256": "194b83fba48f7c831fa9afba3c7ee7399d91d888a9ab5c06539924f480a068a9"
+ }
+}

@@ -1,0 +1,105 @@
+{
+ "patch_id": "PATCH-01",
+ "schema": "iaas-c1-r2-1.patch.1",
+ "generated_at_kst": "2026-12-31T18:30:00+09:00",
+ "target_original": {
+  "path": "downloads/iaas-c1-r2-c-manifest-prea-20261231/01-PRE-A-28-CHECKLIST-R2.json",
+  "sha256": "e22b0358ec999ed609a86ef1a60707ca1edd8200e1579e4de63d0be0325c2a65",
+  "bytes": 83305
+ },
+ "findings": [
+  "C1R2-N06"
+ ],
+ "summary_ko": "PRE-A 체크리스트 JSON의 c1_execution_environment_revalidation 객체를 S08 시점 계약으로 교체하고 semantic_invariants에 N06 회귀 불변조건 6종을 추가한다.",
+ "operations": [
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/c1_execution_environment_revalidation",
+   "expected_old_canonical_sha256": "fef0ba662e5123bcc9ba9a2976789ce0384d646e7538a60ce4ff644d3edb62d6",
+   "value": {
+    "layer_id": "C1_EXECUTION_ENVIRONMENT_REVALIDATION",
+    "position": "S06 승인 소비 → S07 HK A1 → S08 VM-2 실제 환경 재검증(RV-30) → DISPATCH_ELIGIBLE → S09/S10 제품 시작 절차",
+    "adds_pre_a_items": false,
+    "adds_pre_b_items": false,
+    "purpose": "DG-5(PRE-A) 측정 VM과 DG-6 실행 VM이 서로 다른 일회성 VM이므로, PRE-A에서 승인 대상으로 확정된 환경 계약(RV-30)이 현재 실행 VM(VM-2)에서도 유지되는지 승인 소비(S06)·A1(S07) 이후·제품 시작 이전 S08에서 재검증한다. VM-1은 제품 입력·출력 슬롯을 접촉하지 않으며 소비 전 VM-2 재검증은 하지 않는다.",
+    "revalidation_stage": "S08",
+    "revalidation_vm": "VM-2",
+    "sequence_id": "C1-R2A-SEQ-1",
+    "pre_consumption_revalidation_required": false,
+    "vm1_product_input_access_required": false,
+    "contract_file": "r2-a-sequence-ledger/contracts/c1-r2a-phase-verification-scope-matrix.json",
+    "categories": [
+     "IMMUTABLE_VALUE_EXACT_MATCH",
+     "APPROVED_POLICY_VALUE_RANGE",
+     "PER_RUN_VARIABLE_RECORD_ONLY",
+     "PER_RUN_MANDATORY_REMEASURE",
+     "APPROVAL_AUTHENTICITY_PRE_B"
+    ],
+    "on_mismatch": [
+     "DISPATCH_ELIGIBLE=false — S08 재검증 불일치로 실행 자격 미부여",
+     "product_started=false, 제품 미시작",
+     "approval_consumed=true 보존 (이미 S06에서 소비된 승인은 취소·재사용 불가)",
+     "approval_reuse_allowed=false",
+     "automatic_retry=false, 자동 재실행·자동 재개 금지",
+     "기존 PRE-A 증거 수정 금지",
+     "계획 상태 AUTHORIZED→BLOCKED(만료·철회는 ABORTED), execution=BLOCKED",
+     "HK에 차이 보고, 새 시도는 새 HK-D7 승인 단위"
+    ],
+    "revalidation_matrix_ref": "r2-a-sequence-ledger/contracts/c1-r2a-phase-verification-scope-matrix.json",
+    "r2_1_contract_ref": "iaas-c1-r2-1-integrated-correction-20261231/contracts/c1-r2-1-s08-timing-unification-contract.json",
+    "active_contract_status": "CURRENT"
+   },
+   "original_lines": "L1272-L1294",
+   "reason_ko": "소비 전 재검증 객체를 R2-A S08 계약으로 교체(C1R2-N06). R2 원본 문구는 패치 문서에 HISTORICAL로만 남긴다."
+  },
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/semantic_invariants",
+   "expected_old_canonical_sha256": "9edd0d99d3a73f077cacfad480852cfaf19b047d73c295764f793674aaab4e4a",
+   "value": {
+    "PRE_A_ITEM_01_USES_C1_PRECHECK_RUNNER": true,
+    "DIRECT_LEGACY_CLI_TO_APPROVED_RESULT_SLOT": false,
+    "RAW_PRECHECK_PATH_IS_DISPOSABLE_SCRATCH": true,
+    "FINAL_RESULT_CREATOR_IS_C1_GUARD": true,
+    "ACTIVE_EXECUTION_PRE_CONSUME_INPUT_MEASUREMENT": 0,
+    "ACTIVE_VM2_REVALIDATION_BEFORE_CONSUMPTION": 0,
+    "VM1_PRODUCT_INPUT_ACCESS_REQUIRED": false,
+    "VM2_REVALIDATION_STAGE": "S08",
+    "S08_FAILURE_PRESERVES_CONSUMPTION": true,
+    "ACTIVE_SEQUENCE_ID": "C1-R2A-SEQ-1"
+   },
+   "original_lines": "L1876-1890 부근",
+   "reason_ko": "Astra §13.3 C 의미상 회귀검사 6개 불변조건 추가(기존 4개 유지)."
+  },
+  {
+   "op": "json_add_pointer",
+   "pointer": "/r2_1_correction",
+   "value": {
+    "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.1",
+    "patch_id": "PATCH-01",
+    "addressed_findings": [
+     "C1R2-N06"
+    ],
+    "active_sequence_id": "C1-R2A-SEQ-1",
+    "active_timing_contract": "iaas-c1-r2-1-integrated-correction-20261231/contracts/c1-r2-1-s08-timing-unification-contract.json",
+    "r2_originals_modified": false,
+    "status": "R2_1_DESIGN_ONLY_NOT_IMPLEMENTED_NOT_APPROVED",
+    "approval_issued": false,
+    "pre_a": "NOT_RUN",
+    "execution": "BLOCKED"
+   },
+   "reason_ko": "R2.1 패치 식별 블록."
+  }
+ ],
+ "changed_pointers": [
+  "/c1_execution_environment_revalidation",
+  "/semantic_invariants",
+  "/r2_1_correction"
+ ],
+ "applied_view": {
+  "note": "R2.1 뷰는 R2 원본 파일을 수정하지 않고 위 op를 메모리/사본에 적용한 결과다.",
+  "serialization": "json.dumps(ensure_ascii=False, indent=1) + '\\n'",
+  "bytes": 84984,
+  "sha256": "379e1bd9ad70f152022c7d9032f0886501043068bad47ec3d94d3158bf4c45e1"
+ }
+}

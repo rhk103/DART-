@@ -1,0 +1,816 @@
+{
+ "record_type": "IAAS_C1_R2_1_GO_RELEASE_AND_DISPATCH_CONTRACT",
+ "schema": "iaas-c1-r2-1.go-release-and-dispatch.1",
+ "generated_at_kst": "2026-12-31T18:30:00+09:00",
+ "title_ko": "R2.1 N02 정정: 제품 시작 사전 자격 · GO 전달 자격 · 사후 영속 검증의 단일 상태표 및 S09/S10 dispatch 유일성 계약",
+ "addressed_findings": [
+  "C1R2-N02"
+ ],
+ "closed_related": [
+  "C1R1-N03"
+ ],
+ "closes_related": [
+  "C1R1-N03"
+ ],
+ "replaces": {
+  "r2_originals": [
+   "downloads/iaas-c1-r2-a-sequence-ledger-20261231/contracts/c1-r2a-eligibility-separation-contract.json L140-158 (PRODUCT_START_ALLOWED)",
+   "downloads/iaas-c1-r2-a-sequence-ledger-20261231/contracts/c1-r2a-candidate-go-and-parent-invariants-contract.json L38-82 (candidate_stages)",
+   "downloads/iaas-c1-r2-a-sequence-ledger-20261231/contracts/c1-r2a-single-execution-sequence.json L263-306 (S09, S10)",
+   "downloads/iaas-c1-r2-a-sequence-ledger-20261231/00-C1-R2-A-SEQUENCE-AND-LEDGER-CLOSURE.md L104, L133-141, L147, L268-270"
+  ],
+  "originals_modified": false
+ },
+ "sequence_id": "C1-R2A-SEQ-1",
+ "boundary": {
+  "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.1",
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-022",
+  "source_round": 3,
+  "source_commit": "c90dbcafc27fb422e255cb0178a4c62b76d1ba03",
+  "status": "R2_1_DESIGN_ONLY_NOT_IMPLEMENTED_NOT_APPROVED",
+  "approval_issued": false,
+  "real_execution_layer_ready": false,
+  "pre_a": "NOT_RUN",
+  "hk_d7": "NOT_ISSUED",
+  "real_product_663": "NOT_RUN",
+  "execution": "BLOCKED",
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "iaas_only": true,
+  "c1_implementation": "NOT_IMPLEMENTED"
+ },
+ "astra_round3_refs": {
+  "section": "§6.2, §6.3, §6.4, §6.5, §14.1, §20.3",
+  "reply_lines": "L630-839, L1774-1799, L2312-2332"
+ },
+ "defect_model_r2": {
+  "cycle_edges": [
+   "PRODUCT_START_ALLOWED requires GO_INVARIANTS_VERIFIED",
+   "GO_INVARIANTS_VERIFIED requires GO_SENT persisted",
+   "GO_SENT persisted occurs after child spawn and RUNNING",
+   "child spawn requires PRODUCT_START_ALLOWED"
+  ],
+  "cycle_detected": true,
+  "negative_control_model": "evidence/r2-original-go-cycle-model.json"
+ },
+ "resolution": {
+  "rule_1": "제품 시작 이전 조건(CANDIDATE_PRESTART_ALLOWED = PRODUCT_START_ALLOWED)에서 GO_INVARIANTS_VERIFIED를 제거하고, GO_INVARIANTS_VERIFIED는 GO_SENT 영속 이후의 사후 조건(GO_RECORD_ACCEPTED의 원소)으로만 위치시킨다.",
+  "rule_2": "GO_INVARIANTS_VERIFIED를 어떤 사전 자격의 all_of에도 넣지 않는다(forbidden_atoms).",
+  "rule_3": "R8.1 GO 8개 불변조건 검증은 삭제·약화하지 않는다 — 평가 시점만 GO_SENT 영속 이후로 한정한다.",
+  "rule_4": "사후 GO 검증 실패 시 다음을 보존한다: approval_consumed=true, approval_reuse_allowed=false, automatic_retry=false, product_started 보존(실측/미확인), plan_state=EXECUTION_UNCERTAIN, execution=BLOCKED. 실제 실행 여부는 UNKNOWN으로 보존한다(CE-13d).",
+  "rule_5": "PRODUCT_START_ALLOWED라는 기존 명칭은 유지하되 '사전 시작 자격(CANDIDATE_PRESTART_ALLOWED)의 별칭'으로 의미를 하나로 고정한다."
+ },
+ "naming": {
+  "PRODUCT_START_ALLOWED": {
+   "alias_of": "CANDIDATE_PRESTART_ALLOWED",
+   "single_meaning": "PRECONDITION_BEFORE_CHILD_FORK",
+   "evaluated_at_stage": "S10",
+   "evaluated_when": "후보 k의 Candidate Dispatch 영속 완료 후, child fork 직전. S09는 후보 1의 dispatch까지만 수행하고, S09에서는 PRODUCT_START_ALLOWED를 평가하지 않는다(S10 Candidate Running 진입 시 1회 평가).",
+   "legacy_note": "R2는 이 이름을 'spawn·GO 허용'으로 정의하고 GO_INVARIANTS_VERIFIED를 원소로 포함했다. R2.1은 GO를 별도 자격(GO_RELEASE_ALLOWED)으로 분리한다."
+  },
+  "CANDIDATE_PRESTART_ALLOWED": {
+   "equals": "PRODUCT_START_ALLOWED",
+   "evaluated_before_action": "CHILD_FORK"
+  },
+  "GO_RELEASE_ALLOWED": {
+   "evaluated_before_action": "GO_SIGNAL_WRITTEN",
+   "is_precondition": true
+  },
+  "GO_INVARIANTS_VERIFIED": {
+   "is_postcondition": true,
+   "evaluated_after_event": "GO_SENT_PERSISTED",
+   "is_precondition_of_anything": false
+  },
+  "GO_RECORD_ACCEPTED": {
+   "is_postcondition": true,
+   "evaluated_after_event": "GO_INVARIANTS_VERIFIED",
+   "failure_if_false": "EXECUTION_UNCERTAIN"
+  }
+ },
+ "gates": {
+  "CANDIDATE_PRESTART_ALLOWED": {
+   "alias": "PRODUCT_START_ALLOWED",
+   "evaluated_at_stage": "S10",
+   "evaluated_in": "VM-2 supervisor",
+   "evaluated_before_action": "CHILD_FORK",
+   "all_of": [
+    "DISPATCH_ELIGIBLE",
+    "APPROVAL_CONSUMPTION_DURABLE",
+    "DISPATCH_MARK_DURABLE",
+    "EXECUTION_OWNERSHIP_HELD_BY_THIS_RUN",
+    "NO_REVOCATION_OR_EXPIRY",
+    "CONSUMPTION_ANCHOR_CONFIRMED",
+    "CANDIDATE_ELIGIBILITY_PASSED",
+    "CANDIDATE_DISPATCH_PERSISTED",
+    "CANDIDATE_NEVER_STARTED_BEFORE",
+    "PRIOR_CANDIDATES_SUCCESS_IF_REQUIRED"
+   ],
+   "candidate_k_gt_1_additional": [
+    "PRIOR_CANDIDATES_TERMINAL_SUCCESS"
+   ],
+   "forbidden_atoms": [
+    "GO_INVARIANTS_VERIFIED",
+    "GO_SENT_PERSISTED",
+    "CHILD_START_OBSERVED",
+    "GO_RECORD_ACCEPTED",
+    "RUNNING_RECORD_PERSISTED"
+   ],
+   "if_false": "해당 후보 미시작(child fork 0). 후보 sub-state BLOCKED, 남은 후보 NOT_RUN_BLOCKED_BY_PRIOR_CANDIDATE. approval_consumed=true 보존, 자동 재시도 0."
+  },
+  "GO_RELEASE_ALLOWED": {
+   "evaluated_at_stage": "S10",
+   "evaluated_in": "VM-2 supervisor",
+   "evaluated_before_action": "GO_SIGNAL_WRITTEN",
+   "all_of": [
+    "CANDIDATE_PRESTART_ALLOWED",
+    "CHILD_PREPARED_OBSERVED",
+    "RUNNING_RECORD_PERSISTED",
+    "GO_NOT_YET_SENT",
+    "COMMON_GO_CONDITIONS_REVALIDATED",
+    "NO_REVOCATION_OR_EXPIRY",
+    "EXECUTION_OWNERSHIP_HELD_BY_THIS_RUN",
+    "INV_D03"
+   ],
+   "if_false": "GO 신호 미전송. child는 GO 파이프 대기 상태로 유한 종료(timeout, kill 아님). 후보 BLOCKED, plan RUNNING 유지 후 종료 시 RESULT_CAPTURED→BLOCKED 또는 EXECUTION_UNCERTAIN. 승인 보존·재사용 금지."
+  },
+  "GO_RECORD_ACCEPTED": {
+   "evaluated_at_stage": "S10",
+   "evaluated_in": "VM-2 supervisor",
+   "evaluated_when": "GO_SENT 영속 이후 재조회",
+   "all_of": [
+    "CHILD_START_OBSERVED",
+    "RUNNING_RECORD_PERSISTED",
+    "GO_SENT_RECORD_PERSISTED",
+    "GO_INVARIANTS_VERIFIED"
+   ],
+   "is_postcondition": true,
+   "if_false": "plan EXECUTION_UNCERTAIN, 후보 sub-state BLOCKED + classification EXECUTION_UNCERTAIN, product_started=UNKNOWN 보존, 자동 재개 0, HK 전용 해소."
+  }
+ },
+ "atoms": {
+  "DISPATCH_ELIGIBLE": {
+   "produced_by_event": "S08_DISPATCH_ELIGIBLE_TRUE",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "S08에서 RV-30·A1·바인딩·최신성·소유권 확인 후 확정된 판정(상태 변경 없음)."
+  },
+  "APPROVAL_CONSUMPTION_DURABLE": {
+   "produced_by_event": "S07_A1_COMMITTED",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "S07 HK A1이 소비 커밋 C_consume·CRO를 확인해 고정."
+  },
+  "DISPATCH_MARK_DURABLE": {
+   "produced_by_event": "C{k}_DISPATCH_PERSISTED",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "해당 후보의 dispatch 표식(후보 1: plan DISPATCH_MARKED, 후보 k>1: candidate k dispatch record)이 원장에 영속되고 readback 확인됨."
+  },
+  "EXECUTION_OWNERSHIP_HELD_BY_THIS_RUN": {
+   "produced_by_event": "S09_EOL_LEASE_ACQUIRED",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "S09 EOL lease를 이 run(run_id·run_attempt)이 보유, fence_epoch == A1.ownership_epoch."
+  },
+  "NO_REVOCATION_OR_EXPIRY": {
+   "produced_by_event": "LIVE_READ_AT_GATE",
+   "live_read": true,
+   "phase": "VM_2",
+   "note": "평가 직전 신선 조회(캐시 금지). 읽기 실패는 fail-closed."
+  },
+  "CONSUMPTION_ANCHOR_CONFIRMED": {
+   "produced_by_event": "S07_A1_COMMITTED",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "A1 체인·제네시스·epoch·ancestry·서명/해시 체인 확인(P2-A1-R1~R5, R10)."
+  },
+  "CANDIDATE_ELIGIBILITY_PASSED": {
+   "produced_by_event": "C{k}_ELIGIBILITY_PASSED",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "후보 k Candidate Eligibility 1회 통과(읽기 전용)."
+  },
+  "CANDIDATE_DISPATCH_PERSISTED": {
+   "produced_by_event": "C{k}_DISPATCH_PERSISTED",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "후보 k dispatch record create-only CAS 영속 + readback."
+  },
+  "CANDIDATE_NEVER_STARTED_BEFORE": {
+   "produced_by_event": "C{k}_ELIGIBILITY_PASSED",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "후보 k의 시작 표식·영수증·이전 GO_SENT 부재 확인."
+  },
+  "PRIOR_CANDIDATES_TERMINAL_SUCCESS": {
+   "produced_by_event": "C{k-1}_COMPLETION_RECEIPT",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": ""
+  },
+  "CANDIDATE_PRESTART_ALLOWED": {
+   "produced_by_event": "C{k}_PRESTART_GATE_EVALUATED",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "후보 k의 PRODUCT_START_ALLOWED(사전 시작 자격) 판정 결과 자체."
+  },
+  "CHILD_PREPARED_OBSERVED": {
+   "produced_by_event": "C{k}_CHILD_FORK",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "child fork 후 supervisor가 관측한 child_pid(준비 완료, GO 신호 대기)."
+  },
+  "RUNNING_RECORD_PERSISTED": {
+   "produced_by_event": "C{k}_RUNNING_PERSISTED",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "후보 1: plan DISPATCH_MARKED→RUNNING(child_pid), k>1: candidate substate GO_ALLOWED→RUNNING(child_pid) 영속 + readback."
+  },
+  "GO_NOT_YET_SENT": {
+   "produced_by_event": "LIVE_READ_AT_GATE",
+   "live_read": true,
+   "phase": "VM_2",
+   "note": "평가 시점에 GO_SENT 이벤트 부재 확인(신선 조회)."
+  },
+  "COMMON_GO_CONDITIONS_REVALIDATED": {
+   "produced_by_event": "LIVE_READ_AT_GATE",
+   "live_read": true,
+   "phase": "VM_2",
+   "note": "CG-01~CG-12을 이 시점에 새로 평가(직전 후보 판정 재사용 금지, INV-P7)."
+  },
+  "INV_D03": {
+   "produced_by_event": "LIVE_READ_AT_GATE",
+   "live_read": true,
+   "phase": "ALL_STAGES",
+   "note": "D-03 완전 분리 불변식."
+  },
+  "CHILD_START_OBSERVED": {
+   "produced_by_event": "C{k}_CHILD_START_OBSERVED",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "GO 신호 후 child가 실제로 대기 상태를 벗어나 실행을 시작한 관측(신선 조회)."
+  },
+  "GO_SENT_RECORD_PERSISTED": {
+   "produced_by_event": "C{k}_GO_SENT_PERSISTED",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "GO_SENT 이벤트 영속(execution_id, child_pid, owner_token digest) + readback."
+  },
+  "GO_INVARIANTS_VERIFIED": {
+   "produced_by_event": "C{k}_GO_INVARIANTS_VERIFIED",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "R8.1 _verify_persistent_go_record() 8개 불변조건 재조회 통과. 사후 조건이며 어떤 사전 자격의 원소도 아니다."
+  },
+  "PRIOR_CANDIDATES_SUCCESS_IF_REQUIRED": {
+   "produced_by_event": "C{k-1}_COMPLETION_RECEIPT",
+   "live_read": false,
+   "phase": "VM_2",
+   "note": "k>1: 직전 후보까지 전원 VERIFIED·영수증 존재·failure_policy 미발동. k=1: NOT_APPLICABLE."
+  }
+ },
+ "gate_evaluations_normal_path": [
+  {
+   "gate": "CANDIDATE_PRESTART_ALLOWED",
+   "alias": "PRODUCT_START_ALLOWED",
+   "candidate_order": 1,
+   "evaluated_at_event": "C1_PRESTART_GATE_EVALUATED",
+   "evaluated_at_ordinal": 6,
+   "gates_action": "C1_CHILD_FORK"
+  },
+  {
+   "gate": "GO_RELEASE_ALLOWED",
+   "candidate_order": 1,
+   "evaluated_at_event": "C1_GO_RELEASE_GATE_EVALUATED",
+   "evaluated_at_ordinal": 9,
+   "gates_action": "C1_GO_SIGNAL_WRITTEN"
+  },
+  {
+   "gate": "GO_RECORD_ACCEPTED",
+   "candidate_order": 1,
+   "evaluated_at_event": "C1_GO_RECORD_ACCEPTED",
+   "evaluated_at_ordinal": 14,
+   "gates_action": "COMPLETION_REQUIRES_GO_RECORD_ACCEPTED"
+  },
+  {
+   "gate": "CANDIDATE_PRESTART_ALLOWED",
+   "alias": "PRODUCT_START_ALLOWED",
+   "candidate_order": 2,
+   "evaluated_at_event": "C2_PRESTART_GATE_EVALUATED",
+   "evaluated_at_ordinal": 18,
+   "gates_action": "C2_CHILD_FORK"
+  },
+  {
+   "gate": "GO_RELEASE_ALLOWED",
+   "candidate_order": 2,
+   "evaluated_at_event": "C2_GO_RELEASE_GATE_EVALUATED",
+   "evaluated_at_ordinal": 21,
+   "gates_action": "C2_GO_SIGNAL_WRITTEN"
+  },
+  {
+   "gate": "GO_RECORD_ACCEPTED",
+   "candidate_order": 2,
+   "evaluated_at_event": "C2_GO_RECORD_ACCEPTED",
+   "evaluated_at_ordinal": 26,
+   "gates_action": "COMPLETION_REQUIRES_GO_RECORD_ACCEPTED"
+  },
+  {
+   "gate": "CANDIDATE_PRESTART_ALLOWED",
+   "alias": "PRODUCT_START_ALLOWED",
+   "candidate_order": 3,
+   "evaluated_at_event": "C3_PRESTART_GATE_EVALUATED",
+   "evaluated_at_ordinal": 30,
+   "gates_action": "C3_CHILD_FORK"
+  },
+  {
+   "gate": "GO_RELEASE_ALLOWED",
+   "candidate_order": 3,
+   "evaluated_at_event": "C3_GO_RELEASE_GATE_EVALUATED",
+   "evaluated_at_ordinal": 33,
+   "gates_action": "C3_GO_SIGNAL_WRITTEN"
+  },
+  {
+   "gate": "GO_RECORD_ACCEPTED",
+   "candidate_order": 3,
+   "evaluated_at_event": "C3_GO_RECORD_ACCEPTED",
+   "evaluated_at_ordinal": 38,
+   "gates_action": "COMPLETION_REQUIRES_GO_RECORD_ACCEPTED"
+  },
+  {
+   "gate": "CANDIDATE_PRESTART_ALLOWED",
+   "alias": "PRODUCT_START_ALLOWED",
+   "candidate_order": 4,
+   "evaluated_at_event": "C4_PRESTART_GATE_EVALUATED",
+   "evaluated_at_ordinal": 42,
+   "gates_action": "C4_CHILD_FORK"
+  },
+  {
+   "gate": "GO_RELEASE_ALLOWED",
+   "candidate_order": 4,
+   "evaluated_at_event": "C4_GO_RELEASE_GATE_EVALUATED",
+   "evaluated_at_ordinal": 45,
+   "gates_action": "C4_GO_SIGNAL_WRITTEN"
+  },
+  {
+   "gate": "GO_RECORD_ACCEPTED",
+   "candidate_order": 4,
+   "evaluated_at_event": "C4_GO_RECORD_ACCEPTED",
+   "evaluated_at_ordinal": 50,
+   "gates_action": "COMPLETION_REQUIRES_GO_RECORD_ACCEPTED"
+  }
+ ],
+ "normal_path_steps": [
+  {
+   "ordinal": 0,
+   "event": "S06_APPROVAL_CONSUMED",
+   "stage": "S06",
+   "candidate_order": null
+  },
+  {
+   "ordinal": 1,
+   "event": "S07_A1_COMMITTED",
+   "stage": "S07",
+   "candidate_order": null
+  },
+  {
+   "ordinal": 2,
+   "event": "S08_DISPATCH_ELIGIBLE_TRUE",
+   "stage": "S08",
+   "candidate_order": null
+  },
+  {
+   "ordinal": 3,
+   "event": "S09_EOL_LEASE_ACQUIRED",
+   "stage": "S09",
+   "candidate_order": null
+  },
+  {
+   "ordinal": 4,
+   "event": "C1_ELIGIBILITY_PASSED",
+   "stage": "S09",
+   "candidate_order": 1
+  },
+  {
+   "ordinal": 5,
+   "event": "C1_DISPATCH_PERSISTED",
+   "stage": "S09",
+   "candidate_order": 1
+  },
+  {
+   "ordinal": 6,
+   "event": "C1_PRESTART_GATE_EVALUATED",
+   "stage": "S10",
+   "candidate_order": 1
+  },
+  {
+   "ordinal": 7,
+   "event": "C1_CHILD_FORK",
+   "stage": "S10",
+   "candidate_order": 1
+  },
+  {
+   "ordinal": 8,
+   "event": "C1_RUNNING_PERSISTED",
+   "stage": "S10",
+   "candidate_order": 1
+  },
+  {
+   "ordinal": 9,
+   "event": "C1_GO_RELEASE_GATE_EVALUATED",
+   "stage": "S10",
+   "candidate_order": 1
+  },
+  {
+   "ordinal": 10,
+   "event": "C1_GO_SIGNAL_WRITTEN",
+   "stage": "S10",
+   "candidate_order": 1
+  },
+  {
+   "ordinal": 11,
+   "event": "C1_GO_SENT_PERSISTED",
+   "stage": "S10",
+   "candidate_order": 1
+  },
+  {
+   "ordinal": 12,
+   "event": "C1_GO_INVARIANTS_VERIFIED",
+   "stage": "S10",
+   "candidate_order": 1
+  },
+  {
+   "ordinal": 13,
+   "event": "C1_CHILD_START_OBSERVED",
+   "stage": "S10",
+   "candidate_order": 1
+  },
+  {
+   "ordinal": 14,
+   "event": "C1_GO_RECORD_ACCEPTED",
+   "stage": "S10",
+   "candidate_order": 1
+  },
+  {
+   "ordinal": 15,
+   "event": "C1_COMPLETION_RECEIPT",
+   "stage": "S10",
+   "candidate_order": 1
+  },
+  {
+   "ordinal": 16,
+   "event": "C2_ELIGIBILITY_PASSED",
+   "stage": "S10",
+   "candidate_order": 2
+  },
+  {
+   "ordinal": 17,
+   "event": "C2_DISPATCH_PERSISTED",
+   "stage": "S10",
+   "candidate_order": 2
+  },
+  {
+   "ordinal": 18,
+   "event": "C2_PRESTART_GATE_EVALUATED",
+   "stage": "S10",
+   "candidate_order": 2
+  },
+  {
+   "ordinal": 19,
+   "event": "C2_CHILD_FORK",
+   "stage": "S10",
+   "candidate_order": 2
+  },
+  {
+   "ordinal": 20,
+   "event": "C2_RUNNING_PERSISTED",
+   "stage": "S10",
+   "candidate_order": 2
+  },
+  {
+   "ordinal": 21,
+   "event": "C2_GO_RELEASE_GATE_EVALUATED",
+   "stage": "S10",
+   "candidate_order": 2
+  },
+  {
+   "ordinal": 22,
+   "event": "C2_GO_SIGNAL_WRITTEN",
+   "stage": "S10",
+   "candidate_order": 2
+  },
+  {
+   "ordinal": 23,
+   "event": "C2_GO_SENT_PERSISTED",
+   "stage": "S10",
+   "candidate_order": 2
+  },
+  {
+   "ordinal": 24,
+   "event": "C2_GO_INVARIANTS_VERIFIED",
+   "stage": "S10",
+   "candidate_order": 2
+  },
+  {
+   "ordinal": 25,
+   "event": "C2_CHILD_START_OBSERVED",
+   "stage": "S10",
+   "candidate_order": 2
+  },
+  {
+   "ordinal": 26,
+   "event": "C2_GO_RECORD_ACCEPTED",
+   "stage": "S10",
+   "candidate_order": 2
+  },
+  {
+   "ordinal": 27,
+   "event": "C2_COMPLETION_RECEIPT",
+   "stage": "S10",
+   "candidate_order": 2
+  },
+  {
+   "ordinal": 28,
+   "event": "C3_ELIGIBILITY_PASSED",
+   "stage": "S10",
+   "candidate_order": 3
+  },
+  {
+   "ordinal": 29,
+   "event": "C3_DISPATCH_PERSISTED",
+   "stage": "S10",
+   "candidate_order": 3
+  },
+  {
+   "ordinal": 30,
+   "event": "C3_PRESTART_GATE_EVALUATED",
+   "stage": "S10",
+   "candidate_order": 3
+  },
+  {
+   "ordinal": 31,
+   "event": "C3_CHILD_FORK",
+   "stage": "S10",
+   "candidate_order": 3
+  },
+  {
+   "ordinal": 32,
+   "event": "C3_RUNNING_PERSISTED",
+   "stage": "S10",
+   "candidate_order": 3
+  },
+  {
+   "ordinal": 33,
+   "event": "C3_GO_RELEASE_GATE_EVALUATED",
+   "stage": "S10",
+   "candidate_order": 3
+  },
+  {
+   "ordinal": 34,
+   "event": "C3_GO_SIGNAL_WRITTEN",
+   "stage": "S10",
+   "candidate_order": 3
+  },
+  {
+   "ordinal": 35,
+   "event": "C3_GO_SENT_PERSISTED",
+   "stage": "S10",
+   "candidate_order": 3
+  },
+  {
+   "ordinal": 36,
+   "event": "C3_GO_INVARIANTS_VERIFIED",
+   "stage": "S10",
+   "candidate_order": 3
+  },
+  {
+   "ordinal": 37,
+   "event": "C3_CHILD_START_OBSERVED",
+   "stage": "S10",
+   "candidate_order": 3
+  },
+  {
+   "ordinal": 38,
+   "event": "C3_GO_RECORD_ACCEPTED",
+   "stage": "S10",
+   "candidate_order": 3
+  },
+  {
+   "ordinal": 39,
+   "event": "C3_COMPLETION_RECEIPT",
+   "stage": "S10",
+   "candidate_order": 3
+  },
+  {
+   "ordinal": 40,
+   "event": "C4_ELIGIBILITY_PASSED",
+   "stage": "S10",
+   "candidate_order": 4
+  },
+  {
+   "ordinal": 41,
+   "event": "C4_DISPATCH_PERSISTED",
+   "stage": "S10",
+   "candidate_order": 4
+  },
+  {
+   "ordinal": 42,
+   "event": "C4_PRESTART_GATE_EVALUATED",
+   "stage": "S10",
+   "candidate_order": 4
+  },
+  {
+   "ordinal": 43,
+   "event": "C4_CHILD_FORK",
+   "stage": "S10",
+   "candidate_order": 4
+  },
+  {
+   "ordinal": 44,
+   "event": "C4_RUNNING_PERSISTED",
+   "stage": "S10",
+   "candidate_order": 4
+  },
+  {
+   "ordinal": 45,
+   "event": "C4_GO_RELEASE_GATE_EVALUATED",
+   "stage": "S10",
+   "candidate_order": 4
+  },
+  {
+   "ordinal": 46,
+   "event": "C4_GO_SIGNAL_WRITTEN",
+   "stage": "S10",
+   "candidate_order": 4
+  },
+  {
+   "ordinal": 47,
+   "event": "C4_GO_SENT_PERSISTED",
+   "stage": "S10",
+   "candidate_order": 4
+  },
+  {
+   "ordinal": 48,
+   "event": "C4_GO_INVARIANTS_VERIFIED",
+   "stage": "S10",
+   "candidate_order": 4
+  },
+  {
+   "ordinal": 49,
+   "event": "C4_CHILD_START_OBSERVED",
+   "stage": "S10",
+   "candidate_order": 4
+  },
+  {
+   "ordinal": 50,
+   "event": "C4_GO_RECORD_ACCEPTED",
+   "stage": "S10",
+   "candidate_order": 4
+  },
+  {
+   "ordinal": 51,
+   "event": "C4_COMPLETION_RECEIPT",
+   "stage": "S10",
+   "candidate_order": 4
+  }
+ ],
+ "single_state_table": [
+  {
+   "moment": "Eligibility 전",
+   "plan_state": "AUTHORIZED (k=1) / RUNNING (k>1)",
+   "candidate_state": "PENDING",
+   "child_pid": null,
+   "go_sent": false,
+   "prestart_gate": "NOT_EVALUATED",
+   "go_release_gate": "NOT_APPLICABLE",
+   "post_go_verification": "NOT_APPLICABLE"
+  },
+  {
+   "moment": "Eligibility 후",
+   "plan_state": "AUTHORIZED (k=1) / RUNNING (k>1)",
+   "candidate_state": "PENDING",
+   "child_pid": null,
+   "go_sent": false,
+   "prestart_gate": "EVALUABLE (all atoms evidenced)",
+   "go_release_gate": "NOT_APPLICABLE",
+   "post_go_verification": "NOT_APPLICABLE"
+  },
+  {
+   "moment": "Dispatch 후",
+   "plan_state": "DISPATCH_MARKED (k=1) / RUNNING (k>1)",
+   "candidate_state": "GO_ALLOWED",
+   "child_pid": null,
+   "go_sent": false,
+   "prestart_gate": "EVALUABLE",
+   "go_release_gate": "NOT_APPLICABLE",
+   "post_go_verification": "NOT_APPLICABLE"
+  },
+  {
+   "moment": "Child 준비 후 (fork + RUNNING 영속)",
+   "plan_state": "RUNNING",
+   "candidate_state": "RUNNING",
+   "child_pid": "OBSERVED",
+   "go_sent": false,
+   "prestart_gate": "PASSED_PRESERVED",
+   "go_release_gate": "EVALUATED_HERE",
+   "post_go_verification": "NOT_PERFORMED"
+  },
+  {
+   "moment": "GO 신호 후 (GO_SENT 영속)",
+   "plan_state": "RUNNING",
+   "candidate_state": "RUNNING",
+   "child_pid": "OBSERVED",
+   "go_sent": true,
+   "prestart_gate": "PASSED_PRESERVED",
+   "go_release_gate": "PASSED_PRESERVED",
+   "post_go_verification": "EVALUABLE"
+  },
+  {
+   "moment": "Completion",
+   "plan_state": "RESULT_CAPTURED → VERIFIED(또는 비성공)",
+   "candidate_state": "VERIFIED (또는 비성공)",
+   "child_pid": "OBSERVED",
+   "go_sent": true,
+   "prestart_gate": "재사용 금지",
+   "go_release_gate": "재사용 금지",
+   "post_go_verification": "GO_RECORD_ACCEPTED로 연결"
+  }
+ ],
+ "s09_s10_dispatch_uniqueness": {
+  "selected_option": "안 1 — S09에서 후보 1의 Eligibility·Dispatch까지 완료",
+  "decision_basis": "후보 1 dispatch를 S09 한 곳에서만 영속해 S09/S10 이중 dispatch 해석을 제거하고, S10은 후보 1 Running부터 시작한다. 후보 1 Eligibility의 허용 substate PENDING 요구와 S09의 GO_ALLOWED 결과가 충돌하지 않는다.",
+  "s09_scope": [
+   "EOL lease create-only CAS 취득",
+   "후보 1 CANDIDATE_ELIGIBILITY (이 단계에서 1회만 평가)",
+   "후보 1 CANDIDATE_DISPATCH: plan AUTHORIZED→DISPATCH_MARKED + candidate 1 GO_ALLOWED + dispatch/<execution_id>/1-<candidate_id>.json create-only CAS + CANDIDATE_DISPATCH_MARKED 이벤트 + readback"
+  ],
+  "s09_does_not": [
+   "child fork",
+   "PRODUCT_START_ALLOWED 평가",
+   "GO_SIGNAL",
+   "GO_SENT"
+  ],
+  "s10_scope": [
+   "k=1: CANDIDATE_RUNNING(PRODUCT_START_ALLOWED 평가 → CHILD_FORK → RUNNING 영속 → GO_RELEASE_ALLOWED 평가 → GO_SIGNAL → GO_SENT 영속 → GO 불변조건 8 재조회 → GO_RECORD_ACCEPTED) → CANDIDATE_COMPLETION",
+   "k=2..4: CANDIDATE_ELIGIBILITY → CANDIDATE_DISPATCH → CANDIDATE_RUNNING → CANDIDATE_COMPLETION"
+  ],
+  "s10_does_not_for_candidate_1": [
+   "CANDIDATE_ELIGIBILITY 재평가",
+   "CANDIDATE_DISPATCH 재평가·재영속"
+  ],
+  "candidate_1_eligibility_evaluated_only_at": "S09",
+  "candidate_1_running_entry_substate": "GO_ALLOWED",
+  "dispatch_record_path_template": "dispatch/<execution_id>/<order>-<candidate_id>.json",
+  "dispatch_record_create_only_cas": true,
+  "duplicate_dispatch_attempt_result": "DISPATCH_ALREADY_PERSISTED — 두 번째 dispatch 전이·GO_ALLOWED 재기록·GO 신호 0. 후보 상태 변경 없음. fail-closed(차단).",
+  "dispatch_transitions": [
+   {
+    "candidate_selector": "1",
+    "stage": "S09",
+    "action": "CANDIDATE_DISPATCH",
+    "from_substate": "PENDING",
+    "to_substate": "GO_ALLOWED",
+    "plan_from": "AUTHORIZED",
+    "plan_to": "DISPATCH_MARKED",
+    "dispatch_record_created": true
+   },
+   {
+    "candidate_selector": "2..4",
+    "stage": "S10",
+    "action": "CANDIDATE_DISPATCH",
+    "from_substate": "PENDING",
+    "to_substate": "GO_ALLOWED",
+    "plan_from": "RUNNING",
+    "plan_to": "RUNNING",
+    "dispatch_record_created": true
+   }
+  ],
+  "uniqueness_invariant": "ENUM(S09 ∪ S10)의 각 후보 k∈{1,2,3,4}에 대해 dispatch_record_created=true 전이는 정확히 1개다."
+ },
+ "candidate_2_4_conditions": {
+  "prior_success": "후보 k>1의 CANDIDATE_PRESTART_ALLOWED는 PRIOR_CANDIDATES_TERMINAL_SUCCESS(직전 후보까지 전원 VERIFIED·영수증 존재·failure_policy_triggered=false)를 요구한다. CG-04.",
+  "common_go_conditions_reapplied": "CG-01~CG-12을 매 후보 새로 평가한다(INV-P7). 이전 후보의 판정·lease 확인·만료/철회 조회를 재사용하지 않는다.",
+  "prior_failure": "후보 k 비성공 → STOP_ON_FIRST_FAILURE, 남은 후보 NOT_RUN_BLOCKED_BY_PRIOR_CANDIDATE, 자동 진행 0.",
+  "no_resumption": "이미 시작된 후보(시작 표식·영수증 존재)는 재실행하지 않는다(INV-P9, CANDIDATE_NEVER_STARTED_BEFORE).",
+  "cg_list_r2_1": [
+   "CG-01 DISPATCH_ELIGIBLE 재평가",
+   "CG-02 승인 만료·철회 최신 확인",
+   "CG-03 소유권 lease·fence 일치",
+   "CG-04 보호 상태(RV-11/18/23) 유효",
+   "CG-05 자원 집행(RV-21)",
+   "CG-06 네트워크 경계(RV-12)",
+   "CG-07 앵커·원장 정합성",
+   "CG-08 후보 순서·정책 바인딩",
+   "CG-09 CANDIDATE_NEVER_STARTED_BEFORE",
+   "CG-10 dispatch 표식 영속 후에만 spawn/GO",
+   "CG-11 COMMON_REPO_INDEPENDENT_FRESHNESS_CONFIRMED (N01: HK_RSC·HSA 일관성)",
+   "CG-12 CANDIDATE_CREDENTIAL_ISOLATION_RECHECK (N05: 후보 자격 0, supervisor만 보유)"
+  ]
+ },
+ "verifier_checks": {
+  "V-N02-01": "normal_path_steps에서 모든 gate 평가 시점에 대해 all_of 원소의 evidence 생산 ordinal < 평가 ordinal (live_read 원소는 평가 직전 신선 조회로 ordinal-1).",
+  "V-N02-02": "successor 그래프(atom producer → gate → action, event_precedence)에 순환이 없다(원본 R2 모델에서는 순환 검출 — 음성 대조).",
+  "V-N02-03": "S09∪S10 dispatch 전이를 후보 1..4로 전개해 후보별 dispatch_record_created=true 개수 == 1 (중복 모델에서는 2 검출 — 음성 대조).",
+  "V-N02-04": "patched eligibility view의 PRODUCT_START_ALLOWED.all_of에 GO_INVARIANTS_VERIFIED가 없다.",
+  "V-N02-05": "gates.CANDIDATE_PRESTART_ALLOWED.forbidden_atoms ∩ all_of = ∅."
+ }
+}

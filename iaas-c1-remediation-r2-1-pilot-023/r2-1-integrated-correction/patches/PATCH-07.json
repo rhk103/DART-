@@ -1,0 +1,268 @@
+{
+ "patch_id": "PATCH-07",
+ "schema": "iaas-c1-r2-1.patch.1",
+ "generated_at_kst": "2026-12-31T18:30:00+09:00",
+ "target_original": {
+  "path": "downloads/iaas-c1-r2-b-auth-binding-20261231/contracts/c1-approval-and-authority-boundary.json",
+  "sha256": "5e0227bd143bd4b744c33a779a47443efc2d8a9374fd88708d7bae5746306adf",
+  "bytes": 25213
+ },
+ "findings": [
+  "C1R2-N04",
+  "C1R2-N05"
+ ],
+ "summary_ko": "자격별 저장소 범위 그룹·균일 권한 집합을 명시하고 4단계 자격 수명주기(PRE-A #27 정책 → S04-G1 발급 후 실효 권한 → S08/GO → 종료 후 회수)를 연결한다.",
+ "operations": [
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/credential_definitions",
+   "expected_old_canonical_sha256": "465769692d5260d2ffd748cd23339e32ae73122d8b685ba21c0f9dfdf3c11853",
+   "value": [
+    {
+     "credential_id": "GITHUB_TOKEN",
+     "kind": "github_actions_ephemeral_repository_scoped_token",
+     "issued_by": "GitHub Actions platform (automatic per job)",
+     "issued_where": "workflow job runtime; permissions fixed by workflow `permissions:` blocks in the pinned workflow SHA",
+     "holder": "job steps (Phase-1 / Phase-2 job processes only; never candidate process)",
+     "repository_scope": {
+      "iaas-sim": "contents: read; actions: read (metadata fetch step only)"
+     },
+     "repositories_without_access": [
+      "iaas-evidence",
+      "iaas-approvals",
+      "iaas-anchors"
+     ],
+     "repository_permissions_single_set": true,
+     "other_permissions": "none (no packages, secrets, administration, workflows, issues, pull-requests)",
+     "expiry": "scoped to the job; invalid after job ends",
+     "storage": "injected by Actions runtime; supervisor scrubs from candidate env",
+     "allowed_operations": [
+      "checkout iaas-sim at pinned commit",
+      "read workflow run metadata via GET /repos/{owner}/{repo}/actions/runs/{run_id} (SRC-WF-API)"
+     ],
+     "forbidden_operations": [
+      "write any repository",
+      "write actions/secrets/workflows",
+      "access approvals/anchors/evidence"
+     ],
+     "revocation": "automatic at job end",
+     "scope_group_id": "WF_REPO_READ_GROUP"
+    },
+    {
+     "credential_id": "CRED-EVIDENCE-WRITER",
+     "kind": "fine_grained_pat (primary) | GitHub App installation token (alternative, separate HK decision)",
+     "issued_by": "HK organization owner, manually in GitHub UI (offline); never minted by any execution process",
+     "issued_where": "GitHub settings (fine-grained PAT creation) by HK only; registered as repository secret in iaas-sim by HK",
+     "holder": "Phase-1 consume job (consumption commit + consumption receipt) and Phase-2 root supervisor ONLY (candidate receipts, evidence export, final acceptance)",
+     "repository_scope": {
+      "iaas-evidence": "contents: read and write (Metadata: read)"
+     },
+     "repositories_without_access": [
+      "iaas-sim",
+      "iaas-approvals",
+      "iaas-anchors"
+     ],
+     "repository_permissions_single_set": true,
+     "other_permissions": "none (no actions, administration, secrets, workflows, org permissions; no classic PAT scopes)",
+     "expiry": "fine-grained PAT expires_at_utc set at creation: <= min(valid_window.end_utc + 24h, 7 days from creation); preferred <= 24h; created only after HK-D7 approval issuance",
+     "storage": "GitHub Actions repository secret in iaas-sim (only HK admin can create/update); masked in logs; supervisor may materialise to root-only file mode 0600; removed from candidate env before candidate starts",
+     "allowed_operations": [
+      "createCommitOnBranch(expectedHeadOid) on iaas-evidence ledger/v1",
+      "write consumption/receipt/evidence/link/acceptance paths in iaas-evidence"
+     ],
+     "forbidden_operations": [
+      "any write to iaas-approvals or iaas-anchors",
+      "any write to iaas-sim",
+      "workflow/secret/org administration",
+      "mint new tokens/credentials"
+     ],
+     "revocation": "HK revokes immediately after final acceptance commit or any block/abort; revocation recorded in DG-6 closure evidence",
+     "scope_group_id": "EVIDENCE_RW_GROUP"
+    },
+    {
+     "credential_id": "CRED-HK-READER",
+     "kind": "fine_grained_pat (primary) | GitHub App installation token (alternative, separate HK decision)",
+     "issued_by": "HK organization owner, manually in GitHub UI (offline); never minted by any execution process",
+     "issued_where": "GitHub settings (fine-grained PAT creation) by HK only; registered as repository secret in iaas-sim by HK",
+     "holder": "Phase-1 and Phase-2 verification steps executed by the workflow/root supervisor ONLY (PRE-B approval read, anchor read); never candidate process",
+     "repository_scope": {
+      "iaas-approvals": "contents: read (Metadata: read)",
+      "iaas-anchors": "contents: read (Metadata: read)"
+     },
+     "repositories_without_access": [
+      "iaas-sim",
+      "iaas-evidence"
+     ],
+     "repository_permissions_single_set": true,
+     "other_permissions": "none",
+     "expiry": "same window rule as CRED-EVIDENCE-WRITER (<= valid_window.end_utc + 24h, absolute <= 7 days)",
+     "storage": "GitHub Actions repository secret in iaas-sim (HK admin only); masked; scrubbed from candidate env",
+     "allowed_operations": [
+      "read approvals repo at pinned commits",
+      "read anchors repo at pinned commits/heads"
+     ],
+     "forbidden_operations": [
+      "any write (approvals, anchors, evidence, sim)",
+      "workflow/secret/org administration"
+     ],
+     "revocation": "HK revokes after final acceptance or block; recorded in DG-6 closure evidence",
+     "scope_group_id": "HK_APPROVAL_ANCHOR_READ_GROUP",
+     "scope_group_repositories": [
+      "iaas-approvals",
+      "iaas-anchors"
+     ],
+     "scope_group_uniform_permission_set": {
+      "contents": "read"
+     },
+     "scope_group_note": "R2.1 N04: 하나의 자격 = 하나의 명시적 저장소 범위 그룹(2개 저장소 집합) + 하나의 균일 권한 집합(contents: read). 물리 저장소 수 2는 범위 그룹의 원소 수다."
+    },
+    {
+     "credential_id": "CANDIDATE_CREDENTIAL",
+     "kind": "none",
+     "issued_by": "not applicable",
+     "issued_where": "not applicable",
+     "holder": "product candidate process (uid iaas_exec)",
+     "repository_scope": {},
+     "repositories_without_access": [
+      "iaas-sim",
+      "iaas-evidence",
+      "iaas-approvals",
+      "iaas-anchors"
+     ],
+     "repository_permissions_single_set": true,
+     "other_permissions": "none — no GitHub token, no PAT, no git credentials, no OIDC request env (ACTIONS_ID_TOKEN_REQUEST_URL/TOKEN removed), no Actions env files, no docker socket",
+     "expiry": "not applicable",
+     "storage": "none",
+     "allowed_operations": [
+      "read approved input files",
+      "write only approved candidate output slots within write policy"
+     ],
+     "forbidden_operations": [
+      "anything with authentication credential"
+     ],
+     "revocation": "not applicable",
+     "scope_group_id": "NONE"
+    }
+   ],
+   "original_lines": "L141-255",
+   "reason_ko": "N04: 자격별 범위 그룹 식별자·균일 권한 집합 명시."
+  },
+  {
+   "op": "json_add_pointer",
+   "pointer": "/design_principle_ko",
+   "value": "하나의 기계 자격 = 하나의 명시적 저장소 범위 그룹(집합) + 그 집합 전체에 균일하게 적용되는 하나의 권한 집합. (N04)",
+   "reason_ko": "N04 정본 문구."
+  },
+  {
+   "op": "json_add_pointer",
+   "pointer": "/repository_scope_groups",
+   "value": [
+    {
+     "group_id": "WF_REPO_READ_GROUP",
+     "credential_id": "GITHUB_TOKEN",
+     "repositories": [
+      "iaas-sim"
+     ],
+     "uniform_permission_set": {
+      "contents": "read",
+      "actions": "read"
+     },
+     "repository_count": 1
+    },
+    {
+     "group_id": "EVIDENCE_RW_GROUP",
+     "credential_id": "CRED-EVIDENCE-WRITER",
+     "repositories": [
+      "iaas-evidence"
+     ],
+     "uniform_permission_set": {
+      "contents": "read+write"
+     },
+     "repository_count": 1
+    },
+    {
+     "group_id": "HK_APPROVAL_ANCHOR_READ_GROUP",
+     "credential_id": "CRED-HK-READER",
+     "repositories": [
+      "iaas-approvals",
+      "iaas-anchors"
+     ],
+     "uniform_permission_set": {
+      "contents": "read"
+     },
+     "repository_count": 2
+    },
+    {
+     "group_id": "NONE",
+     "credential_id": "CANDIDATE_CREDENTIAL",
+     "repositories": [],
+     "uniform_permission_set": {},
+     "repository_count": 0
+    }
+   ],
+   "reason_ko": "N04: 저장소 범위 그룹 목록."
+  },
+  {
+   "op": "json_add_pointer",
+   "pointer": "/credential_lifecycle_r2_1",
+   "value": {
+    "contract": "iaas-c1-r2-1-integrated-correction-20261231/contracts/c1-r2-1-credential-lifecycle-and-pre-a-27-contract.json",
+    "stages": [
+     {
+      "stage_id": "L1_PRE_ISSUANCE_POLICY",
+      "gate_id": "PRE-A-27",
+      "requires_actual_issued_credential": false,
+      "when": "PRE-A, HK-D7 이전"
+     },
+     {
+      "stage_id": "L2_POST_ISSUANCE_EFFECTIVE_PERMISSION",
+      "gate_id": "S04-G1",
+      "requires_actual_issued_credential": true,
+      "when": "HK-D7·실제 자격 발급 이후, S04 이전"
+     },
+     {
+      "stage_id": "L3_EXECUTION_TIME",
+      "gate_id": "S08 RV-19/RV-20 + CG-12",
+      "requires_actual_issued_credential": true,
+      "when": "S08·매 후보 GO"
+     },
+     {
+      "stage_id": "L4_POST_END",
+      "gate_id": "DG-6 CLOSURE EVIDENCE",
+      "requires_actual_issued_credential": true,
+      "when": "최종 수락 또는 차단/중단 직후"
+     }
+    ],
+    "added_consumption_eligible_atom": "POST_ISSUANCE_EFFECTIVE_PERMISSION_VERIFIED"
+   },
+   "reason_ko": "N05: 자격 수명주기 4단계."
+  },
+  {
+   "op": "json_add_pointer",
+   "pointer": "/r2_1_correction",
+   "value": {
+    "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.1",
+    "patch_id": "PATCH-07",
+    "addressed_findings": [
+     "C1R2-N04",
+     "C1R2-N05"
+    ],
+    "originals_modified": false
+   },
+   "reason_ko": "R2.1 식별."
+  }
+ ],
+ "changed_pointers": [
+  "/credential_definitions",
+  "/design_principle_ko",
+  "/repository_scope_groups",
+  "/credential_lifecycle_r2_1",
+  "/r2_1_correction"
+ ],
+ "applied_view": {
+  "note": "R2.1 뷰는 R2 원본 파일을 수정하지 않고 위 op를 메모리/사본에 적용한 결과다.",
+  "serialization": "json.dumps(ensure_ascii=False, indent=1) + '\\n'",
+  "bytes": 28022,
+  "sha256": "73a71a8b65672fdf3280a20f456989bbab3c233500d75aa651743de952ab21d9"
+ }
+}

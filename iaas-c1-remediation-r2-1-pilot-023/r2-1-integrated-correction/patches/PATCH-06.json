@@ -1,0 +1,196 @@
+{
+ "patch_id": "PATCH-06",
+ "schema": "iaas-c1-r2-1.patch.1",
+ "generated_at_kst": "2026-12-31T18:30:00+09:00",
+ "target_original": {
+  "path": "downloads/iaas-c1-r2-a-sequence-ledger-20261231/contracts/c1-r2a-single-execution-sequence.json",
+  "sha256": "058130817395c73a53671c916aa3a215c04bf04a9912914f7af18ce02d3d31fb",
+  "bytes": 27775
+ },
+ "findings": [
+  "C1R2-N02",
+  "C1R2-N01",
+  "C1R2-N05"
+ ],
+ "summary_ko": "S09를 후보 1 Eligibility·Dispatch 완료 지점으로, S10을 후보 1 Running부터로 단일화하고 S04/S05에 N01·N05 진입 조건을 추가한다.",
+ "operations": [
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/single_sequence_rules",
+   "expected_old_canonical_sha256": "8c95a996ff0ed08e392b7bd97f8e9d3229ed855ad188a2c265edae2ec5a2883e",
+   "value": [
+    "SR-01: 모든 R2 문서·JSON·반례는 본 시퀀스 C1-R2A-SEQ-1의 stage_order만 사용한다. 별도 순서 표기를 병기하지 않는다.",
+    "SR-02: 실제 실행 VM 재검증(C1_EXECUTION_ENVIRONMENT_REVALIDATION 30항목)은 Phase-2(VM-2)에서 원장 소비와 A1 이후, 제품 시작 이전에 수행한다. 소비 전에 VM-2 측정을 요구하는 문장은 존재하지 않는다.",
+    "SR-03: VM-1은 VM-2에서만 관측 가능한 원소를 평가하거나 '통과로 간주'하지 않는다. VM-1에서 한 환경 측정은 VM-2 재검증을 대신하지 않는다.",
+    "SR-04: 승인 소비(approvals/<approval_record_id>.json 생성)는 S06 한 곳에서만, 단일 CAS 커밋으로, 최대 1회 발생한다. 다른 어떤 단계도 소비 레코드를 만들지 않는다.",
+    "SR-05: 제품 후보 시작(child spawn)은 S10의 Candidate Running 단계에서만 발생한다. S09는 dispatch/GO 영속 표식만 기록하고 child를 만들지 않는다.",
+    "SR-06: 어떤 단계도 실패·불확실·재개 시 이전 단계로 되돌아가지 않는다. 자동 재시도 0·자동 재개 0.",
+    "SR-07: 승인 소비 성공은 제품 실행 성공과 동등하지 않다(consumption_success_never_equals_execution_success=true 유지).",
+    "SR-08: A1이 존재하기 전에는 Phase-2의 어떤 제품 시작도 허용되지 않는다(PRODUCT_START_ALLOWED=false). A1이 존재한 뒤에는 과거 A0/A1과 현재 HEAD의 정합성만으로 재개하지 않는다(실행 소유권 lease 별도 확인, §6).",
+    "SR-09: 후보 k의 dispatch 전이(create-only CAS dispatch record)는 후보당 정확히 1회다. 후보 1은 S09, 후보 2~4는 S10의 해당 블록에서만 발생한다(C1R2-N02).",
+    "SR-10: 사전 시작 자격(PRODUCT_START_ALLOWED=CANDIDATE_PRESTART_ALLOWED)은 child fork 이전에만 평가하고 GO_INVARIANTS_VERIFIED를 포함하지 않는다. GO 전달 자격은 GO_RELEASE_ALLOWED, GO 사후 검증은 GO_RECORD_ACCEPTED다(C1R2-N02)."
+   ],
+   "original_lines": "L50-59",
+   "reason_ko": "SR-09, SR-10 추가."
+  },
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/stages/3",
+   "expected_old_canonical_sha256": "187a17b0940aea12a522dd135c3aa15565b7e04fdc029ca8e40573c2c85a62e6",
+   "value": {
+    "stage_id": "S04",
+    "stage_order": 40,
+    "name_ko": "Phase-1 소비 자격 검증 (CONSUMPTION_ELIGIBLE)",
+    "actor": "EXECUTOR_PHASE1 (Phase-1 consume job, root supervisor)",
+    "vm": "VM-1 (ephemeral)",
+    "approval_consumption_state": "NOT_REQUESTED",
+    "product_execution_state": "NOT_EXECUTED",
+    "independent_anchor_or_record": "없음 (읽기 전용 검증)",
+    "entry_gate": [
+     "HK workflow_dispatch 1회 (event=workflow_dispatch, actor=HK)",
+     "PRE-B 2항목 검증",
+     "HK_PHASE1_START_AUTHORIZATION_MATCHES (HSA-P1, iaas-approvals)",
+     "COMMON_REPO_INDEPENDENT_FRESHNESS_CONFIRMED (HK_RSC, N01)"
+    ],
+    "actions": [
+     "PRE-A 28 충족·HK-D7 진본성·PRE_A_APPROVAL_LINK·PRE-B 검증",
+     "원장 소비 전 검사 P1-R1~P1-R10 (앙커 ancestry/seq/체인, CRR 상태, execution_id 유일성, 승인 창·철회)",
+     "Phase-1 자체 환경 계약 P1-E1 (코드 커밋=승인 workflow_sha, python, OIDC claim)",
+     "CONSUMPTION_ELIGIBLE 평가",
+     "POST_ISSUANCE_EFFECTIVE_PERMISSION_VERIFIED (S04-G1, 실제 발급 자격 실효 권한 — 발급 후·S04 이전, N05)"
+    ],
+    "exit_evidence": [
+     "CONSUMPTION_ELIGIBLE=true/false + 사유 코드"
+    ],
+    "on_failure": "exit 78. CRR 미작성. 승인 미소비 유지. 동일 run 내 자동 재시도 0. 재시도는 새 HK dispatch로만."
+   },
+   "original_lines": "L218-235 (S04)",
+   "reason_ko": "N01·N05 진입 조건 추가."
+  },
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/stages/4",
+   "expected_old_canonical_sha256": "6466667daee5005ba76b89fe4a5b81166f9866715f50d7ad1971c6702e1e1c11",
+   "value": {
+    "stage_id": "S05",
+    "stage_order": 50,
+    "name_ko": "소비 요청 예약 기록 (CRR, consumption-requests/v1)",
+    "actor": "EXECUTOR_PHASE1",
+    "vm": "VM-1",
+    "approval_consumption_state": "REQUEST_ONLY_NOT_CONSUMED",
+    "product_execution_state": "NOT_EXECUTED",
+    "independent_anchor_or_record": "CRR (consumption-requests/v1, create-only)",
+    "entry_gate": [
+     "CONSUMPTION_ELIGIBLE=true"
+    ],
+    "actions": [
+     "consumption-requests/v1 브랜치에 requests/<approval_record_id>/<request_seq>.json 독점 생성(CAS expectedHeadOid)",
+     "CRR.request_id = HSA-P1.pre_assigned_consumption_request_id (HK 통제 독립 기록과 결합, N01)"
+    ],
+    "exit_evidence": [
+     "CRR {request_id, request_seq, approval_record_id, execution_id, execution_plan_sha256, requester_identity, pre_consumption_ledger_head_oid}"
+    ],
+    "on_failure": "CAS 충돌·쓰기 실패 시 소비 시도 0. 동일 run 재시도 0. 소비 커밋은 CRR 커밋 성공의 readback 이후에만 시도한다."
+   },
+   "original_lines": "L236-253 (S05)",
+   "reason_ko": "CRR.request_id를 HSA-P1과 결합."
+  },
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/stages/8",
+   "expected_old_canonical_sha256": "36ea579c0233dd806bfb5443dc536649efd4083168eb68787e0703fd19f13b6d",
+   "value": {
+    "stage_id": "S09",
+    "stage_order": 90,
+    "name_ko": "DURABLE GO 기록 — 실행 소유권 lease 취득 + DISPATCH_MARKED + 후보 1 Eligibility·Dispatch 완료 (후보 1 dispatch 단일 지점)",
+    "actor": "EXECUTOR_PHASE2 SUPERVISOR",
+    "vm": "VM-2",
+    "approval_consumption_state": "CONSUMED_CONFIRMED",
+    "product_execution_state": "NOT_STARTED",
+    "independent_anchor_or_record": "EOL (execution-ownership/v1) + ledger DISPATCH_MARKED",
+    "entry_gate": [
+     "DISPATCH_ELIGIBLE=true",
+     "HK_PHASE2_START_AUTHORIZATION_MATCHES (HSA-P2, iaas-approvals)",
+     "COMMON_REPO_INDEPENDENT_FRESHNESS_CONFIRMED (HK_RSC, N01)",
+     "LS-01 lease 부재(또는 LS-02 동일 run 보유)",
+     "CHK-EX-03(후보 1 GO 시점 만료·철회 재확인)"
+    ],
+    "actions": [
+     "execution-ownership/v1에 ownership/<execution_id>.json create-only(CAS) — owner_identity=(run_id, run_attempt, workflow_ref@sha, runner_name), fence_epoch=1",
+     "후보 1 CANDIDATE_ELIGIBILITY — 이 단계에서 1회만 평가(S10에서 재평가 금지)",
+     "후보 1 CANDIDATE_DISPATCH — ledger 단일 CAS 커밋: plan AUTHORIZED→DISPATCH_MARKED + candidate 1 GO_ALLOWED + dispatch/<execution_id>/1-<candidate_id>.json create-only + CANDIDATE_DISPATCH_MARKED 이벤트 + readback",
+     "S09는 PRODUCT_START_ALLOWED를 평가하지 않는다(S10 Candidate Running 진입 시 평가). child fork·GO_SENT 없음."
+    ],
+    "exit_evidence": [
+     "EOL lease record",
+     "DISPATCH_MARKED 전이 + 후보 1 dispatch record(dispatch/<execution_id>/1-<candidate_id>.json)"
+    ],
+    "on_failure": "제품 미시작. lease 경합·불일치 → LS-03/LS-05. 계획 BLOCKED 또는 EXECUTION_UNCERTAIN. 승인 보존."
+   },
+   "original_lines": "L263-287 (S09)",
+   "reason_ko": "S09에서 후보 1 Eligibility·Dispatch 완료, PRODUCT_START_ALLOWED 평가 제거."
+  },
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/stages/9",
+   "expected_old_canonical_sha256": "34a083b3e62608866eab75e1d23fbbb6ba1d8b85e3977459f33b2291619b7874",
+   "value": {
+    "stage_id": "S10",
+    "stage_order": 100,
+    "name_ko": "후보 순차 실행 k=1..4 — Candidate Eligibility → Dispatch → Running → Completion (반복)",
+    "actor": "EXECUTOR_PHASE2 SUPERVISOR + CANDIDATE PROCESS (iaas_exec uid)",
+    "vm": "VM-2",
+    "approval_consumption_state": "CONSUMED_CONFIRMED",
+    "product_execution_state": "STARTED_PARTIAL",
+    "independent_anchor_or_record": "candidate receipt <order>-<candidate_id>.json",
+    "entry_gate": [
+     "DISPATCH_ELIGIBLE=true 유지",
+     "k=1: S09에서 후보 1 Eligibility·Dispatch 완료(GO_ALLOWED) 상태로 진입 — S10에서 후보 1 Eligibility·Dispatch를 재평가·재영속하지 않는다",
+     "k>=2: 이전 후보 전원 VERIFIED 및 영수증 존재 + failure_policy 미발동",
+     "공통 GO 조건 재평가(매 후보, CG-01~CG-12)"
+    ],
+    "actions": [
+     "k=1: CANDIDATE_RUNNING — CANDIDATE_PRESTART_ALLOWED(=PRODUCT_START_ALLOWED) 평가 → child fork → plan RUNNING 영속(child_pid) → GO_RELEASE_ALLOWED 평가 → GO 신호 → GO_SENT 영속 → GO 불변조건 8 재조회(사후) → GO_RECORD_ACCEPTED → CANDIDATE_COMPLETION",
+     "k=2..4: CANDIDATE_ELIGIBILITY → CANDIDATE_DISPATCH → CANDIDATE_RUNNING → CANDIDATE_COMPLETION (각 후보 dispatch 전이 정확히 1회)",
+     "STOP_ON_FIRST_FAILURE: 후보 k 비성공 시 남은 후보 NOT_RUN_BLOCKED_BY_PRIOR_CANDIDATE"
+    ],
+    "exit_evidence": [
+     "candidate_receipts/<execution_id>/<order>-<candidate_id>.json (4개 이하)",
+     "ledger 상태 전이·이벤트"
+    ],
+    "on_failure": "STOP_ON_FIRST_FAILURE. 자동 진행·자동 재개 0. 계획 상태는 후보 결과에 따라 RESULT_CAPTURED→BLOCKED/VERIFIED 또는 EXECUTION_UNCERTAIN."
+   },
+   "original_lines": "L288-311 (S10)",
+   "reason_ko": "S10은 후보 1 Running부터; 후보 1 Eligibility/Dispatch 재평가 금지."
+  },
+  {
+   "op": "json_add_pointer",
+   "pointer": "/r2_1_correction",
+   "value": {
+    "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.1",
+    "patch_id": "PATCH-06",
+    "addressed_findings": [
+     "C1R2-N02",
+     "C1R2-N01",
+     "C1R2-N05"
+    ],
+    "originals_modified": false
+   },
+   "reason_ko": "R2.1 식별."
+  }
+ ],
+ "changed_pointers": [
+  "/single_sequence_rules",
+  "/stages/3",
+  "/stages/4",
+  "/stages/8",
+  "/stages/9",
+  "/r2_1_correction"
+ ],
+ "applied_view": {
+  "note": "R2.1 뷰는 R2 원본 파일을 수정하지 않고 위 op를 메모리/사본에 적용한 결과다.",
+  "serialization": "json.dumps(ensure_ascii=False, indent=1) + '\\n'",
+  "bytes": 30042,
+  "sha256": "ef6017b7fe54e242a3c130dceb3741a7c1e91f2020779fa4454c17f0ab700260"
+ }
+}
