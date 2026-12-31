@@ -1,0 +1,158 @@
+{
+ "record_type": "IAAS_C1_R2B_TRACEABILITY",
+ "schema": "iaas-c1-r2b.traceability.1",
+ "generated_at_kst": "2026-12-31T15:50:00+09:00",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2-B",
+ "status": "R2_DESIGN_ONLY_NOT_IMPLEMENTED",
+ "addressed_findings": [
+  {
+   "id": "C1R1-N02",
+   "severity": "High",
+   "r1_defect": "Runtime single-candidate aggregate 3a349c05... was used as the four-candidate plan aggregate",
+   "r2b_resolution": "Four candidate aggregate pins kept separately from R4 source; singular candidate_aggregate_sha256 retired; ordered candidate_roster_sha256 defined and computed; R4<->C1 candidate ID mapping fixed; execution_plan_sha256 definition scoped with null/NOT_COMPUTED until HK assigns IDs",
+   "doc_section": "00-R2-B-AUTH-BINDING-DESIGN.md §2",
+   "contracts": [
+    "contracts/c1-four-candidate-execution-plan-contract.json"
+   ],
+   "key_paths": [
+    "candidate_identity_mapping",
+    "candidate_aggregate_sha256_by_candidate",
+    "candidate_roster",
+    "candidate_roster_sha256",
+    "canonicalization",
+    "plan_record_template",
+    "execution_plan_sha256_definition",
+    "approval_binding_v2",
+    "n02_required_counterexamples"
+   ],
+   "evidence": [
+    "evidence/candidate-aggregate-pins-verification.json"
+   ],
+   "counterexample_subcases": [
+    "LC-03 (plan digest differs)",
+    "LC-15 (another candidate aggregate equals Runtime pin)",
+    "EC-10 / N02-01..N02-08 (plan contract n02_required_counterexamples)"
+   ]
+  },
+  {
+   "id": "C1R1-N04",
+   "severity": "High",
+   "r1_defect": "One machine credential was assumed to carry Contents write on iaas-evidence and Contents read on iaas-approvals/iaas-anchors",
+   "r2b_resolution": "Implementable credential-per-permission-boundary table: GITHUB_TOKEN (iaas-sim read), CRED-EVIDENCE-WRITER (iaas-evidence only read+write), CRED-HK-READER (approvals+anchors read only), CANDIDATE_CREDENTIAL none; single token with differing per-repo levels forbidden; issuer (HK) vs execution subject separation SEP-01..09; effective permission verification 7 items; expiry/revocation",
+   "doc_section": "00-R2-B-AUTH-BINDING-DESIGN.md §3",
+   "contracts": [
+    "contracts/c1-approval-and-authority-boundary.json"
+   ],
+   "key_paths": [
+    "github_capability_facts",
+    "design_principle",
+    "credential_permission_matrix",
+    "credential_definitions",
+    "workflow_permissions_v2",
+    "alternative_github_app_option",
+    "issuer_execution_separation",
+    "effective_permission_verification",
+    "authority_table",
+    "hk_decision_items_not_approved"
+   ],
+   "evidence": [
+    "evidence/oidc-discovery-20261231.json",
+    "evidence/r2b-selfcheck-results.json"
+   ],
+   "counterexample_subcases": [
+    "GC-01 (candidate approval access; candidate credential zero)",
+    "GC-02 (executor anchor modification; token per-repository effective permission)",
+    "GC-12 (expiry/revocation)"
+   ]
+  },
+  {
+   "id": "C1R1-N05",
+   "severity": "High",
+   "r1_defect": "Approval and checkpoint records required self-referential approval_record_sha256/approval_record_commit_sha/checkpoint_commit_sha inside the same original file",
+   "r2b_resolution": "Acyclic Approval Payload -> Publication Receipt -> Link objects; acyclic Anchor Payload -> Anchor Publication Receipt objects; 19 semantic bindings retained across objects; single-file physical premise removed; forbidden self-fields and DAG with zero cycles; PRE-B recomputation procedure",
+   "doc_section": "00-R2-B-AUTH-BINDING-DESIGN.md §4",
+   "contracts": [
+    "contracts/c1-approval-publication-and-identity-contract.json",
+    "contracts/c1-anchor-publication-contract.json"
+   ],
+   "key_paths": [
+    "approval_publication.objects",
+    "approval_publication.publication_sequence",
+    "approval_publication.acyclicity_dag",
+    "approval_publication.semantic_binding_19_mapping",
+    "approval_publication.pre_b_verification_procedure",
+    "anchor_payload_schema",
+    "anchor_publication_receipt_schema",
+    "acyclicity_dag",
+    "consumer_verification_rules"
+   ],
+   "evidence": [
+    "evidence/r2b-selfcheck-results.json"
+   ],
+   "counterexample_subcases": [
+    "EC-10 (pre-approval forbidden keys)",
+    "LC-08 (consumption file missing vs anchor receipt)",
+    "N05 acyclicity: payload/receipt/link self-hash zero"
+   ]
+  },
+  {
+   "id": "C1R1-N08",
+   "severity": "Medium",
+   "r1_defect": "triggering_actor was required as an OIDC claim although the official issuer discovery does not list it",
+   "r2b_resolution": "Official claims_supported list (36 claims) recorded from the discovery document; required OIDC claims reduced to 14; triggering_actor removed from OIDC claims and sourced only from workflow run REST API metadata; four provenance sources separated (SRC-OIDC, SRC-WF-API, SRC-HK-APPROVAL, SRC-LEDGER-EXEC); unavailable metadata recorded UNKNOWN/null",
+   "doc_section": "00-R2-B-AUTH-BINDING-DESIGN.md §5",
+   "contracts": [
+    "contracts/c1-approval-publication-and-identity-contract.json"
+   ],
+   "key_paths": [
+    "run_identity.discovery_snapshot",
+    "run_identity.claims_supported_official",
+    "run_identity.r1_15_claim_classification",
+    "run_identity.required_oidc_claims_v2",
+    "run_identity.metadata_source_separation",
+    "run_identity.value_to_source_binding"
+   ],
+   "evidence": [
+    "evidence/oidc-discovery-20261231.json"
+   ],
+   "counterexample_subcases": [
+    "EC-07 (missing independent verification metadata is not fabricated)",
+    "GC-04 metadata provenance: triggering_actor is API metadata only"
+   ]
+  }
+ ],
+ "deliverables_10": [
+  {"item": 1, "name": "existing four candidate aggregate pins", "doc_section": "§2.1-2.2", "contract": "contracts/c1-four-candidate-execution-plan-contract.json", "json_pointer": "/candidate_aggregate_sha256_by_candidate", "evidence": "evidence/candidate-aggregate-pins-verification.json"},
+  {"item": 2, "name": "execution plan digest definition", "doc_section": "§2.4-2.5", "contract": "contracts/c1-four-candidate-execution-plan-contract.json", "json_pointer": "/execution_plan_sha256_definition", "evidence": "evidence/r2b-selfcheck-results.json"},
+  {"item": 3, "name": "R4 candidate ID and C1 logical ID 1:1 mapping", "doc_section": "§2.3", "contract": "contracts/c1-four-candidate-execution-plan-contract.json", "json_pointer": "/candidate_identity_mapping", "evidence": "evidence/candidate-aggregate-pins-verification.json"},
+  {"item": 4, "name": "acyclic approval payload, publication receipt, link contract", "doc_section": "§4.1-4.3", "contract": "contracts/c1-approval-publication-and-identity-contract.json", "json_pointer": "/approval_publication", "evidence": "evidence/r2b-selfcheck-results.json"},
+  {"item": 5, "name": "acyclic anchor payload and publication evidence contract", "doc_section": "§4.4-4.5", "contract": "contracts/c1-anchor-publication-contract.json", "json_pointer": "/anchor_payload_schema", "evidence": "evidence/r2b-selfcheck-results.json"},
+  {"item": 6, "name": "implementable credential permission table", "doc_section": "§3.1-3.3", "contract": "contracts/c1-approval-and-authority-boundary.json", "json_pointer": "/credential_permission_matrix", "evidence": "evidence/r2b-selfcheck-results.json"},
+  {"item": 7, "name": "credential issuer and execution subject separation rules", "doc_section": "§3.4-3.5", "contract": "contracts/c1-approval-and-authority-boundary.json", "json_pointer": "/issuer_execution_separation", "evidence": "evidence/r2b-selfcheck-results.json"},
+  {"item": 8, "name": "GitHub Actions official supported OIDC claim list", "doc_section": "§5.1", "contract": "contracts/c1-approval-publication-and-identity-contract.json", "json_pointer": "/run_identity/claims_supported_official", "evidence": "evidence/oidc-discovery-20261231.json"},
+  {"item": 9, "name": "separate execution metadata source separation", "doc_section": "§5.2-5.3", "contract": "contracts/c1-approval-publication-and-identity-contract.json", "json_pointer": "/run_identity/metadata_source_separation", "evidence": "evidence/r2b-selfcheck-results.json"},
+  {"item": 10, "name": "unsigned approval acceptance conditions and trust limits", "doc_section": "§6", "contract": "contracts/c1-approval-publication-and-identity-contract.json", "json_pointer": "/signature_and_unsigned_acceptance", "evidence": "evidence/r2b-selfcheck-results.json"}
+ ],
+ "out_of_scope_work_units": {
+  "R2-A": ["C1R1-N01", "C1R1-N03", "C1R1-N07"],
+  "R2-C": ["C1R1-N06", "C1R1-N09"]
+ },
+ "verification": {
+  "script": "tools/verify_r2b.py",
+  "results": "evidence/r2b-selfcheck-results.json",
+  "checksum_manifest": "SHA256SUMS.txt",
+  "preservation": "evidence/preservation-905-comparison.json",
+  "sensitive_scan": "evidence/sensitive-scan-result.json"
+ },
+ "boundary": {
+  "approval_issued": false,
+  "pre_a": "NOT_RUN",
+  "real_663": "NOT_RUN",
+  "execution": "BLOCKED",
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "external_changes": 0,
+  "r1_baseline_untouched": true,
+  "preservation_905": {"entries": 905, "bytes": 44750230, "changed_missing_added": "0/0/0"}
+ }
+}
