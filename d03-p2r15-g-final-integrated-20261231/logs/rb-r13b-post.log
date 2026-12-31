@@ -1,0 +1,11 @@
+NODE_TAIL: PASS RB-111 EXT-R12-02 공시 출처(originReceiptNo/originDisclosureId) 불일치 v3 봉투 + --allow-untrusted → 강제 격리(rc 3·ORIGIN_PROVENANCE_MISMATCH·대체 초안 미보존·DB 무변경)
+PASS RB-112 EXT-R12-02 v3 RESTORE 계보 이상 3종(대상 부재·타 공시 대상·원천 불일치) + 대체 초안 + --allow-untrusted → 전부 강제 격리(rc 3·provenance·DB 무변경)
+PASS RB-113 EXT-R12-02 형상 손상 봉투만 있을 때 --allow-untrusted 호환 경로 유지(rc 0·대체 초안 다운그레이드) · 원천 귀속 충돌이 섞이면 형상 행이 있어도 전체 강제 격리(rc 3·DB 무변경)
+PASS RB-114 EXT-R12-04 downgrade·restore × (정상·외부 재확인 실패 rc 5·COMMIT 확정 후 처리 예외 rc 6) 6경로 — databaseOperationSucceeded(서버 COMMIT 확정)=true·externalRecheckVerified=false·operationSucceeded/restoreSucceeded=false·operationalEvidenceComplete=false·재대조/증거복구 요구=true 로 의미 통일
+PASS RB-115 EXT-R12-05 rc 6(완료 기록 미완성·COMMIT 후 예외 dg/rs)·rc 5(COMMIT 불명확·재확인 실패)·rc 0 정상 — reconciliationRequired=true(rc6 포함)·databaseReconciliationRequired/evidenceRepairRequired/operatorInterventionRequired 전 분기 일관
+PASS RB-116 EXT-R12-06 큰 결과(봉투 6,000행 >300KB)를 느린 소비자가 파이프로 읽어도 결과 JSON 이 잘리지 않고 전체 도착(동기 writeSync 완료 후 종료)
+PASS RB-117 EXT-R12-06 stdout 쓰기 실패(ENOSPC) — rc 2 check·rc 6 완료기록 실패 결과 JSON 전체를 ROLLBACK_GUARD_RESULT_FALLBACK 파일과 stderr 에 보존(COMMIT 확정 사실 유지·상태 계약 충족)
+PASS RB-118 EXT-R12-06 초기 예외 상태 계약 — 모듈 import 실패(ENV_MODULE_LOAD_FAILED)·pg 로드 실패(ENV_PG_MODULE_UNAVAILABLE)·DB 연결 실패(DB_CONNECT_FAILED)·실행 중 예외(GUARD_UNHANDLED_ERROR) 모두 rc 1 + 10개 상태 키 JSON(DB 무변경·NOT_STARTED)
+PASS RB-119 EXT-R12-M04 사용 설명·help rc 6 의미 갱신(DB COMMIT 확정·전체 후처리 성공 미입증·자동 재실행 금지·기동 불허·재대조 필요, 외부 재확인 성공 뜻 아님)·TOOL_VERSION 기대값·모든 응답 stateContractValid=true
+SUMMARY {"total":13,"pass":13,"fail":0,"failed":[]}
+RUN_SUMMARY: {"tag": "rb-r13b-post", "exitCode": 0, "timedOut": false, "durationSec": 16.9, "stop": {"rc": 0, "stdout": "waiting for server to shut down.... done\nserver stopped", "stderr": ""}, "portFree": true, "postmasterPidExists": false, "httpCalls": 0, "egressBlocked": 0}

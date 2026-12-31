@@ -1,0 +1,706 @@
+{
+ "schema": "d03-r15g-cg-selftest-v2",
+ "generatedAt": "2026-12-31T23:16:26+09:00",
+ "target": "make_final_gate_matrix_r15g.build_matrix (R15-G final integrated gate judgment)",
+ "candidateStage": "R15",
+ "outcomeContract": {
+  "CONTROLLED_REJECTION": "build_matrix rejected the mutant and the violation has the exact expected code in the expected unit (only this counts as a detection)",
+  "EVALUATOR_ERROR": "build_matrix raised an unexpected internal exception — classified as evaluator error, NEVER counted as a detection (CG-23)",
+  "WRONG_TARGET_NOT_COUNTED": "build_matrix rejected the mutant but without the expected code/unit — not counted as the target detection (CG-24)",
+  "NOT_DETECTED": "build_matrix accepted the mutant"
+ },
+ "note": "뮤테이션은 실제 입력의 깊은 사본에만 적용했다(읽기 전용 후보·기준선 무수정). 각 케이스는 기대 코드·기대 단위가 정확히 일치해야만 검출로 인정한다(EXT-R14-12).",
+ "baselineCleanState": {
+  "R15-A": "VERIFIED",
+  "R15-B": "VERIFIED",
+  "R15-C": "EVIDENCE_CONDITIONS_MET",
+  "candidate": "VERIFIED"
+ },
+ "baselineCleanAccepted": true,
+ "casesTotal": 26,
+ "casesPassed": 26,
+ "detectedCount": 24,
+ "evaluatorErrorClassified": 1,
+ "wrongTargetNotCounted": 1,
+ "allPassed": true,
+ "originalInputUnchanged": true,
+ "candidateEvidenceUnchanged": true,
+ "candidateRootDigestBefore": "351e7e293c458d96a25dd156d2cc958b45a593e94f09945a07d580cb9a950501",
+ "candidateRootDigestAfter": "351e7e293c458d96a25dd156d2cc958b45a593e94f09945a07d580cb9a950501",
+ "results": [
+  {
+   "id": "CG-01",
+   "description": "정상 DB 시험 파일 하나 결과 누락",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "DB54_SUMMARY_RAN_MISMATCH",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:DB54_AGGREGATE_MISMATCH",
+    "R15-A:DB54_FILE_SET_MISMATCH",
+    "R15-A:DB54_SUMMARY_RAN_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: db54: logs/db54-batch1.out summary ran 20 != parsed file rows 19",
+    "R15-A: db54: DB54 file registry mismatch: missing=['test/admin-auth-api.test.mjs'] extra=[]",
+    "R15-A: db54: sum of batch ran 51 != total files 50"
+   ]
+  },
+  {
+   "id": "CG-02",
+   "description": "51파일 총계만 유지하고 한 파일 중복",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "DB54_DUPLICATE_FILE",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:DB54_DUPLICATE_FILE",
+    "R15-A:DB54_FILE_SET_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: db54: logs/db54-batch1.out: duplicate file row test/admin-auth-api.test.mjs",
+    "R15-A: db54: duplicate DB54 file rows across batches: ['test/admin-auth-api.test.mjs']",
+    "R15-A: db54: DB54 file registry mismatch: missing=['test/admin-price-impact-api.test.mjs'] extra=[]"
+   ]
+  },
+  {
+   "id": "CG-03",
+   "description": "dart-template 한 건 실패",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "DB54_AGGREGATE_MISMATCH",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:DB54_AGGREGATE_MISMATCH",
+    "R15-A:DB54_FAILURE_SIGNATURE_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: db54: aggregate comparison failed",
+    "R15-A: db54 failure-signature comparison mismatch with observed aggregate",
+    "candidate: candidate evidence includes unit A/B contract errors"
+   ]
+  },
+  {
+   "id": "CG-04",
+   "description": "실제 DB 집계 변경·실패명 목록 유지",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "DB54_FAILURE_SIGNATURE_MISMATCH",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:DB54_AGGREGATE_MISMATCH",
+    "R15-A:DB54_FAILURE_SIGNATURE_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: db54: aggregate comparison failed",
+    "R15-A: db54 failure-signature comparison mismatch with observed aggregate",
+    "candidate: candidate evidence includes unit A/B contract errors"
+   ]
+  },
+  {
+   "id": "CG-05",
+   "description": "HTTP 요약 통과 수 1 감소(checksPass 25 < checks 26)·요약만 위조",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "HTTP_SUMMARY_COUNT_MISMATCH",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:HTTP_POST_FS_MISMATCH",
+    "R15-A:HTTP_SUMMARY_COUNT_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: http r13a post: summary count",
+    "R15-A: http r13a post/fs summary counts differ",
+    "candidate: candidate evidence includes unit A/B contract errors"
+   ]
+  },
+  {
+   "id": "CG-06",
+   "description": "변이 KILLED 수 14/15 → 13/15 로 감소",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "MUTATION_SUMMARY_MISMATCH",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:MUTATION_SUMMARY_MISMATCH",
+    "candidate:MUTATION_SUMMARY_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: R15-A mutation summary counts != recomputed per-mutation killed results",
+    "R15-A: R15-A mutations not 14/15 killed (MUT-R15A-09 survived disclosed) with restored sha and shared.ts sha",
+    "candidate: candidate mutations not 30/32 killed (14/15 + 16/17) with 2 disclosed survivors"
+   ]
+  },
+  {
+   "id": "CG-07",
+   "description": "브라우저 한 종류 실패",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "CHROMIUM_CHECK_FAILED",
+   "expectedUnit": "candidate",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "candidate:CHROMIUM_CHECK_FAILED"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "VERIFIED",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "candidate: chromium r6bAdminConsistency not 15/15 with 0 console errors (recomputed 14/15)"
+   ]
+  },
+  {
+   "id": "CG-08",
+   "description": "후보 tree 불일치",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "CANDIDATE_TREE_MISMATCH",
+   "expectedUnit": "candidate",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "candidate:CANDIDATE_TREE_MISMATCH"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "VERIFIED",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "candidate: candidate tree != expected 617ef63c…",
+    "candidate: delta clean apply tree != candidate tree",
+    "candidate: cumulative clean apply tree != candidate tree"
+   ]
+  },
+  {
+   "id": "CG-09",
+   "description": "최초 지문이 시험 이후 생성됨",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "TIMELINE_ORDER_INVALID",
+   "expectedUnit": "candidate",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "candidate:TIMELINE_CLEANUP_MISMATCH",
+    "candidate:TIMELINE_ORDER_INVALID"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "VERIFIED",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "candidate: timeline order invalid: first fingerprint not before tests or final fingerprint not after clean rebuild",
+    "candidate: cleanup timeline disagrees with execution-timeline"
+   ]
+  },
+  {
+   "id": "CG-10",
+   "description": "동결 가드와 실제 실행 가드 지문 불일치",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "RB_GUARD_SHA_MISMATCH",
+   "expectedUnit": "R15-B",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-B:RB_GUARD_SHA_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "VERIFIED",
+    "R15-B": "EVIDENCE_INCOMPLETE",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-B: RB rb-r14b post guardSha256 != actual rollback_guard sha",
+    "candidate: candidate evidence includes unit A/B contract errors"
+   ]
+  },
+  {
+   "id": "CG-11",
+   "description": "기준선 이름과 입력 SHA 불일치",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "COMPARE_BASELINE_MISMATCH",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:COMPARE_BASELINE_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: full-node: compare baselineId != baselineMetadata.stageId (dynamic baseline identity)",
+    "R15-A: full-node: compare comparisonTarget inconsistent with derived baselineId",
+    "candidate: candidate evidence includes unit A/B contract errors"
+   ]
+  },
+  {
+   "id": "CG-12",
+   "description": "전체 node 종료 요약 누락",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "FULL_NODE_SUMMARY_INVALID",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:FULL_NODE_SUMMARY_INVALID",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: full-node: full-node summary groups 3 != 4",
+    "R15-A: full-node: full-node totals.tests != sum of groups",
+    "R15-A: full-node: full-node totals.pass != sum of groups"
+   ]
+  },
+  {
+   "id": "CG-13",
+   "description": "HTTP 실제 단언 1개 제거·summary 유지",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "HTTP_CHECK_COUNT_MISMATCH",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:HTTP_CASE_FAILED",
+    "R15-A:HTTP_CHECK_COUNT_MISMATCH",
+    "R15-A:HTTP_SUMMARY_COUNT_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: http r13a post: summary count",
+    "R15-A: http r13a post: check count",
+    "R15-A: http r13a post: not all pass"
+   ]
+  },
+  {
+   "id": "CG-14",
+   "description": "HTTP 개별 check pass=false·summary 유지",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "HTTP_CHECK_FAILED",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:HTTP_CASE_CHECK_INCONSISTENT",
+    "R15-A:HTTP_CASE_FAILED",
+    "R15-A:HTTP_CHECK_COUNT_MISMATCH",
+    "R15-A:HTTP_CHECK_FAILED",
+    "R15-A:HTTP_SUMMARY_COUNT_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: http r13a post: check failed PB-X01[0]",
+    "R15-A: http r13a post: inconsistent PB-X01",
+    "R15-A: http r13a post: summary count"
+   ]
+  },
+  {
+   "id": "CG-15",
+   "description": "동일 사례 ID 중복·요약 수량 정상",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "HTTP_DUPLICATE_CASE_ID",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:HTTP_DUPLICATE_CASE_ID",
+    "R15-A:HTTP_PASSED_CASES_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: http r13a post: duplicate PB-X01",
+    "R15-A: http r13a post: passedCases",
+    "candidate: candidate evidence includes unit A/B contract errors"
+   ]
+  },
+  {
+   "id": "CG-16",
+   "description": "51개 DB 시험 파일 중 하나를 다른 파일로 대체",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "DB54_FILE_SET_MISMATCH",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:DB54_FILE_SET_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: db54: DB54 file registry mismatch: missing=['test/admin-price-impact-api.test.mjs'] extra=['test/replaced-not-in-registry.test.mjs']",
+    "candidate: candidate evidence includes unit A/B contract errors"
+   ]
+  },
+  {
+   "id": "CG-17",
+   "description": "DB 카운터 음수·합계 유지",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "DB54_NEGATIVE_COUNTER",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:DB54_AGGREGATE_MISMATCH",
+    "R15-A:DB54_FILE_SET_MISMATCH",
+    "R15-A:DB54_NEGATIVE_COUNTER",
+    "R15-A:DB54_SUMMARY_RAN_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: db54: logs/db54-batch1.out:6 negative tap counter {'tests': 6, 'pass': 7, 'fail': -1, 'skipped': 0, 'durationMs': 10189.025587}",
+    "R15-A: db54: logs/db54-batch1.out:6 rc/fail inconsistent rc=0 fail=-1",
+    "R15-A: db54: logs/db54-batch1.out summary ran 20 != parsed file rows 19"
+   ]
+  },
+  {
+   "id": "CG-18",
+   "description": "HTTP 성공 수를 boolean으로 변경",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "HTTP_SUMMARY_TYPE_INVALID",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:HTTP_POST_FS_MISMATCH",
+    "R15-A:HTTP_SUMMARY_COUNT_MISMATCH",
+    "R15-A:HTTP_SUMMARY_TYPE_INVALID",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: http r14aDefault post: summary type ['pass']",
+    "R15-A: http r14aDefault post: summary count",
+    "R15-A: http r14aDefault post/fs summary counts differ"
+   ]
+  },
+  {
+   "id": "CG-19",
+   "description": "RB 실패 수를 false로 변경",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "RB_SUMMARY_TYPE_INVALID",
+   "expectedUnit": "R15-B",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-B:RB_ID_SET_MISMATCH",
+    "R15-B:RB_SUMMARY_COUNT_MISMATCH",
+    "R15-B:RB_SUMMARY_TYPE_INVALID",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "VERIFIED",
+    "R15-B": "EVIDENCE_INCOMPLETE",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-B: RB rb-r14b post exact ID set/per-ID pass failed (ids=26)",
+    "candidate: candidate evidence includes unit A/B contract errors"
+   ]
+  },
+  {
+   "id": "CG-20",
+   "description": "골든 기준선만 다른 후보로 교체",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "GOLDEN_BASELINE_SWAPPED",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:GOLDEN_BASELINE_SWAPPED",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: golden baseline identity mismatch",
+    "candidate: candidate evidence includes unit A/B contract errors"
+   ]
+  },
+  {
+   "id": "CG-21",
+   "description": "골든 비교 대상 지문 누락",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "GOLDEN_FINGERPRINT_MISSING",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:GOLDEN_BASELINE_SWAPPED",
+    "R15-A:GOLDEN_DOC_IDENTITY_CHANGED",
+    "R15-A:GOLDEN_FINGERPRINT_MISSING",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: golden fingerprint missing ['baseline.sha256', 'baseline.docIdSetSha256', 'current.fieldContractFingerprint']",
+    "R15-A: golden baseline file sha",
+    "R15-A: golden doc identity fingerprint mismatch"
+   ]
+  },
+  {
+   "id": "CG-22",
+   "description": "golden docs 수 유지·문서 신원 변경",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "GOLDEN_DOC_IDENTITY_CHANGED",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:GOLDEN_DOC_IDENTITY_CHANGED",
+    "R15-A:GOLDEN_RECOMPUTED_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: golden doc identity fingerprint mismatch",
+    "R15-A: golden field contract",
+    "R15-A: golden compare summary != recomputed"
+   ]
+  },
+  {
+   "id": "CG-23",
+   "description": "예상하지 못한 평가기 내부 예외",
+   "expectedOutcome": "EVALUATOR_ERROR",
+   "expectedCode": null,
+   "expectedUnit": null,
+   "actualOutcome": "EVALUATOR_ERROR",
+   "actualCodes": [],
+   "detected": false,
+   "casePassed": true,
+   "exception": "AttributeError: 'int' object has no attribute 'get'"
+  },
+  {
+   "id": "CG-24",
+   "description": "변조 목적과 무관한 실패만 존재(목표 코드 부재)",
+   "expectedOutcome": "WRONG_TARGET_NOT_COUNTED",
+   "expectedCode": "HTTP_CHECK_COUNT_MISMATCH",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "WRONG_TARGET_NOT_COUNTED",
+   "actualCodes": [
+    "candidate:CHROMIUM_CHECK_FAILED",
+    "candidate:CHROMIUM_SUMMARY_MISMATCH"
+   ],
+   "detected": false,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "VERIFIED",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "candidate: chromium r6bAdminConsistency not 15/15 with 0 console errors (recomputed 14/15)"
+   ]
+  },
+  {
+   "id": "CG-25",
+   "description": "정상 대상의 증거 루트 식별 불일치(하드코딩된 이전 스테이지)",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "EVIDENCE_ROOT_ID_MISMATCH",
+   "expectedUnit": "R15-C",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-C:EVIDENCE_ROOT_ID_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "VERIFIED",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_INCOMPLETE"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-C: currentCandidateEvaluation separation mismatch (expected root id R15-CURRENT-CANDIDATE)",
+    "candidate: candidate evidence includes R15-C evaluator/selftest contract errors"
+   ]
+  },
+  {
+   "id": "CG-26",
+   "description": "원본 카운터와 개별 변이 결과 불일치",
+   "expectedOutcome": "CONTROLLED_REJECTION",
+   "expectedCode": "MUTATION_SUMMARY_MISMATCH",
+   "expectedUnit": "R15-A",
+   "actualOutcome": "CONTROLLED_REJECTION",
+   "actualCodes": [
+    "R15-A:MUTATION_SUMMARY_MISMATCH",
+    "candidate:UNIT_CONTRACT_ERRORS"
+   ],
+   "detected": true,
+   "casePassed": true,
+   "unitStates": {
+    "R15-A": "EVIDENCE_INCOMPLETE",
+    "R15-B": "VERIFIED",
+    "R15-C": "EVIDENCE_CONDITIONS_MET"
+   },
+   "candidateState": "EVIDENCE_INCOMPLETE",
+   "candidateChecksAllPass": false,
+   "firstErrors": [
+    "R15-A: R15-A mutation summary counts != recomputed per-mutation killed results",
+    "R15-A: R15-A mutations not 14/15 killed (MUT-R15A-09 survived disclosed) with restored sha and shared.ts sha",
+    "candidate: candidate evidence includes unit A/B contract errors"
+   ]
+  }
+ ]
+}
