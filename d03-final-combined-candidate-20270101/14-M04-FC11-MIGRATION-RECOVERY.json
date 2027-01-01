@@ -1,0 +1,110 @@
+{
+  "schema": "d03-track-d-delta2-mig01-operational-recovery-v2",
+  "runId": "ef32cded3f1b4afeaa8f2c9ac6fa2113",
+  "guard": {
+    "host": "127.0.0.1",
+    "port": 55494,
+    "dbName": "dart_comb_run_fc11_e6c1ec1f",
+    "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+    "purpose": "fc11-migration-rollback",
+    "runId": "ef32cded3f1b4afeaa8f2c9ac6fa2113",
+    "ownership": "atomic_singleton_owner_row",
+    "fsync": "on",
+    "synchronousCommit": "on",
+    "ownerPid": 133,
+    "acquiredAt": "2027-01-01T11:49:23.966Z"
+  },
+  "executedAt": "2027-01-01T11:49:24.035Z",
+  "pg": {
+    "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+    "fsync": "on",
+    "synchronous_commit": "on"
+  },
+  "files": {
+    "migration": {
+      "file": "2027-01-01-d03-v856-track-c-idempotency.sql",
+      "sha256": "df02b23727a6da8369add7dfd7c922d2bf8348dc51882f2f74555be615e8ca32",
+      "bytes": 6774
+    },
+    "rollbackDraft": {
+      "file": "2027-01-01-d03-v856-track-d-evidence-preserving-rollback.sql",
+      "sha256": "049a1b4d2465d8389cb7a830190b3e297e243617b8426b7101dca3465442c6ce",
+      "bytes": 9297
+    },
+    "restoreDraft": {
+      "file": "2027-01-01-d03-v856-track-d-evidence-preserving-restore.sql",
+      "sha256": "52ac08ed15a42dcd6d7f35da1ca655ee6e2107366654bbf148b8457ab2b40435",
+      "bytes": 9941
+    }
+  },
+  "operationalContract": {
+    "primaryRoute": "schema-preserving application rollback — 신규 컬럼·전달 신원·세대·정책 테이블을 유지한 채 애플리케이션만 되돌리고, 롤백 과정 전체에서 외부 전송을 차단(DART_TELEGRAM_TRANSPORT=disabled + DART_TELEGRAM_DELIVERY_POLICY=suppress + chat 해제)한다.",
+    "destructiveRestoreSqlStatus": "DRAFT — 격리 드라이런 전용. 운영 기본 경로로 사용하지 않는다. 운영 사용 검토 시에만 이 SQL 의 내부 해시·스냅샷·누락·최신증거·동시쓰기 잠금 계약을 별도 승인한다.",
+    "destructiveDropRollbackRecommended": false
+  },
+  "evidenceBefore": {
+    "evidenceFingerprint": "55e9cb7f12d7707e",
+    "chunkCount": 4,
+    "disclosureDispatchGeneration": 2,
+    "digestGeneration": 1,
+    "policySuppressed": true
+  },
+  "compatibleApplicationRollback": {
+    "oldAppInsertWithoutNewColumnsWorks": true,
+    "schemaColumnsPresentAfterCompat": 5,
+    "newIndexesPresentAfterCompat": 2,
+    "policyTablePresentAfterCompat": true,
+    "evidencePreserved": true,
+    "externalSendCallsDuringCompatRollback": 0,
+    "transportDisabledBlockedAllSends": true,
+    "note": "스키마 유지 롤백에서는 신규 컬럼·인덱스·정책 테이블을 그대로 둔다. 외부 전송은 전송자 차단 스위치로 0회이며 증거 지문은 변하지 않는다.",
+    "passed": true
+  },
+  "negativeTests": {
+    "tamper": {
+      "attemptedSnapshot": "snap_20270101204924173283",
+      "rejected": true,
+      "targetUnchangedAfterRejectedRestore": true,
+      "error": "restore refused: archive payload hash mismatch rows=1"
+    },
+    "unknownSnapshot": {
+      "rejected": true,
+      "error": "restore refused: snapshot bogus_snapshot_id is not registered in manifest"
+    },
+    "newerEvidence": {
+      "rejected": true,
+      "error": "restore refused: 1 rows hold newer evidence not present in snapshot snap_20270101204924173283"
+    },
+    "missingTarget": {
+      "rejected": true,
+      "error": "restore refused: 1 target rows in snapshot snap_20270101204924173283 are missing"
+    },
+    "concurrentWriteLock": {
+      "lockClausePresent": true,
+      "writerBlocked": true,
+      "writerErrorCode": "55P03",
+      "writerError": "canceling statement due to lock timeout"
+    }
+  },
+  "checks": {
+    "compatibleApplicationRollbackPassed": true,
+    "evidencePreservingRollbackRestoreRound1Passed": true,
+    "repeatedRoundtripSnapshotBindingPassed": true,
+    "tamperRejectedInsideSql": true,
+    "unknownSnapshotRejectedInsideSql": true,
+    "newerEvidenceOverwriteRejectedInsideSql": true,
+    "missingTargetRowRejectedInsideSql": true,
+    "finalRestoreAfterNegativeTestsMatchesBefore": true,
+    "concurrentWriteLockEnforced": true,
+    "draftHashes64": true
+  },
+  "summary": {
+    "beforeFingerprint": "55e9cb7f12d7707e",
+    "afterRestore1Fingerprint": "55e9cb7f12d7707e",
+    "afterRestore2Fingerprint": "55e9cb7f12d7707e",
+    "finalFingerprint": "55e9cb7f12d7707e",
+    "manifests": 2,
+    "archiveTotalRows": 14
+  },
+  "allPassed": true
+}

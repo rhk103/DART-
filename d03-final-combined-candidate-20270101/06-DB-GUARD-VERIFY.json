@@ -1,0 +1,117 @@
+{
+ "schema": "d03-comb-db-guard-verify-v1",
+ "allPassed": true,
+ "checks": 9,
+ "passed": 9,
+ "failed": 0,
+ "port": 55494,
+ "host": "127.0.0.1",
+ "fsync": "on",
+ "synchronousCommit": "on",
+ "runIdTag": "guardmai",
+ "results": [
+  {
+   "id": "G01-target-isolated-durability",
+   "pass": true,
+   "port": 55494,
+   "fsync": "on",
+   "synchronousCommit": "on",
+   "serverVersion": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+   "ownership": "atomic_singleton_owner_row",
+   "runIdTag": "guardmai"
+  },
+  {
+   "id": "G02-url-name-refusal",
+   "pass": true,
+   "port5432Refused": true,
+   "otherHostRefused": true,
+   "nonPatternDbRefused": true,
+   "adminDbRefused": true
+  },
+  {
+   "id": "G03-second-acquisition-refused-no-overwrite",
+   "pass": true,
+   "refused": true,
+   "conflictSignature": "e26d8828f81834f7",
+   "ownerRows": 1,
+   "ownerUnchanged": true,
+   "sentinelIntact": true
+  },
+  {
+   "id": "G04-atomic-concurrent-acquisition-single-winner",
+   "pass": true,
+   "racers": 8,
+   "winners": 1,
+   "refused": 7,
+   "ownerRows": 1,
+   "winnerOwnsMarker": true,
+   "sentinelIntact": true,
+   "raceDbTag": "dart_comb_run_race_27cbc5",
+   "loserReasonSignatures": [
+    "251cd356617b0239"
+   ],
+   "loserReasonSample": "DB ownership conflict: database dart_comb_run_race_27cbc5 is already exclusively owned by another run (race-0-5, purpose=race-0) — refusing "
+  },
+  {
+   "id": "G05-cross-run-db-drop-refused",
+   "pass": true,
+   "dropped": false,
+   "reason": "owned_by_other_run",
+   "dbStillExists": true,
+   "sentinelRows": 1
+  },
+  {
+   "id": "G06-non-disposable-db-drop-refused",
+   "pass": true,
+   "cases": [
+    {
+     "nameTag": "system",
+     "dropped": false,
+     "reason": "not_disposable_pattern",
+     "ok": true
+    },
+    {
+     "nameTag": "system",
+     "dropped": false,
+     "reason": "not_disposable_pattern",
+     "ok": true
+    },
+    {
+     "nameTag": "5fbb2f29f6a46dc6",
+     "dropped": false,
+     "reason": "not_disposable_pattern",
+     "ok": true
+    },
+    {
+     "nameTag": "08b75a8e29c23935",
+     "dropped": false,
+     "reason": "not_disposable_pattern",
+     "ok": true
+    }
+   ],
+   "postgresStillExists": true
+  },
+  {
+   "id": "G07-unmarked-db-drop-refused-data-intact",
+   "pass": true,
+   "dropped": false,
+   "reason": "no_owner_marker_table",
+   "dbStillExists": true,
+   "sentinelRows": 1
+  },
+  {
+   "id": "G08-owner-self-drop-positive-control",
+   "pass": true,
+   "dropped": true,
+   "reason": "dropped_own_run_db",
+   "dbStillExists": false
+  },
+  {
+   "id": "G09-fixture-collision-refused-without-deletion",
+   "pass": true,
+   "refused": true,
+   "messageSignature": "279e7169bb8b3fb6",
+   "rowsPreserved": true
+  }
+ ]
+}

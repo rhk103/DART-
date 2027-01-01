@@ -1,0 +1,905 @@
+{
+  "schema": "d03-track-d-delta-a03-sql-js-equivalence-v1",
+  "runId": "cfe2744df4db493ca82d55e916834ec1",
+  "guard": {
+    "host": "127.0.0.1",
+    "port": 55494,
+    "dbName": "dart_comb_run_sqljs_acb933",
+    "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+    "purpose": "sql-js-equivalence",
+    "runId": "cfe2744df4db493ca82d55e916834ec1",
+    "ownership": "atomic_singleton_owner_row",
+    "fsync": "on",
+    "synchronousCommit": "on",
+    "ownerPid": 118,
+    "acquiredAt": "2027-01-01T11:51:31.682Z"
+  },
+  "today": "2027-01-01",
+  "executedAt": "2027-01-01T11:51:48.060Z",
+  "contract": {
+    "candidate": "status=settled AND event_type IN APPLIED AND (shares_delta IS NOT NULL OR treasury_shares_delta IS NOT NULL)",
+    "effectiveDate": "stored settled-event contract: DB effective_date column, fallback rcept_dt ONLY; detail.effectiveDate is not read by SQL or JS (promoted to column at write time)",
+    "effectiveDateContractMeasurements": {
+      "effectiveDateNullRows": 0,
+      "detailEffectiveDateRows": 32450,
+      "nullColumnWithDetailRows": 0,
+      "detailDiffersFromColumnRows": 0,
+      "impactOfContractTightening": "실데이터에서 effective_date NULL 행 0 · detail≠컬럼 행 0 — JS 가 detail 을 더 이상 읽지 않아도 1,150건 대조 결과 변화 0."
+    },
+    "baselineCutoff": "2027-01-01",
+    "jsInputFields": [
+      "sharesDelta",
+      "treasurySharesDelta",
+      "amountDelta",
+      "effectiveDate"
+    ],
+    "thresholds": {
+      "extremeShareDelta": "100000000",
+      "extremeAmount": "10000000000000",
+      "maxSafeInteger": "9007199254740991"
+    }
+  },
+  "summary": {
+    "baselinesBefore": 1150,
+    "checked": 1150,
+    "failed": 0,
+    "mismatches": 0,
+    "before": {
+      "di": "842898850",
+      "dt": "7571149",
+      "pending": 3,
+      "appliedEvents": 241
+    },
+    "after": {
+      "di": "598321139",
+      "dt": "3652640",
+      "pending": 3,
+      "appliedEvents": 213,
+      "appliedEventsNote": "baseline report의 223건은 shares_delta·treasury_shares_delta 가 모두 NULL 인 이벤트 10건의 잔존 applied_at 을 포함했다. EXT-D-A03 교정으로 applied_at 도 sums 와 같은 후보 조건(둘 중 하나 비NULL)으로 정리해 213건이 됐다(합계 불변)."
+    },
+    "changedCorps": 21,
+    "unexplainedDiffTotal": 0,
+    "mismatchSamples": []
+  },
+  "boundaryCounterexamples": {
+    "cutoff": "2027-01-01",
+    "expected": {
+      "issued": 560,
+      "treasury": 500
+    },
+    "js": {
+      "issued": 560,
+      "treasury": 500
+    },
+    "sql": {
+      "issued": 560,
+      "treasury": 500,
+      "appliedCount": 5
+    },
+    "appliedEvents": [
+      {
+        "event_type": "issuance",
+        "sd": "10",
+        "td": null,
+        "eff": "2027-01-01"
+      },
+      {
+        "event_type": "treasury_share_acquire",
+        "sd": null,
+        "td": "500",
+        "eff": "2026-06-01"
+      },
+      {
+        "event_type": "issuance",
+        "sd": "200",
+        "td": null,
+        "eff": "2026-06-03"
+      },
+      {
+        "event_type": "issuance",
+        "sd": "300",
+        "td": null,
+        "eff": null
+      },
+      {
+        "event_type": "issuance",
+        "sd": "50",
+        "td": null,
+        "eff": "2026-06-06"
+      }
+    ],
+    "todayIncluded": true,
+    "tomorrowExcluded": true,
+    "dayAfterExcluded": true,
+    "treasuryOnlyIncluded": true,
+    "extremeAmountDeltaExcluded": true,
+    "normalIncluded": true,
+    "effectiveDateNullFallsBackToRceptDt": true,
+    "futureColumnExcludedEvenWithPastDetail": true,
+    "pastColumnIncludedEvenWithFutureDetail": true,
+    "sqlJsMatch": true,
+    "allPassed": true
+  },
+  "changedCorpsContributions": [
+    {
+      "corpFingerprint": "2a43c7d7453824d5",
+      "before": {
+        "di": "0",
+        "dt": "-45070"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "-45070"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "134a629d4407b799",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "-45070",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "-45070",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "0e9e39d75ffca7f2",
+      "before": {
+        "di": "0",
+        "dt": "996015"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "996015"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "4cf2980c08477463",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "996015",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "996015",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "cdf29fbee4bee7c3",
+      "before": {
+        "di": "0",
+        "dt": "-23399"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "-23399"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "ec3e7fe8f9b50aed",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "-23399",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "-23399",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "4fbf663936271cb2",
+      "before": {
+        "di": "0",
+        "dt": "-26450"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "-26450"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "c2d2c2f60edf9c9e",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "-26450",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "-26450",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "e4de6540e1b9a1f7",
+      "before": {
+        "di": "100000000",
+        "dt": "0"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "100000000",
+        "dt": "0"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "ef9c8c483fdec73e",
+          "category": "EXCLUDED_EXTREME_VALUE",
+          "effectiveDate": "2026-10-08",
+          "sharesDelta": "100000000",
+          "treasurySharesDelta": null,
+          "amountDeltaPresent": true
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "100000000",
+        "removedTreasury": "0",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "bbb1e04569f59261",
+      "before": {
+        "di": "0",
+        "dt": "-59011"
+      },
+      "after": {
+        "di": "0",
+        "dt": "-1657"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "-57354"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "7ec8d007753b43e3",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "-57354",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "-57354",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "f57be15e2449038a",
+      "before": {
+        "di": "0",
+        "dt": "100000"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "100000"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "9b0fb9c6d8a3fd57",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "100000",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "100000",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "9052d0d17d19a1c8",
+      "before": {
+        "di": "0",
+        "dt": "-9185"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "-9185"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "4c2f7270dadcbdf0",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "-9185",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "-9185",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "e02776f1e4a74bb5",
+      "before": {
+        "di": "0",
+        "dt": "-4130"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "-4130"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "75bd6ebd6b20c47e",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2029-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "-4130",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "-4130",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "745310a0e0be09fc",
+      "before": {
+        "di": "176287528",
+        "dt": "0"
+      },
+      "after": {
+        "di": "31000000",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "145287528",
+        "dt": "0"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "7e52f17d88e04d62",
+          "category": "EXCLUDED_EXTREME_VALUE",
+          "effectiveDate": "2026-10-13",
+          "sharesDelta": "145287528",
+          "treasurySharesDelta": null,
+          "amountDeltaPresent": true
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "145287528",
+        "removedTreasury": "0",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "a1c8c5342ce792f0",
+      "before": {
+        "di": "0",
+        "dt": "476151"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "476151"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "9d3d4c6bc8c54a49",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2030-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "-18898",
+          "amountDeltaPresent": false
+        },
+        {
+          "eventFingerprint": "12c197178c75b9d7",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "495049",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "476151",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "5ee8f35b2f11e97c",
+      "before": {
+        "di": "0",
+        "dt": "500000"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "500000"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "d6184e83488fc7f7",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "500000",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "500000",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "33cff14c55f5168b",
+      "before": {
+        "di": "0",
+        "dt": "-110000"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "-110000"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "9c39e1dc1c892be2",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2029-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "-110000",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "-110000",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "40c2ba3f1979690a",
+      "before": {
+        "di": "0",
+        "dt": "0"
+      },
+      "after": {
+        "di": "711989",
+        "dt": "-699067"
+      },
+      "diff": {
+        "di": "-711989",
+        "dt": "699067"
+      },
+      "removedEvents": [],
+      "addedEvents": [
+        {
+          "eventFingerprint": "dea2094cdaaacd52",
+          "category": "NEWLY_INCLUDED",
+          "effectiveDate": "2026-11-06",
+          "sharesDelta": "711989",
+          "treasurySharesDelta": null,
+          "amountDeltaPresent": true
+        },
+        {
+          "eventFingerprint": "c3e3f33266f8087e",
+          "category": "NEWLY_INCLUDED",
+          "effectiveDate": "2026-12-22",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "-695000",
+          "amountDeltaPresent": false
+        },
+        {
+          "eventFingerprint": "7de59dd5931bb90b",
+          "category": "NEWLY_INCLUDED",
+          "effectiveDate": "2026-12-22",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "-4067",
+          "amountDeltaPresent": false
+        }
+      ],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "0",
+        "addedIssued": "711989",
+        "addedTreasury": "-699067",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "5dfebfa2ce7f5462",
+      "before": {
+        "di": "0",
+        "dt": "-70000"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "-70000"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "33f4cfe98564e5e7",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2029-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "-70000",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "-70000",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "ee602cc7d70f28b4",
+      "before": {
+        "di": "0",
+        "dt": "176678"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "176678"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "73f7032d2d328dd4",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "176678",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "176678",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "358a0d75326a92cd",
+      "before": {
+        "di": "0",
+        "dt": "222717"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "222717"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "7e95393e5dceba3c",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "222717",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "222717",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "7f8880a83791f20d",
+      "before": {
+        "di": "0",
+        "dt": "243407"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "243407"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "1ec67f95d8ace8bc",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "243407",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "243407",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "90bc68c1068414b3",
+      "before": {
+        "di": "-1517",
+        "dt": "-278"
+      },
+      "after": {
+        "di": "-1517",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "-278"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "05c8639a00b9fac2",
+          "category": "NEWLY_INCLUDED",
+          "effectiveDate": "2026-11-12",
+          "sharesDelta": null,
+          "treasurySharesDelta": null,
+          "amountDeltaPresent": true
+        },
+        {
+          "eventFingerprint": "9101cf6fd086617c",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "-278",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "-278",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "184212aceb1727e8",
+      "before": {
+        "di": "0",
+        "dt": "850340"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "0",
+        "dt": "850340"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "61fc4814dbf0fe51",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2027-XX-XX(future)",
+          "sharesDelta": "0",
+          "treasurySharesDelta": "850340",
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "0",
+        "removedTreasury": "850340",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    },
+    {
+      "corpFingerprint": "84f54a6dfb5d9b4b",
+      "before": {
+        "di": "2172",
+        "dt": "0"
+      },
+      "after": {
+        "di": "0",
+        "dt": "0"
+      },
+      "diff": {
+        "di": "2172",
+        "dt": "0"
+      },
+      "removedEvents": [
+        {
+          "eventFingerprint": "664535d89f537b36",
+          "category": "EXCLUDED_FUTURE_EFFECTIVE_DATE",
+          "effectiveDate": "2032-XX-XX(future)",
+          "sharesDelta": "2172",
+          "treasurySharesDelta": null,
+          "amountDeltaPresent": false
+        }
+      ],
+      "addedEvents": [],
+      "explanation": {
+        "removedIssued": "2172",
+        "removedTreasury": "0",
+        "addedIssued": "0",
+        "addedTreasury": "0",
+        "unexplainedIssued": "0",
+        "unexplainedTreasury": "0"
+      },
+      "explained": true
+    }
+  ],
+  "checks": {
+    "checked1150": true,
+    "failed0": true,
+    "sqlJsMismatches0": true,
+    "appliedAfter213": true,
+    "beforeApplied241": true,
+    "totalsMatchBaselineReport": true,
+    "changedCorps21": true,
+    "changedAllExplained": true,
+    "changedNetDecrease": true,
+    "boundaryAllPassed": true
+  },
+  "allPassed": true
+}

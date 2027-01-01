@@ -1,0 +1,97 @@
+{
+ "schema": "d03-comb-auto-ledger-verify-v1",
+ "executedAt": "2027-01-01T11:49:46.734Z",
+ "buildCommit": "d71a30e6e7e05a05c6d43bd59b505bea0c4f2f4e",
+ "sourceProbe": "scripts/nosend-cycle-durability-probe.mjs (runDartCycle 자동 분기만 사용, 직접 applyCapitalLedgerForDisclosure 호출 없음)",
+ "guard": {
+  "host": "127.0.0.1",
+  "port": 55494,
+  "dbName": "dart_comb_run_nosend_1346d252",
+  "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+  "purpose": "nosend-cycle-durability-probe",
+  "runId": "1f121589506c4d5089f8d41925389bb4",
+  "ownership": "atomic_singleton_owner_row",
+  "fsync": "on",
+  "synchronousCommit": "on",
+  "ownerPid": 184,
+  "acquiredAt": "2027-01-01T11:49:26.636Z"
+ },
+ "allPassed": true,
+ "fc09ExactReceiptAttribution": {
+  "pass": true,
+  "autoError": null,
+  "cycleError": null,
+  "found": 1,
+  "autoDisclosure": {
+   "id": 4,
+   "status": "skipped"
+  },
+  "autoReceiptEventCount": 1,
+  "projectedPlannedCountForAutoReceipt": 1,
+  "projectedSharesDelta": "1185000",
+  "projectedAmountDelta": "118500000000",
+  "exactReceiptLinkPassed": true,
+  "ledgerEvents": [
+   {
+    "receiptNoTail": "2001",
+    "eventType": "issuance",
+    "status": "withdrawn",
+    "sharesDelta": "1185000",
+    "amountDelta": "118500000000"
+   },
+   {
+    "receiptNoTail": "2002",
+    "eventType": "issuance",
+    "status": "withdrawn",
+    "sharesDelta": "1185000",
+    "amountDelta": "118500000000"
+   },
+   {
+    "receiptNoTail": "2003",
+    "eventType": "issuance",
+    "status": "planned",
+    "sharesDelta": "1185000",
+    "amountDelta": "118500000000"
+   }
+  ],
+  "autoReceiptTail": "2003",
+  "decoyReceiptTail": "2098",
+  "mockSendCalls": 0,
+  "note": "직접 applyCapitalLedgerForDisclosure 호출 없이 runDartCycle 자동 투영 분기만 사용했다. 자동 원장 이벤트가 이번 접수번호(autoReceipt) 행에 정확히 1건·기대값으로 귀속됐다."
+ },
+ "fc09NegativeCounterexample": {
+  "pass": true,
+  "looseCorpSomeWouldPass": true,
+  "exactReceiptLinkRejectsBeforeCycle": true,
+  "autoReceiptRowsBeforeCycle": 0,
+  "note": "동일 금액·주식수의 과거 이벤트만 있는 상태에서 종전 some() 검사는 통과하지만 새 접수번호 귀속 검사는 실패해야 한다 — 실패함을 확인했다."
+ },
+ "assertionContract": {
+  "projected": "company_capital_events where receipt_no == autoReceipt AND event_type == 'issuance' AND status == 'planned'",
+  "expectedRowCount": 1,
+  "expectedSharesDelta": "1185000",
+  "expectedAmountDelta": "118500000000",
+  "note": "회사 전체 some() 매칭을 제거하고 이번 접수번호의 정확한 이벤트 행·값으로 귀결을 증명했다. 동일 금액·주식수의 과거 미끼 이벤트가 있어도 이번 접수번호 이벤트가 없으면 실패한다(실행 전 반례로 확인)."
+ },
+ "nosendProbeSummary": {
+  "allPassed": true,
+  "passCount": 14,
+  "total": 14,
+  "tests": {
+   "td13_arg_suppress_cycle_no_send_and_policy_reason": true,
+   "td13_same_disclosure_recollect_no_duplicate_no_send": true,
+   "td14_persisted_policy_suppresses_without_arg": true,
+   "fc08_real_process_restart_policy_on_blocks": true,
+   "fc08_policy_row_missing_fail_closed": true,
+   "fc08_transport_disabled_blocks_test_and_direct_sends_and_admin_preview": true,
+   "td14_existing_queued_blocked_by_policy": true,
+   "td14_chunk_retry_blocked_by_policy": true,
+   "td14_digest_blocked_by_policy": true,
+   "td17_policy_off_past_suppressed_not_auto_resent": true,
+   "td17_policy_suppressed_history_blocked_without_explicit_redelivery": true,
+   "fc09_negative_counterexample_decoy_same_amount_not_accepted": true,
+   "fc09_automatic_collection_to_ledger_wiring_exact_values": true,
+   "network_zero_real_sends_and_no_unexpected_fetch": true
+  }
+ }
+}
