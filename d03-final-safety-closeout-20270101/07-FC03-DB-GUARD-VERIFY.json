@@ -1,0 +1,160 @@
+{
+ "schema": "d03-closeout-db-guard-verify-v1",
+ "executedAt": "2027-01-01T12:36:15.056Z",
+ "runtimeRoot": "/workspace/.tmp/d03_closeout_pg_runtime",
+ "checks": [
+  {
+   "id": "D01-per-run-cluster-provisioned-identity-sealed",
+   "pass": true,
+   "port": 35543,
+   "pgVersion": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+   "fsync": "on",
+   "synchronousCommit": "on",
+   "systemIdMatchesPgControlSystem": true,
+   "clusterDirFresh": true,
+   "identitySeal64": true
+  },
+  {
+   "id": "D02-same-run-dir-reuse-refused",
+   "pass": true,
+   "refused": true,
+   "reason": "898a227a514d59b9",
+   "sentinelIntact": true
+  },
+  {
+   "id": "D02b-concurrent-dir-acquisition-single-winner",
+   "pass": true,
+   "racers": 2,
+   "winners": 1,
+   "refused": 1
+  },
+  {
+   "id": "D03-atomic-singleton-ownership-single-winner",
+   "pass": true,
+   "racers": 8,
+   "winners": 1,
+   "refused": 7,
+   "ownerRows": 1,
+   "winnerOwnsMarker": true,
+   "ownerBoundToCluster": true
+  },
+  {
+   "id": "D04-second-acquisition-refused-no-overwrite",
+   "pass": true,
+   "refused": true,
+   "ownerRows": 1,
+   "ownerUnchanged": true,
+   "sentinelIntact": true
+  },
+  {
+   "id": "D05-foreign-other-run-db-drop-refused",
+   "pass": true,
+   "dropped": false,
+   "reason": "owned_by_other_run",
+   "dbStillExists": true,
+   "dataIntact": true
+  },
+  {
+   "id": "D06-unregistered-db-drop-refused",
+   "pass": true,
+   "dropped": false,
+   "reason": "unregistered_db_refused",
+   "dbStillExists": true,
+   "dataIntact": true
+  },
+  {
+   "id": "D07-own-registered-db-drop-succeeds",
+   "pass": true,
+   "createdForOwnRun": true,
+   "dropped": true,
+   "dbStillExists": false
+  },
+  {
+   "id": "D08-disposal-refused-on-identity-mismatch",
+   "pass": true,
+   "sealTamperRefused": true,
+   "systemIdTamperRefused": true,
+   "clusterStillAlive": true,
+   "dataIntact": true,
+   "sealFailedChecks": [
+    "seal-hash"
+   ],
+   "systemFailedChecks": [
+    "system-identifier"
+   ]
+  },
+  {
+   "id": "D09-cross-cluster-disposal-refused",
+   "pass": true,
+   "crossDisposeRefused": true,
+   "crossReason": "cluster_identity_mismatch",
+   "crossNameRefused": true,
+   "crossNameReason": "cluster_identity_mismatch",
+   "clusterBAlive": true
+  },
+  {
+   "id": "D10-synthetic-conflict-refused-zero-data-loss",
+   "pass": true,
+   "refused": true,
+   "existingOwnerPreserved": true,
+   "sentinelIntact": true
+  },
+  {
+   "id": "D11-non-run-db-target-refused",
+   "pass": true,
+   "refused": true,
+   "reasonSignature": "f5b4ae8cd17044e4"
+  },
+  {
+   "id": "D11b-unregistered-db-ownership-refused",
+   "pass": true,
+   "refused": true,
+   "reasonSignature": "d5b975bb2b2d2aa5"
+  },
+  {
+   "id": "D12-own-cluster-disposal-success",
+   "pass": true,
+   "disposed": true,
+   "clusterDirRemoved": true,
+   "postmasterPidGone": true,
+   "portFree": true,
+   "port": 35543,
+   "identityRecorded": true
+  },
+  {
+   "id": "D13-stale-manifest-after-disposal-refused",
+   "pass": true,
+   "disposed": false,
+   "reason": "cluster_identity_mismatch"
+  },
+  {
+   "id": "D14-second-run-cluster-disposal-success",
+   "pass": true,
+   "disposed": true,
+   "clusterDirRemoved": true,
+   "portFree": true
+  }
+ ],
+ "clusters": [
+  {
+   "runId": "guarda0126304f",
+   "port": 35543,
+   "clusterUuid": "9b3d3629-defa-4f53-a88b-4002678fabd7",
+   "clusterSystemId": "7725817129907109913",
+   "identitySha256": "f512bf643d540d19d183b4f198a595686cfec45f50b78cbde0b3ff4052c73d35"
+  },
+  {
+   "runId": "guardbf5ac1ca1",
+   "port": 34639,
+   "clusterUuid": "a4928ff4-bef3-4fa6-a1e5-180d5d8a436e",
+   "clusterSystemId": "7725817143615811750",
+   "identitySha256": "2b0210ab641cfe0fcd1877274b549e0d783c458da224fa18dd00dc3f12314b66"
+  }
+ ],
+ "summary": {
+  "total": 16,
+  "passed": 16,
+  "failed": 0
+ },
+ "allPassed": true
+}

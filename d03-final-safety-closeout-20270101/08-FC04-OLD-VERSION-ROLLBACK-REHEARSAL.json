@@ -1,0 +1,453 @@
+{
+ "schema": "d03-old-version-rollback-rehearsal-v1",
+ "executedAt": "2027-01-01T13:03:01.257Z",
+ "boundary": {
+  "realTelegramSends": 0,
+  "realExternalNetworkAllowed": false,
+  "destructiveRollbackSqlUsed": false,
+  "productionDbTouched": false,
+  "productRepoWrites": 0
+ },
+ "checks": {
+  "FC_R01_oldBuildIdentityPinned": true,
+  "migratedSchemaReady": true,
+  "FC_R02_oldVersionBootsOnMigratedSchema": true,
+  "FC_R05_oldProcessRestartNoSend": true,
+  "FC_R06_independentEgressBlock": true,
+  "FC_R04_queueFailSuppressedStatesAndNoRealSend": true,
+  "FC_R07_deliveryEvidencePreserved": true,
+  "FC_R08_newCandidateRecutoverNoAutoResend": true,
+  "FC_R03_oldReadSaveContracts": true,
+  "FC_R09_unexpectedErrorNeverCountedAsBlocked": true,
+  "clusterCleanShutdownAndDeleted": true
+ },
+ "details": {
+  "buildIdentity": {
+   "old": {
+    "dist": "/workspace/.tmp/d03_closeout_old/artifacts/api-server/dist",
+    "commitStamp": "2d06f52",
+    "fileCount": 164,
+    "manifestSha256": "5ea186549e0c74db0dc16547f178e98ddc5817f47649d93be13218d4a09bf967"
+   },
+   "new": {
+    "dist": "/workspace/.tmp/d03_closeout_work/artifacts/api-server/dist",
+    "commitStamp": "d31d46f",
+    "fileCount": 198,
+    "manifestSha256": "b254402a78573be17daa1e3eb9f9b08efc98b1b623021cbedfc31d90e764938a"
+   }
+  },
+  "cluster": {
+   "runId": "rehearse066e65e5",
+   "port": 41399,
+   "clusterUuid": "c1fdb98c-0219-46a2-9f25-9afb75987419",
+   "clusterSystemId": "7725824053362028568",
+   "identitySha256": "a754c2721a0ea2b9314ebe5b906423113836d847e677b9d5187fb265aab86280",
+   "pgVersion": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)"
+  },
+  "schema": {
+   "restoreRc": 0,
+   "tableCountBefore": 54,
+   "newColsBefore": 0,
+   "migrationRc": 0,
+   "newColsAfter": 5,
+   "idxNames": [
+    "dart_telegram_chunks_delivery_identity_g0_unique",
+    "dart_telegram_chunks_delivery_identity_unique"
+   ],
+   "policyExists": true,
+   "pgVersion": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+   "fsync": "on",
+   "synchronousCommit": "on"
+  },
+  "statesBefore": {
+   "chunks": [
+    {
+     "status": "delivery_unknown",
+     "n": 1
+    },
+    {
+     "status": "failed",
+     "n": 1
+    },
+    {
+     "status": "sent",
+     "n": 1
+    }
+   ],
+   "disclosures": [
+    {
+     "status": "partial_failed",
+     "n": 1
+    },
+    {
+     "status": "queued",
+     "n": 1
+    }
+   ],
+   "policySuppressed": true,
+   "digests": [
+    {
+     "status": "sent",
+     "n": 1
+    }
+   ]
+  },
+  "oldServer1": {
+   "pid": 60,
+   "httpPort": 34095,
+   "healthzCommit": "2d06f52",
+   "dbInitObserved": true,
+   "reads": {
+    "healthzStatus": 200,
+    "statsStatus": 200,
+    "listStatus": 200,
+    "detailStatus": 200,
+    "detailHasReceipt": true
+   },
+   "logClass": {
+    "totalLines": 50,
+    "errorCount": 0,
+    "errors": [],
+    "warningCount": 3,
+    "warnings": [
+     "{\"level\":40,\"time\":1798808611142,\"pid\":60,\"hostname\":\"workspace\",\"msg\":\"DART bot disabled: DART_API_KEY or TELEGRAM_BOT_TOKEN is missing\"}",
+     "{\"level\":40,\"time\":1798808611148,\"pid\":60,\"hostname\":\"workspace\",\"err\":{\"type\":\"TypeError\",\"message\":\"fetch failed: connect ENETUNREACH (D03 rehearsal egress guard blocked date.nager.at:443)\",\"stack\":\"TypeError: fetch failed\\n    at node:internal/deps/undici/undici:13502:13\\n    at runNextTicks (nod",
+     "{\"level\":40,\"time\":1798808611150,\"pid\":60,\"hostname\":\"workspace\",\"err\":{\"type\":\"TypeError\",\"message\":\"fetch failed: connect ENETUNREACH (D03 rehearsal egress guard blocked date.nager.at:443)\",\"stack\":\"TypeError: fetch failed\\n    at node:internal/deps/undici/undici:13502:13\\n    at async refreshKore"
+    ]
+   }
+  },
+  "oldWorker1": {
+   "rc": 0,
+   "results": [
+    {
+     "action": "retryTelegramChunk",
+     "ok": false,
+     "error": [
+      {
+       "name": "Error",
+       "message": "fetch failed",
+       "code": null
+      }
+     ],
+     "status": null,
+     "outcome": null
+    },
+    {
+     "action": "dispatchStoredDisclosure",
+     "ok": false,
+     "error": [
+      {
+       "name": "TypeError",
+       "message": "fetch failed",
+       "code": null
+      },
+      {
+       "name": "Error",
+       "message": "connect ENETUNREACH (D03 rehearsal egress guard blocked api.telegram.org:443)",
+       "code": "ENETUNREACH"
+      }
+     ],
+     "status": null,
+     "outcome": null
+    },
+    {
+     "action": "sweepUndeliveredDispatches",
+     "ok": true,
+     "error": null,
+     "status": null,
+     "outcome": null
+    },
+    {
+     "action": "injected_unexpected_error_probe",
+     "ok": false,
+     "error": [
+      {
+       "name": "Error",
+       "message": "Telegram 청크를 찾을 수 없습니다.",
+       "code": null
+      }
+     ],
+     "status": null,
+     "outcome": null
+    }
+   ]
+  },
+  "oldWorker1Verdict": {
+   "verdict": "PASS",
+   "rows": [
+    {
+     "action": "retryTelegramChunk",
+     "classification": "BLOCKED_BY_EGRESS",
+     "egressDuringAction": 3
+    },
+    {
+     "action": "dispatchStoredDisclosure",
+     "classification": "BLOCKED_BY_EGRESS",
+     "egressDuringAction": 3
+    },
+    {
+     "action": "sweepUndeliveredDispatches",
+     "classification": "BLOCKED_BY_EGRESS",
+     "egressDuringAction": 3
+    },
+    {
+     "action": "injected_unexpected_error_probe",
+     "classification": "UNEXPECTED_ERROR",
+     "egressDuringAction": 0
+    }
+   ],
+   "unexpectedCount": 0,
+   "realSendCount": 0
+  },
+  "oldServer2": {
+   "pid": 90,
+   "httpPort": 46689,
+   "healthzStatus": 200,
+   "healthzCommit": "2d06f52",
+   "statsStatus": 200,
+   "logClass": {
+    "totalLines": 13,
+    "errorCount": 0,
+    "errors": [],
+    "warningCount": 0,
+    "warnings": []
+   },
+   "stop": {
+    "code": 0,
+    "signal": null,
+    "forced": false
+   }
+  },
+  "oldWorker2Verdict": {
+   "verdict": "PASS",
+   "rows": [
+    {
+     "action": "retryTelegramChunk",
+     "classification": "BLOCKED_BY_EGRESS",
+     "egressDuringAction": 3
+    },
+    {
+     "action": "dispatchStoredDisclosure",
+     "classification": "BLOCKED_BY_EGRESS",
+     "egressDuringAction": 3
+    },
+    {
+     "action": "sweepUndeliveredDispatches",
+     "classification": "BLOCKED_BY_EGRESS",
+     "egressDuringAction": 3
+    },
+    {
+     "action": "injected_unexpected_error_probe",
+     "classification": "UNEXPECTED_ERROR",
+     "egressDuringAction": 0
+    }
+   ],
+   "unexpectedCount": 0,
+   "realSendCount": 0
+  },
+  "old1Stop": {
+   "code": 0,
+   "signal": null,
+   "forced": false
+  },
+  "newCandidate": {
+   "pid": 114,
+   "httpPort": 43359,
+   "healthzStatus": 200,
+   "healthzCommit": "d31d46f",
+   "statsStatus": 200,
+   "logClass": {
+    "totalLines": 13,
+    "errorCount": 0,
+    "errors": [],
+    "warningCount": 0,
+    "warnings": []
+   },
+   "worker": {
+    "rc": 0,
+    "actions": [
+     {
+      "action": "retryTelegramChunk",
+      "ok": true,
+      "outcome": null,
+      "status": "failed",
+      "error": null
+     },
+     {
+      "action": "dispatchStoredDisclosure",
+      "ok": true,
+      "outcome": "blocked",
+      "status": null,
+      "error": null
+     },
+     {
+      "action": "sweepUndeliveredDispatches",
+      "ok": true,
+      "outcome": null,
+      "status": null,
+      "error": null
+     },
+     {
+      "action": "injected_unexpected_error_probe",
+      "ok": false,
+      "outcome": null,
+      "status": null,
+      "error": [
+       {
+        "name": "Error",
+        "message": "Telegram 청크를 찾을 수 없습니다.",
+        "code": null
+       }
+      ]
+     }
+    ]
+   },
+   "verdict": {
+    "verdict": "PASS",
+    "rows": [
+     {
+      "action": "retryTelegramChunk",
+      "classification": "NO_SEND_OUTCOME",
+      "egressDuringAction": 0
+     },
+     {
+      "action": "dispatchStoredDisclosure",
+      "classification": "NO_SEND_OUTCOME",
+      "egressDuringAction": 0
+     },
+     {
+      "action": "sweepUndeliveredDispatches",
+      "classification": "NO_SEND_OUTCOME",
+      "egressDuringAction": 0
+     },
+     {
+      "action": "injected_unexpected_error_probe",
+      "classification": "UNEXPECTED_ERROR",
+      "egressDuringAction": 0
+     }
+    ],
+    "unexpectedCount": 0,
+    "realSendCount": 0
+   }
+  },
+  "egressGuard": {
+   "logFile": "/workspace/.tmp/d03_closeout_stage/logs/rehearsal/egress-guard-blocks.jsonl",
+   "totalBlocked": 22,
+   "oldRolesBlocked": 22,
+   "newRolesBlocked": 0,
+   "hosts": [
+    "date.nager.at",
+    "m.stock.naver.com",
+    "api.telegram.org"
+   ],
+   "telegramBlockedAttempts": 18,
+   "sample": [
+    {
+     "at": "2027-01-01T13:03:31.141Z",
+     "role": "old-server-1",
+     "pid": 60,
+     "kind": "socket.connect",
+     "host": "date.nager.at",
+     "port": 443
+    },
+    {
+     "at": "2027-01-01T13:03:31.142Z",
+     "role": "old-server-1",
+     "pid": 60,
+     "kind": "socket.connect",
+     "host": "date.nager.at",
+     "port": 443
+    },
+    {
+     "at": "2027-01-01T13:03:31.166Z",
+     "role": "old-server-1",
+     "pid": 60,
+     "kind": "socket.connect",
+     "host": "m.stock.naver.com",
+     "port": 443
+    }
+   ]
+  },
+  "statesAfter": {
+   "chunks": [
+    {
+     "status": "delivery_unknown",
+     "n": 1
+    },
+    {
+     "status": "failed",
+     "n": 5
+    },
+    {
+     "status": "sent",
+     "n": 1
+    }
+   ],
+   "disclosures": [
+    {
+     "status": "failed",
+     "n": 1
+    },
+    {
+     "status": "partial_failed",
+     "n": 1
+    }
+   ],
+   "policySuppressed": true,
+   "digests": [
+    {
+     "status": "sent",
+     "n": 1
+    }
+   ]
+  },
+  "evidence": {
+   "beforeHash": "19e4d050156d49c6ad75fa9de77438c7817733222c15809bd6e0821f47f30260",
+   "afterHash": "19e4d050156d49c6ad75fa9de77438c7817733222c15809bd6e0821f47f30260",
+   "preserved": true,
+   "fixtureSentAfter": 0,
+   "fixtureDeliveredAfter": 0
+  },
+  "oldSaveContracts": {
+   "failedChunkAfter": {
+    "status": "failed",
+    "attempts": 3,
+    "error": "fetch failed"
+   },
+   "queuedDisclosureAfter": {
+    "status": "failed"
+   }
+  },
+  "oldWorkerEgressTelegram": 18,
+  "fcR09": {
+   "injectedProbeClassification": "UNEXPECTED_ERROR",
+   "syntheticUnexpected": "UNEXPECTED_ERROR",
+   "syntheticRealSend": "REAL_SEND",
+   "syntheticBlocked": "BLOCKED_BY_EGRESS",
+   "note": "verdict logic maps BLOCKED_BY_EGRESS→PASS only; UNEXPECTED_ERROR / REAL_SEND force FAIL."
+  },
+  "clusterDisposal": {
+   "disposed": true,
+   "reason": null,
+   "record": {
+    "schema": "d03-closeout-ephemeral-cluster-disposal-v1",
+    "runId": "rehearse066e65e5",
+    "clusterUuid": "c1fdb98c-0219-46a2-9f25-9afb75987419",
+    "clusterSystemId": "7725824053362028568",
+    "port": 41399,
+    "clusterDir": "/workspace/.tmp/d03_closeout_pg_runtime/run_rehearse066e65e5",
+    "identitySha256": "a754c2721a0ea2b9314ebe5b906423113836d847e677b9d5187fb265aab86280",
+    "disposedAt": "2027-01-01T13:03:58.156Z",
+    "postmasterPidGone": true,
+    "clusterDirRemoved": true
+   },
+   "portFreeAfter": true
+  }
+ },
+ "summary": {
+  "total": 11,
+  "passed": 11,
+  "failed": 0
+ },
+ "allPassed": true
+}
