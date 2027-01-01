@@ -1,0 +1,75 @@
+{
+ "schema": "d03-fc02-closeout-anonymization-scan-v1",
+ "executedAt": "2027-01-01T16:12:23.062Z",
+ "target": ".",
+ "scanLayers": {
+  "identifierSetScan": "real receipt_no / corp_code / corp_name(4자 이상) / chat_id 집합 — 로컬 보존 prod 덤프 사본(dart_disclosures·dart_bot_settings)에서 메모리로만 산출, 원문 값은 출력에 기록하지 않음",
+  "fullPiiPatternScan": "telegram_bot_token, openai_sk, google_aiza, github_pat, bearer_token, pem_private_key, email, mobile_phone_kr, public_ip 패턴 스캔 (식별자 집합 스캔과 별개 층)",
+  "distinction": "identifier-set scan = known real identifiers from local dump; full PII scan = generic secret/PII regex patterns. 0 identifier hits does NOT assert absence of all PII; both layers are reported separately."
+ },
+ "identifierSets": {
+  "realReceiptNos": 17702,
+  "realCorpCodes": 1667,
+  "realCorpNames": 1679,
+  "realCorpNamesMin4": 1287,
+  "realChatIds": 1,
+  "realAdminEmails": 0
+ },
+ "filesScanned": 22,
+ "bytesScanned": 248113,
+ "selfExcludedFromMainPass": [
+  "05-SENSITIVE-SCAN.json",
+  "PASS_0_HITS",
+  "PASS_0_HITS.json"
+ ],
+ "selfArtifactExclusionPolicy": "10-ANONYMIZATION-SCAN.json / PASS_0_HITS / PASS_0_HITS.json 은 이 스캔이 스스로 생성하는 산출물이라 본 패스에서 제외하고, 생성 직후 2차 재스캔(pass 2)으로 전수 확인한다. 그 외 모든 게시 파일(00-CASE-MANIFEST.json·SHA256SUMS.txt 포함)은 본 패스에서 스캔한다.",
+ "fileList": [
+  "00-CASE-MANIFEST.json",
+  "00-REPORT.md",
+  "01-AUDIT-REQUEST.md",
+  "02-PCS-B01-INCREMENTAL-PATCH.diff",
+  "02b-CANDIDATE-IDENTITY.json",
+  "02c-TRANCHE-KEY-CONTRACT-EVIDENCE.json",
+  "03-PCS-E01-E08-VERIFICATION.json",
+  "04-OP01-SUPPRESSION-VERIFICATION.json",
+  "06-OP-G02-EGRESS-ROLLBACK-CONTROL.md",
+  "06b-OP-G02-OS-CUTOVER-CHECKLIST.json",
+  "07-EI-P01-P06-VERIFICATION.json",
+  "08-FIN-DIFF-DELTA-VS-95F2B5D.json",
+  "09-REGRESSION-RESULTS.json",
+  "SHA256SUMS.txt",
+  "migration/2027-01-01-d03-v856-track-c-idempotency.sql",
+  "scripts/anonymization-scan-pregate.mjs",
+  "scripts/closeout-db-guard.mjs",
+  "scripts/closeout-egress-guard.mjs",
+  "scripts/collect-evidence.mjs",
+  "scripts/findiff-delta.mjs",
+  "scripts/pcs-consumer.mjs",
+  "scripts/run-regressions.mjs"
+ ],
+ "hits": [],
+ "hitCount": 0,
+ "piiHits": [],
+ "piiHitCount": 0,
+ "genericEntityMentions": 0,
+ "genericEntityNote": "투자조합·파트너스·법무법인 등 일반 법인·기관 명칭 형태 문자열은 식별자 집합 히트가 아니며 실제 식별자라고 단정하지 않는다(감사 §14.2 동일 취지).",
+ "loopbackMentions": 16,
+ "selfArtifactsPass2": [
+  {
+   "file": "05-SENSITIVE-SCAN.json",
+   "identifierHits": 0,
+   "piiHits": 0
+  },
+  {
+   "file": "PASS_0_HITS",
+   "identifierHits": 0,
+   "piiHits": 0
+  },
+  {
+   "file": "PASS_0_HITS.json",
+   "identifierHits": 0,
+   "piiHits": 0
+  }
+ ],
+ "verdict": "PASS_0_HITS"
+}

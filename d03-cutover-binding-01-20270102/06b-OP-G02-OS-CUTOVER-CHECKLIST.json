@@ -1,0 +1,72 @@
+{
+ "schema": "d03-opg02-os-cutover-checklist-v1",
+ "generatedAt": "2027-01-02T01:20:00+09:00",
+ "status": "NOT_EXECUTED_AWAITING_HK_APPROVED_CUTOVER_WINDOW",
+ "note": "Design/checklist only. No live VM/systemd/firewall change in this round. Node preload simulation is not OS proof.",
+ "modes": [
+  {
+   "mode": "recovery_inspection",
+   "dart_external_collection": "blocked",
+   "telegram_real_send": "blocked",
+   "policy": "IPAddressDeny=any; IPAddressAllow=localhost"
+  },
+  {
+   "mode": "legacy_safe_return_if_approved",
+   "dart_external_collection": "blocked",
+   "telegram_real_send": "blocked",
+   "policy": "IPAddressDeny=any; IPAddressAllow=localhost; legacy writes dart_collection_runs & dart_power_map_disclosures (no full read-only claim)"
+  },
+  {
+   "mode": "limited_cutover",
+   "dart_external_collection": "allowed (approved path only)",
+   "telegram_real_send": "blocked independently",
+   "policy": "allow resolved approved DART endpoint IP/CIDR (+DNS if required); deny Telegram endpoint; verify with controlled probes"
+  },
+  {
+   "mode": "full_cutover",
+   "dart_external_collection": "allowed",
+   "telegram_real_send": "HK separate approval only",
+   "policy": "separate approval"
+  }
+ ],
+ "tests": [
+  {
+   "id": "NET-01",
+   "name": "non-loopback full deny",
+   "passCriteria": "unauthorized external connections success 0 (IPv4 & IPv6); control group succeeds without policy"
+  },
+  {
+   "id": "NET-02",
+   "name": "local API/DB required paths",
+   "passCriteria": "127.0.0.1:3000/api/healthz 200; local PG connection works"
+  },
+  {
+   "id": "NET-03",
+   "name": "limited cutover path",
+   "passCriteria": "only approved DART collection path succeeds; Telegram destination blocked by policy (distinguish from DNS/server failure); real Telegram sends 0"
+  },
+  {
+   "id": "NET-04",
+   "name": "restart & child process",
+   "passCriteria": "policy persists across restart and child processes"
+  }
+ ],
+ "preStartOrder": [
+  "stop legacy/auto sends",
+  "verify independent egress block",
+  "consistent recovery point + delivery evidence preserved",
+  "apply Track C migration (policy default true)",
+  "verify dart_delivery_policy id=1 suppress_telegram=true before first app start",
+  "set unit Environment=DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=1",
+  "start new candidate",
+  "verify healthz commit, policy true, queue invariants, suppressed backlog auto-resend 0"
+ ],
+ "safetyBoundary": {
+  "productionServiceStopAuthorized": false,
+  "productionNetworkChangeAuthorized": false,
+  "vmTemporaryTestUnitAuthorized": false,
+  "telegramRealSendAuthorized": false,
+  "externalCollectionAuthorized": false,
+  "approvalIssued": false
+ }
+}

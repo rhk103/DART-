@@ -1,0 +1,1000 @@
+diff --git a/artifacts/api-server/src/dart-bot/capital-ledger-store.ts b/artifacts/api-server/src/dart-bot/capital-ledger-store.ts
+index e84f21d..bb7effe 100644
+--- a/artifacts/api-server/src/dart-bot/capital-ledger-store.ts
++++ b/artifacts/api-server/src/dart-bot/capital-ledger-store.ts
+@@ -1482,22 +1482,45 @@ export type LedgerOutstandingSummary = {
+  *  · `verification_status` 결측을 `verified`로 승격하지 않는다(null → fail-closed HOLD_UNVERIFIED).
+  */
+ /**
+- * EXT-FC-02-A1 (v8.65) — 회차별 실제 발행 성립·철회 근거 SQL 컬럼(기존 테이블만 사용, 신규 DDL 없음).
+- *  · `ew_settled_issuance_events`: `company_capital_events` 의 `event_type='issuance' AND status='settled'`
+- *    — 발행결과 공시에서 유래한 확정 발행 이벤트 수(실제 발행 성립).
++ * EXT-PCS-B01 (v8.66) — 이 원장 행(회사·종류·회차·인스턴스)에 **배타 귀속**되는 tranche_key.
++ *
++ * 기존 키 생성 계약(`capital-ledger-extract.ts:trancheKeyOf`)은 인스턴스 1을 접미사 없는
++ * `CB:11`, 인스턴스 2 이상을 `CB:11#2` 로 만든다. 따라서 인스턴스 1은 `CB:11` 만, 인스턴스 n(>1)은
++ * `CB:11#n` 만 그 인스턴스의 이벤트로 인정한다 — 비인스턴스 키가 다른 인스턴스의 성립 근거로
++ * 재사용되는 경로를 SQL 에서 제거한다.
++ */
++export const ECONOMIC_IDENTITY_INSTANCE_TRANCHE_KEY_SQL = `(case when coalesce(t.round_instance, 1) <= 1 then t.bond_kind || ':' || t.round_no else t.bond_kind || ':' || t.round_no || '#' || t.round_instance end)`;
++
++/**
++ * EXT-FC-02-A1 (v8.65) → EXT-PCS-B01 (v8.66) — 회차별 실제 발행 성립·철회 근거 SQL 컬럼(기존 테이블만 사용, 신규 DDL 없음).
++ *  · `ew_settled_issuance_events`: 이 인스턴스에 **배타 귀속**되는 `event_type='issuance' AND status='settled'`
++ *    이벤트 수(실제 발행 성립). 다른 인스턴스의 `CB:6#2` 나 비인스턴스 `CB:6` 을 섞어 세지 않는다.
+  *  · `ew_withdrawal_events`: `event_type='withdrawal'` 이벤트 수(철회·불성립 근거).
+- * 회차 매칭은 기존 원장의 tranche_key 규약(`CB:11`, 인스턴스 2 이상은 `CB:11#2`)과 같다.
++ *    - 인스턴스 전용 키(`CB:11#2`)는 그 인스턴스에만 귀속한다.
++ *    - 다중 인스턴스 회차에서 비인스턴스 키(`CB:11`) 철회 이벤트는 과거 인스턴스 미할당 데이터일 수 있어
++ *      귀속이 불명하다 — 어느 인스턴스에도 임의 귀속하지 않고 **그 회차의 모든 인스턴스에 철회 근거로
++ *      계상**한다(보수적 fail-closed: 철회를 무시하고 긍정 확정하지 않는다).
+  */
+ export const ECONOMIC_IDENTITY_ESTABLISHMENT_SQL_COLUMNS = `(select count(*) from company_capital_events e
+               where e.corp_code = t.corp_code
+-                and (e.tranche_key = t.bond_kind || ':' || t.round_no
+-                  or (coalesce(t.round_instance, 1) > 1 and e.tranche_key = t.bond_kind || ':' || t.round_no || '#' || t.round_instance))
++                and e.tranche_key = ${ECONOMIC_IDENTITY_INSTANCE_TRANCHE_KEY_SQL}
+                 and e.event_type = 'issuance' and e.status = 'settled')::int as ew_settled_issuance_events,
+             (select count(*) from company_capital_events e
+               where e.corp_code = t.corp_code
+-                and (e.tranche_key = t.bond_kind || ':' || t.round_no
+-                  or (coalesce(t.round_instance, 1) > 1 and e.tranche_key = t.bond_kind || ':' || t.round_no || '#' || t.round_instance))
+-                and e.event_type = 'withdrawal')::int as ew_withdrawal_events`;
++                and e.event_type = 'withdrawal'
++                and (
++                  e.tranche_key = ${ECONOMIC_IDENTITY_INSTANCE_TRANCHE_KEY_SQL}
++                  or (
++                    e.tranche_key = t.bond_kind || ':' || t.round_no
++                    and exists (
++                      select 1 from company_bond_tranches t2
++                       where t2.corp_code = t.corp_code
++                         and t2.bond_kind = t.bond_kind
++                         and t2.round_no = t.round_no
++                         and coalesce(t2.round_instance, 1) <> coalesce(t.round_instance, 1)
++                    )
++                  )
++                ))::int as ew_withdrawal_events`;
+ 
+ export type LedgerTrancheDbRow = {
+   id?: number | null;
+@@ -1525,6 +1548,20 @@ export type LedgerTrancheDbRow = {
+   ew_withdrawal_events?: number | string | null;
+ };
+ 
++/**
++ * EXT-PCS-B01 — 이벤트 수 조회값을 **명시적으로 확인된 유효 비음수 정수**로만 인정한다.
++ * NULL·undefined·빈 문자열·음수·소수·NaN·숫자가 아닌 값은 `null`(조회 근거 누락/비정상)로 남겨
++ * 판정 함수가 0건으로 오인하지 않고 fail-closed(미확정)하게 한다.
++ */
++function explicitEventCount(value: number | string | null | undefined): number | null {
++  if (value === null || value === undefined) return null;
++  if (typeof value === "number") return Number.isSafeInteger(value) && value >= 0 ? value : null;
++  const trimmed = String(value).trim();
++  if (!/^\d+$/.test(trimmed)) return null;
++  const parsed = Number(trimmed);
++  return Number.isSafeInteger(parsed) ? parsed : null;
++}
++
+ export function toTrancheEligibilityInput(
+   row: LedgerTrancheDbRow,
+   corpCodeOverride?: string | null,
+@@ -1554,12 +1591,8 @@ export function toTrancheEligibilityInput(
+     potentialShares: row.potential_shares ?? null,
+     economicIdentityEvidence,
+     trancheStatus: row.tranche_status ?? null,
+-    settledIssuanceEventCount: row.ew_settled_issuance_events === null || row.ew_settled_issuance_events === undefined
+-      ? null
+-      : Number(row.ew_settled_issuance_events),
+-    withdrawalEventCount: row.ew_withdrawal_events === null || row.ew_withdrawal_events === undefined
+-      ? null
+-      : Number(row.ew_withdrawal_events),
++    settledIssuanceEventCount: explicitEventCount(row.ew_settled_issuance_events),
++    withdrawalEventCount: explicitEventCount(row.ew_withdrawal_events),
+   };
+ }
+ 
+diff --git a/artifacts/api-server/src/dart-bot/disclosure-dispatch.ts b/artifacts/api-server/src/dart-bot/disclosure-dispatch.ts
+index ef5f435..02300d2 100644
+--- a/artifacts/api-server/src/dart-bot/disclosure-dispatch.ts
++++ b/artifacts/api-server/src/dart-bot/disclosure-dispatch.ts
+@@ -66,6 +66,9 @@ CREATE INDEX IF NOT EXISTS dart_telegram_chunks_delivery_unknown_idx
+ CREATE INDEX IF NOT EXISTS dart_disclosures_status_dispatch_idx
+   ON public.dart_disclosures (status, dispatch_started_at);
+ -- EXT-D-B03: 명시적 무발송 정책 상태(싱글턴). 프로세스 재시작 뒤에도 정책이 유지돼 자동 발송 경로 전체를 막는다.
++-- EXT-PCS-OP01(v8.66): 제한 실가동 최초 기동 전에는 Track C 마이그레이션(기본값 true)과 기동 전 가드
++-- assertCutoverTelegramSuppressed(DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=1)가 무발송을 강제한다.
++-- 이 DDL 은 기존 정책 행이 있으면 ON CONFLICT DO NOTHING 으로 그 값을 덮지 않는다.
+ CREATE TABLE IF NOT EXISTS public.dart_delivery_policy (
+   id integer PRIMARY KEY DEFAULT 1,
+   suppress_telegram boolean NOT NULL DEFAULT false,
+@@ -172,6 +175,45 @@ export async function getTelegramDeliveryPolicy(): Promise<TelegramDeliveryPolic
+   }
+ }
+ 
++/** EXT-PCS-OP01 — 제한 실가동 최초 기동 시 무발송 정책 강제 스위치(운영 유닛 환경변수). */
++export const CUTOVER_SUPPRESS_REQUIRED_ENV = "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM";
++
++export function isCutoverTelegramSuppressionRequired(): boolean {
++  return (process.env[CUTOVER_SUPPRESS_REQUIRED_ENV] ?? "").trim().toLowerCase() === "1";
++}
++
++export class CutoverTelegramSuppressionError extends Error {
++  constructor(message: string) {
++    super(message);
++    this.name = "CutoverTelegramSuppressionError";
++  }
++}
++
++/**
++ * EXT-PCS-OP01 — 이 제한 실가동 유닛이 **신규 앱 최초 기동 시점부터 무발송** 상태인지 기동 전에 강제 확인한다.
++ *
++ * `ensureDisclosureDispatchSchema` 를 부르지 않고 정책 행을 직접 조회한다 — 스키마 보장이 정책 행을
++ * 새로 만들며 발송 허용으로 승격하는 경로를 이 확인에서는 허용하지 않는다.
++ *  · 행 존재 + `suppress_telegram === true` 만 통과.
++ *  · 행 누락 · false · 조회 오류는 모두 기동 중지 오류를 던진다(fail-closed).
++ */
++export async function assertCutoverTelegramSuppressed(): Promise<{ checked: true; suppressTelegram: true }> {
++  let row: { suppress_telegram: boolean } | undefined;
++  try {
++    const result = await pool.query<{ suppress_telegram: boolean }>(
++      "select suppress_telegram from public.dart_delivery_policy where id = 1",
++    );
++    row = result.rows[0];
++  } catch (error) {
++    throw new CutoverTelegramSuppressionError(`delivery policy lookup failed: ${String((error as Error)?.message ?? error)}`);
++  }
++  if (!row) throw new CutoverTelegramSuppressionError("dart_delivery_policy row id=1 is missing");
++  if (row.suppress_telegram !== true) {
++    throw new CutoverTelegramSuppressionError("dart_delivery_policy.suppress_telegram is not true");
++  }
++  return { checked: true, suppressTelegram: true };
++}
++
+ /** 정책 상태 저장(DB 싱글턴). 테스트·운영자 조작용. */
+ export async function setTelegramDeliveryPolicy(suppressed: boolean): Promise<void> {
+   await ensureDisclosureDispatchSchema();
+diff --git a/artifacts/api-server/src/dart-bot/disclosure-eligibility.ts b/artifacts/api-server/src/dart-bot/disclosure-eligibility.ts
+index c8de9a5..c35bced 100644
+--- a/artifacts/api-server/src/dart-bot/disclosure-eligibility.ts
++++ b/artifacts/api-server/src/dart-bot/disclosure-eligibility.ts
+@@ -704,14 +704,17 @@ export type TrancheEligibilityRow = EligibilityRow & {
+    */
+   trancheStatus?: string | null;
+   /**
+-   * EXT-FC-02-A1 (v8.65) — 이 회차(회사·종류·회차[·인스턴스])에 대한 **확정 발행 이벤트** 수.
+-   * `company_capital_events` 의 `event_type='issuance' AND status='settled'` — 발행결과 공시에서
+-   * 유래한 기존 원장 계약의 발행 성립 증거다. 0 이면 실제 성립을 확정할 수 없다.
++   * EXT-FC-02-A1 (v8.65) → EXT-PCS-B01 (v8.66) — 이 회차 인스턴스에 **배타 귀속**되는 확정 발행 이벤트 수.
++   * `company_capital_events` 의 `event_type='issuance' AND status='settled'`, 인스턴스 키는
++   * `CB:회차`(인스턴스 1) / `CB:회차#n`(인스턴스 n>1) 로만 매칭한다(다른 인스턴스 재사용 금지).
++   * 0 이면 성립 근거가 없다. NULL·비정상 값은 0건으로 오인하지 않고 fail-closed(미확정)한다.
+    */
+   settledIssuanceEventCount?: number | null;
+   /**
+-   * EXT-FC-02-A1 (v8.65) — 이 회차에 대한 **철회 이벤트** 수(`company_capital_events` 의
+-   * `event_type='withdrawal'`). 1 이상이면 철회·불성립 근거가 있으므로 독립 채무로 확정하지 않는다.
++   * EXT-FC-02-A1 (v8.65) → EXT-PCS-B01 (v8.66) — 이 회차 인스턴스에 계상되는 **철회 이벤트** 수.
++   * 인스턴스 전용 키 철회는 그 인스턴스에만 귀속되고, 다중 인스턴스 회차의 비인스턴스 키 철회는
++   * 귀속이 불명하므로 그 회차 모든 인스턴스에 계상된다(보수적 fail-closed).
++   * 1 이상이면 철회·불성립 근거가 있으므로 독립 채무로 확정하지 않는다. NULL·비정상 값은 미확정.
+    */
+   withdrawalEventCount?: number | null;
+ };
+@@ -852,14 +855,32 @@ export function trancheEconomicIdentityEvidenceFromDisclosure(
+  *  ⑤ 발행 근거 공시의 법인코드 = 원장 회사 — 발행 주체 일치(EI-P03).
+  *  ⑥ 발행 근거 공시 제목의 사채 종류 = 원장 bondKind — 사채 종류 일치(EI-P03).
+  */
++/**
++ * EXT-PCS-B01 — 이벤트 수 조회값은 **명시적으로 확인된 유효한 비음수 정수**만 인정한다.
++ * NULL·undefined·빈 문자열·음수·소수·NaN·비정상 문자열을 0건으로 간주하지 않는다(감사 v8.66 §6.4).
++ */
++function parseExplicitNonNegativeEventCount(value: unknown): number | null {
++  if (typeof value === "number") {
++    return Number.isSafeInteger(value) && value >= 0 ? value : null;
++  }
++  if (typeof value === "string") {
++    const trimmed = value.trim();
++    if (!/^\d+$/.test(trimmed)) return null;
++    const parsed = Number(trimmed);
++    return Number.isSafeInteger(parsed) ? parsed : null;
++  }
++  return null;
++}
++
+ export function trancheObligationEstablishmentProven(row: TrancheEligibilityRow): boolean {
+   const evidence = row.economicIdentityEvidence ?? null;
+   if (!evidence || !evidence.disclosureFound) return false;
+   if (normalizeKeyPart(row.trancheStatus).toLowerCase() !== "active") return false;
+-  const settled = Number(row.settledIssuanceEventCount ?? 0);
+-  if (!Number.isFinite(settled) || settled < 1) return false;
+-  const withdrawals = Number(row.withdrawalEventCount ?? 0);
+-  if (!Number.isFinite(withdrawals) || withdrawals > 0) return false;
++  // EXT-PCS-B01: 명시적 유효 정수만 인정한다 — 결측·비정상 철회 조회값을 0건으로 읽고 긍정 확정하지 않는다.
++  const settled = parseExplicitNonNegativeEventCount(row.settledIssuanceEventCount);
++  if (settled === null || settled < 1) return false;
++  const withdrawals = parseExplicitNonNegativeEventCount(row.withdrawalEventCount);
++  if (withdrawals === null || withdrawals !== 0) return false;
+   const outstanding = parseNumericValue(row.outstandingAmount);
+   if (!outstanding.ok || outstanding.exact === null || outstanding.exact <= 0n) return false;
+   const corp = normalizeKeyPart(row.corpCode).toUpperCase();
+diff --git a/artifacts/api-server/src/index.ts b/artifacts/api-server/src/index.ts
+index 95cd1b1..401f4e2 100644
+--- a/artifacts/api-server/src/index.ts
++++ b/artifacts/api-server/src/index.ts
+@@ -12,7 +12,7 @@ import { powerMapEnvLimit } from "./lib/power-map-cache";
+ import { internalPowerMapHeaders } from "./lib/internal-power-map";
+ import { backfillPowerMapEdgesIfEmpty, ensurePowerMapEdgesTable } from "./lib/power-map-edges";
+ import { ensureRawDocumentsSchema } from "./dart-bot/raw-documents";
+-import { ensureDisclosureDispatchSchema } from "./dart-bot/disclosure-dispatch";
++import { assertCutoverTelegramSuppressed, ensureDisclosureDispatchSchema, isCutoverTelegramSuppressionRequired } from "./dart-bot/disclosure-dispatch";
+ import { ensureDisclosureChainsSchema } from "./dart-bot/correction-chain";
+ 
+ async function ensureDatabaseSchema(): Promise<void> {
+@@ -457,6 +457,19 @@ const server = app.listen(port, bindHost, async (err?: Error) => {
+     } catch (err) {
+       console.warn("⚠️ [DB Init/Restore] Background process non-fatal warning:", err);
+     }
++    // EXT-PCS-OP01(v8.66): 제한 실가동 유닛(DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=1)은 신규 앱 최초
++    // 기동 시점부터 무발송 정책이 강제된 경우에만 봇을 시작한다. 정책 행 누락·false·조회 실패는 기동 중지.
++    if (isCutoverTelegramSuppressionRequired()) {
++      try {
++        await assertCutoverTelegramSuppressed();
++        logger.info({ area: "delivery_policy" }, "Limited cutover startup: Telegram suppression verified (suppress_telegram=true)");
++      } catch (err) {
++        logger.error({ err }, "Limited cutover startup blocked: Telegram suppression is not enforced");
++        console.error("❌ [DART API Server] Limited cutover startup blocked — Telegram suppression policy is not enforced:", err);
++        process.exit(1);
++        return;
++      }
++    }
+     // 2026-12-06: 배포 직후 첫 `/api/public/stats`가 15초 타임아웃으로 CI 헬스체크를 실패시켰다
+     // (healthz는 DB를 만지지 않아 즉시 응답). 재시작 직후 수집 폴러·요약 백필이 DB 연결과 쓰기를
+     // 독점하면 첫 통계 질의가 15초(`statement_timeout`)를 넘겼다. 스키마 확인만 끝내고 수집·정비는
+diff --git a/artifacts/api-server/test/d03-fc02-a1-establishment-rule.test.mjs b/artifacts/api-server/test/d03-fc02-a1-establishment-rule.test.mjs
+index c82fe65..4d1e2e0 100644
+--- a/artifacts/api-server/test/d03-fc02-a1-establishment-rule.test.mjs
++++ b/artifacts/api-server/test/d03-fc02-a1-establishment-rule.test.mjs
+@@ -107,7 +107,9 @@ test("EI-P03 — 발행결정 문서가 사채 종류·발행 주체와 불일
+   assert.deepEqual(heldBuckets(gate), ["HOLD_ECONOMIC_IDENTITY", "HOLD_ECONOMIC_IDENTITY"]);
+ });
+ 
+-test("EI-P04 — 동일 회차번호 재사용이라도 실제 별개 성립 근거가 양쪽 모두 갖춰지면 정상 소비한다(양성 대조)", () => {
++test("EI-P04 — 인스턴스별로 배타 귀속된 확정 발행 근거가 양쪽에 각각 있으면 정상 소비한다(양성 대조)", () => {
++  // EXT-PCS-B01(v8.66): 각 행의 settledIssuanceEventCount 는 SQL 이 그 인스턴스 전용 키(CB:4 / CB:4#2)에만
++  // 배타 귀속해 센 값이다 — 서로 다른 인스턴스의 근거를 재사용하지 않는다.
+   const left = tranche(1, 1);
+   const right = tranche(2, 2);
+   assert.equal(elig.classifyEconomicIdentity(left, right), "DISTINCT_OBLIGATION");
+@@ -119,6 +121,19 @@ test("EI-P04 — 동일 회차번호 재사용이라도 실제 별개 성립 근
+   assert.notEqual(left.sourceReceiptNo, right.sourceReceiptNo);
+ });
+ 
++test("EI-P04b — 비인스턴스 확정 발행 1건(CB:6)이 두 인스턴스의 공통 근거로 쓰이면 독립 채무로 확정하지 않는다(EXT-PCS-B01 음성 회귀)", () => {
++  // 감사 v8.66 §5.1 의 기존 잘못된 양성 fixture(50억 #1·70억 #2 + CB:6 settled 70억 1건)를 음성 반례로 보존한다.
++  // 배타 귀속 SQL 은 CB:6 을 인스턴스 1에만 계상하므로(1 / 0) 인스턴스 2 는 성립 근거가 없다.
++  const left = tranche(1, 1, { settledIssuanceEventCount: 1 });
++  const right = tranche(2, 2, { settledIssuanceEventCount: 0 });
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED", "비인스턴스 1건이 두 채무를 동시에 성립시킬 수 없다");
++  const gate = elig.applyTrancheEligibility([left, right], { today: TODAY });
++  assert.equal(gate.eligible.length, 0, "두 채무 동시 확정 소비 0");
++  assert.deepEqual(heldBuckets(gate), ["HOLD_ECONOMIC_IDENTITY", "HOLD_ECONOMIC_IDENTITY"]);
++  // 만약 과거처럼 둘 다 1건으로 읽히면(회귀) 잘못된 양성으로 되돌아간다 — 그 값이 아님을 함께 고정한다.
++  assert.equal(elig.trancheObligationEstablishmentProven(tranche(2, 2, { settledIssuanceEventCount: 1 })), true);
++});
++
+ test("EI-P05 — 양성 메타데이터와 명시적인 정정·취소 근거가 충돌하면 보류한다", () => {
+   const left = tranche(1, 1);
+   // (a) 정정 표기 문서([기재정정]) — 8조건의 정정 표기 금지와 충돌.
+diff --git a/artifacts/api-server/test/d03-pcs-b01-event-binding.test.mjs b/artifacts/api-server/test/d03-pcs-b01-event-binding.test.mjs
+new file mode 100644
+index 0000000..fde97eb
+--- /dev/null
++++ b/artifacts/api-server/test/d03-pcs-b01-event-binding.test.mjs
+@@ -0,0 +1,409 @@
++/**
++ * EXT-PCS-B01 (v8.66 §7) — 확정 발행·철회 이벤트의 **인스턴스 배타 귀속** 반례 PCS-E01~PCS-E08.
++ *
++ * 배경: 종전 SQL 은 `e.tranche_key = CB:회차 OR (인스턴스>1 AND e.tranche_key = CB:회차#n)` 이라
++ * 비인스턴스 `CB:6` 확정 발행 이벤트 1건이 같은 회차의 모든 인스턴스에 성립 근거를 공급했다.
++ * 교정: 인스턴스 1 은 `CB:회차`, 인스턴스 n(>1) 은 `CB:회차#n` 에만 배타 귀속한다. 다중 인스턴스
++ * 회차의 비인스턴스 철회 근거는 귀속 불명으로 보아 그 회차 모든 인스턴스에 철회 근거로 계상한다.
++ *
++ * 이 시험은 **후보 자신의 dist 모듈**(ECONOMIC_IDENTITY_ESTABLISHMENT_SQL_COLUMNS ·
++ * toTrancheEligibilityInput · trancheObligationEstablishmentProven · applyTrancheEligibility)과
++ * 실제 PostgreSQL 을 사용한다.
++ */
++import assert from "node:assert/strict";
++import { randomUUID } from "node:crypto";
++import { createServer } from "node:http";
++import test from "node:test";
++import pg from "pg";
++import app from "../dist/app.mjs";
++import * as elig from "../dist/dart-bot/disclosure-eligibility.mjs";
++import * as store from "../dist/dart-bot/capital-ledger-store.mjs";
++import * as service from "../dist/dart-bot/service.mjs";
++
++const { Client } = pg;
++const TODAY = "2027-01-01";
++const RUN = randomUUID().replaceAll("-", "").slice(0, 10);
++const RECEIPT_PREFIX = `20991231${RUN}-pcs-`;
++const CORPS = ["99000201", "99000202", "99000203", "99000204", "99000205", "99000206", "99000207"];
++const STOCK_CODE = "990201";
++
++const fp = (v) => `...${String(v).slice(-6)}`;
++const EVIDENCE = (title = "주요사항보고서(전환사채권발행결정)") => title;
++
++async function withDatabase(callback) {
++  const client = new Client({ connectionString: process.env.DATABASE_URL });
++  await client.connect();
++  try {
++    return await callback(client);
++  } finally {
++    await client.end();
++  }
++}
++
++async function cleanup(client) {
++  await client.query("DELETE FROM dart_disclosures WHERE receipt_no LIKE $1", [`${RECEIPT_PREFIX}%`]);
++  await client.query("DELETE FROM company_capital_events WHERE corp_code = ANY($1::text[])", [CORPS]);
++  await client.query("DELETE FROM company_bond_tranches WHERE corp_code = ANY($1::text[])", [CORPS]);
++}
++
++async function insertDisclosure(client, corp, suffix, reportDate, title = EVIDENCE()) {
++  const receipt = `${RECEIPT_PREFIX}${suffix}`;
++  const result = await client.query(
++    `INSERT INTO dart_disclosures
++       (receipt_no, report_date, title, category, corp_name, corp_code, stock_code, extracted,
++        impact_reasons, summary, matched_keywords, related_links, dart_url, status)
++     VALUES ($1, $2, $3, '전환사채', '결속시험산업', $4, $5, '{}'::jsonb,
++             '[]'::jsonb, '', '[]'::jsonb, '[]'::jsonb, $6, 'skipped')
++     RETURNING id`,
++    [receipt, reportDate, title, corp, STOCK_CODE, `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${receipt}`],
++  );
++  return { id: Number(result.rows[0].id), receipt };
++}
++
++async function insertTranche(client, corp, roundNo, instance, overrides = {}) {
++  const row = {
++    issueDate: instance === 1 ? "2025-05-01" : "2026-05-01",
++    issuedAmount: instance === 1 ? "5000000000" : "7000000000",
++    outstandingAmount: null,
++    potentialShares: "1000000",
++    status: "active",
++    verificationStatus: "verified",
++    ...overrides,
++  };
++  const outstanding = row.outstandingAmount ?? row.issuedAmount;
++  const result = await client.query(
++    `INSERT INTO company_bond_tranches
++       (corp_code, bond_kind, round_no, round_instance, issue_date, maturity_date,
++        issued_amount, outstanding_amount, potential_shares, status, verification_status, source_receipt_no, terms_detail)
++     VALUES ($1, 'CB', $2, $3, $4, '2030-01-01', $5::numeric, $6::numeric, $7::numeric, $8, $9, $10, '{}'::jsonb)
++     RETURNING id`,
++    [corp, roundNo, instance, row.issueDate, row.issuedAmount, outstanding, row.potentialShares,
++      row.status, row.verificationStatus, row.sourceReceiptNo],
++  );
++  return Number(result.rows[0].id);
++}
++
++async function insertEvent(client, corp, suffix, date, eventType, trancheKey, status = "settled", amount = "0") {
++  await client.query(
++    `INSERT INTO company_capital_events (corp_code, receipt_no, rcept_dt, event_type, tranche_key, status, amount_delta, detail)
++     VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, '{}'::jsonb)`,
++    [corp, `${RECEIPT_PREFIX}${suffix}`, date, eventType, trancheKey, status, amount],
++  );
++}
++
++/** 후보 자신의 배타 귀속 SQL + 매퍼 + JS 게이트를 한 회차에 대해 실행한다. */
++async function evaluateRound(client, corp, roundNo) {
++  const { rows } = await client.query(
++    `select t.id, t.corp_code, t.bond_kind, t.round_no, t.round_instance,
++            to_char(t.issue_date, 'YYYY-MM-DD') as issue_date,
++            t.issued_amount::text as issued_amount, t.outstanding_amount::text as outstanding_amount,
++            t.potential_shares::text as potential_shares, t.verification_status, t.status as tranche_status,
++            t.source_receipt_no,
++            d.id as ew_disclosure_id, d.receipt_no as ew_receipt_no, d.title as ew_title,
++            d.corp_code as ew_corp_code, d.is_chain_latest as ew_is_chain_latest,
++            d.chain_root_id as ew_chain_root_id, d.confirmed_original_disclosure_id as ew_confirmed_original_id,
++            ${store.ECONOMIC_IDENTITY_ESTABLISHMENT_SQL_COLUMNS}
++       from company_bond_tranches t
++       left join dart_disclosures d on d.receipt_no = t.source_receipt_no
++      where t.corp_code = $1 and t.bond_kind = 'CB' and t.round_no = $2
++      order by coalesce(t.round_instance, 1), t.id`,
++    [corp, roundNo],
++  );
++  const inputs = rows.map((row) => store.toTrancheEligibilityInput(row, corp));
++  const gate = elig.applyTrancheEligibility(inputs, { today: TODAY });
++  const byInstance = new Map(inputs.map((input) => [Number(input.roundInstance ?? 1), input]));
++  const eligibleIds = new Set(gate.eligible.map((row) => row.id));
++  return { rows, inputs, byInstance, gate, eligibleIds };
++}
++
++const sumOutstanding = (rows) => rows.reduce((sum, row) => sum + BigInt(row.outstandingAmount ?? "0"), 0n);
++
++/** 정상 메타데이터 8조건을 갖춘 발행결정 공시 2건 + 원장 인스턴스 N개를 만든다. */
++async function seedStandard(client, corp, roundNo, instances, options = {}) {
++  const disclosures = new Map();
++  for (const instance of instances) {
++    const dl = await insertDisclosure(client, corp, `${corp.slice(-2)}-${options.tag ?? roundNo}-${instance}d`,
++      instance === 1 ? "2024-01-02" : instance === 2 ? "2024-06-02" : "2024-09-02");
++    disclosures.set(instance, dl);
++    await insertTranche(client, corp, roundNo, instance, {
++      sourceReceiptNo: dl.receipt,
++      issueDate: instance === 1 ? "2025-05-01" : instance === 2 ? "2026-05-01" : "2026-09-01",
++      issuedAmount: options.amounts?.[instance] ?? (instance === 1 ? "5000000000" : instance === 2 ? "7000000000" : "3000000000"),
++      outstandingAmount: options.outstanding?.[instance] ?? options.amounts?.[instance] ?? null,
++      status: options.statuses?.[instance] ?? "active",
++    });
++  }
++  return disclosures;
++}
++
++async function withHttpServer(callback) {
++  const server = createServer(app);
++  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
++  const address = server.address();
++  assert.ok(address && typeof address === "object");
++  try {
++    return await callback(`http://127.0.0.1:${address.port}`);
++  } finally {
++    await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
++  }
++}
++
++test.before(async () => withDatabase(cleanup));
++test.after(async () => withDatabase(cleanup));
++
++test("PCS-E01 — 50억 #1·70억 #2 원장에 비인스턴스 CB:6 settled 1건: 두 채무 동시 독립 확정 금지", { concurrency: false }, async () => {
++  const corp = CORPS[0];
++  await withDatabase(async (client) => {
++    await seedStandard(client, corp, 6, [1, 2]);
++    // 감사 v8.66 §5.1 의 잘못된 기존 합격 fixture 그대로 — 70억 CB:6 settled 1건뿐이다.
++    await insertEvent(client, corp, "e01", "2026-06-03", "issuance", "CB:6", "settled", "7000000000");
++    const round = await evaluateRound(client, corp, 6);
++    assert.equal(Number(round.byInstance.get(1).settledIssuanceEventCount), 1, "CB:6 은 인스턴스 1에만 귀속");
++    assert.equal(Number(round.byInstance.get(2).settledIssuanceEventCount), 0, "인스턴스 2는 CB:6 을 재사용할 수 없다");
++    assert.equal(elig.classifyEconomicIdentity(round.byInstance.get(1), round.byInstance.get(2)), "UNRESOLVED");
++    assert.equal(round.gate.eligible.length, 0, "두 채무 동시 확정 소비 0");
++    assert.equal(sumOutstanding(round.gate.eligible), 0n, "소비 허용 잔액 합 0 (120억 소비 금지)");
++    assert.deepEqual(round.gate.held.map((entry) => entry.verdict.statusBucket), ["HOLD_ECONOMIC_IDENTITY", "HOLD_ECONOMIC_IDENTITY"]);
++  });
++});
++
++test("PCS-E02 — CB:6 와 CB:6#2 에 정상 독립 성립 근거가 각각 있으면 두 채무를 정상 소비한다(양성 대조)", { concurrency: false }, async () => {
++  const corp = CORPS[1];
++  await withDatabase(async (client) => {
++    await seedStandard(client, corp, 6, [1, 2], {
++      amounts: { 1: "5000000000", 2: "7000000000" },
++    });
++    await insertEvent(client, corp, "e02a", "2026-06-01", "issuance", "CB:6", "settled", "5000000000");
++    await insertEvent(client, corp, "e02b", "2026-06-02", "issuance", "CB:6#2", "settled", "7000000000");
++    const round = await evaluateRound(client, corp, 6);
++    assert.equal(Number(round.byInstance.get(1).settledIssuanceEventCount), 1);
++    assert.equal(Number(round.byInstance.get(2).settledIssuanceEventCount), 1);
++    assert.equal(elig.classifyEconomicIdentity(round.byInstance.get(1), round.byInstance.get(2)), "DISTINCT_OBLIGATION");
++    assert.deepEqual(round.gate.eligible.map((row) => Number(row.roundInstance)).sort(), [1, 2], "인스턴스별 독립 근거가 있으면 정상 소비");
++    assert.equal(round.gate.held.length, 0);
++    assert.equal(sumOutstanding(round.gate.eligible), 12000000000n, "실제 소비 합 = 50억 + 70억 = 120억");
++  });
++});
++
++test("PCS-E03 — CB:6#2 에만 확정 발행이 있으면 #1 은 #2 의 근거를 재사용하지 않는다", { concurrency: false }, async () => {
++  const corp = CORPS[2];
++  await withDatabase(async (client) => {
++    await seedStandard(client, corp, 6, [1, 2]);
++    await insertEvent(client, corp, "e03", "2026-06-03", "issuance", "CB:6#2", "settled", "7000000000");
++    const round = await evaluateRound(client, corp, 6);
++    assert.equal(Number(round.byInstance.get(1).settledIssuanceEventCount), 0, "#1 은 #2 전용 이벤트를 보지 못한다");
++    assert.equal(Number(round.byInstance.get(2).settledIssuanceEventCount), 1);
++    assert.equal(elig.trancheObligationEstablishmentProven(round.byInstance.get(1)), false);
++    assert.equal(elig.trancheObligationEstablishmentProven(round.byInstance.get(2)), true);
++    assert.equal(elig.classifyEconomicIdentity(round.byInstance.get(1), round.byInstance.get(2)), "UNRESOLVED");
++    assert.equal(round.gate.eligible.length, 0);
++    assert.equal(sumOutstanding(round.gate.eligible), 0n);
++  });
++});
++
++test("PCS-E04 — 3개 인스턴스에 비인스턴스 CB:6 발행 근거 1건뿐이면 다중 확정을 금지한다", { concurrency: false }, async () => {
++  const corp = CORPS[3];
++  await withDatabase(async (client) => {
++    await seedStandard(client, corp, 6, [1, 2, 3], {
++      amounts: { 1: "1000000000", 2: "2000000000", 3: "3000000000" },
++    });
++    await insertEvent(client, corp, "e04", "2026-06-03", "issuance", "CB:6", "settled", "1000000000");
++    const round = await evaluateRound(client, corp, 6);
++    assert.equal(Number(round.byInstance.get(1).settledIssuanceEventCount), 1);
++    assert.equal(Number(round.byInstance.get(2).settledIssuanceEventCount), 0);
++    assert.equal(Number(round.byInstance.get(3).settledIssuanceEventCount), 0);
++    for (const a of [1, 2, 3]) for (const b of [1, 2, 3]) {
++      if (a >= b) continue;
++      assert.equal(elig.classifyEconomicIdentity(round.byInstance.get(a), round.byInstance.get(b)), "UNRESOLVED");
++    }
++    assert.equal(round.gate.eligible.length, 0, "다중 인스턴스 확정 소비 0");
++    assert.equal(round.gate.held.length, 3);
++    assert.equal(sumOutstanding(round.gate.eligible), 0n);
++  });
++});
++
++test("PCS-E05 — 인스턴스 전용 철회 근거(CB:6#2)는 해당 인스턴스에만 정상 귀속된다", { concurrency: false }, async () => {
++  const corp = CORPS[4];
++  await withDatabase(async (client) => {
++    await seedStandard(client, corp, 6, [1, 2]);
++    await insertEvent(client, corp, "e05a", "2026-06-01", "issuance", "CB:6", "settled", "5000000000");
++    await insertEvent(client, corp, "e05b", "2026-06-02", "issuance", "CB:6#2", "settled", "7000000000");
++    await insertEvent(client, corp, "e05w", "2026-06-10", "withdrawal", "CB:6#2", "withdrawn", "0");
++    const round = await evaluateRound(client, corp, 6);
++    assert.equal(Number(round.byInstance.get(1).withdrawalEventCount), 0, "#1 에는 #2 전용 철회가 귀속되지 않는다");
++    assert.equal(Number(round.byInstance.get(2).withdrawalEventCount), 1, "#2 에만 철회가 귀속된다");
++    assert.equal(elig.trancheObligationEstablishmentProven(round.byInstance.get(1)), true);
++    assert.equal(elig.trancheObligationEstablishmentProven(round.byInstance.get(2)), false);
++    assert.equal(elig.classifyEconomicIdentity(round.byInstance.get(1), round.byInstance.get(2)), "UNRESOLVED");
++    assert.equal(round.gate.eligible.length, 0, "철회된 인스턴스가 속한 쌍은 동시 확정하지 않는다");
++  });
++});
++
++test("PCS-E06 — 과거 비인스턴스 철회 근거(CB:6)는 다중 인스턴스에서 귀속 불명으로 보아 임의 무시 후 긍정 확정하지 않는다", { concurrency: false }, async () => {
++  const corp = CORPS[5];
++  await withDatabase(async (client) => {
++    await seedStandard(client, corp, 6, [1, 2]);
++    await insertEvent(client, corp, "e06a", "2026-06-01", "issuance", "CB:6", "settled", "5000000000");
++    await insertEvent(client, corp, "e06b", "2026-06-02", "issuance", "CB:6#2", "settled", "7000000000");
++    // 레거시 비인스턴스 철회 — 인스턴스 1·2 중 어느 쪽 증거인지 확정할 수 없다.
++    await insertEvent(client, corp, "e06w", "2026-06-10", "withdrawal", "CB:6", "withdrawn", "0");
++    const round = await evaluateRound(client, corp, 6);
++    assert.equal(Number(round.byInstance.get(1).withdrawalEventCount), 1, "#1 에도 철회 근거가 계상된다");
++    assert.equal(Number(round.byInstance.get(2).withdrawalEventCount), 1, "비인스턴스 철회를 #2 에서 무시하지 않는다(귀속 불명 fail-closed)");
++    assert.equal(elig.trancheObligationEstablishmentProven(round.byInstance.get(1)), false);
++    assert.equal(elig.trancheObligationEstablishmentProven(round.byInstance.get(2)), false, "모호한 철회를 무시하고 #2 를 긍정 확정하지 않는다");
++    assert.equal(elig.classifyEconomicIdentity(round.byInstance.get(1), round.byInstance.get(2)), "UNRESOLVED");
++    assert.equal(round.gate.eligible.length, 0);
++    assert.equal(sumOutstanding(round.gate.eligible), 0n);
++  });
++});
++
++test("PCS-E07 — 철회·발행 근거 조회값 누락·비정상은 확인 완료 0건으로 승격하지 않고 미확정 처리한다", () => {
++  const base = {
++    kind: "bond_tranche",
++    id: 1,
++    corpCode: "00000001",
++    bondKind: "CB",
++    roundNo: 4,
++    roundInstance: 1,
++    issueDate: "2025-04-29",
++    sourceReceiptNo: "29991231000001",
++    verificationStatus: "verified",
++    issuedAmount: "15000000000",
++    outstandingAmount: "15000000000",
++    economicIdentityEvidence: {
++      disclosureFound: true,
++      documentRole: "issuance_decision",
++      correctionMarked: false,
++      chainLatest: true,
++      chainKey: "root:11",
++      correctionOfKey: null,
++      disclosureCorpCode: "00000001",
++      documentInstrumentKind: "CB",
++    },
++    trancheStatus: "active",
++    settledIssuanceEventCount: 1,
++    withdrawalEventCount: 0,
++  };
++  assert.equal(elig.trancheObligationEstablishmentProven(base), true, "명시적 유효 정수(1, 0)는 통과");
++  assert.equal(elig.trancheObligationEstablishmentProven({ ...base, withdrawalEventCount: "0" }), true, "명시적 '0' 문자열도 확인된 0건");
++  assert.equal(elig.trancheObligationEstablishmentProven({ ...base, settledIssuanceEventCount: "1" }), true);
++
++  for (const bad of [null, undefined, Number.NaN, -1, 1.5, "abc", "", " ", true, false, {}, []]) {
++    assert.equal(elig.trancheObligationEstablishmentProven({ ...base, withdrawalEventCount: bad }), false,
++      `비정상 철회 조회값 ${String(bad)} 은 fail-closed`);
++    assert.equal(elig.trancheObligationEstablishmentProven({ ...base, settledIssuanceEventCount: bad }), false,
++      `비정상 발행 조회값 ${String(bad)} 은 fail-closed`);
++  }
++  assert.equal(elig.trancheObligationEstablishmentProven({ ...base, withdrawalEventCount: 1 }), false, "철회 1건은 미확정");
++  assert.equal(elig.trancheObligationEstablishmentProven({ ...base, settledIssuanceEventCount: 0 }), false, "발행 0건은 미확정");
++
++  // 로더 매퍼: SQL 조회값이 NULL 이면 0 이 아니라 null 로 남긴다.
++  const mapped = store.toTrancheEligibilityInput({
++    id: 7, corp_code: "00000001", bond_kind: "CB", round_no: 4, round_instance: 1,
++    issue_date: "2025-04-29", issued_amount: "15000000000", outstanding_amount: "15000000000",
++    verification_status: "verified", source_receipt_no: "29991231000001",
++    ew_disclosure_id: 1, ew_receipt_no: "29991231000001", ew_title: "주요사항보고서(전환사채권발행결정)",
++    ew_is_chain_latest: true, ew_chain_root_id: null, ew_confirmed_original_id: null,
++    ew_corp_code: "00000001", tranche_status: "active",
++    ew_settled_issuance_events: 1, ew_withdrawal_events: null,
++  }, "00000001");
++  assert.equal(mapped.withdrawalEventCount, null, "NULL 철회 조회값은 null 유지");
++  assert.equal(elig.trancheObligationEstablishmentProven(mapped), false, "NULL 철회 조회값은 미확정");
++});
++
++test("PCS-E08 — 정상 독립 이벤트 2건 중 1건을 제거하면 SQL·JS·API·요약·최종 렌더에서 동시 확정이 해제된다", { concurrency: false }, async () => {
++  const corp = CORPS[6];
++  const disclosures = new Map();
++  await withDatabase(async (client) => {
++    const seeded = await seedStandard(client, corp, 8, [1, 2], {
++      tag: "8",
++      amounts: { 1: "3000000000", 2: "4000000000" },
++    });
++    for (const [k, v] of seeded) disclosures.set(k, v);
++    await insertEvent(client, corp, "e08a", "2026-07-01", "issuance", "CB:8", "settled", "3000000000");
++    await insertEvent(client, corp, "e08b", "2026-07-02", "issuance", "CB:8#2", "settled", "4000000000");
++
++    // 1) SQL·JS — 두 인스턴스 정상 소비
++    let round = await evaluateRound(client, corp, 8);
++    assert.deepEqual(round.gate.eligible.map((row) => Number(row.roundInstance)).sort(), [1, 2]);
++    assert.equal(sumOutstanding(round.gate.eligible), 7000000000n);
++
++    // 2) 요약(관리자 기업 요약·오버행 요약) — 두 경로 모두 확정 70억
++    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
++    try {
++      const summary = await store.readLedgerOutstandingForCorp(pool, corp);
++      assert.equal(summary?.balance, 7000000000);
++      assert.equal(summary?.bondCount, 2);
++      assert.equal(summary?.heldCount, 0);
++      assert.equal(summary?.balanceConfirmed, true);
++      const overhangBefore = (await store.readVerifiedOverhangByCorp(pool)).find((row) => row.corpCode === corp);
++      assert.equal(overhangBefore?.balance, 7000000000);
++      assert.equal(overhangBefore?.eligibleCount, 2);
++      assert.equal(overhangBefore?.balanceConfirmed, true);
++
++      // 3) 공개 API 상세 — 두 인스턴스 소비 노출
++      const target = disclosures.get(1);
++      await withHttpServer(async (baseUrl) => {
++        const fetchDetail = async () => {
++          const res = await fetch(`${baseUrl}/api/public/disclosures/${target.id}`);
++          assert.equal(res.status, 200);
++          return res.json();
++        };
++        const beforeApi = await fetchDetail();
++        const beforeRounds = (beforeApi.ledgerBonds ?? []).filter((bond) => bond.roundNo === 8)
++          .map((bond) => bond.roundInstance).sort((a, b) => a - b);
++        assert.deepEqual(beforeRounds, [1, 2]);
++        assert.equal(beforeApi.ledgerBondsHeldCount ?? 0, 0);
++        assert.equal(beforeApi.ledgerBalanceConfirmed, true);
++
++        // 4) Telegram 최종 렌더 — 두 인스턴스가 렌더 본문 원장 블록에 나타난다
++        const disclosureForRender = {
++          receiptNo: target.receipt, corpCode: corp, receiptDate: null, reportDate: "2024-01-02",
++          title: EVIDENCE(), corpName: "결속시험산업", stockCode: STOCK_CODE, filerName: "결속시험산업",
++          reportUrl: `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${target.receipt}`,
++          category: "전환사채", marketCap: null, extracted: {}, summary: "", impactLevel: "pending", impactReasons: [],
++        };
++        const beforeHtml = await service.renderDisclosureWithLedger(disclosureForRender);
++        assert.ok(beforeHtml.includes("제8회 전환사채"), "최종 렌더에 인스턴스 1 이 나타난다");
++        assert.ok(beforeHtml.includes("제8회 전환사채 (2026-05 발행)"), "최종 렌더에 인스턴스 2 가 나타난다");
++
++        // 5) 이벤트 1건 제거 → SQL·JS·API·요약·렌더 전 경로에서 동시 확정 해제
++        await withDatabase(async (c2) => {
++          await c2.query("DELETE FROM company_capital_events WHERE corp_code = $1 AND tranche_key = 'CB:8#2'", [corp]);
++        });
++        round = await evaluateRound(client, corp, 8);
++        assert.equal(round.gate.eligible.length, 0, "남은 CB:8 1건으로는 두 채무를 확정하지 않는다");
++        assert.equal(sumOutstanding(round.gate.eligible), 0n);
++        assert.equal(round.gate.held.length, 2);
++
++        const afterSummary = await store.readLedgerOutstandingForCorp(pool, corp);
++        assert.equal(afterSummary?.balance, 0);
++        assert.equal(afterSummary?.bondCount, 0);
++        assert.equal(afterSummary?.heldCount, 2);
++        assert.equal(afterSummary?.balanceConfirmed, false);
++        const overhangAfter = (await store.readVerifiedOverhangByCorp(pool)).find((row) => row.corpCode === corp);
++        assert.equal(overhangAfter?.balance, 0);
++        assert.equal(overhangAfter?.eligibleCount, 0);
++        assert.equal(overhangAfter?.heldCount, 2);
++        assert.equal(overhangAfter?.balanceConfirmed, false);
++
++        // 공개 상세 라우트는 60초 응답 캐시(memoizeGet)를 쓴다 — 직접 DB 증거 제거 뒤 새 조회는
++        // 캐시 키를 달리해 DB 에서 다시 읽게 한다(캐시 무효화는 쓰기 경로가 담당).
++        const afterRes = await fetch(`${baseUrl}/api/public/disclosures/${target.id}?pcs-e08=${Date.now()}`);
++        assert.equal(afterRes.status, 200);
++        const afterApi = await afterRes.json();
++        const afterRounds = (afterApi.ledgerBonds ?? []).filter((bond) => bond.roundNo === 8);
++        assert.equal(afterRounds.length, 0, "API 원장 목록에서 두 인스턴스 모두 사라진다");
++        assert.equal(afterApi.ledgerBondsHeldCount, 2);
++        assert.equal(afterApi.ledgerBalanceConfirmed, false);
++
++        const afterHtml = await service.renderDisclosureWithLedger(disclosureForRender);
++        assert.equal(afterHtml.includes("제8회 전환사채"), false, "최종 렌더에서 두 인스턴스 모두 제거된다");
++        assert.ok(afterHtml.includes("미상환 내역 확인 불가"), "전부 보류 시 최종 렌더는 확인 불가로 닫힌다");
++      });
++    } finally {
++      await pool.end();
++    }
++  });
++});
+diff --git a/artifacts/api-server/test/d03-pcs-op01-suppression-default.test.mjs b/artifacts/api-server/test/d03-pcs-op01-suppression-default.test.mjs
+new file mode 100644
+index 0000000..f24e198
+--- /dev/null
++++ b/artifacts/api-server/test/d03-pcs-op01-suppression-default.test.mjs
+@@ -0,0 +1,114 @@
++/**
++ * EXT-PCS-OP01 (v8.66 §12) — 제한 실가동 최초 기동 전 Telegram 무발송 정책 고정 표적 시험.
++ *
++ * 합격 기준(v8.66 §12.2):
++ *  · 마이그레이션 직후 정책 초기값이 `suppress_telegram = true` 다(종전 false → OP01).
++ *  · 마이그레이션 재적용이 억제 상태를 false 로 되돌리지 않는다(ON CONFLICT DO NOTHING).
++ *  · 정책 행 누락·false·조회 불능은 발송 허용으로 승격하지 않고 기동을 중지한다(fail-closed).
++ *  · 스키마 보장 경로(앱 기동 DDL)도 정책 행이 없으면 true 로 만든다.
++ */
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import test from "node:test";
++import pg from "pg";
++import {
++  CUTOVER_SUPPRESS_REQUIRED_ENV,
++  CutoverTelegramSuppressionError,
++  assertCutoverTelegramSuppressed,
++  ensureDisclosureDispatchSchema,
++  getTelegramDeliveryPolicy,
++  isCutoverTelegramSuppressionRequired,
++  setTelegramDeliveryPolicy,
++} from "../dist/dart-bot/disclosure-dispatch.mjs";
++
++const { Client } = pg;
++const MIGRATION_SQL = readFileSync(
++  new URL("../../../lib/db/migrations/2027-01-01-d03-v856-track-c-idempotency.sql", import.meta.url),
++  "utf8",
++);
++
++async function withClient(callback) {
++  const client = new Client({ connectionString: process.env.DATABASE_URL });
++  await client.connect();
++  try {
++    return await callback(client);
++  } finally {
++    await client.end();
++  }
++}
++
++const readPolicy = async (client) => {
++  const result = await client.query("select id, suppress_telegram from public.dart_delivery_policy where id = 1");
++  return result.rows[0] ?? null;
++};
++
++test("OP01-1 — Track C 마이그레이션 직후 정책 초기값은 suppress_telegram=true 다", { concurrency: false }, async () => {
++  await withClient(async (client) => {
++    try {
++      // 깨끗한 초기 상태(정책 행 없음)에서 마이그레이션을 처음 적용한 결과를 확인한다.
++      await client.query("delete from public.dart_delivery_policy");
++      await client.query(MIGRATION_SQL);
++      const policy = await readPolicy(client);
++      assert.ok(policy, "정책 행 id=1 이 생성된다");
++      assert.equal(policy.suppress_telegram, true, "마이그레이션 직후 기본값은 무발송(true) — 종전 false 결함 교정");
++      const effective = await getTelegramDeliveryPolicy();
++      assert.equal(effective.suppressed, true, "정책 조회 결과도 억제 상태다");
++      assert.equal(effective.source, "db");
++
++      // 재적용(멱등)은 억제 상태를 false 로 되돌리지 않는다.
++      await client.query(MIGRATION_SQL);
++      assert.equal((await readPolicy(client)).suppress_telegram, true, "마이그레이션 재실행 후에도 true 유지");
++
++      // 서비스 재기동(새 정책 조회)에서도 유지된다.
++      const afterRestartLookup = await getTelegramDeliveryPolicy();
++      assert.equal(afterRestartLookup.suppressed, true);
++      assert.equal(afterRestartLookup.source, "db");
++
++      // 앱 스키마 보장 DDL(ensureDisclosureDispatchSchema)이 실행돼도 기존 true 정책을 덮어 false 로
++      // 되돌리지 않는다(ON CONFLICT DO NOTHING).
++      await ensureDisclosureDispatchSchema();
++      assert.equal((await readPolicy(client)).suppress_telegram, true, "스키마 보장 후에도 억제 상태 유지");
++    } finally {
++      // 회귀 하네스의 기본(일반 모드)으로 돌려놓는다 — 제한 실가동 무발송 고정은 마이그레이션·기동 전 가드 몫이다.
++      await setTelegramDeliveryPolicy(false);
++    }
++  });
++});
++
++test("OP01-2 — 기동 전 가드: 정책 true 만 통과, false·행 누락·조회 실패는 기동 중지 오류(fail-closed)", { concurrency: false }, async () => {
++  await withClient(async (client) => {
++    try {
++      const prev = process.env[CUTOVER_SUPPRESS_REQUIRED_ENV];
++      try {
++        process.env[CUTOVER_SUPPRESS_REQUIRED_ENV] = "1";
++        assert.equal(isCutoverTelegramSuppressionRequired(), true);
++        process.env[CUTOVER_SUPPRESS_REQUIRED_ENV] = "0";
++        assert.equal(isCutoverTelegramSuppressionRequired(), false);
++        process.env[CUTOVER_SUPPRESS_REQUIRED_ENV] = "1";
++
++        await setTelegramDeliveryPolicy(true);
++        assert.deepEqual(await assertCutoverTelegramSuppressed(), { checked: true, suppressTelegram: true });
++
++        await setTelegramDeliveryPolicy(false);
++        await assert.rejects(() => assertCutoverTelegramSuppressed(), (error) => {
++          assert.ok(error instanceof CutoverTelegramSuppressionError);
++          assert.match(error.message, /not true/);
++          return true;
++        });
++
++        await client.query("delete from public.dart_delivery_policy where id = 1");
++        await assert.rejects(() => assertCutoverTelegramSuppressed(), (error) => {
++          assert.ok(error instanceof CutoverTelegramSuppressionError);
++          assert.match(error.message, /missing/);
++          return true;
++        });
++      } finally {
++        if (prev === undefined) delete process.env[CUTOVER_SUPPRESS_REQUIRED_ENV];
++        else process.env[CUTOVER_SUPPRESS_REQUIRED_ENV] = prev;
++      }
++    } finally {
++      // 다음 시험(발송 경로 회귀)은 일반 모드 정책으로 돌아간다.
++      await setTelegramDeliveryPolicy(false);
++    }
++  });
++});
+diff --git a/artifacts/api-server/test/track-a-eligibility-api.test.mjs b/artifacts/api-server/test/track-a-eligibility-api.test.mjs
+index 7582547..4af6fe8 100644
+--- a/artifacts/api-server/test/track-a-eligibility-api.test.mjs
++++ b/artifacts/api-server/test/track-a-eligibility-api.test.mjs
+@@ -93,6 +93,8 @@ async function prepareFixtures(client) {
+   await tranche(5, { issuedAmount: "34771000011199", outstandingAmount: "5000000000" }); // C-17 34.77조 — 빠져야 한다.
+   // EXT-FC-02-A 양성 — 발행결정 공시 2건이 각자 현재 유효한 별도 정정 계열이고,
+   // EXT-FC-02-A1 — 확정 발행 이벤트(발행결과 공시 유래)가 있어 실제 발행 성립·존속 근거가 갖춰진 경우.
++  // EXT-PCS-B01(v8.66) 음성 회귀(EI-P04 반려 fixture 보존): 아래 CB:6 settled 70억원 1건은 인스턴스 1에만
++  // 배타 귀속되므로 인스턴스 2(70억)의 성립 근거가 될 수 없다 — 두 인스턴스 모두 보류되어야 한다.
+   await tranche(6, { roundInstance: 1, sourceReceiptNo: `${RECEIPT_PREFIX}6a`, issueDate: "2025-05-01", issuedAmount: "5000000000", outstandingAmount: "5000000000" });
+   await tranche(6, { roundInstance: 2, sourceReceiptNo: `${RECEIPT_PREFIX}6b`, issueDate: "2026-05-01", issuedAmount: "7000000000", outstandingAmount: "7000000000" });
+   await client.query(
+@@ -100,6 +102,26 @@ async function prepareFixtures(client) {
+      VALUES ($1, $2, '2026-06-03', 'issuance', 'CB:6', 'settled', 7000000000, '{}'::jsonb)`,
+     [CORP_CODE, `${RECEIPT_PREFIX}6r`],
+   );
++  // EXT-PCS-B01 양성 대조(EI-P04 교정): 인스턴스별 배타 키 CB:8(인스턴스 1)·CB:8#2(인스턴스 2)에
++  // 확정 발행 근거가 각각 따로 존재하면 두 채무를 정상 소비한다.
++  for (const [suffix, reportDate] of [["8a", "2024-03-02"], ["8b", "2024-08-02"]]) {
++    await client.query(
++      `INSERT INTO dart_disclosures
++         (receipt_no, report_date, title, category, corp_name, corp_code, stock_code, extracted,
++          impact_reasons, summary, matched_keywords, related_links, dart_url, status)
++       VALUES ($1, $2, '주요사항보고서(전환사채권발행결정)', '전환사채', '게이트시험산업', $3, $4, '{}'::jsonb,
++               '[]'::jsonb, '', '[]'::jsonb, '[]'::jsonb, 'https://dart.fss.or.kr/dsaf001/main.do', 'skipped')`,
++      [`${RECEIPT_PREFIX}${suffix}`, reportDate, CORP_CODE, STOCK_CODE],
++    );
++  }
++  await tranche(8, { roundInstance: 1, sourceReceiptNo: `${RECEIPT_PREFIX}8a`, issueDate: "2025-07-01", issuedAmount: "2500000000", outstandingAmount: "2500000000" });
++  await tranche(8, { roundInstance: 2, sourceReceiptNo: `${RECEIPT_PREFIX}8b`, issueDate: "2026-07-01", issuedAmount: "3500000000", outstandingAmount: "3500000000" });
++  await client.query(
++    `INSERT INTO company_capital_events (corp_code, receipt_no, rcept_dt, event_type, tranche_key, status, amount_delta, detail)
++     VALUES ($1, $2, '2026-07-15', 'issuance', 'CB:8', 'settled', 2500000000, '{}'::jsonb),
++            ($1, $3, '2026-07-16', 'issuance', 'CB:8#2', 'settled', 3500000000, '{}'::jsonb)`,
++    [CORP_CODE, `${RECEIPT_PREFIX}8r1`, `${RECEIPT_PREFIX}8r2`],
++  );
+   // EXT-FC-02-A1 음성 — 발행결정 문서 메타데이터 8조건은 충족하지만 실제 발행 성립 근거(확정 발행 이벤트)가
+   // 없으면 독립 채무로 확정하지 않고 보류한다(EI-P01).
+   for (const [suffix, reportDate] of [["7a", "2024-02-02"], ["7b", "2024-07-02"]]) {
+@@ -188,15 +210,16 @@ test("Track A 공개 상세 자본 원장 — pending_review·2053년·34.77조
+     const bonds = detail.body.ledgerBonds;
+     assert.ok(Array.isArray(bonds));
+     const rounds = bonds.map((bond) => bond.roundNo).sort((a, b) => a - b);
+-    assert.deepEqual(rounds, [1, 6, 6], `소비 가능 회차만 남아야 한다(정상 1 + 발행결정 증거와 확정 발행 근거가 입증된 회차 6 두 건): ${JSON.stringify(rounds)}`);
++    assert.deepEqual(rounds, [1, 8, 8], `소비 가능 회차만 남아야 한다(정상 1 + 인스턴스별 독립 성립 근거가 입증된 회차 8 두 건): ${JSON.stringify(rounds)}`);
+     assert.deepEqual(
+-      bonds.filter((bond) => bond.roundNo === 6).map((bond) => bond.roundInstance).sort((a, b) => a - b),
++      bonds.filter((bond) => bond.roundNo === 8).map((bond) => bond.roundInstance).sort((a, b) => a - b),
+       [1, 2],
+-      "실제 발행 성립·존속 근거가 있는 별개 채무는 각각 소비한다(EI-P04)",
++      "CB:8·CB:8#2 에 인스턴스별 확정 발행 근거가 각각 있으면 별개 채무로 각각 소비한다(EI-P04 양성 대조)",
+     );
++    assert.equal(bonds.some((bond) => bond.roundNo === 6), false, "EXT-PCS-B01 — 비인스턴스 CB:6 settled 1건은 두 인스턴스를 동시에 확정하지 못한다(EI-P04 음성 회귀)");
+     assert.equal(bonds.some((bond) => bond.roundNo === 4), false, "접수번호·발행일 차이만 있고 검증 근거가 없는 교차 인스턴스는 보류한다(EXT-FC-02-A)");
+     assert.equal(bonds.some((bond) => bond.roundNo === 7), false, "8조건은 충족하지만 실제 성립 근거(확정 발행 이벤트)가 없으면 독립 채무로 확정하지 않는다(EXT-FC-02-A1)");
+-    assert.equal(detail.body.ledgerBondsHeldCount, 7, "보류 회차 수: pending 1 + 2053 1 + 교차 인스턴스 미확정 2 + 극단값 1 + 성립 근거 없는 교차 인스턴스 2");
++    assert.equal(detail.body.ledgerBondsHeldCount, 9, "보류 회차 수: pending 1 + 2053 1 + 교차 인스턴스 미확정 2 + 극단값 1 + 성립 근거 없는 교차 2 + 비인스턴스 공유 근거 2");
+     assert.equal(bonds.every((bond) => bond.verificationStatus !== "pending_review"), true);
+     assert.equal(bonds.some((bond) => bond.verificationStatus === null || bond.verificationStatus === ""), false);
+     assert.equal(detail.body.ledgerBondsHeld, true, "보류 회차가 있으면 화면이 extracted 폴백을 막도록 표시한다");
+diff --git a/lib/db/migrations/2027-01-01-d03-v856-track-c-idempotency.sql b/lib/db/migrations/2027-01-01-d03-v856-track-c-idempotency.sql
+new file mode 100644
+index 0000000..b15a04c
+--- /dev/null
++++ b/lib/db/migrations/2027-01-01-d03-v856-track-c-idempotency.sql
+@@ -0,0 +1,111 @@
++-- ============================================================================
++-- D-03 v8.56 Track C + Track D DELTA1 — 발송 멱등성·목적지·세대·전달 신원 스키마 (2027-01-01, DRAFT)
++-- 상태: 초안(DRAFT) — 운영 DB 적용 금지. 격리 PG(127.0.0.1:55492) 드라이런 전용.
++-- 대상: public.dart_disclosures, public.dart_telegram_chunks, public.dart_digest_runs, public.dart_delivery_policy
++--
++-- 원칙
++--   · 모든 변경은 추가형(ADD COLUMN / CREATE TABLE / CREATE INDEX IF NOT EXISTS)이라 롤백이 가능하다.
++--   · 기존 행은 새 컬럼 기본값(NULL 또는 0)으로 남으며, 새 코드만 logical_key를 채운다.
++--   · 유일 제약은 `logical_key IS NOT NULL` 부분 인덱스라 기존 NULL 행은 충돌하지 않는다.
++--   · EXT-D-C01: 유일 제약·증거 조회가 같은 **전달 신원**을 쓴다 —
++--     (logical_key, chat_id, message_type, generation, chunk_index).
++--   · EXT-D-B03: 지속 무발송 정책 싱글턴 테이블(dart_delivery_policy)을 추가한다.
++-- ============================================================================
++
++BEGIN;
++
++-- ① 발송 세대(공시) — 자동 경로 0, 관리자 명시 재발송마다 +1.
++ALTER TABLE public.dart_disclosures
++  ADD COLUMN IF NOT EXISTS dispatch_generation integer NOT NULL DEFAULT 0;
++
++-- ② 조각의 목적지·세대·논리 사건 키.
++ALTER TABLE public.dart_telegram_chunks
++  ADD COLUMN IF NOT EXISTS chat_id text;
++ALTER TABLE public.dart_telegram_chunks
++  ADD COLUMN IF NOT EXISTS generation integer NOT NULL DEFAULT 0;
++ALTER TABLE public.dart_telegram_chunks
++  ADD COLUMN IF NOT EXISTS logical_key text;
++
++-- ③ 다이제스트 재발송 세대 — 이전 세대 조각 증거와 분리한다.
++ALTER TABLE public.dart_digest_runs
++  ADD COLUMN IF NOT EXISTS generation integer NOT NULL DEFAULT 0;
++
++-- ③′ 지속 무발송 정책(EXT-D-B03) → EXT-PCS-OP01(v8.66) — 프로세스 재시작 뒤에도 정책이 유지된다.
++--     최초 적용 기본값은 **suppress_telegram = true**(무발송)다. 신규 앱 최초 기동 시점부터 Telegram
++--     실제 발송을 금지한다. 재적용은 ON CONFLICT DO NOTHING 이라 기존 정책값(운영자 명시 해제 포함)을
++--     덮지 않는다. 기동 전 `assertCutoverTelegramSuppressed`(DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=1)가
++--     행 존재·true 를 강제하고, 누락·false·조회 실패면 서비스를 기동하지 않는다.
++CREATE TABLE IF NOT EXISTS public.dart_delivery_policy (
++  id integer PRIMARY KEY DEFAULT 1,
++  suppress_telegram boolean NOT NULL DEFAULT true,
++  updated_at timestamp with time zone NOT NULL DEFAULT now()
++);
++INSERT INTO public.dart_delivery_policy (id, suppress_telegram) VALUES (1, true)
++  ON CONFLICT (id) DO NOTHING;
++
++-- ④ 종전 초안 인덱스가 있으면 정리한다(같은 논리 조각이라도 목적지·종류가 다르면 별개 전달이다).
++DROP INDEX IF EXISTS public.dart_telegram_chunks_logical_key_chunk_g0_unique;
++DROP INDEX IF EXISTS public.dart_telegram_chunks_logical_dest_gen_chunk_unique;
++
++-- ⑤ 전달 신원 유일 제약(자동 세대 generation = 0).
++--    logical_key + 목적지 + 메시지 종류 + 청크. 같은 목적지·종류·세대에 같은 논리 조각은 한 번만.
++CREATE UNIQUE INDEX IF NOT EXISTS dart_telegram_chunks_delivery_identity_g0_unique
++  ON public.dart_telegram_chunks (logical_key, (coalesce(chat_id, '')), (coalesce(message_type, 'disclosure')), chunk_index)
++  WHERE logical_key IS NOT NULL AND generation = 0;
++
++-- ⑥ 전 세대 포함 전달 신원 유일 제약 — 같은 전달 신원이 세대까지 같으면 두 번 남지 않는다.
++CREATE UNIQUE INDEX IF NOT EXISTS dart_telegram_chunks_delivery_identity_unique
++  ON public.dart_telegram_chunks (logical_key, (coalesce(chat_id, '')), (coalesce(message_type, 'disclosure')), generation, chunk_index)
++  WHERE logical_key IS NOT NULL;
++
++-- ⑦ 전송 결과 불명(DELIVERY_UNKNOWN) 조각 조회용 부분 인덱스.
++CREATE INDEX IF NOT EXISTS dart_telegram_chunks_delivery_unknown_idx
++  ON public.dart_telegram_chunks (status) WHERE status = 'delivery_unknown';
++
++-- ⑧ 발송 상태·시각 조회용 인덱스.
++CREATE INDEX IF NOT EXISTS dart_disclosures_status_dispatch_idx
++  ON public.dart_disclosures (status, dispatch_started_at);
++
++COMMIT;
++
++-- ============================================================================
++-- 사전 점검(운영 적용 전 필독) — 적용 전에 반드시 실행해 결과를 확인한다.
++-- ============================================================================
++-- (a) 기존 중복(동일 접수·청크 sent 2행)은 logical_key가 NULL로 남으므로 위 유일 제약과 충돌하지 않는다.
++--     기존 67그룹(C-08 계열)을 소급해 logical_key를 채우려면 별도 백필 계획이 필요하다:
++--       · 한 논리 조각의 첫 행(min(id))은 generation = 0으로 logical_key를 채우고,
++--       · 뒤의 중복 행은 generation = 1,2,… 또는 logical_key = NULL(이력 보존)로 남긴다.
++--     본 초안은 기존 행 백필을 하지 않는다(과거 증거를 재분류하지 않음).
++--
++-- (b) 적용 전 확인 쿼리:
++--     SELECT count(*) AS dup_logical_candidates FROM (
++--       SELECT receipt_no, chunk_index FROM public.dart_telegram_chunks
++--        WHERE status = 'sent' AND receipt_no IS NOT NULL
++--        GROUP BY receipt_no, chunk_index HAVING count(*) > 1) d;
++--
++-- (c) 적용 후 확인 쿼리:
++--     SELECT column_name, data_type, column_default FROM information_schema.columns
++--      WHERE table_name IN ('dart_telegram_chunks','dart_disclosures','dart_digest_runs')
++--        AND column_name IN ('chat_id','generation','logical_key','dispatch_generation');
++--     SELECT indexname, indexdef FROM pg_indexes
++--      WHERE tablename = 'dart_telegram_chunks' AND indexname LIKE '%delivery_identity%';
++--     SELECT * FROM public.dart_delivery_policy;
++
++-- ============================================================================
++-- §ROLLBACK (파괴적 — 신규 업무 데이터가 없는 적용 전·직후에만 사용)
++--   신규 전달 증거(청크 logical_key/chat_id/generation·dispatch_generation·정책 상태)가
++--   쌓인 뒤에는 이 DROP 롤백을 쓰지 않는다. 대신 `2027-01-01-d03-v856-track-d-evidence-preserving-rollback.sql`
++--   로 증거를 보존·보관한 호환 롤백을 쓴다(EXT-D-MIG01).
++-- ============================================================================
++-- BEGIN;
++-- DROP TABLE IF EXISTS public.dart_delivery_policy;
++-- DROP INDEX IF EXISTS public.dart_disclosures_status_dispatch_idx;
++-- DROP INDEX IF EXISTS public.dart_telegram_chunks_delivery_unknown_idx;
++-- DROP INDEX IF EXISTS public.dart_telegram_chunks_delivery_identity_unique;
++-- DROP INDEX IF EXISTS public.dart_telegram_chunks_delivery_identity_g0_unique;
++-- ALTER TABLE public.dart_digest_runs DROP COLUMN IF EXISTS generation;
++-- ALTER TABLE public.dart_telegram_chunks DROP COLUMN IF EXISTS logical_key;
++-- ALTER TABLE public.dart_telegram_chunks DROP COLUMN IF EXISTS generation;
++-- ALTER TABLE public.dart_telegram_chunks DROP COLUMN IF EXISTS chat_id;
++-- ALTER TABLE public.dart_disclosures DROP COLUMN IF EXISTS dispatch_generation;
++-- COMMIT;

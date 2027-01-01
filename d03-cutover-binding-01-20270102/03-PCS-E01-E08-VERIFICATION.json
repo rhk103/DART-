@@ -1,0 +1,128 @@
+{
+ "schema": "d03-pcs-e01-e08-verification-v1",
+ "executedAt": "2027-01-01T16:06:17.036Z",
+ "candidate": {
+  "commit": "75b90adb8a389ab85c08e732f7b1f7252b521613",
+  "tree": "c4c8e9601b77a91383f3beca7366418d99773ecf"
+ },
+ "scope": "EXT-PCS-B01 (v8.66 §4~§7) — exclusive instance-level binding of settled issuance and withdrawal events; fail-closed on missing/abnormal counts; PCS-E01~E08",
+ "fixturesSource": "isolated disposable PG 18.7 cluster + local-db-schema.sql (46 tables) + updated Track C migration; candidate dist modules (ECONOMIC_IDENTITY_ESTABLISHMENT_SQL_COLUMNS / toTrancheEligibilityInput / trancheObligationEstablishmentProven / applyTrancheEligibility / app.mjs / service.mjs)",
+ "cluster": {
+  "runId": "pcsev01",
+  "clusterSystemId": "7725871255725944857",
+  "port": 33015,
+  "pgVersion": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)"
+ },
+ "rule": {
+  "issuance": "e.tranche_key = CASE WHEN coalesce(t.round_instance,1) <= 1 THEN t.bond_kind||':'||t.round_no ELSE t.bond_kind||':'||t.round_no||'#'||t.round_instance END (exclusive; instance 1 keeps base key, instance >1 requires #n)",
+  "withdrawal": "instance-specific key binds only to that instance; base-key withdrawal in a multi-instance (corp,kind,round) group is attribution-unknown and counted for EVERY instance of that group (never ignored to allow positive confirmation)",
+  "failClosed": "trancheObligationEstablishmentProven accepts only explicit valid non-negative integers for settledIssuanceEventCount (>=1) and withdrawalEventCount (===0); NULL/undefined/negative/fraction/NaN/string garbage -> null -> false -> UNRESOLVED -> HOLD_ECONOMIC_IDENTITY",
+  "noNewDDL": true
+ },
+ "test": {
+  "file": "artifacts/api-server/test/d03-pcs-b01-event-binding.test.mjs",
+  "rc": 0,
+  "totals": {
+   "tests": 8,
+   "pass": 8,
+   "fail": 0,
+   "skipped": 0
+  },
+  "cases": [
+   {
+    "id": "PCS-E01",
+    "name": "PCS-E01 — 50억 #1·70억 #2 원장에 비인스턴스 CB:6 settled 1건: 두 채무 동시 독립 확정 금지",
+    "status": "pass",
+    "durationMs": 55.97187
+   },
+   {
+    "id": "PCS-E02",
+    "name": "PCS-E02 — CB:6 와 CB:6#2 에 정상 독립 성립 근거가 각각 있으면 두 채무를 정상 소비한다(양성 대조)",
+    "status": "pass",
+    "durationMs": 42.972821
+   },
+   {
+    "id": "PCS-E03",
+    "name": "PCS-E03 — CB:6#2 에만 확정 발행이 있으면 #1 은 #2 의 근거를 재사용하지 않는다",
+    "status": "pass",
+    "durationMs": 33.798984
+   },
+   {
+    "id": "PCS-E04",
+    "name": "PCS-E04 — 3개 인스턴스에 비인스턴스 CB:6 발행 근거 1건뿐이면 다중 확정을 금지한다",
+    "status": "pass",
+    "durationMs": 41.64912
+   },
+   {
+    "id": "PCS-E05",
+    "name": "PCS-E05 — 인스턴스 전용 철회 근거(CB:6#2)는 해당 인스턴스에만 정상 귀속된다",
+    "status": "pass",
+    "durationMs": 43.161881
+   },
+   {
+    "id": "PCS-E06",
+    "name": "PCS-E06 — 과거 비인스턴스 철회 근거(CB:6)는 다중 인스턴스에서 귀속 불명으로 보아 임의 무시 후 긍정 확정하지 않는다",
+    "status": "pass",
+    "durationMs": 39.912759
+   },
+   {
+    "id": "PCS-E07",
+    "name": "PCS-E07 — 철회·발행 근거 조회값 누락·비정상은 확인 완료 0건으로 승격하지 않고 미확정 처리한다",
+    "status": "pass",
+    "durationMs": 0.70963
+   },
+   {
+    "id": "PCS-E08",
+    "name": "PCS-E08 — 정상 독립 이벤트 2건 중 1건을 제거하면 SQL·JS·API·요약·최종 렌더에서 동시 확정이 해제된다",
+    "status": "pass",
+    "durationMs": 184.444832
+   }
+  ],
+  "allPassed": true
+ },
+ "e01PriorVsNewDemonstration": {
+  "fixture": "round 6 instance1 50억 + instance2 70억, single settled issuance event tranche_key CB:6 amount 70억",
+  "priorOldSql": {
+   "settledCounts": [
+    {
+     "instance": 1,
+     "settled": 1,
+     "withdrawal": 0
+    },
+    {
+     "instance": 2,
+     "settled": 1,
+     "withdrawal": 0
+    }
+   ],
+   "eligibleRows": 2,
+   "consumedOutstandingSum": "12000000000"
+  },
+  "newSql": {
+   "settledCounts": [
+    {
+     "instance": 1,
+     "settled": 1,
+     "withdrawal": 0
+    },
+    {
+     "instance": 2,
+     "settled": 0,
+     "withdrawal": 0
+    }
+   ],
+   "eligibleRows": 0,
+   "consumedOutstandingSum": "0"
+  },
+  "checks": {
+   "priorMatchedBothInstancesFromSingleEvent": true,
+   "newBindsOnlyInstance1AndConsumesZero": true
+  }
+ },
+ "keyContractEvidenceFile": "02c-TRANCHE-KEY-CONTRACT-EVIDENCE.json",
+ "disposal": {
+  "disposed": true,
+  "reason": null
+ },
+ "allPassed": true
+}

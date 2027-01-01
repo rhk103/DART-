@@ -1,0 +1,59 @@
+{
+ "schema": "d03-pcs-tranche-key-contract-evidence-v1",
+ "generatedAt": "2027-01-02T01:10:00+09:00",
+ "trancheKeyContract": {
+  "generator": "artifacts/api-server/src/dart-bot/capital-ledger-extract.ts — trancheKeyOf(kind, roundNo, instance)",
+  "rule": "instance <= 1 -> `${kind}:${roundNo}` ; instance > 1 -> `${kind}:${roundNo}#${instance}`",
+  "assignment": "artifacts/api-server/src/dart-bot/capital-ledger-apply.ts — assignEventInstances(): events attached to a duplicate round number are suffixed `#n` only when the chosen instance is > 1 (instance 1 keeps the base key)",
+  "resolution": "capital-ledger-extract.ts — resolveEventTrancheKeys(): single-kind untagged event -> trancheKeyOf(kind, roundNo, instance) (same rule)",
+  "conclusion": "Per the existing generator/storage contract a non-suffixed key denotes instance 1 and a suffixed key denotes that instance; EXCLUSIVE instance binding is the contract-faithful mapping (audit v8.66 §6.2 first branch)."
+ },
+ "positiveIssuanceBinding": "e.tranche_key = CASE WHEN coalesce(t.round_instance,1) <= 1 THEN t.bond_kind||':'||t.round_no ELSE t.bond_kind||':'||t.round_no||'#'||t.round_instance END",
+ "withdrawalBinding": "instance-specific key binds only to that instance; a base-key withdrawal in a multi-instance (corp,kind,round) group is attribution-unknown and is counted for EVERY instance of that group (fail-closed, never ignored to allow positive confirmation)",
+ "productionDumpObserved": {
+  "dataset": "preserved 2027-01-01 12:57 KST readonly dump",
+  "dumpSha256": "01268e67e414a4f2c791703940503ed1f43879d03bd3ed4e75e6f65564e89c4a",
+  "counts": {
+   "tranches": 3492,
+   "events": 32822,
+   "settled_issuance": 17203,
+   "withdrawals": 319,
+   "disclosures": 17702,
+   "ri_null": 0,
+   "ri_gt1": 49
+  },
+  "multiInstanceTrancheGroups": 47,
+  "settledIssuanceEventKeysInMultiInstanceGroups": {
+   "baseKeyEvents": 0,
+   "instanceSuffixEvents": 3
+  },
+  "withdrawalEventKeysInMultiInstanceGroups": {
+   "baseKeyEvents": 2,
+   "instanceSuffixEvents": 1
+  },
+  "plannedIssuanceEventKeysInMultiInstanceGroups": {
+   "baseKeyEvents": 46,
+   "instanceSuffixEvents": 27
+  },
+  "groupsWithSettledIssuanceEvents": 3,
+  "groupsWithSettledIssuanceEventsNote": "all 3 settled issuance events in multi-instance groups are instance-suffixed (#2); 0 use a base key for multiple instances",
+  "groupsWithWithdrawalEvents": 2,
+  "groupsWithWithdrawalEventsNote": "1 group has 2 base-key withdrawal events (both instances already status=withdrawn); 1 group has 1 instance-suffixed withdrawal (#2)",
+  "noAmbiguousBaseKeySettledIssuanceInProductionDump": true
+ },
+ "candidateRowImpact": {
+  "candidateRows": 2003,
+  "corps": 842,
+  "sqlEventCountRowsChangedPriorVsNew": 0,
+  "gateEligibleRowsChangedPriorVsNew": 0,
+  "note": "the strict binding changes no existing candidate row count or eligibility on the preserved dump (delta 0 rows); it closes the future/unseen positive data path proven by synthetic PCS-E01..E08 tests"
+ },
+ "checks": {
+  "baseKeySettledIssuanceZeroInProduction": true,
+  "groups47Observed": true,
+  "candidateRows2003": true,
+  "sqlCountDeltaZero": true,
+  "eligibleDeltaZero": true
+ },
+ "allPassed": true
+}

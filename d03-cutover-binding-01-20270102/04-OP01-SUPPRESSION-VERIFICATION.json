@@ -1,0 +1,68 @@
+{
+ "schema": "d03-pcs-op01-suppression-verification-v1",
+ "executedAt": "2027-01-01T16:06:17.036Z",
+ "candidate": {
+  "commit": "75b90adb8a389ab85c08e732f7b1f7252b521613",
+  "tree": "c4c8e9601b77a91383f3beca7366418d99773ecf"
+ },
+ "scope": "EXT-PCS-OP01 (v8.66 §12) — Track C migration initial policy suppress_telegram=true + pre-start guard fail-closed",
+ "migration": {
+  "file": "migration/2027-01-01-d03-v856-track-c-idempotency.sql",
+  "repoPath": "lib/db/migrations/2027-01-01-d03-v856-track-c-idempotency.sql",
+  "sha256": "24cd9e945e36e3b3d884d5348254477db8803923b480e0c9e6a5b3e393b8fde7",
+  "priorSha256": "df02b23727a6da8369add7dfd7c922d2bf8348dc51882f2f74555be615e8ca32"
+ },
+ "isolatedPgChecks": {
+  "afterMigration": {
+   "id": 1,
+   "suppress_telegram": true
+  },
+  "afterMigrationReapply": {
+   "id": 1,
+   "suppress_telegram": true
+  },
+  "afterOperatorFalseThenReapply": {
+   "id": 1,
+   "suppress_telegram": false
+  },
+  "checks": {
+   "migrationInitialTrue": true,
+   "reapplyKeepsTrue": true,
+   "reapplyDoesNotOverwriteOperatorSetting": true
+  }
+ },
+ "startupGuard": {
+  "envSwitch": "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=1",
+  "function": "assertCutoverTelegramSuppressed() in artifacts/api-server/src/dart-bot/disclosure-dispatch.ts",
+  "callSite": "artifacts/api-server/src/index.ts — before startDartBot(); failure logs fatal and process.exit(1) (service startup stop)",
+  "behavior": "queries dart_delivery_policy id=1 directly (does not create the row); only row present && suppress_telegram===true passes; false/missing/query error -> CutoverTelegramSuppressionError -> startup stop",
+  "schemaEnsureNonDestructive": "ensureDisclosureDispatchSchema uses ON CONFLICT (id) DO NOTHING so an existing true policy is not overwritten; getTelegramDeliveryPolicy fails closed on missing row/lookup error"
+ },
+ "test": {
+  "file": "artifacts/api-server/test/d03-pcs-op01-suppression-default.test.mjs",
+  "rc": 0,
+  "totals": {
+   "tests": 2,
+   "pass": 2,
+   "fail": 0,
+   "skipped": 0
+  },
+  "cases": [
+   {
+    "name": "OP01-1 — Track C 마이그레이션 직후 정책 초기값은 suppress_telegram=true 다",
+    "status": "pass",
+    "durationMs": 46.158453
+   },
+   {
+    "name": "OP01-2 — 기동 전 가드: 정책 true 만 통과, false·행 누락·조회 실패는 기동 중지 오류(fail-closed)",
+    "status": "pass",
+    "durationMs": 22.778866
+   }
+  ]
+ },
+ "disposal": {
+  "disposed": true,
+  "reason": null
+ },
+ "allPassed": true
+}
