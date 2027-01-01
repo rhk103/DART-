@@ -1,0 +1,246 @@
+{
+ "schema": "d03-ext-fsc-op01-readonly-operational-preflight-v1",
+ "executedAt": "2027-01-01T22:49:43+09:00",
+ "scope": "EXT-FSC-01 / EXT-FSC-OP01 + operational preflight (deployed build identity, service/worker control, DB schema compatibility, disk, backups, independent transport block design, queue state). READ-ONLY.",
+ "boundary": {
+  "readOnly": true,
+  "writes": 0,
+  "serviceRestarts": 0,
+  "serviceStops": 0,
+  "dbMutations": 0,
+  "firewallChanges": 0,
+  "fileChanges": 0,
+  "telegramSends": 0,
+  "method": "SSH to Oracle VM dart2; systemctl show/is-active/cat, read-only file reads, read-only SQL SELECTs via psql, df, journalctl, nft/iptables list, gzip -t integrity test (read-only). No command wrote to disk/DB, restarted or stopped a unit, or changed firewall/config.",
+  "secretHandling": "environment files read as key names only (<redacted>); no secret values, no IP addresses, no company or receipt identifiers in this report"
+ },
+ "deployedBuildIdentity": {
+  "releaseSymlinkTarget": "/opt/dart-monitor/releases/2d06f5234018261301610ca72474a69fda299223",
+  "healthz": {
+   "status": "ok",
+   "version": "20261223-0839",
+   "commit": "2d06f5234018",
+   "buildTime": "2026-12-23T08:39:00+09:00"
+  },
+  "apiDistFileCount": 164,
+  "apiDistIndexMjsSha256": "f1f38a94df2da984a0ee3ba8d735cd51cf62b16a458d89b34651a57b83d6732b",
+  "apiDistAppMjsSha256": "521982415ed3e1955d523cd5b6d80ca61ad806fcf7ce65a92898322143e39adb",
+  "apiDistManifestSha256ReadOnly": "b893eace00d28ade46be5c226efd5d7a7f0ba1b49c61cfbf8c5978f27afc4402",
+  "manifestNote": "manifest hash computed read-only on the VM from the deployed dist files; the sandbox-rehearsal old build (same commit 2d06f523) had manifest 5ea18654… because the embedded buildTime string differs (deployed 2026-12-23T08:39+09:00 vs rehearsal build 2027-01-01). Source commit identity rests on the release path (full SHA), healthz commit and same dist file count (164).",
+  "releasesRetained": [
+   "2d06f5234018261301610ca72474a69fda299223 (current)",
+   "82d53a251bd5df1160c78527979cc276681a8a84",
+   "960d0295e90f1cdb17e80cf9c40ea378f3a77ce7"
+  ],
+  "adminDistFileCount": 9,
+  "service": {
+   "unit": "dart-monitor.service",
+   "workingDirectory": "/opt/dart-monitor/current",
+   "activeState": "active",
+   "activeEnterTimestampUtc": "2026-12-23 11:39:29 GMT",
+   "nRestarts": 1,
+   "execStart": "/usr/local/bin/node --enable-source-maps artifacts/api-server/dist/index.mjs",
+   "port": 3000,
+   "bind": "127.0.0.1:3000"
+  },
+  "deployedMode": "systemd on Oracle VM dart2 (no Render deployment in use: no RENDER_* environment keys on the unit; public base URL is configured via APP_BASE_URL — value omitted)"
+ },
+ "services": {
+  "dart-monitor": "active",
+  "dart-collab": "active",
+  "dart-collab-ghsync": "inactive (expected; intentionally stopped earlier)",
+  "codex-watch": "active",
+  "postgresql": "active (active since 2026-11-25 23:05:02 GMT, NRestarts=0)",
+  "caddy": "active",
+  "listeningLoopbackOnlyAppPorts": [
+   "127.0.0.1:3000 node (dart-monitor)",
+   "127.0.0.1:5432 postgresql",
+   "127.0.0.1:2019 caddy admin"
+  ],
+  "publicPorts": [
+   "0.0.0.0:80/443 caddy",
+   "0.0.0.0:22 ssh"
+  ],
+  "journalErrorsToday": {
+   "totalLines": 1411,
+   "errorLevel": 4,
+   "classification": "4 Telegram getUpdates transient failures (Bad Gateway / timeout) — upstream transient, loop continues (DART cycle logs every ~60s)"
+  }
+ },
+ "database": {
+  "serverVersion": "PostgreSQL 18.6 aarch64",
+  "database": "dart",
+  "sizePretty": "398 MB",
+  "publicTables": 54,
+  "fsync": "on",
+  "synchronousCommit": "on",
+  "dataDirectory": "/var/lib/pgsql/data",
+  "rowCounts": {
+   "dart_disclosures": 17702,
+   "dart_telegram_chunks": 2762,
+   "dart_digest_runs": 64,
+   "company_bond_tranches": 3492
+  },
+  "productionVsCandidatePgVersion": "production 18.6 vs isolated test 18.7 — additive SQL verified on 18.7; forward SQL uses only standard ADD COLUMN IF NOT EXISTS / CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS supported identically on 18.6"
+ },
+ "schemaCompatibility": {
+  "forwardMigration": "2027-01-01-d03-v856-track-c-idempotency.sql (additive)",
+  "presentNow": [
+   "dart_disclosures.dispatch_started_at"
+  ],
+  "absentNow": [
+   "dart_disclosures.dispatch_generation",
+   "dart_telegram_chunks.chat_id",
+   "dart_telegram_chunks.generation",
+   "dart_telegram_chunks.logical_key",
+   "dart_digest_runs.generation",
+   "dart_delivery_policy (table)",
+   "delivery_identity indexes (none found)"
+  ],
+  "precheck_dup_logical_candidates": 67,
+  "precheckNote": "67 duplicate sent (receipt_no, chunk_index) groups exist; migration does not backfill logical_key (stays NULL) so the partial unique indexes do not collide with legacy rows.",
+  "migrationEffects": [
+   "ADD COLUMN IF NOT EXISTS x5 (dispatch_generation, chat_id, generation, logical_key, digest generation)",
+   "CREATE TABLE IF NOT EXISTS dart_delivery_policy + singleton row insert ON CONFLICT DO NOTHING",
+   "DROP INDEX IF EXISTS for two legacy tentative names (absent in prod: no-op)",
+   "CREATE UNIQUE INDEX IF NOT EXISTS x2 partial (logical_key IS NOT NULL) + 2 btree indexes on small tables"
+  ],
+  "compatibilityVerdict": "ADDITIVE_COMPATIBLE_PENDING_APPROVAL",
+  "risks": [
+   "brief metadata-only ADD COLUMN with constant default on PG18.6 — negligible lock time",
+   "index builds on 2,762 chunk rows — fast",
+   "old build unaffected by extra nullable/defaulted columns; old INSERTs take defaults"
+  ]
+ },
+ "disk": {
+  "filesystem": "/dev/mapper/ocivolume-root (/)",
+  "size": "30G",
+  "used": "19G",
+  "avail": "12G",
+  "usePercent": 63,
+  "bytesTotal": 31608274944,
+  "bytesUsed": 19728273408,
+  "bytesAvail": 11880001536,
+  "inodesUsePercent": 3,
+  "memory": "10,898 MB total, 8,225 MB available",
+  "note": "read-only df; improved vs earlier 84% observation; current backup files ~76–80 MB each ×8 (~611 MB total), DB 398 MB."
+ },
+ "backups": {
+  "mechanism": "root cron '20 18 * * *' UTC (= 03:20 KST) -> /opt/dart-monitor/backup/pg-backup.sh -> /var/log/dart-backup.log",
+  "latestStatus": {
+   "status": "ok",
+   "at": "2026-12-31T18:20:22Z",
+   "file": "dart-20261231T182001Z.sql.gz",
+   "bytes": 80245477,
+   "message": "정상",
+   "keepDays": 7
+  },
+  "retainedBackups": 8,
+  "retainedRange": "2026-12-24 .. 2026-12-31 (75.7–80.2 MB each)",
+  "integrityCheck": "gzip -t on latest backup rc 0 (2.46 s, read-only); dump header 'PostgreSQL database dump' from pg_dump 18.6, plain SQL",
+  "offsite": "NOT CONFIGURED (no /etc/dart-backup.env; DART_BACKUP_OFFSITE unset) — local disk only",
+  "restoreDrill": "NOT PERFORMED (read-only preflight; no restore executed)",
+  "verdict": "LOCAL_BACKUP_INTEGRITY_VERIFIED_OFFSITE_ABSENT_RESTORE_DRILL_NOT_RUN"
+ },
+ "queueAndDeliveryEvidence": {
+  "dart_telegram_chunks": {
+   "sent": 2711,
+   "resolved": 51,
+   "failed": 0,
+   "partial_failed": 0,
+   "queued": 0,
+   "delivery_unknown": 0,
+   "max_attempts": 4,
+   "attempts_sum": 2739,
+   "sent_with_sent_at": 2711,
+   "sent_with_message_id": 2711
+  },
+  "dart_disclosures": {
+   "skipped": 15672,
+   "sent": 2013,
+   "quarantined": 17,
+   "skipped_with_sent_at": 37,
+   "skipped_with_message_id": 1,
+   "sent_with_sent_at": 2013,
+   "sent_with_message_id": 2013
+  },
+  "dart_digest_runs": {
+   "sent": 62,
+   "preview": 2
+  },
+  "latestChunkSentAt": "2026-12-31 12:00:01.683+00",
+  "latestDisclosureCreatedAt": "2026-12-31 08:18:51.124447+00",
+  "pendingOrFailedItemsNow": 0,
+  "note": "At preflight time there are NO failed/queued/delivery_unknown rows to preserve; live polling can create queued/failed states at any time, so the rollback procedure below still snapshots and compares."
+ },
+ "workerAndRetryControl": {
+  "oldBuildSource": "commit 2d06f523 (deployed release)",
+  "startup": "index.ts calls startDartBot(); startDartBot returns early ONLY when DART_API_KEY or TELEGRAM_BOT_TOKEN is missing (logs 'DART bot disabled'). No separate worker-disable environment switch exists in this build.",
+  "whenEnabled": [
+   "pollTelegram long-poll loop + retry timer",
+   "reloadDartSchedule (collection-time scheduler, summary scheduler, realtime poller, catchup watchdog)",
+   "sweepUndeliveredDispatches called from cycle path",
+   "retryTelegramChunk on failed chunks",
+   "daily summary retry"
+  ],
+  "startupDbWritesBeforeKeyCheck": [
+   "pruneTelegramPollingHistory",
+   "cleanupStaleCollectionRuns",
+   "resolveStaleFailureEventsAtStartup",
+   "ensureDatabaseSchema/DDL IF NOT EXISTS",
+   "startKoreanHolidayCalendarRefreshTimer (external calendar fetch)"
+  ],
+  "liveEvidence": "journalctl shows realtime-poll 'DART cycle complete' every ~60s and polling active on the running old build",
+  "httpTriggers": "admin resend/dispatch endpoints in old build call sendTelegramMessage/retryTelegramChunk directly; old build has no delivery-policy suppression",
+  "conclusion": "Old build's send worker/retry cannot be separated inside the running process via configuration; safe rollback must NOT auto-restart the old version with production credentials while unsuppressed. Procedure below combines credential removal + OS-level egress block + snapshot verification."
+ },
+ "independentTransportBlockDesignCheck": {
+  "currentState": "No outbound egress restriction: iptables-nft OUTPUT policy ACCEPT (only Oracle BareMetal chain present), firewalld zone 'public' (services: dhcpv6-client http https ssh) has no egress rules. Sandbox rehearsal used Node --import preload harness — NOT an OS-level boundary.",
+  "capabilitiesObservedReadOnly": {
+   "opcPasswordlessSudo": true,
+   "firewalld": "active",
+   "nft": "/usr/sbin/nft",
+   "iptables": "/usr/sbin/iptables",
+   "systemdVersion": "252 (default-hierarchy=unified)",
+   "kernel": "Linux kernel 6.12 (Oracle UEK, aarch64) — cgroup v2"
+  },
+  "feasibleOSLevelOptions": [
+   "Recommended: systemd drop-in for the rollback unit: IPAddressDeny=any + IPAddressAllow=localhost (cgroup eBPF, applies to all sockets of that unit; loopback PG/caddy still works; all non-loopback egress/inbound blocked at kernel level).",
+   "Alternative: nftables OUTPUT rule matched to the service cgroup/uid rejecting non-loopback destinations (firewalld direct rules).",
+   "Combined with credential layer: start old build with DART_API_KEY and TELEGRAM_BOT_TOKEN removed so startDartBot returns disabled."
+  ],
+  "notApplied": true,
+  "requiresApprovalBeforeCutover": true
+ },
+ "extFscOp01QueuePreservationPlan": {
+  "status": "DESIGNED_NOT_EXECUTED (all steps require HK cutover approval; none performed in this preflight)",
+  "steps": [
+   "1. Stop the NEW service (systemctl stop dart-monitor) — new worker/retry stopped.",
+   "2. Apply OS-level egress deny for the rollback unit (IPAddressDeny=any + IPAddressAllow=localhost drop-in) and verify loopback-only connectivity; do NOT start old version yet.",
+   "3. Take read-only queue/retry snapshot: counts + row hashes of dart_telegram_chunks(status,attempts,sent_at,telegram_message_id), dart_disclosures(status,sent_at,telegram_message_id), dart_digest_runs(status) -> snapshot sha256 stored.",
+   "4. Start old release (symlink /opt/dart-monitor/current stays new schema; old release dir 2d06f523) with DART_API_KEY/TELEGRAM_BOT_TOKEN NOT provided (temporary EnvironmentFile without telegram/DART keys) so startDartBot logs disabled; OS egress block remains as independent layer.",
+   "5. With sending inactive: verify read contract only (healthz, /api/public/stats, /api/public/disclosures, detail). Do not call admin resend endpoints.",
+   "6. Compare queue snapshot hash after: attempts/sent_at/telegram_message_id/status must be unchanged. Any difference = stop, report, no resend.",
+   "7. Stop old release, restore NEW release symlink, start new service, verify healthz commit and read endpoints. Never auto-resend undelivered/suppressed items."
+  ],
+  "hardRule": "If old worker cannot be safely separated (it cannot be configured off in-process), production must not use automatic full restart of the old version as rollback path — the gated manual procedure above is the only allowed form (audit v8.64 §12.1)."
+ },
+ "readOnlyCommandSummary": [
+  "systemctl is-active/show/cat (read)",
+  "curl 127.0.0.1:3000/api/healthz (read)",
+  "readlink/ls/sha256sum + node manifest hash over /opt/dart-monitor (read)",
+  "sudo -n sed key names only /etc/dart-monitor.env (values redacted, not printed)",
+  "sudo -n -u postgres psql SELECT-only catalog/count queries",
+  "df -h/-B1/-i, free, uptime, ss -lntp, journalctl (read)",
+  "sudo -n gzip -t on latest backup (read-only)",
+  "sudo -n crontab -l, sudo -n cat /etc/cron.d/dart-backup, sudo -n sed pg-backup.sh (read)",
+  "sudo -n iptables -S / nft list ruleset / firewall-cmd --list-all (read)"
+ ],
+ "unresolvedItemsForHKApproval": [
+  "Apply forward migration to production DB",
+  "Configure OS-level egress block drop-in",
+  "Cutover execution window",
+  "Offsite backup copy configuration",
+  "Restore drill on a disposable copy"
+ ]
+}
