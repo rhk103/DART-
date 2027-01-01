@@ -1,0 +1,99 @@
+{
+ "schema": "d03-pregate-ei-verification-v1",
+ "executedAt": "2027-01-02T00:04:35+09:00",
+ "candidate": {
+  "commit": "95f2b5da282e119872f295f994d97cea930a46ad",
+  "tree": "a4257409210ab140fe37a0636a034d30a54b0cfa"
+ },
+ "scope": "EXT-FC-02-A1 — narrow positive automatic-confirmation condition for NEW debts (external audit v8.65 §6·§7; EI-P01~EI-P06 §7.2)",
+ "rule": {
+  "positiveCondition": "classifyEconomicIdentity returns DISTINCT_OBLIGATION only when BOTH members satisfy trancheObligationEstablishmentProven(row): disclosureFound && trancheStatus==='active' && settledIssuanceEventCount>=1 && withdrawalEventCount===0 && outstandingAmount>0 && disclosureCorpCode===corpCode && documentInstrumentKind===bondKind. Otherwise UNRESOLVED -> HOLD_ECONOMIC_IDENTITY (no confirmed sum, no row deletion).",
+  "eightMetadataConditions": "kept unchanged as candidate filters (EXT-FC-02-A); they are NOT sufficient by themselves any more",
+  "failClosed": true,
+  "evidenceSource": "company_capital_events (event_type='issuance' AND status='settled' → settledIssuanceEventCount; event_type='withdrawal' → withdrawalEventCount) matched to the tranche by existing tranche_key contract, read through correlated subqueries in the loader SQL; dart_disclosures.corp_code; document title → instrument kind (CB 전환사채 / BW 신주인수권부사채 / EB 교환사채 / RCPS 상환전환우선주)"
+ },
+ "ruleUnitTests": {
+  "files": [
+   "artifacts/api-server/test/d03-fc02-a1-establishment-rule.test.mjs",
+   "artifacts/api-server/test/disclosure-eligibility.test.mjs"
+  ],
+  "tests": 28,
+  "pass": 28,
+  "fail": 0,
+  "eiCases": [
+   {
+    "id": "EI-P01",
+    "name": "EI-P01 — 메타데이터 8조건은 충족하지만 실제 발행 성립 근거가 없으면 독립 채무로 확정하지 않는다",
+    "result": "pass"
+   },
+   {
+    "id": "EI-P02",
+    "name": "EI-P02 — 서로 다른 발행결정 중 한쪽에 철회·불성립 근거가 있으면 독립 동시 합산을 금지한다",
+    "result": "pass"
+   },
+   {
+    "id": "EI-P03",
+    "name": "EI-P03 — 발행결정 문서가 사채 종류·발행 주체와 불일치하면 확정하지 않는다",
+    "result": "pass"
+   },
+   {
+    "id": "EI-P04",
+    "name": "EI-P04 — 동일 회차번호 재사용이라도 실제 별개 성립 근거가 양쪽 모두 갖춰지면 정상 소비한다(양성 대조)",
+    "result": "pass"
+   },
+   {
+    "id": "EI-P05",
+    "name": "EI-P05 — 양성 메타데이터와 명시적인 정정·취소 근거가 충돌하면 보류한다",
+    "result": "pass"
+   },
+   {
+    "id": "EI-P06",
+    "name": "EI-P06 — 희석·잠재주식·요약으로 보류 금액을 우회할 수 없다(확정 소비 0)",
+    "result": "pass"
+   }
+  ],
+  "allTestNames": [
+   "EI-P01 — 메타데이터 8조건은 충족하지만 실제 발행 성립 근거가 없으면 독립 채무로 확정하지 않는다",
+   "EI-P02 — 서로 다른 발행결정 중 한쪽에 철회·불성립 근거가 있으면 독립 동시 합산을 금지한다",
+   "EI-P03 — 발행결정 문서가 사채 종류·발행 주체와 불일치하면 확정하지 않는다",
+   "EI-P04 — 동일 회차번호 재사용이라도 실제 별개 성립 근거가 양쪽 모두 갖춰지면 정상 소비한다(양성 대조)",
+   "EI-P05 — 양성 메타데이터와 명시적인 정정·취소 근거가 충돌하면 보류한다",
+   "EI-P06 — 희석·잠재주식·요약으로 보류 금액을 우회할 수 없다(확정 소비 0)",
+   "계약 — 깨끗한 행은 eligible:true · statusBucket ELIGIBLE · reasonCodes []",
+   "C-04 — pending_review 는 HOLD_PENDING_REVIEW 로 차단한다(금액이 정상이어도)",
+   "HOLD_UNVERIFIED — 검증 상태가 없거나 허용값 밖이면 fail-closed",
+   "C-05b — 2053년 발행일은 HOLD_ANOMALY_DATE (오늘+1일 초과)",
+   "C-02 — 미래 사건 날짜(2032-10-21 · 2027-01-08)는 차단, 오늘+1일 이내는 허용",
+   "날짜 이상 — 비실재 날짜·1900년 이전은 HOLD_ANOMALY_DATE",
+   "C-17 — JS 안전정수 초과(40조)는 BigInt 정밀로 UNSAFE_INTEGER + EXTREME_AMOUNT",
+   "C-17 — 34.77조(안전정수 이내)는 EXTREME_AMOUNT 로 격리하고 문자열 정밀 비교를 지킨다",
+   "C-03 — 주식수 1억주 이상(100,000,000 · 145,287,528)과 공시 신주 10억주는 EXTREME_SHARES",
+   "공시 추출값 판정 — 5행(신주 10억주+)은 격리되고 보통 신주는 통과",
+   "중복 그룹(logical_key) — 결정적 SHA-256 hex, 구성요소가 바뀌면 달라진다",
+   "EXT-FC-02-A — 회차번호 재사용(다른 인스턴스)은 검증 근거가 없으면 확정 합산하지 않는다(접수번호·발행일 차이만으로 독립 아님)",
+   "EXT-FC-02-A/A1 — 두 발행결정 공시가 서로 다른 정정 계열에서 현재 유효하고 실제 발행 성립·존속 근거가 갖춰지면 별개 채무로 각각 소비한다",
+   "EXT-D-A01 — 다른 인스턴스라도 발행 근거가 완전히 같으면 경제 신원 미확정으로 전원 보류한다",
+   "EXT-D-A01 — 같은 인스턴스에 경제 신원 근거가 모두 같을 때만 중복 대표 1건으로 접는다",
+   "EXT-D-A01 — 같은 인스턴스인데 근거가 상충하면 임의 대표 선정 없이 경제 신원 미확정으로 보류한다",
+   "EXT-D-A03 — 기준선 반영 상한은 오늘(KST)까지 · 오늘/내일/모레 경계 반례",
+   "EXT-D-A03 — 자기주식만 있는 사건·실제 amount_delta 를 JS 계약도 포함한다",
+   "A-09 — resolveEventTrancheKeys: detail.bondKind 로 후보를 좁힌다(두 종류 회차가 있어도)",
+   "sumSettledDeltas — 미래 사건·1억주 이상 극단값은 기준선 변동에서 제외한다",
+   "EXT-DD1-M02 — effective_date 컬럼이 없으면 rceptDt 만 쓰고 detail.effectiveDate 는 무시한다(SQL 계약)",
+   "EXT-DD1-M01 — 다른 인스턴스라도 접수번호가 같고 금액만 다르면 별개 경제 의무로 확정하지 않는다"
+  ]
+ },
+ "e2eApiAssertion": {
+  "file": "artifacts/api-server/test/track-a-eligibility-api.test.mjs",
+  "test": "Track A 공개 상세 자본 원장 — pending_review·2053년·34.77조·미검증을 싣지 않는다(EXT-D-A01·B01·FC-02-A)",
+  "positive": "round 6 instance 1/2 (two issuance-decision disclosures in different valid correction chains AND a settled issuance event tranche_key CB:6) → both consumed (ledgerBonds roundNo [1,6,6])",
+  "negative": "round 7 instance 1/2 (same 8 metadata conditions, NO settled issuance event) → both held, ledgerBondsHeldCount 7",
+  "includedInApiTargeted": true
+ },
+ "runTotals": {
+  "from": "09-REGRESSION-RESULTS.json apiTargeted",
+  "tests": 252,
+  "pass": 252,
+  "fail": 0
+ }
+}

@@ -1,0 +1,171 @@
+{
+ "schema": "d03-pregate-opg03-schema-copy-migration-verify-v1",
+ "executedAt": "2027-01-02T00:04:35+09:00",
+ "scope": "OP-G03 production-schema copy migration on the isolated restored copy of the actual latest production backup (PG 18.7); additive Track C migration; 0 collisions; row preservation; idempotency; evidence-preserving rollback → re-apply → evidence restore → cleanup; artifact binding",
+ "checks": {
+  "opg03_migrationApplied": true,
+  "opg03_newColumnsAndPolicyTable": true,
+  "opg03_indexesCreated": true,
+  "opg03_zeroCollision": true,
+  "opg03_rowCountsPreserved": true,
+  "opg03_existingContentPreserved": true,
+  "opg03_idempotentSecondApply": true,
+  "opg03_rollbackArchiveAndDrop": true,
+  "opg03_reapplyAndEvidenceRestore": true,
+  "opg03_finalStateEqualsBaseline": true
+ },
+ "baseline": {
+  "publicTables": 54,
+  "totalRows": 305612,
+  "rowCountsSha256": "9eaa6c450ac05550313598fc8400f51f3c9add7ca3c7e0baf39ee3592ba46b3d",
+  "contentFingerprintSha256": "4b85c68b3c81477c0224e4b37eb6fce1c6135c03df8a2797233454efff0fd68b"
+ },
+ "migration": {
+  "file": "2027-01-01-d03-v856-track-c-idempotency.sql (same file as d03-final-safety-closeout-20270101/migration)",
+  "sqlSha256": "df02b23727a6da8369add7dfd7c922d2bf8348dc51882f2f74555be615e8ca32",
+  "firstApply": {
+   "rc": 0,
+   "ms": 106,
+   "stderrTail": "ds/d03-final-safety-closeout-20270101/migration/2027-01-01-d03-v856-track-c-idempotency.sql:43: NOTICE:  index \"dart_telegram_chunks_logical_key_chunk_g0_unique\" does not exist, skipping\npsql:/workspace/downloads/d03-final-safety-closeout-20270101/migration/2027-01-01-d03-v856-track-c-idempotency.sql:44: NOTICE:  index \"dart_telegram_chunks_logical_dest_gen_chunk_unique\" does not exist, skipping\npsql:/workspace/downloads/d03-final-safety-closeout-20270101/migration/2027-01-01-d03-v856-track-c-idempotency.sql:63: NOTICE:  relation \"dart_disclosures_status_dispatch_idx\" already exists, skipping\n",
+   "stdoutTail": ""
+  },
+  "secondApply": {
+   "rc": 0,
+   "ms": 113,
+   "stderrTail": "ownloads/d03-final-safety-closeout-20270101/migration/2027-01-01-d03-v856-track-c-idempotency.sql:55: NOTICE:  relation \"dart_telegram_chunks_delivery_identity_unique\" already exists, skipping\npsql:/workspace/downloads/d03-final-safety-closeout-20270101/migration/2027-01-01-d03-v856-track-c-idempotency.sql:59: NOTICE:  relation \"dart_telegram_chunks_delivery_unknown_idx\" already exists, skipping\npsql:/workspace/downloads/d03-final-safety-closeout-20270101/migration/2027-01-01-d03-v856-track-c-idempotency.sql:63: NOTICE:  relation \"dart_disclosures_status_dispatch_idx\" already exists, skipping\n",
+   "stdoutTail": ""
+  }
+ },
+ "afterFirstApply": {
+  "tableCount": 55,
+  "columns": {
+   "disclosure_dispatch_generation": 1,
+   "chunk_chat_id": 1,
+   "chunk_generation": 1,
+   "chunk_logical_key": 1,
+   "digest_generation": 1,
+   "delivery_policy_table": 1
+  },
+  "newIndexes": [
+   "dart_disclosures_status_dispatch_idx",
+   "dart_telegram_chunks_delivery_identity_g0_unique",
+   "dart_telegram_chunks_delivery_identity_unique",
+   "dart_telegram_chunks_delivery_unknown_idx"
+  ],
+  "policy": [
+   {
+    "id": 1,
+    "suppress_telegram": false
+   }
+  ],
+  "newColNonDefault": {
+   "disclosure_dispatch_generation_nonzero": 0,
+   "chunk_logical_key_nonnull": 0,
+   "chunk_chat_id_nonnull": 0,
+   "chunk_generation_nonzero": 0,
+   "digest_generation_nonzero": 0
+  }
+ },
+ "delta": {
+  "columnsAdded": {
+   "disclosure_dispatch_generation": 1,
+   "chunk_chat_id": 1,
+   "chunk_generation": 1,
+   "chunk_logical_key": 1,
+   "digest_generation": 1,
+   "delivery_policy_table": 1
+  },
+  "tableCount": 55,
+  "indexes": [
+   "dart_disclosures_status_dispatch_idx",
+   "dart_telegram_chunks_delivery_identity_g0_unique",
+   "dart_telegram_chunks_delivery_identity_unique",
+   "dart_telegram_chunks_delivery_unknown_idx"
+  ],
+  "policyRows": [
+   {
+    "id": 1,
+    "suppress_telegram": false
+   }
+  ],
+  "rowCountsEqualBaseline": true,
+  "contentFpEqualBaseline": true,
+  "secondApplyStateEqualFirst": true
+ },
+ "duplicateSentGroups": {
+  "before": 67,
+  "after": 67
+ },
+ "evidenceProbe": {
+  "chunkFp": "0a0cf54523ffe44e",
+  "disclosureFp": "4bbd9ae27ab429aa"
+ },
+ "rollback": {
+  "rc": 0,
+  "ms": 335,
+  "stderrTail": "",
+  "archiveInfo": {
+   "archive_rows": 3,
+   "manifest_rows": 1,
+   "archive_by_entity": {
+    "dart_telegram_chunks": 1,
+    "dart_disclosures": 1,
+    "dart_delivery_policy": 1
+   },
+   "bad_payload_hash": 0,
+   "latest_manifest_total": 3
+  },
+  "rbState": {
+   "chunk_new_cols": 0,
+   "disc_dispatch_generation": 0,
+   "policy_table": 0,
+   "table_count": 56
+  },
+  "chunkRowsAfter": 2762
+ },
+ "reApply": {
+  "rc": 0,
+  "ms": 269,
+  "stderrTail": "psql:/workspace/downloads/d03-final-safety-closeout-20270101/migration/2027-01-01-d03-v856-track-c-idempotency.sql:43: NOTICE:  index \"dart_telegram_chunks_logical_key_chunk_g0_unique\" does not exist, skipping\npsql:/workspace/downloads/d03-final-safety-closeout-20270101/migration/2027-01-01-d03-v856-track-c-idempotency.sql:44: NOTICE:  index \"dart_telegram_chunks_logical_dest_gen_chunk_unique\" does not exist, skipping\n"
+ },
+ "evidenceRestore": {
+  "rc": 0,
+  "ms": 211,
+  "stderrTail": "",
+  "restored": {
+   "chunk_logical_key": "mig01_probe_0a0cf54523ffe44e",
+   "chunk_chat_id": "-1000000000001",
+   "disc_dispatch_generation": 1,
+   "policy_suppress": true
+  }
+ },
+ "final": {
+  "fpEqualsBaseline": true,
+  "tables": 57
+ },
+ "artifactBinding": {
+  "candidateCommit": "95f2b5da282e119872f295f994d97cea930a46ad",
+  "candidateTree": "a4257409210ab140fe37a0636a034d30a54b0cfa",
+  "originalPatch": {
+   "file": "02-A1-INCREMENTAL-PATCH.diff",
+   "bytes": 41405,
+   "sha256": "0a26611cd5f58708c800cbec5a281341fa28a37e0b5ebc216ab447c4aa124380"
+  },
+  "priorPatchSha256": "d828b2a59871ee951e56cec003fa5fe1ddddf025f84a6fab67c4fa9dd50affe0",
+  "treeListingSha256": "5facf83467f8d87e26bea2d309fadbc80f8424d0f34c0046cc3f4ad2c7263f07",
+  "apiDistManifestSha256": "dbc8bb11c4e86d6a95009d14f78e0becac3c497b213487bf980e9c674df5267a",
+  "apiDistFiles": 198,
+  "adminDistManifestSha256": "84ed9627e93edb39d2eed5404365bc0e9f2e03e663c1e40022795dbf669bc888",
+  "adminDistFiles": 104,
+  "apiDistAppMjsSha256": "431462bbf51a19fa101d64d73f510b0740660bf85c997553fb3e2a21e2d12ee1",
+  "apiDistServiceMjsSha256": "d17abc8d01ad4a379b837a36520c36c66f09e4c9402a380f284913ecd296bc5f",
+  "apiDistEligibilityMjsSha256": "ad9c043d09b98eb2eb060be514078bd9ba9bc7100b85284d2fbaaad7ea4f4e1e"
+ },
+ "reading": {
+  "collisions": "0 — the 2 unique delivery-identity indexes were created on the real data; all new columns are default (logical_key NULL, generation 0, dispatch_generation 0) and the 67 pre-existing duplicate sent (receipt_no, chunk_index) candidate groups stayed NULL logical_key and untouched.",
+  "rowPreservation": "all 54 table row counts identical before/after; full-table content fingerprint (to_jsonb(row) minus the 4 new columns) identical before/after; policy row is the single new row (suppress_telegram=false).",
+  "idempotency": "second apply rc=0 in 62ms, state identical.",
+  "rollback": "evidence-preserving rollback archived the 3 synthetic evidence rows (chunk/disclosure/policy — payload sha valid, manifest total 3), dropped new columns/index/table; 54+2 archive tables remain.",
+  "reapplyRestore": "migration re-apply rc=0; restore SQL put chunk logical_key/chat_id, disclosure dispatch_generation and policy suppress back (post-check passed); synthetic probe values were then reset and the final fingerprint equals the pre-migration baseline (57 tables = 54 + dart_delivery_policy + 2 archive tables)."
+ }
+}

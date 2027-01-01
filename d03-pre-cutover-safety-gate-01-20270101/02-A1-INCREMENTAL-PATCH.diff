@@ -1,0 +1,624 @@
+diff --git a/artifacts/api-server/src/dart-bot/capital-ledger-store.ts b/artifacts/api-server/src/dart-bot/capital-ledger-store.ts
+index a107741..e84f21d 100644
+--- a/artifacts/api-server/src/dart-bot/capital-ledger-store.ts
++++ b/artifacts/api-server/src/dart-bot/capital-ledger-store.ts
+@@ -1481,6 +1481,24 @@ export type LedgerOutstandingSummary = {
+  *  · 날짜·금액·잠재주식수는 반드시 camelCase 입력명으로 옮긴다(빠지면 판정 함수가 그 검사를 건너뛴다).
+  *  · `verification_status` 결측을 `verified`로 승격하지 않는다(null → fail-closed HOLD_UNVERIFIED).
+  */
++/**
++ * EXT-FC-02-A1 (v8.65) — 회차별 실제 발행 성립·철회 근거 SQL 컬럼(기존 테이블만 사용, 신규 DDL 없음).
++ *  · `ew_settled_issuance_events`: `company_capital_events` 의 `event_type='issuance' AND status='settled'`
++ *    — 발행결과 공시에서 유래한 확정 발행 이벤트 수(실제 발행 성립).
++ *  · `ew_withdrawal_events`: `event_type='withdrawal'` 이벤트 수(철회·불성립 근거).
++ * 회차 매칭은 기존 원장의 tranche_key 규약(`CB:11`, 인스턴스 2 이상은 `CB:11#2`)과 같다.
++ */
++export const ECONOMIC_IDENTITY_ESTABLISHMENT_SQL_COLUMNS = `(select count(*) from company_capital_events e
++              where e.corp_code = t.corp_code
++                and (e.tranche_key = t.bond_kind || ':' || t.round_no
++                  or (coalesce(t.round_instance, 1) > 1 and e.tranche_key = t.bond_kind || ':' || t.round_no || '#' || t.round_instance))
++                and e.event_type = 'issuance' and e.status = 'settled')::int as ew_settled_issuance_events,
++            (select count(*) from company_capital_events e
++              where e.corp_code = t.corp_code
++                and (e.tranche_key = t.bond_kind || ':' || t.round_no
++                  or (coalesce(t.round_instance, 1) > 1 and e.tranche_key = t.bond_kind || ':' || t.round_no || '#' || t.round_instance))
++                and e.event_type = 'withdrawal')::int as ew_withdrawal_events`;
++
+ export type LedgerTrancheDbRow = {
+   id?: number | null;
+   corp_code?: string | null;
+@@ -1500,6 +1518,11 @@ export type LedgerTrancheDbRow = {
+   ew_is_chain_latest?: boolean | null;
+   ew_chain_root_id?: number | null;
+   ew_confirmed_original_id?: number | null;
++  /** EXT-FC-02-A1 — 공시 법인코드(발행 주체 대조), 원장 회차 상태, 확정 발행·철회 이벤트 수. */
++  ew_corp_code?: string | null;
++  tranche_status?: string | null;
++  ew_settled_issuance_events?: number | string | null;
++  ew_withdrawal_events?: number | string | null;
+ };
+ 
+ export function toTrancheEligibilityInput(
+@@ -1513,6 +1536,7 @@ export function toTrancheEligibilityInput(
+     isChainLatest: row.ew_is_chain_latest ?? null,
+     chainRootId: row.ew_chain_root_id ?? null,
+     confirmedOriginalDisclosureId: row.ew_confirmed_original_id ?? null,
++    corpCode: row.ew_corp_code ?? null,
+   });
+   return {
+     kind: "bond_tranche",
+@@ -1529,6 +1553,13 @@ export function toTrancheEligibilityInput(
+     outstandingAmount: row.outstanding_amount ?? null,
+     potentialShares: row.potential_shares ?? null,
+     economicIdentityEvidence,
++    trancheStatus: row.tranche_status ?? null,
++    settledIssuanceEventCount: row.ew_settled_issuance_events === null || row.ew_settled_issuance_events === undefined
++      ? null
++      : Number(row.ew_settled_issuance_events),
++    withdrawalEventCount: row.ew_withdrawal_events === null || row.ew_withdrawal_events === undefined
++      ? null
++      : Number(row.ew_withdrawal_events),
+   };
+ }
+ 
+@@ -1556,6 +1587,10 @@ export async function readLedgerOutstandingForCorp(pool: Pool, corpCode: string
+     ew_is_chain_latest: boolean | null;
+     ew_chain_root_id: number | null;
+     ew_confirmed_original_id: number | null;
++    ew_corp_code: string | null;
++    tranche_status: string | null;
++    ew_settled_issuance_events: number | null;
++    ew_withdrawal_events: number | null;
+   }>(
+     `select t.id, t.bond_kind, t.round_no, t.round_instance, to_char(t.issue_date, 'YYYY-MM-DD') as issue_date,
+             t.outstanding_amount::text as outstanding_amount, t.issued_amount::text as issued_amount,
+@@ -1564,7 +1599,9 @@ export async function readLedgerOutstandingForCorp(pool: Pool, corpCode: string
+             t.potential_shares::text as potential_shares, t.verification_status, t.source_receipt_no, t.investors, t.terms_detail,
+             d.id as ew_disclosure_id, d.receipt_no as ew_receipt_no, d.title as ew_title,
+             d.is_chain_latest as ew_is_chain_latest, d.chain_root_id as ew_chain_root_id,
+-            d.confirmed_original_disclosure_id as ew_confirmed_original_id
++            d.confirmed_original_disclosure_id as ew_confirmed_original_id,
++            d.corp_code as ew_corp_code, t.status as tranche_status,
++            ${ECONOMIC_IDENTITY_ESTABLISHMENT_SQL_COLUMNS}
+        from company_bond_tranches t
+        left join dart_disclosures d on d.receipt_no = t.source_receipt_no
+       where t.corp_code = $1 and coalesce(t.status, 'active') not in ('matured', 'redeemed', 'withdrawn')
+@@ -1685,6 +1722,10 @@ export async function readVerifiedOverhangByCorp(pool: Pool): Promise<LedgerOver
+     ew_is_chain_latest: boolean | null;
+     ew_chain_root_id: number | null;
+     ew_confirmed_original_id: number | null;
++    ew_corp_code: string | null;
++    tranche_status: string | null;
++    ew_settled_issuance_events: number | null;
++    ew_withdrawal_events: number | null;
+   }>(
+     `select t.id, t.corp_code, t.bond_kind, t.round_no, t.round_instance,
+             to_char(t.issue_date, 'YYYY-MM-DD') as issue_date,
+@@ -1693,7 +1734,9 @@ export async function readVerifiedOverhangByCorp(pool: Pool): Promise<LedgerOver
+             t.potential_shares::text as potential_shares, t.verification_status, t.source_receipt_no,
+             d.id as ew_disclosure_id, d.receipt_no as ew_receipt_no, d.title as ew_title,
+             d.is_chain_latest as ew_is_chain_latest, d.chain_root_id as ew_chain_root_id,
+-            d.confirmed_original_disclosure_id as ew_confirmed_original_id
++            d.confirmed_original_disclosure_id as ew_confirmed_original_id,
++            d.corp_code as ew_corp_code, t.status as tranche_status,
++            ${ECONOMIC_IDENTITY_ESTABLISHMENT_SQL_COLUMNS}
+        from company_bond_tranches t
+        left join dart_disclosures d on d.receipt_no = t.source_receipt_no
+       where coalesce(t.status, 'active') not in ('matured', 'redeemed', 'withdrawn')
+diff --git a/artifacts/api-server/src/dart-bot/disclosure-eligibility.ts b/artifacts/api-server/src/dart-bot/disclosure-eligibility.ts
+index 3e7adcd..c8de9a5 100644
+--- a/artifacts/api-server/src/dart-bot/disclosure-eligibility.ts
++++ b/artifacts/api-server/src/dart-bot/disclosure-eligibility.ts
+@@ -698,6 +698,22 @@ export type TrancheEligibilityRow = EligibilityRow & {
+    * 역할·정정 계보·현재 유효 여부를 함께 넘긴다. 없으면 판정 불가(UNRESOLVED, fail-closed).
+    */
+   economicIdentityEvidence?: TrancheEconomicIdentityEvidence | null;
++  /**
++   * EXT-FC-02-A1 (v8.65) — 원장 회차 상태(`planned` / `active` / `matured` / `redeemed` / `withdrawn`).
++   * `planned` 는 발행결정만 있고 발행 성립 전인 회차다 — 실제 성립 근거가 아니다.
++   */
++  trancheStatus?: string | null;
++  /**
++   * EXT-FC-02-A1 (v8.65) — 이 회차(회사·종류·회차[·인스턴스])에 대한 **확정 발행 이벤트** 수.
++   * `company_capital_events` 의 `event_type='issuance' AND status='settled'` — 발행결과 공시에서
++   * 유래한 기존 원장 계약의 발행 성립 증거다. 0 이면 실제 성립을 확정할 수 없다.
++   */
++  settledIssuanceEventCount?: number | null;
++  /**
++   * EXT-FC-02-A1 (v8.65) — 이 회차에 대한 **철회 이벤트** 수(`company_capital_events` 의
++   * `event_type='withdrawal'`). 1 이상이면 철회·불성립 근거가 있으므로 독립 채무로 확정하지 않는다.
++   */
++  withdrawalEventCount?: number | null;
+ };
+ 
+ /**
+@@ -731,6 +747,16 @@ export type TrancheEconomicIdentityEvidence = {
+   chainKey: string | null;
+   /** 이 문서가 다른 문서의 정정이면 그 원문 문서 키. */
+   correctionOfKey: string | null;
++  /**
++   * EXT-FC-02-A1 (v8.65) — 발행 근거 공시의 법인코드(발행 주체). 원장 회사 corpCode 와 일치해야
++   * 「발행결정 문서와 발행 주체 불일치」(EI-P03)를 배제할 수 있다. 없으면 불일치로 본다(fail-closed).
++   */
++  disclosureCorpCode: string | null;
++  /**
++   * EXT-FC-02-A1 (v8.65) — 발행 근거 공시 제목이 가리키는 사채 종류(CB/BW/EB/RCPS).
++   * 원장 `bondKind` 와 일치해야 「발행결정 문서와 사채 종류 불일치」(EI-P03)를 배제할 수 있다.
++   */
++  documentInstrumentKind: "CB" | "BW" | "EB" | "RCPS" | null;
+ };
+ 
+ // 제목 패턴은 일반 양식만 본다 — 특정 회사·접수번호·그룹 번호를 넣지 않는다.
+@@ -740,6 +766,21 @@ const ISSUANCE_RESULT_PATTERN = /증권발행결과|증권발행실적|발행결
+ const EXERCISE_OR_CANCELLATION_PATTERN = /전환청구|신주인수권\s*행사|만기전\s*취득|사채\s*매도|소각|상환/;
+ const ISSUANCE_DECISION_PATTERN = /발행결정/;
+ const REGISTRATION_STATEMENT_PATTERN = /증권신고서/;
++// 사채 종류 판별 — 공시 제목의 일반 양식만 본다(회사·접수번호 하드코딩 없음).
++const INSTRUMENT_PATTERNS: ReadonlyArray<{ kind: "CB" | "BW" | "EB" | "RCPS"; pattern: RegExp }> = [
++  { kind: "BW", pattern: /신주인수권부사채/ },
++  { kind: "CB", pattern: /전환사채/ },
++  { kind: "EB", pattern: /교환사채/ },
++  { kind: "RCPS", pattern: /상환전환우선주/ },
++];
++
++/** 발행 근거 문서 제목 → 사채 종류(종류를 읽을 수 없으면 null — 불일치로 취급한다). */
++export function classifyIssuanceDocumentInstrument(title: string): "CB" | "BW" | "EB" | "RCPS" | null {
++  for (const { kind, pattern } of INSTRUMENT_PATTERNS) {
++    if (pattern.test(title)) return kind;
++  }
++  return null;
++}
+ 
+ /** 발행 근거 문서 제목 → 역할 분류. 후속 사건(가액조정·발행결과·행사/소각)을 발행결정보다 먼저 본다. */
+ export function classifyIssuanceDocumentRole(title: string): EconomicIdentityDocumentRole {
+@@ -761,6 +802,8 @@ export function trancheEconomicIdentityEvidenceFromDisclosure(
+     isChainLatest?: boolean | null;
+     chainRootId?: number | string | null;
+     confirmedOriginalDisclosureId?: number | string | null;
++    /** EXT-FC-02-A1 — 공시 법인코드(발행 주체 대조용). */
++    corpCode?: string | null;
+   } | null | undefined,
+ ): TrancheEconomicIdentityEvidence {
+   const title = String(input?.title ?? "").trim();
+@@ -773,6 +816,8 @@ export function trancheEconomicIdentityEvidenceFromDisclosure(
+       chainLatest: false,
+       chainKey: null,
+       correctionOfKey: null,
++      disclosureCorpCode: null,
++      documentInstrumentKind: null,
+     };
+   }
+   const chainRoot = normalizeKeyPart(input?.chainRootId);
+@@ -786,9 +831,45 @@ export function trancheEconomicIdentityEvidenceFromDisclosure(
+     chainLatest: input?.isChainLatest === true,
+     chainKey,
+     correctionOfKey: originalId !== "" ? `doc:${originalId}` : null,
++    disclosureCorpCode: normalizeKeyPart(input?.corpCode) || null,
++    documentInstrumentKind: classifyIssuanceDocumentInstrument(title),
+   };
+ }
+ 
++/**
++ * EXT-FC-02-A1 (v8.65) — 한쪽 회차가 「실제로 발행 성립했고 현재 존속한다」는 근거가 갖춰졌는가.
++ *
++ * 감사 v8.65 §6: 발행결정 공시 문서 2건의 메타데이터(8조건)는 「별개의 발행결정 문서가 존재한다」만
++ * 보장할 뿐 「별개의 채무가 실제로 성립했고 현재 각각 존속한다」를 보장하지 않는다. 그래서 8조건은
++ * 후보 조건으로만 두고, 최종 DISTINCT 확정은 **기존 원장 계약의 성립·존속 근거**가 양쪽 모두에 대해
++ * 갖춰진 경우에만 한다(§7.1 ①②). 근거는 새 DDL·외부 원문 수집 없이 기존 테이블에서만 도출한다.
++ *
++ *  ① 원장 회차 상태 = `active` — `planned`(발행결정만 있고 발행 성립 전)는 승격하지 않는다.
++ *  ② 확정 발행 이벤트 ≥ 1 — `company_capital_events(event_type='issuance', status='settled')`.
++ *     발행결과 공시에서 유래한 기존 원장 계약의 실제 발행 성립 증거다.
++ *  ③ 철회 이벤트 = 0 — 철회·불성립 근거가 있으면 존속을 확정하지 않는다.
++ *  ④ 미상환 잔액 > 0 — 현재 존속(원장 계산값). NULL(미확정)은 존속 근거로 쓰지 않는다.
++ *  ⑤ 발행 근거 공시의 법인코드 = 원장 회사 — 발행 주체 일치(EI-P03).
++ *  ⑥ 발행 근거 공시 제목의 사채 종류 = 원장 bondKind — 사채 종류 일치(EI-P03).
++ */
++export function trancheObligationEstablishmentProven(row: TrancheEligibilityRow): boolean {
++  const evidence = row.economicIdentityEvidence ?? null;
++  if (!evidence || !evidence.disclosureFound) return false;
++  if (normalizeKeyPart(row.trancheStatus).toLowerCase() !== "active") return false;
++  const settled = Number(row.settledIssuanceEventCount ?? 0);
++  if (!Number.isFinite(settled) || settled < 1) return false;
++  const withdrawals = Number(row.withdrawalEventCount ?? 0);
++  if (!Number.isFinite(withdrawals) || withdrawals > 0) return false;
++  const outstanding = parseNumericValue(row.outstandingAmount);
++  if (!outstanding.ok || outstanding.exact === null || outstanding.exact <= 0n) return false;
++  const corp = normalizeKeyPart(row.corpCode).toUpperCase();
++  const disclosureCorp = normalizeKeyPart(evidence.disclosureCorpCode).toUpperCase();
++  if (corp === "" || disclosureCorp === "" || corp !== disclosureCorp) return false;
++  const bondKind = normalizeKeyPart(row.bondKind).toUpperCase();
++  if (bondKind === "" || evidence.documentInstrumentKind !== bondKind) return false;
++  return true;
++}
++
+ /**
+  * EXT-FC-02-A — 교차 인스턴스(같은 회사·종류·회차, 다른 round_instance) 경제 신원 판정.
+  *
+@@ -801,8 +882,11 @@ export function trancheEconomicIdentityEvidenceFromDisclosure(
+  *  · 두 근거 문서가 모두 ① 공시 레코드 존재 ② 서로 다른 접수번호 ③ 서로 다른 비어있지 않은 발행일
+  *    ④ 발행결정 문서(전환가액조정·발행결과·행사/소각·신고서가 아님) ⑤ 정정 표기 없음
+  *    ⑥ 다른 문서의 정정이 아님 ⑦ 각자의 정정 계열에서 현재 유효(chainLatest)
+- *    ⑧ 발행총액 존재 — 를 모두 충족할 때만 별개 발행으로 인정한다.
+- *  · 하나라도 빠지면 UNRESOLVED → HOLD_ECONOMIC_IDENTITY(확정 합산 금지, 행 삭제 없음).
++ *    ⑧ 발행총액 존재 — 를 모두 충족해야 한다.
++ *  · **EXT-FC-02-A1 (v8.65)**: 8조건은 「별개 발행결정 문서」 후보 조건일 뿐이다. 여기에 더해 양쪽
++ *    각각에 대해 `trancheObligationEstablishmentProven`(실제 발행 성립·존속 근거)이 참이어야
++ *    DISTINCT_OBLIGATION 으로 확정한다. 하나라도 빠지면 UNRESOLVED → HOLD_ECONOMIC_IDENTITY
++ *    (확정 합산 금지, 행 삭제 없음).
+  */
+ export function classifyEconomicIdentity(
+   left: TrancheEligibilityRow,
+@@ -838,6 +922,13 @@ export function classifyEconomicIdentity(
+   if (evidenceLeft.chainLatest !== true || evidenceRight.chainLatest !== true) return "UNRESOLVED";
+   // 발행 성립 근거 문서 = 발행결정 공시(가액조정·발행결과·행사/소각·증권신고서가 아님).
+   if (evidenceLeft.documentRole !== "issuance_decision" || evidenceRight.documentRole !== "issuance_decision") return "UNRESOLVED";
++  // EXT-FC-02-A1 (v8.65): 위 8개 메타데이터 조건은 「별개 발행결정 문서가 존재한다」는 후보 조건일 뿐
++  // 「별개 채무가 실제로 성립했고 현재 각각 존속한다」를 보장하지 않는다. 양쪽 각각에 대해 기존 원장
++  // 계약의 성립·존속 근거(확정 발행 이벤트·상태 active·철회 없음·잔액 양수·주체/종류 일치)가 모두
++  // 갖춰진 경우에만 DISTINCT 로 확정하고, 아니면 UNRESOLVED → HOLD_ECONOMIC_IDENTITY(확정 합산 금지).
++  const bothIndependentObligationsProven = trancheObligationEstablishmentProven(left)
++    && trancheObligationEstablishmentProven(right);
++  if (!bothIndependentObligationsProven) return "UNRESOLVED";
+   return "DISTINCT_OBLIGATION";
+ }
+ 
+diff --git a/artifacts/api-server/src/dart-bot/service.ts b/artifacts/api-server/src/dart-bot/service.ts
+index 48351b7..e0f1a08 100644
+--- a/artifacts/api-server/src/dart-bot/service.ts
++++ b/artifacts/api-server/src/dart-bot/service.ts
+@@ -45,7 +45,7 @@ import {
+   ELIGIBILITY_REASON,
+   HOLD_NOT_ELIGIBLE,
+ } from "./disclosure-eligibility";
+-import { toTrancheEligibilityInput } from "./capital-ledger-store";
++import { toTrancheEligibilityInput, ECONOMIC_IDENTITY_ESTABLISHMENT_SQL_COLUMNS } from "./capital-ledger-store";
+ import {
+   hasExplicitEventIdentity,
+   logicalKeyForDigest,
+@@ -209,6 +209,10 @@ export async function loadLedgerBondTranchesWithState(input: {
+       ew_is_chain_latest: boolean | null;
+       ew_chain_root_id: number | null;
+       ew_confirmed_original_id: number | null;
++      ew_corp_code: string | null;
++      tranche_status: string | null;
++      ew_settled_issuance_events: number | null;
++      ew_withdrawal_events: number | null;
+     }>(
+       `with stock_candidates as (
+          select distinct corp_code from dart_corp_code_directory
+@@ -238,7 +242,9 @@ export async function loadLedgerBondTranchesWithState(input: {
+               t.verification_status, t.verification_reason, t.source_receipt_no, t.terms_detail,
+               d.id as ew_disclosure_id, d.receipt_no as ew_receipt_no, d.title as ew_title,
+               d.is_chain_latest as ew_is_chain_latest, d.chain_root_id as ew_chain_root_id,
+-              d.confirmed_original_disclosure_id as ew_confirmed_original_id
++              d.confirmed_original_disclosure_id as ew_confirmed_original_id,
++              d.corp_code as ew_corp_code, t.status as tranche_status,
++              ${ECONOMIC_IDENTITY_ESTABLISHMENT_SQL_COLUMNS}
+          from identified i
+          left join company_bond_tranches t
+            on t.corp_code = i.corp_code
+@@ -293,6 +299,10 @@ export async function loadLedgerBondTranchesWithState(input: {
+         ew_is_chain_latest: row.ew_is_chain_latest,
+         ew_chain_root_id: row.ew_chain_root_id,
+         ew_confirmed_original_id: row.ew_confirmed_original_id,
++        ew_corp_code: row.ew_corp_code,
++        tranche_status: row.tranche_status,
++        ew_settled_issuance_events: row.ew_settled_issuance_events,
++        ew_withdrawal_events: row.ew_withdrawal_events,
+       }, row.identified_corp_code);
+       return [{
+         ...input,
+diff --git a/artifacts/api-server/test/d03-fc02-a1-establishment-rule.test.mjs b/artifacts/api-server/test/d03-fc02-a1-establishment-rule.test.mjs
+new file mode 100644
+index 0000000..c82fe65
+--- /dev/null
++++ b/artifacts/api-server/test/d03-fc02-a1-establishment-rule.test.mjs
+@@ -0,0 +1,156 @@
++import assert from "node:assert/strict";
++import test from "node:test";
++
++// EXT-FC-02-A1 (v8.65 §7.2) — 실제 독립 채무 성립·존속 근거 표적 반례 EI-P01~EI-P06.
++//
++// 감사 v8.65 §6: 발행결정 문서 메타데이터 8조건은 「별개의 발행결정 문서가 존재한다」만 보장하고
++// 「별개의 채무가 실제로 성립했고 현재 각각 존속한다」를 보장하지 않는다.
++//  · 8조건은 후보 조건으로 유지하되, 최종 DISTINCT 확정은 양쪽 각각에 대해 기존 원장 계약의
++//    성립·존속 근거(trancheObligationEstablishmentProven)가 모두 갖춰진 경우에만 한다.
++//  · 하나라도 빠지면 UNRESOLVED → HOLD_ECONOMIC_IDENTITY(확정 합산 금지, 행 삭제 없음).
++const elig = await import("../dist/dart-bot/disclosure-eligibility.mjs");
++
++const TODAY = "2027-01-01";
++
++const evidence = (overrides = {}) => ({
++  disclosureFound: true,
++  documentRole: "issuance_decision",
++  correctionMarked: false,
++  chainLatest: true,
++  chainKey: "root:11",
++  correctionOfKey: null,
++  disclosureCorpCode: "00000001",
++  documentInstrumentKind: "CB",
++  ...overrides,
++});
++
++// 두 인스턴스 모두 메타데이터 8조건 + 실제 성립·존속 근거를 갖춘 "정상 별개 발행" 기본값.
++const tranche = (id, instance, overrides = {}) => ({
++  kind: "bond_tranche",
++  id,
++  corpCode: "00000001",
++  bondKind: "CB",
++  roundNo: 4,
++  roundInstance: instance,
++  issueDate: instance === 1 ? "2025-04-29" : "2026-08-18",
++  sourceReceiptNo: instance === 1 ? "29991231000001" : "29991231000002",
++  verificationStatus: "verified",
++  issuedAmount: "15000000000",
++  outstandingAmount: "15000000000",
++  potentialShares: "1000000",
++  economicIdentityEvidence: evidence({ chainKey: instance === 1 ? "root:11" : "root:12" }),
++  trancheStatus: "active",
++  settledIssuanceEventCount: 1,
++  withdrawalEventCount: 0,
++  ...overrides,
++});
++
++const heldBuckets = (gate) => gate.held.map((entry) => entry.verdict.statusBucket);
++
++test("EI-P01 — 메타데이터 8조건은 충족하지만 실제 발행 성립 근거가 없으면 독립 채무로 확정하지 않는다", () => {
++  // (a) 확정 발행 이벤트 0 — 발행결정 문서만 있고 실제 발행 성립(발행결과) 근거가 없다.
++  let left = tranche(1, 1, { settledIssuanceEventCount: 0 });
++  let right = tranche(2, 2, { settledIssuanceEventCount: 0 });
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++  let gate = elig.applyTrancheEligibility([left, right], { today: TODAY });
++  assert.equal(gate.eligible.length, 0, "실제 성립 근거 없는 신규 독립 채무의 확정 소비 0");
++  assert.deepEqual(heldBuckets(gate), ["HOLD_ECONOMIC_IDENTITY", "HOLD_ECONOMIC_IDENTITY"]);
++
++  // (b) 원장 상태가 planned(발행결정만·발행 성립 전) — 발행계획을 실제 성립으로 승격하지 않는다.
++  left = tranche(1, 1, { trancheStatus: "planned" });
++  right = tranche(2, 2);
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++
++  // (c) 미상환 잔액 미확정(NULL) — 현재 존속을 확정할 수 없다.
++  left = tranche(1, 1, { outstandingAmount: null });
++  right = tranche(2, 2);
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++
++  // (d) 검증 문자열(verified)만으로는 독립성을 확정하지 않는다 — 위 (a)~(c)는 모두 verified 행이다.
++  assert.equal(tranche(1, 1, { settledIssuanceEventCount: 0 }).verificationStatus, "verified");
++});
++
++test("EI-P02 — 서로 다른 발행결정 중 한쪽에 철회·불성립 근거가 있으면 독립 동시 합산을 금지한다", () => {
++  // (a) 철회 이벤트 1건 — 철회·불성립 근거.
++  let left = tranche(1, 1);
++  let right = tranche(2, 2, { withdrawalEventCount: 1 });
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++  let gate = elig.applyTrancheEligibility([left, right], { today: TODAY });
++  assert.equal(gate.eligible.length, 0, "철회 근거가 있는 쌍은 어느 쪽도 확정 합산하지 않는다");
++  assert.deepEqual(heldBuckets(gate), ["HOLD_ECONOMIC_IDENTITY", "HOLD_ECONOMIC_IDENTITY"]);
++
++  // (b) 원장 상태 withdrawn.
++  right = tranche(2, 2, { trancheStatus: "withdrawn" });
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++
++  // (c) 확정 발행 이벤트가 있어도 철회 이벤트가 함께 있으면 보류한다(양성 메타와의 충돌).
++  right = tranche(2, 2, { withdrawalEventCount: 1 });
++  assert.equal(elig.trancheObligationEstablishmentProven(right), false);
++});
++
++test("EI-P03 — 발행결정 문서가 사채 종류·발행 주체와 불일치하면 확정하지 않는다", () => {
++  let left = tranche(1, 1);
++  // (a) 문서 법인코드 ≠ 원장 회사(발행 주체 불일치).
++  let right = tranche(2, 2, { economicIdentityEvidence: evidence({ chainKey: "root:12", disclosureCorpCode: "00000002" }) });
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++  // (b) 문서 제목의 사채 종류(신주인수권부사채) ≠ 원장 bondKind(CB).
++  right = tranche(2, 2, { economicIdentityEvidence: evidence({ chainKey: "root:12", documentInstrumentKind: "BW" }) });
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++  // (c) 제목에서 사채 종류를 읽을 수 없음(null).
++  right = tranche(2, 2, { economicIdentityEvidence: evidence({ chainKey: "root:12", documentInstrumentKind: null }) });
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++  // (d) 공시 법인코드가 없음(fail-closed).
++  right = tranche(2, 2, { economicIdentityEvidence: evidence({ chainKey: "root:12", disclosureCorpCode: null }) });
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++  const gate = elig.applyTrancheEligibility([left, right], { today: TODAY });
++  assert.equal(gate.eligible.length, 0);
++  assert.deepEqual(heldBuckets(gate), ["HOLD_ECONOMIC_IDENTITY", "HOLD_ECONOMIC_IDENTITY"]);
++});
++
++test("EI-P04 — 동일 회차번호 재사용이라도 실제 별개 성립 근거가 양쪽 모두 갖춰지면 정상 소비한다(양성 대조)", () => {
++  const left = tranche(1, 1);
++  const right = tranche(2, 2);
++  assert.equal(elig.classifyEconomicIdentity(left, right), "DISTINCT_OBLIGATION");
++  const gate = elig.applyTrancheEligibility([left, right], { today: TODAY });
++  assert.deepEqual(gate.eligible.map((row) => row.id), [1, 2], "실제 성립·존속 근거가 있는 별개 채무는 각각 소비한다");
++  assert.equal(gate.held.length, 0);
++  // 두 근거 문서가 서로 다른 정정 계열의 현재 유효 발행결정 문서다.
++  assert.notEqual(left.economicIdentityEvidence.chainKey, right.economicIdentityEvidence.chainKey);
++  assert.notEqual(left.sourceReceiptNo, right.sourceReceiptNo);
++});
++
++test("EI-P05 — 양성 메타데이터와 명시적인 정정·취소 근거가 충돌하면 보류한다", () => {
++  const left = tranche(1, 1);
++  // (a) 정정 표기 문서([기재정정]) — 8조건의 정정 표기 금지와 충돌.
++  let right = tranche(2, 2, { economicIdentityEvidence: evidence({ chainKey: "root:12", correctionMarked: true }) });
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++  // (b) 다른 문서의 정정으로 연결 — 정정 계보 충돌.
++  right = tranche(2, 2, { economicIdentityEvidence: evidence({ chainKey: "root:12", correctionOfKey: "doc:77" }) });
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++  // (c) 정정 계열의 최신 문서가 아님(비최신).
++  right = tranche(2, 2, { economicIdentityEvidence: evidence({ chainKey: "root:12", chainLatest: false }) });
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++  // (d) 철회·불성립 근거가 양성 메타데이터와 충돌.
++  right = tranche(2, 2, { withdrawalEventCount: 1 });
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++  const gate = elig.applyTrancheEligibility([left, right], { today: TODAY });
++  assert.equal(gate.eligible.length, 0);
++  assert.deepEqual(heldBuckets(gate), ["HOLD_ECONOMIC_IDENTITY", "HOLD_ECONOMIC_IDENTITY"]);
++});
++
++test("EI-P06 — 희석·잠재주식·요약으로 보류 금액을 우회할 수 없다(확정 소비 0)", () => {
++  // 보류(UNRESOLVED) 대상 행에는 큰 잠재주식수·발행총액·잔액이 있어도 gate 이후 어느 소비 목록에도 남지 않는다.
++  const left = tranche(1, 1, { settledIssuanceEventCount: 0, potentialShares: "90000000", outstandingAmount: "90000000000", issuedAmount: "90000000000" });
++  const right = tranche(2, 2, { settledIssuanceEventCount: 0, potentialShares: "80000000", outstandingAmount: "80000000000", issuedAmount: "80000000000" });
++  assert.equal(elig.classifyEconomicIdentity(left, right), "UNRESOLVED");
++  const gate = elig.applyTrancheEligibility([left, right], { today: TODAY });
++  assert.equal(gate.eligible.length, 0, "보류 행은 적격 소비 목록(잠재주식·희석·요약의 원천)에 들어가지 않는다");
++  const eligiblePotential = gate.eligible.reduce((sum, row) => sum + BigInt(row.potentialShares ?? "0"), 0n);
++  const eligibleOutstanding = gate.eligible.reduce((sum, row) => sum + BigInt(row.outstandingAmount ?? "0"), 0n);
++  assert.equal(eligiblePotential, 0n, "보류 잠재주식 확정 소비 0");
++  assert.equal(eligibleOutstanding, 0n, "보류 잔액 확정 소비 0");
++  for (const entry of gate.held) {
++    assert.equal(entry.verdict.eligible, false);
++    assert.equal(entry.verdict.statusBucket, "HOLD_ECONOMIC_IDENTITY");
++  }
++});
+diff --git a/artifacts/api-server/test/d03-fc02-economic-identity-rule.test.mjs b/artifacts/api-server/test/d03-fc02-economic-identity-rule.test.mjs
+index a35a85d..1c88d3d 100644
+--- a/artifacts/api-server/test/d03-fc02-economic-identity-rule.test.mjs
++++ b/artifacts/api-server/test/d03-fc02-economic-identity-rule.test.mjs
+@@ -17,6 +17,9 @@ const evidence = (overrides = {}) => ({
+   chainLatest: true,
+   chainKey: "root:11",
+   correctionOfKey: null,
++  // EXT-FC-02-A1: 발행 주체·사채 종류 일치 근거(없으면 UNRESOLVED).
++  disclosureCorpCode: "00000001",
++  documentInstrumentKind: "CB",
+   ...overrides,
+ });
+ 
+@@ -33,12 +36,16 @@ const tranche = (id, instance, overrides = {}) => ({
+   issuedAmount: "15000000000",
+   outstandingAmount: "15000000000",
+   economicIdentityEvidence: evidence({ chainKey: instance === 1 ? "root:11" : "root:12" }),
++  // EXT-FC-02-A1: 실제 발행 성립·존속 근거(원장 상태·확정 발행 이벤트·철회 없음).
++  trancheStatus: "active",
++  settledIssuanceEventCount: 1,
++  withdrawalEventCount: 0,
+   ...overrides,
+ });
+ 
+ const pairVerdict = (left, right) => elig.classifyEconomicIdentity(left, right);
+ 
+-test("FC-A01 — 발행결정 문서 2건이 서로 다른 정정 계열에서 현재 유효하면 DISTINCT_OBLIGATION(양성 대조)", () => {
++test("FC-A01 — 발행결정 문서 2건(서로 다른 정정 계열·현재 유효) + 실제 발행 성립·존속 근거 → DISTINCT_OBLIGATION(양성 대조)", () => {
+   const left = tranche(1, 1);
+   const right = tranche(2, 2);
+   assert.equal(pairVerdict(left, right), "DISTINCT_OBLIGATION");
+@@ -47,6 +54,15 @@ test("FC-A01 — 발행결정 문서 2건이 서로 다른 정정 계열에서 
+   assert.equal(held.length, 0);
+ });
+ 
++test("FC-A01b (EI-P01) — 메타데이터 8조건만 충족하고 실제 발행 성립 근거가 없으면 독립 채무로 확정하지 않는다", () => {
++  const left = tranche(1, 1, { settledIssuanceEventCount: 0 });
++  const right = tranche(2, 2, { settledIssuanceEventCount: 0 });
++  assert.equal(pairVerdict(left, right), "UNRESOLVED", "8조건은 후보 조건일 뿐 — 성립 근거 없이 DISTINCT 금지");
++  const { eligible, held } = elig.applyTrancheEligibility([left, right], { today: TODAY });
++  assert.equal(eligible.length, 0);
++  assert.deepEqual(held.map((entry) => entry.verdict.statusBucket), ["HOLD_ECONOMIC_IDENTITY", "HOLD_ECONOMIC_IDENTITY"]);
++});
++
+ test("FC-A02 — 접수번호만 다르고(발행일 같음) 근거가 없으면 확정 합산하지 않는다", () => {
+   const left = tranche(1, 1, { economicIdentityEvidence: null });
+   const right = tranche(2, 2, { issueDate: "2025-04-29", economicIdentityEvidence: null });
+@@ -139,6 +155,7 @@ test("FC-A10 — 공시 메타데이터 → 근거 변환: 문서 없음은 miss
+   assert.deepEqual(withRoot, {
+     disclosureFound: true, documentRole: "issuance_decision", correctionMarked: false,
+     chainLatest: true, chainKey: "root:77", correctionOfKey: null,
++    disclosureCorpCode: null, documentInstrumentKind: "CB",
+   });
+   const corrected = elig.trancheEconomicIdentityEvidenceFromDisclosure({
+     disclosureId: 6, receiptNo: "29991231000002", title: "[기재정정]주요사항보고서(전환사채권발행결정)",
+diff --git a/artifacts/api-server/test/disclosure-eligibility.test.mjs b/artifacts/api-server/test/disclosure-eligibility.test.mjs
+index f9ff70f..392f6a9 100644
+--- a/artifacts/api-server/test/disclosure-eligibility.test.mjs
++++ b/artifacts/api-server/test/disclosure-eligibility.test.mjs
+@@ -161,19 +161,25 @@ test("EXT-FC-02-A — 회차번호 재사용(다른 인스턴스)은 검증 근
+   }
+ });
+ 
+-test("EXT-FC-02-A — 두 발행결정 공시가 서로 다른 정정 계열에서 현재 유효함이 검증되면 별개 채무로 각각 소비한다", () => {
++test("EXT-FC-02-A/A1 — 두 발행결정 공시가 서로 다른 정정 계열에서 현재 유효하고 실제 발행 성립·존속 근거가 갖춰지면 별개 채무로 각각 소비한다", () => {
+   const evidence = (chainKey) => ({
+     disclosureFound: true, documentRole: "issuance_decision", correctionMarked: false,
+     chainLatest: true, chainKey, correctionOfKey: null,
++    disclosureCorpCode: "00000001", documentInstrumentKind: "CB",
+   });
++  const establishment = { trancheStatus: "active", settledIssuanceEventCount: 1, withdrawalEventCount: 0 };
+   const rows = [
+-    { kind: "bond_tranche", id: 1, corpCode: "00000001", bondKind: "CB", roundNo: 4, roundInstance: 1, issueDate: "2025-04-29", sourceReceiptNo: "29991231000001", verificationStatus: "verified", issuedAmount: "15010000000", outstandingAmount: "15010000000", economicIdentityEvidence: evidence("root:11") },
+-    { kind: "bond_tranche", id: 2, corpCode: "00000001", bondKind: "CB", roundNo: 4, roundInstance: 2, issueDate: "2026-08-18", sourceReceiptNo: "29991231000002", verificationStatus: "verified", issuedAmount: "10000000000", outstandingAmount: "10000000000", economicIdentityEvidence: evidence("root:12") },
++    { kind: "bond_tranche", id: 1, corpCode: "00000001", bondKind: "CB", roundNo: 4, roundInstance: 1, issueDate: "2025-04-29", sourceReceiptNo: "29991231000001", verificationStatus: "verified", issuedAmount: "15010000000", outstandingAmount: "15010000000", economicIdentityEvidence: evidence("root:11"), ...establishment },
++    { kind: "bond_tranche", id: 2, corpCode: "00000001", bondKind: "CB", roundNo: 4, roundInstance: 2, issueDate: "2026-08-18", sourceReceiptNo: "29991231000002", verificationStatus: "verified", issuedAmount: "10000000000", outstandingAmount: "10000000000", economicIdentityEvidence: evidence("root:12"), ...establishment },
+   ];
+   assert.equal(elig.classifyEconomicIdentity(rows[0], rows[1]), "DISTINCT_OBLIGATION");
+   const { eligible, held } = elig.applyTrancheEligibility(rows, { today: TODAY });
+   assert.deepEqual(eligible.map((row) => row.id), [1, 2], "검증 근거로 별개 발행이 입증되면 정상 별개 채무를 유지한다");
+   assert.equal(held.length, 0);
++  // EXT-FC-02-A1 — 같은 메타데이터(8조건 충족)라도 실제 발행 성립 근거(확정 발행 이벤트)가 없으면 확정하지 않는다.
++  const withoutEstablishment = rows.map((row) => ({ ...row, settledIssuanceEventCount: 0 }));
++  assert.equal(elig.classifyEconomicIdentity(withoutEstablishment[0], withoutEstablishment[1]), "UNRESOLVED");
++  assert.equal(elig.applyTrancheEligibility(withoutEstablishment, { today: TODAY }).eligible.length, 0);
+ });
+ 
+ test("EXT-D-A01 — 다른 인스턴스라도 발행 근거가 완전히 같으면 경제 신원 미확정으로 전원 보류한다", () => {
+diff --git a/artifacts/api-server/test/track-a-eligibility-api.test.mjs b/artifacts/api-server/test/track-a-eligibility-api.test.mjs
+index 83326ed..7582547 100644
+--- a/artifacts/api-server/test/track-a-eligibility-api.test.mjs
++++ b/artifacts/api-server/test/track-a-eligibility-api.test.mjs
+@@ -32,6 +32,7 @@ async function withDatabase(callback) {
+ async function cleanup(client) {
+   await client.query("DELETE FROM dart_disclosures WHERE receipt_no LIKE $1", [`${RECEIPT_PREFIX}%`]);
+   await client.query("DELETE FROM company_bond_tranches WHERE corp_code = $1", [CORP_CODE]);
++  await client.query("DELETE FROM company_capital_events WHERE corp_code = $1", [CORP_CODE]);
+ }
+ 
+ async function prepareFixtures(client) {
+@@ -90,9 +91,29 @@ async function prepareFixtures(client) {
+   await tranche(4, { roundInstance: 1, issueDate: "2025-04-29", issuedAmount: "15010000000", outstandingAmount: "15010000000" });
+   await tranche(4, { roundInstance: 2, issueDate: "2026-08-18", issuedAmount: "10000000000", outstandingAmount: "10000000000" });
+   await tranche(5, { issuedAmount: "34771000011199", outstandingAmount: "5000000000" }); // C-17 34.77조 — 빠져야 한다.
+-  // EXT-FC-02-A 양성 — 발행결정 공시 2건이 각자 현재 유효한 별도 정정 계열이면 별개 채무로 각각 소비한다.
++  // EXT-FC-02-A 양성 — 발행결정 공시 2건이 각자 현재 유효한 별도 정정 계열이고,
++  // EXT-FC-02-A1 — 확정 발행 이벤트(발행결과 공시 유래)가 있어 실제 발행 성립·존속 근거가 갖춰진 경우.
+   await tranche(6, { roundInstance: 1, sourceReceiptNo: `${RECEIPT_PREFIX}6a`, issueDate: "2025-05-01", issuedAmount: "5000000000", outstandingAmount: "5000000000" });
+   await tranche(6, { roundInstance: 2, sourceReceiptNo: `${RECEIPT_PREFIX}6b`, issueDate: "2026-05-01", issuedAmount: "7000000000", outstandingAmount: "7000000000" });
++  await client.query(
++    `INSERT INTO company_capital_events (corp_code, receipt_no, rcept_dt, event_type, tranche_key, status, amount_delta, detail)
++     VALUES ($1, $2, '2026-06-03', 'issuance', 'CB:6', 'settled', 7000000000, '{}'::jsonb)`,
++    [CORP_CODE, `${RECEIPT_PREFIX}6r`],
++  );
++  // EXT-FC-02-A1 음성 — 발행결정 문서 메타데이터 8조건은 충족하지만 실제 발행 성립 근거(확정 발행 이벤트)가
++  // 없으면 독립 채무로 확정하지 않고 보류한다(EI-P01).
++  for (const [suffix, reportDate] of [["7a", "2024-02-02"], ["7b", "2024-07-02"]]) {
++    await client.query(
++      `INSERT INTO dart_disclosures
++         (receipt_no, report_date, title, category, corp_name, corp_code, stock_code, extracted,
++          impact_reasons, summary, matched_keywords, related_links, dart_url, status)
++       VALUES ($1, $2, '주요사항보고서(전환사채권발행결정)', '전환사채', '게이트시험산업', $3, $4, '{}'::jsonb,
++               '[]'::jsonb, '', '[]'::jsonb, '[]'::jsonb, 'https://dart.fss.or.kr/dsaf001/main.do', 'skipped')`,
++      [`${RECEIPT_PREFIX}${suffix}`, reportDate, CORP_CODE, STOCK_CODE],
++    );
++  }
++  await tranche(7, { roundInstance: 1, sourceReceiptNo: `${RECEIPT_PREFIX}7a`, issueDate: "2025-06-01", issuedAmount: "3000000000", outstandingAmount: "3000000000" });
++  await tranche(7, { roundInstance: 2, sourceReceiptNo: `${RECEIPT_PREFIX}7b`, issueDate: "2026-06-01", issuedAmount: "4000000000", outstandingAmount: "4000000000" });
+ }
+ 
+ async function withHttpServer(callback) {
+@@ -167,14 +188,15 @@ test("Track A 공개 상세 자본 원장 — pending_review·2053년·34.77조
+     const bonds = detail.body.ledgerBonds;
+     assert.ok(Array.isArray(bonds));
+     const rounds = bonds.map((bond) => bond.roundNo).sort((a, b) => a - b);
+-    assert.deepEqual(rounds, [1, 6, 6], `소비 가능 회차만 남아야 한다(정상 1 + 발행결정 증거가 입증된 회차 6 두 건): ${JSON.stringify(rounds)}`);
++    assert.deepEqual(rounds, [1, 6, 6], `소비 가능 회차만 남아야 한다(정상 1 + 발행결정 증거와 확정 발행 근거가 입증된 회차 6 두 건): ${JSON.stringify(rounds)}`);
+     assert.deepEqual(
+       bonds.filter((bond) => bond.roundNo === 6).map((bond) => bond.roundInstance).sort((a, b) => a - b),
+       [1, 2],
+-      "발행결정 공시 2건이 각자 현재 유효한 별도 정정 계열이면 별개 채무로 각각 소비한다",
++      "실제 발행 성립·존속 근거가 있는 별개 채무는 각각 소비한다(EI-P04)",
+     );
+     assert.equal(bonds.some((bond) => bond.roundNo === 4), false, "접수번호·발행일 차이만 있고 검증 근거가 없는 교차 인스턴스는 보류한다(EXT-FC-02-A)");
+-    assert.equal(detail.body.ledgerBondsHeldCount, 5, "보류 회차 수: pending 1 + 2053 1 + 교차 인스턴스 미확정 2 + 극단값 1");
++    assert.equal(bonds.some((bond) => bond.roundNo === 7), false, "8조건은 충족하지만 실제 성립 근거(확정 발행 이벤트)가 없으면 독립 채무로 확정하지 않는다(EXT-FC-02-A1)");
++    assert.equal(detail.body.ledgerBondsHeldCount, 7, "보류 회차 수: pending 1 + 2053 1 + 교차 인스턴스 미확정 2 + 극단값 1 + 성립 근거 없는 교차 인스턴스 2");
+     assert.equal(bonds.every((bond) => bond.verificationStatus !== "pending_review"), true);
+     assert.equal(bonds.some((bond) => bond.verificationStatus === null || bond.verificationStatus === ""), false);
+     assert.equal(detail.body.ledgerBondsHeld, true, "보류 회차가 있으면 화면이 extracted 폴백을 막도록 표시한다");

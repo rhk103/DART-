@@ -1,0 +1,163 @@
+{
+ "schema": "d03-pregate-opg02-verification-v1",
+ "executedAt": "2027-01-02T00:04:35+09:00",
+ "scope": "OP-G02 independent egress block drop-in design + rollback write-control / queue-preservation procedure (EXT-FSC-OP01) — verified by READ-ONLY VM check and isolated simulation only; no live firewall/systemd/cron edit, no production DB write",
+ "boundary": {
+  "liveFirewallEdited": false,
+  "liveSystemdEdited": false,
+  "liveServicesRestarted": false,
+  "oracleVmMutated": false,
+  "productionDbTouched": false,
+  "realTelegramSends": 0
+ },
+ "vmReadOnlyFacts": {
+  "collectedAtUtc": "2027-01-01T14:49:13Z",
+  "systemdVersion": "systemd 252 (252-67.0.2.el9_8.6)",
+  "cgroupFsType": "cgroup2fs",
+  "cgroupControllers": "cpuset cpu io memory hugetlb pids rdma misc",
+  "unit": {
+   "id": "dart-monitor.service",
+   "loadState": "loaded",
+   "activeState": "active",
+   "subState": "running",
+   "fragmentPath": "/etc/systemd/system/dart-monitor.service",
+   "dropInPaths": [
+    "/etc/systemd/system/dart-monitor.service.d/10-postgres.conf",
+    "/etc/systemd/system/dart-monitor.service.d/ipv4.conf",
+    "/etc/systemd/system/dart-monitor.service.d/power-map.conf"
+   ],
+   "workingDirectory": "/opt/dart-monitor/current",
+   "environmentFiles": "/etc/dart-monitor.env (ignore_errors=yes)",
+   "restart": "always",
+   "nRestarts": "1",
+   "ipAddressDeny": "",
+   "ipAddressAllow": ""
+  },
+  "existingDropIns": {
+   "10-postgres.conf": "[Unit]\nWants=postgresql.service\nAfter=postgresql.service",
+   "ipv4.conf": "[Service]\nEnvironment=\"NODE_OPTIONS=--max-old-space-size=4096 --dns-result-order=ipv4first --no-network-family-autoselection\"",
+   "power-map.conf": "[Service]\nEnvironment=POWER_MAP_WARMUP=1\nEnvironment=POWER_MAP_BACKGROUND_REBUILD=1"
+  },
+  "cgroupPath": "0::/system.slice/dart-monitor.service",
+  "listenLoopback3000": true,
+  "healthz": "{\"status\":\"ok\",\"version\":\"20261223-0839\",\"commit\":\"2d06f5234018\",\"buildTime\":\"2026-12-23T08:39:00+09:00\"}",
+  "egressBlockConfiguredNow": false,
+  "note": "IPAddressDeny/IPAddressAllow are empty on the running unit; existing drop-ins (10-postgres.conf, ipv4.conf, power-map.conf) do not set them. The new drop-in must sort after them (90-…)."
+ },
+ "design": {
+  "dropInFile": "/etc/systemd/system/dart-monitor.service.d/90-d03-egress-deny.conf",
+  "dropInContent": "[Service]\nIPAddressDeny=any\nIPAddressAllow=localhost\n",
+  "why": "systemd 252 + cgroup v2: IPAddressDeny=any + IPAddressAllow=localhost attaches a cgroup-BPF socket filter that blocks every non-loopback outbound connect() from the unit (EPERM/EACCES on connect), including any child processes of the unit, independent of the application. Loopback (the app's 127.0.0.1:3000 API and local PG socket) stays allowed.",
+  "applyDuringApprovedCutoverWindowOnly": [
+   "1) snapshot current unit props: systemctl show dart-monitor -p ActiveState -p SubState -p MainPID -p IPAddressDeny -p IPAddressAllow -p DropInPaths",
+   "2) stop the new service: sudo systemctl stop dart-monitor && systemctl is-active dart-monitor (expect inactive)",
+   "3) write drop-in: printf '[Service]\\nIPAddressDeny=any\\nIPAddressAllow=localhost\\n' | sudo tee /etc/systemd/system/dart-monitor.service.d/90-d03-egress-deny.conf",
+   "4) sudo systemctl daemon-reload",
+   "5) verify: systemctl show dart-monitor -p DropInPaths -p IPAddressDeny -p IPAddressAllow  → DropInPaths includes …/90-d03-egress-deny.conf; IPAddressDeny=any; IPAddressAllow=localhost",
+   "6) rollback start: point /opt/dart-monitor/current to the old release 2d06f5234018261301610ca72474a69fda299223 and sudo systemctl start dart-monitor",
+   "7) verify after start: systemctl is-active dart-monitor → active; systemctl show -p MainPID -p IPAddressDeny -p IPAddressAllow; curl -sS http://127.0.0.1:3000/api/healthz → 200 with commit 2d06f5234018; ss -tnp | grep node → no non-loopback ESTABLISHED from the unit MainPID; journalctl -u dart-monitor --since '5 min ago' | grep -i -E 'EPERM|EACCES|denied' expected for blocked calendar/quote fetch attempts (date.nager.at, m.stock.naver.com)",
+   "8) semantics probe (transient unit, same policy): sudo systemd-run --wait --pipe --unit=d03-egress-probe --property=IPAddressDeny=any --property=IPAddressAllow=localhost /usr/bin/curl -sS -m 5 https://example.com → must fail; same with http://127.0.0.1:3000/api/healthz → 200"
+  ],
+  "reversalSteps": [
+   "sudo rm /etc/systemd/system/dart-monitor.service.d/90-d03-egress-deny.conf",
+   "sudo systemctl daemon-reload",
+   "systemctl show dart-monitor -p DropInPaths -p IPAddressDeny -p IPAddressAllow → DropInPaths no longer lists the drop-in; IPAddressDeny/IPAddressAllow empty (values take effect on next start/re-exec of the unit)",
+   "restore /opt/dart-monitor/current to the approved release and sudo systemctl restart dart-monitor; verify healthz commit + public reads"
+  ],
+  "rollbackWriteControlProcedure": [
+   "A) ONLY in an approved cutover window: service stopped → egress drop-in applied (above) → DB snapshot of delivery evidence (dart_telegram_chunks, dart_disclosures, dart_digest_runs, dart_delivery_policy) + count/fingerprint of all public tables",
+   "B) start old release with credentials ABSENT (no TELEGRAM_BOT_TOKEN, no DART_API_KEY in /etc/dart-monitor.env or environment) → startDartBot logs 'DART bot disabled'; socket-level egress block independently prevents any outbound connect",
+   "C) read-only contracts: /api/healthz 200 (commit 2d06f52), /api/public/stats 200, /api/public/disclosures 200, /api/public/disclosures/:id 200",
+   "D) after the read window: re-snapshot all public tables and compare — delivery evidence tables must be unchanged; expected old-version startup writes observed in simulation: dart_collection_runs (stale-run cleanup), dart_power_map_disclosures (power-map refresh) only; ANY change to chunks/disclosures/digest evidence or unexpected table → stop old service immediately and do not continue",
+   "E) exit: stop old service → remove drop-in (or keep if the same protection is desired) → restore approved release → verify"
+  ],
+  "readOnlyDbRoleFallback": "Tried in isolated simulation: old version with a SELECT-only DB role still starts (healthz 200) but /api/public/stats returns 500 (needs write/schema work at boot) → NOT an approved rollback mode; per audit v8.65 §13.2 do not hide the failure and do not auto-expand privileges: use the gated manual procedure above, stay-stopped, or the validated new-candidate re-cutover.",
+  "nftAlternative": "nft cgroup v2 socket match (e.g. `meta cgroup <unit-cgroup-id>` + `socket` chain drop for non-loopback) — documented as alternative only; the systemd drop-in is preferred (declarative, reversible with daemon-reload, no ruleset state).",
+  "honestyNote": "This host had no systemd/nft/iptables and unprivileged user namespaces were unavailable, so the drop-in was NOT executed or systemd-verified here: the design is derived from the read-only unit facts above and its policy semantics (deny all non-loopback, allow loopback) were simulated in-process by the Node preload egress guard. OS-level execution remains for the approved cutover window."
+ },
+ "simulation": {
+  "dataset": "isolated full restore of the actual VM backup into a disposable PG 18.7 cluster + Track C migration (same as OP-G03), old deployed build 2d06f52 (dist rebuilt in isolation)",
+  "isolatedRun": "2027-01-02T00:04:35+09:00 (script scripts/opg02-sim.mjs)",
+  "checks": {
+   "oldVersionBootsWithCredentialsAbsent": true,
+   "readContracts200": true,
+   "egressPolicyBlockedAllNonLoopback": true,
+   "egressPolicyProbe": true,
+   "deliveryEvidenceTablesUnchangedAfterOldStartup": true
+  },
+  "boot": {
+   "healthzStatus": 200,
+   "commit": "2d06f52",
+   "msToHealthz": 711
+  },
+  "reads": {
+   "statsStatus": 200,
+   "listStatus": 200,
+   "listCount": 10
+  },
+  "secondStatsStatus": 200,
+  "logHasDartBotDisabled": true,
+  "egressObservedDuringOldStartup": {
+   "blockedAttempts": 4,
+   "distinctHosts": [
+    "date.nager.at",
+    "m.stock.naver.com"
+   ],
+   "allNonLoopback": true
+  },
+  "egressPolicyProbe": [
+   {
+    "label": "non-loopback",
+    "ok": false,
+    "code": "ENETUNREACH",
+    "timeout": false
+   },
+   {
+    "label": "loopback",
+    "ok": true,
+    "code": null,
+    "timeout": false
+   }
+  ],
+  "tablesChangedByOldStartup": [
+   {
+    "tableName": "dart_collection_runs",
+    "before": {
+     "n": 9830,
+     "m": "-826048417288318432439"
+    },
+    "after": {
+     "n": 9830,
+     "m": "-828983839917020486886"
+    }
+   },
+   {
+    "tableName": "dart_power_map_disclosures",
+    "before": {
+     "n": 5880,
+     "m": "-386254637822352063603"
+    },
+    "after": {
+     "n": 5880,
+     "m": "-492505008312490637560"
+    }
+   }
+  ],
+  "evidenceTablesUnchangedAfterOldStartup": true,
+  "readOnlyDbRoleAttempt": {
+   "bootHealthy": true,
+   "statsStatus": 500,
+   "listStatus": 200,
+   "processStillAlive": true,
+   "exitCode": null,
+   "logLen": 2902,
+   "errorClassCount": 6
+  },
+  "changedTablesAfterRoAttempt": 0,
+  "clusterDisposal": {
+   "disposed": true,
+   "reason": null
+  }
+ },
+ "allPassed": true
+}

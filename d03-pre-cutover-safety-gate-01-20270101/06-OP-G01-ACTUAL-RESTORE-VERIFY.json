@@ -1,0 +1,256 @@
+{
+ "schema": {
+  "publicTables": 54,
+  "totalRows": 305612,
+  "tableListSha256": "3ee464c1a8315e51bfdc58c5e7aa47bae7aceb9fce0a1eea11bfa8142112c4c0",
+  "rowCountsSha256": "9eaa6c450ac05550313598fc8400f51f3c9add7ca3c7e0baf39ee3592ba46b3d",
+  "copyBlockRowCountTables": 54,
+  "copyMismatches": [],
+  "objects": {
+   "indexes": 101,
+   "pks": 94,
+   "uniques": 50,
+   "fks": 2,
+   "sequences": 22,
+   "views": 0
+  },
+  "keyColumnsPresent": {
+   "tranche_cols": 9,
+   "chunk_cols": 9,
+   "disclosure_cols": 9
+  },
+  "preMigrationNewColumnsAbsent": {
+   "n": 0
+  }
+ },
+ "executedAt": "2027-01-02T00:04:35+09:00",
+ "scope": "OP-G01 actual backup restore verification — isolated only (disposable PG 18.7 cluster created by closeout-db-guard.mjs, destroyed after the run in the same process)",
+ "checks": {
+  "opg01_gzipIntegrity": true,
+  "opg01_restoreExitZero": true,
+  "opg01_tableCount54": true,
+  "opg01_copyBlockCountsMatchCountStar": true,
+  "opg01_schemaObjectsAndKeyColumns": true,
+  "opg01_preMigrationNewColumnsAbsent": true,
+  "opg01_coreCountsMatchAuditSnapshot": true,
+  "opg01_sequencesNotBehind": true,
+  "opg01_coreInvariants": true,
+  "opg01_ledgerPreserved": true,
+  "opg01_deliveryEvidencePreserved": true,
+  "opg01_recoveryPointCoherent": true
+ },
+ "backup": {
+  "source": "Oracle VM /opt/dart-monitor/backups/dart-20261231T182001Z.sql.gz (read-only copy over SSH)",
+  "bytes": 80245477,
+  "sha256": "294f9ab3a6715ff8a2b1fa78064e39c9ed5babc567e6989ee998e702555c6563",
+  "fetch": {
+   "fetchedAt": "2027-01-01T14:21:59Z",
+   "remoteSha256": "294f9ab3a6715ff8a2b1fa78064e39c9ed5babc567e6989ee998e702555c6563",
+   "remoteShaOutput": "294f9ab3a6715ff8a2b1fa78064e39c9ed5babc567e6989ee998e702555c6563  /opt/dart-monitor/backups/dart-20261231T182001Z.sql.gz",
+   "localFile": "dart-20261231T182001Z.sql.gz",
+   "bytes": 80245477,
+   "sha256": "294f9ab3a6715ff8a2b1fa78064e39c9ed5babc567e6989ee998e702555c6563",
+   "streamRc": 0,
+   "elapsedSec": 9.9,
+   "shaMatch": true
+  },
+  "statusFile": {
+   "at": "2026-12-31T18:20:22Z",
+   "kst": "2027-01-01T03:20:22+09:00",
+   "status": "ok"
+  }
+ },
+ "restore": {
+  "exitZero": true,
+  "elapsedMs": 29077
+ },
+ "auditSnapshot": {
+  "dart_disclosures": 17702,
+  "dart_telegram_chunks": 2762,
+  "dart_digest_runs": 64,
+  "company_bond_tranches": 3492,
+  "company_capital_events": 32822,
+  "dart_raw_documents": 1996,
+  "dart_events": 47963,
+  "dart_corp_code_directory": 4034
+ },
+ "auditCountComparison": {
+  "dart_disclosures": 17702,
+  "dart_telegram_chunks": 2762,
+  "dart_digest_runs": 64,
+  "company_bond_tranches": 3491,
+  "company_capital_events": 32822,
+  "dart_raw_documents": 1996,
+  "dart_events": 47962,
+  "dart_corp_code_directory": 4034
+ },
+ "snapshotNote": "company_bond_tranches 3491 vs audit 3492 and dart_events 47962 vs 47963 — the actual daily backup is from 03:20 KST, earlier than the 12:57 KST dump the audit numbers were taken from; see 10-POINT-IN-TIME-RECONCILIATION.json (same 40억 / 1 eligible-row gap).",
+ "sequenceCheck": {
+  "dart_disclosures": "ok",
+  "dart_telegram_chunks": "ok",
+  "company_bond_tranches": "ok",
+  "company_capital_events": "ok",
+  "dart_events": "ok",
+  "dart_digest_runs": "ok"
+ },
+ "invariants": {
+  "disclosures_missing_core": 0,
+  "tranches_missing_core": 0,
+  "duplicate_receipt_no": 0,
+  "tranche_unique_key_dupes": 0,
+  "primary_keys": 94,
+  "unique_indexes": 47
+ },
+ "dataCharacteristics": {
+  "chunk_orphan_disclosure_id": 412,
+  "chunk_orphan_digest_id": 0,
+  "chunk_no_target": 99,
+  "chunk_orphan_by_type": {
+   "<null>": 412
+  },
+  "chunk_no_target_by_type": {
+   "daily_digest": 20,
+   "disclosure": 2,
+   "<null>": 77
+  },
+  "event_receipt_not_in_disclosures": 17493,
+  "event_receipt_missing_by_type": {
+   "cancellation": 334,
+   "conversion_exercise": 67,
+   "issuance": 16862,
+   "unparsed": 18,
+   "repricing": 14,
+   "treasury_acquire": 74,
+   "treasury_dispose": 104,
+   "withdrawal": 20
+  },
+  "disclosures_null_corp_code": 0
+ },
+ "dataCharacteristicsNote": "observed pre-existing data conditions of the live production data (identical before/after restore): 412 telegram chunks whose disclosure_id no longer resolves (message_type NULL legacy rows), 99 chunks with neither disclosure_id nor digest_id, 17,493 capital events whose receipt_no is not in dart_disclosures (no FK by design; event history survives disclosure deletion/quarantine). None of these violated the restore (COPY block counts == count(*) on all 54 tables).",
+ "ledgerPreservation": {
+  "tranches_total": 3491,
+  "tranches_with_outstanding": 3425,
+  "tranches_outstanding_sum": "63939921328774",
+  "tranches_issued_sum": "40111450464023647",
+  "tranches_by_kind": {
+   "CB": 2980,
+   "BW": 246,
+   "EB": 250,
+   "RCPS": 15
+  },
+  "tranches_by_status": {
+   "active": 1996,
+   "matured": 1313,
+   "withdrawn": 19,
+   "planned": 24,
+   "redeemed": 139
+  },
+  "tranches_verified_status": {
+   "accepted_manual": 1,
+   "partial": 217,
+   "verified": 2936,
+   "pending_review": 337
+  },
+  "capital_events_total": 32822,
+  "capital_events_by_type": {
+   "treasury_share_dispose": 645,
+   "cancellation": 526,
+   "conversion_exercise": 434,
+   "issuance": 28981,
+   "unparsed": 200,
+   "treasury_share_acquire": 184,
+   "repricing": 467,
+   "treasury_acquire": 572,
+   "treasury_dispose": 494,
+   "withdrawal": 319
+  },
+  "equity_baselines": 1150,
+  "raw_documents": 1996
+ },
+ "deliveryEvidence": {
+  "chunks_total": 2762,
+  "chunks_by_status": {
+   "sent": 2711,
+   "resolved": 51
+  },
+  "chunks_with_telegram_message_id": 2711,
+  "chunks_with_sent_at": 2711,
+  "chunks_with_attempts_gt0": 2762,
+  "sent_duplicate_candidate_groups": 67,
+  "disclosures_by_status": {
+   "sent": 2013,
+   "quarantined": 17,
+   "skipped": 15672
+  },
+  "disclosures_with_sent_at": 2050,
+  "digest_runs": 64,
+  "digest_by_status": {
+   "sent": 62,
+   "preview": 2
+  }
+ },
+ "recoveryPoint": {
+  "max_report_date": "2026-12-31",
+  "max_disclosure_created_at": "2026-12-31 17:18:51.124447+09",
+  "max_disclosure_extracted_at": "2026-12-31 17:18:51.128+09",
+  "latest_collection_run_started_at": "2027-01-01 03:20:01.212+09",
+  "latest_collection_run_status": "running",
+  "max_capital_event_created_at": "2026-12-31 17:02:29.519009+09",
+  "max_chunk_created_at": "2026-12-31 21:00:01.684253+09",
+  "max_event_created_at": "2026-12-31 20:10:06.826679+09",
+  "db_size_bytes": "361477823",
+  "server_version": "18.7 (Debian 18.7-1.pgdg13+5)"
+ },
+ "tableFingerprints": {
+  "company_bond_tranches": {
+   "rows": 3491,
+   "md5": "c8d9a4674eccb1071b48c9aaf46543bd"
+  },
+  "dart_disclosures": {
+   "rows": 17702,
+   "md5": "5e2bdeed3745381db07af230f00a5a05"
+  },
+  "dart_telegram_chunks": {
+   "rows": 2762,
+   "md5": "00fc187b2ef82a92d0ff20d5f2a2db2e"
+  },
+  "dart_digest_runs": {
+   "rows": 64,
+   "md5": "8a48ed03c8649f52c38e6f40aab94cfa"
+  },
+  "company_capital_events": {
+   "rows": 32822,
+   "md5": "93d0f4f04c896113f67826d9a9dcc09f"
+  },
+  "dart_events": {
+   "rows": 47962,
+   "md5": "ec9f9720bd00dd73f4963d7fa4e7af88"
+  },
+  "dart_corp_code_directory": {
+   "rows": 4034,
+   "md5": "625d5e05e58397cb8743d2d8d5f9838a"
+  },
+  "dart_raw_documents": {
+   "rows": 1996,
+   "md5": "7aed65234ff90a06a27a286edea0ecfd"
+  }
+ },
+ "tableFingerprintsSha256": "4b85c68b3c81477c0224e4b37eb6fce1c6135c03df8a2797233454efff0fd68b",
+ "amcheck": {
+  "attempted": true,
+  "rc": 1,
+  "note": "amcheck contrib extension not installed in isolated sysroot — not used as gate",
+  "stderrTail": "pg_amcheck: warning: skipping database \"dart_closeout_pregate02\": amcheck is not installed\npg_amcheck: error: no heap tables to check matching \"company_bond_tranches\"\n"
+ },
+ "clusterDisposal": {
+  "disposed": true,
+  "reason": null
+ },
+ "boundary": {
+  "productionDbTouched": false,
+  "oracleVmMutated": false,
+  "externalCollection": false,
+  "realTelegramSends": 0,
+  "productRepoWrites": 0
+ }
+}
