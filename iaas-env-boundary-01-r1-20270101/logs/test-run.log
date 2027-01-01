@@ -1,0 +1,199 @@
+# IAAS-FIELD-ENV-BOUNDARY-01-R1 offline test run
+# started_utc: 2027-01-01T13:25:20Z (duration 106.1s)
+# each test ran in its own temporary root; all temp roots and ephemeral keys deleted at end
+
+[PASS ] 1   test_n01_result_integrity::prefix_baseline_stdin_collision_false_pass (0.03s)
+        baseline pipe+heredoc: FAIL in RESULTS dropped -> checks=[] -> overall=PASS (false PASS reproduced)
+[PASS ] 2   test_n01_result_integrity::prefix_baseline_skip_promoted_to_pass (0.00s)
+        baseline overall = (FAIL==0): 4 mandatory SKIPs still yield PASS (reproduced)
+[PASS ] 3   test_n01_result_integrity::prefix_baseline_probe_exception_as_blocked (0.02s)
+        baseline probe on malformed host prints CONNECT_BLOCKED rc=0 (probe error indistinguishable from deny)
+[PASS ] 4   test_n01_result_integrity::build_stage_full_pass (17.64s)
+        23/23 PASS, verdict OFFLINE_BOUNDARY_TEST_PASS, report cross-check ok
+[PASS ] 5   test_n01_result_integrity::field_stage_full_pass (26.18s)
+        field-egress 25/25 PASS, verdict FIELD_EGRESS_VERIFIED (separate from build verdict)
+[PASS ] 6   test_n01_result_integrity::aggregator_empty_results_incomplete (0.08s)
+        empty results => INCOMPLETE (never PASS)
+[PASS ] 7   test_n01_result_integrity::aggregator_single_fail_fails (0.09s)
+        1 FAIL => FAIL
+[PASS ] 8   test_n01_result_integrity::aggregator_all_fail_fails (0.15s)
+        all FAIL => FAIL
+[PASS ] 9   test_n01_result_integrity::aggregator_missing_id_incomplete (0.13s)
+        missing required ID => INCOMPLETE with missing_ids reported
+[PASS ] 10  test_n01_result_integrity::aggregator_duplicate_id_incomplete (0.10s)
+        duplicate ID => INCOMPLETE (duplicate_ids reported)
+[PASS ] 11  test_n01_result_integrity::aggregator_unexpected_id_fail (0.09s)
+        unexpected ID => FAIL (not silently ignored)
+[PASS ] 12  test_n01_result_integrity::aggregator_required_skip_incomplete (0.09s)
+        mandatory SKIP => INCOMPLETE
+[PASS ] 13  test_n01_result_integrity::aggregator_unknown_status_fail (0.06s)
+        unknown status => FAIL/unknown_status_count=1
+[PASS ] 14  test_n01_result_integrity::aggregator_probe_error_incomplete (0.09s)
+        PROBE_ERROR is never PASS (INCOMPLETE)
+[PASS ] 15  test_n01_result_integrity::aggregator_aggregation_error_no_pass_and_stale_replaced (0.18s)
+        corrupt results line => aggregation_error, stale PASS report replaced by INCOMPLETE
+[PASS ] 16  test_n01_result_integrity::aggregator_missing_results_file (0.08s)
+        missing results file => INCOMPLETE report written + aggregation_error
+[PASS ] 17  test_n01_result_integrity::verify_report_mismatch_detected (0.24s)
+        report vs raw results mismatch detected (REPORT_RESULTS_SHA_MISMATCH)
+[PASS ] 18  test_n01_result_integrity::probe_execution_error_vs_policy_denial (65.83s)
+        loopback probe classification: {"drop": "PASS", "allowed": "FAIL", "refused": "FAIL", "error": "PROBE_ERROR"}
+[PASS ] 19  test_n01_result_integrity::blocked_probe_classification (49.06s)
+        blocked-egress probe classification: {"allowed": "FAIL", "error": "PROBE_ERROR", "drop": "PASS"}
+[PASS ] 20  test_n01_result_integrity::invalid_blocked_probe_ip_is_probe_error (13.62s)
+        malformed --blocked-probe-ip => PROBE_ERROR (never PASS)
+[PASS ] 21  test_n01_result_integrity::dns_resolved_fails (17.46s)
+        DNS resolution inside sandbox => FAIL
+[PASS ] 22  test_n01_result_integrity::sandbox_leak_fails_checks (15.51s)
+        tool-zone leaks (net/auth/dart/sudo) each FAIL
+[PASS ] 23  test_n01_result_integrity::stale_pass_report_replaced_on_failure (33.11s)
+        previous PASS report overwritten with FAIL after a failing rerun (no stale PASS)
+[PASS ] 24  test_n01_result_integrity::runner_missing_is_error_not_pass (0.47s)
+        missing runner => non-zero exit, no PASS report
+[PASS ] 25  test_n01_result_integrity::build_stage_does_not_claim_field_verdict (16.36s)
+        build stage verdict is OFFLINE_BOUNDARY_TEST_PASS, not FIELD_EGRESS_VERIFIED
+[PASS ] 26  test_n02_authority::valid_synthetic_approval (0.19s)
+        synthetic Ed25519-signed EXECUTION_APPROVAL verified rc=0
+[PASS ] 27  test_n02_authority::signature_missing_file (0.02s)
+        missing signature file => rc2 HK_SIGNATURE_FILE_MISSING
+[PASS ] 28  test_n02_authority::signature_invalid_tampered_record (0.10s)
+        tampered decision bytes => rc10 HK_SIGNATURE_INVALID
+[PASS ] 29  test_n02_authority::signature_from_unknown_key (0.09s)
+        signature by key not in allowed_signers => rc10
+[PASS ] 30  test_n02_authority::wrong_scope_bindings_rejected (0.60s)
+        case/commit/manifest/host/option mismatch each rejected rc11
+[PASS ] 31  test_n02_authority::missing_allowed_action_rejected (0.12s)
+        allowed_actions without apply-option-b => HK_ALLOWED_ACTION_MISSING
+[PASS ] 32  test_n02_authority::validity_window_enforced (0.23s)
+        expired and not-yet-valid both rejected rc11
+[PASS ] 33  test_n02_authority::type_separation_acceptance_not_execution (0.28s)
+        signed ACCEPTANCE verifies as ACCEPTANCE only; refused as EXECUTION_APPROVAL (type separated)
+[PASS ] 34  test_n02_authority::type_separation_restoration_and_waiver (0.77s)
+        RESTORATION and POLICY_WAIVER cannot satisfy an EXECUTION_APPROVAL check
+[PASS ] 35  test_n02_authority::revocation_ledger_unavailable_fail_closed (0.39s)
+        missing revocation arg/dir/ledger file all => rc13 FAIL_CLOSED
+[PASS ] 36  test_n02_authority::revocation_record_corrupt_fail_closed (0.44s)
+        revocation ledger corruption (missing sig / sha mismatch / broken json) => rc13 FAIL_CLOSED
+[PASS ] 37  test_n02_authority::revoked_decision_rejected (0.33s)
+        valid signed REVOKE targeting decision => rc12 HK_DECISION_REVOKED
+[PASS ] 38  test_n02_authority::revocation_record_wrong_key_fail_closed (0.29s)
+        revoke record signed by non-HK key => rc13 HK_REVOCATION_VERIFY_FAILED (fail-closed, not ignored)
+[PASS ] 39  test_n02_authority::skip_revocation_lookup_forbidden_externally (0.02s)
+        --skip-revocation-lookup rejected for external callers rc2
+[PASS ] 40  test_n02_authority::consumption_single_use_and_replay_rejected (0.69s)
+        first consume ok (CONSUMED), second rejected rc14 HK_DECISION_ALREADY_CONSUMED
+[PASS ] 41  test_n02_authority::concurrent_consumption_race_exactly_one_wins (0.55s)
+        8 concurrent consumers: exactly 1 CONSUMED, 7 HK_DECISION_ALREADY_CONSUMED
+[PASS ] 42  test_n02_authority::failed_verification_does_not_consume (0.13s)
+        failed verification (expired) leaves no consumption record
+[PASS ] 43  test_n02_authority::apply_refuses_without_hk_arguments (0.09s)
+        apply --execute without HK decision args refused rc20; zero changes
+[PASS ] 44  test_n02_authority::apply_refuses_wrong_commit_revoked_and_acceptance (1.02s)
+        apply refuses wrong commit / revoked / ACCEPTANCE-as-approval (rc20), zero state change
+[PASS ] 45  test_n02_authority::apply_consumes_once_and_replay_rejected (6.93s)
+        apply consumes decision (consumed.json written); replay refused (collision/consumed)
+[PASS ] 46  test_n02_authority::apply_after_consumed_crash_refused (2.48s)
+        after consumption crash, re-run refused rc23 (no automatic reuse); no resources left
+[PASS ] 47  test_n02_authority::apply_dry_run_verifies_nothing_changes (0.85s)
+        dry-run performs read-only preflight and changes nothing
+[PASS ] 48  test_n03_isolation::tool_zone_argv_has_no_network_no_secrets (1.02s)
+        tool zone: --unshare-all, no --share-net, no auth/CLI/iaas mounts
+[PASS ] 49  test_n03_isolation::client_zone_argv_mounts_ro_auth_tmpfs_and_no_resolv (4.06s)
+        client zone: --share-net, tmpfs /codex-home + ro auth bind + remount-ro, no resolv.conf, no DART paths
+[PASS ] 50  test_n03_isolation::empty_allowlist_rejected_without_probe_flag (3.50s)
+        empty allowlist: rc12 E_EGRESS_ALLOWLIST_EMPTY; allowed only with --negative-probe
+[PASS ] 51  test_n03_isolation::malformed_allowlist_rejected (0.82s)
+        malformed allowlist lines rejected rc12 before launch
+[PASS ] 52  test_n03_isolation::non_global_and_unresolved_allowlist_rejected (0.83s)
+        private address and unresolved host both rejected rc12
+[PASS ] 53  test_n03_isolation::applied_state_mismatch_refuses_launch (1.05s)
+        allowlist changed without refresh => helper verify mismatch, launch refused rc13
+[PASS ] 54  test_n03_isolation::policy_lost_mid_run_terminates_sandbox (3.86s)
+        policy verify failure mid-run kills sandbox, rc70, meta policy_lost=true
+[PASS ] 55  test_n03_isolation::cleanup_confirmed_no_lingering_resources (3.50s)
+        after exit: hosts staging removed, no auth copy in run dir, cleanup_confirmed=true
+[PASS ] 56  test_n03_isolation::rollback_lock_refuses_new_run (0.32s)
+        rollback marker present => new sandbox run refused rc14
+[PASS ] 57  test_n03_isolation::world_accessible_auth_rejected (1.49s)
+        auth file mode 0644 rejected rc8
+[PASS ] 58  test_n03_isolation::live_dart_input_path_rejected (0.36s)
+        DART-like live path as --input-dir refused rc5
+[PASS ] 59  test_n03_isolation::nft_table_has_ipv4_ipv6_rules_and_no_loopback (1.25s)
+        table: IPv4+IPv6 TCP/443 accepts for uid only, final drop, no loopback accept; verified=yes
+[PASS ] 60  test_n03_isolation::egress_helper_structure_tamper_detected (3.40s)
+        tampered table structure (loopback/extra rule/policy/missing drop/wrong uid) each rc8
+[PASS ] 61  test_n03_isolation::egress_helper_set_content_tamper_detected (2.22s)
+        allowlist set contents mismatch (missing/extra address) => rc8
+[PASS ] 62  test_n03_isolation::egress_helper_refresh_fail_closed_on_bad_config (2.17s)
+        refresh on malformed (rc9) / non-global (rc10) config fails closed without changing the table
+[PASS ] 63  test_n03_isolation::egress_helper_init_collision_and_missing_table (0.65s)
+        init refuses existing table (collision rc8); verify/refresh refuse absent table rc8
+[PASS ] 64  test_n03_isolation::egress_helper_apply_nft_failure_cleans_up (0.15s)
+        nft apply failure => rc8 and no partial table left
+[PASS ] 65  test_n03_isolation::apply_refuses_credential_mirror_and_cli_copy (0.12s)
+        real credential mirror (rc25) and 721MB CLI copy (rc26) refused by R1
+[PASS ] 66  test_n03_isolation::ipv4_and_ipv6_resolved_both_verified (1.54s)
+        both IPv4 and IPv6 resolved addresses populated and verified in their sets
+[PASS ] 67  test_n04_permissions_contract::compliant_permission_matrix_passes (16.20s)
+        compliant permission matrix: all six access-matrix checks PASS
+[PASS ] 68  test_n04_permissions_contract::broken_permissions_detected (59.79s)
+        misconfigurations (etc/iaas 0700, run 0750, input 0770, prestate 0750, opc auth 0644) each FAIL
+[PASS ] 69  test_n04_permissions_contract::apply_sets_exact_permissions (5.20s)
+        apply installed exact owner/group/mode (parents traversable, etc+iaas 750/640, run 700, intake 1730, evidence 750, prestate 700)
+[PASS ] 70  test_n04_permissions_contract::apply_refuses_non_traversable_parent (1.04s)
+        non-traversable parent (/srv 0750) => preflight E_PARENT rc21, zero changes
+[PASS ] 71  test_n04_permissions_contract::raw_report_without_envelope_rejected_then_envelope_accepted (15.71s)
+        raw report rejected (no envelope); enveloped result accepted seq=1 readback ok; ledger binds report sha
+[PASS ] 72  test_n04_permissions_contract::apply_then_verify_then_collect_e2e (18.88s)
+        apply -> verify-boundary-negatives 23/23 PASS -> collector append+verify OK (full synthetic intake e2e)
+[PASS ] 73  test_n05_apply_rollback::apply_success_creates_manifest_and_state (4.09s)
+        apply ok: prestate manifest APPLIED, created ledger complete, nft+sudeors present, auth mirror & CLI absent
+[PASS ] 74  test_n05_apply_rollback::apply_collision_refuses_without_reuse (1.01s)
+        existing user/group/paths/nft collision => rc21, no reuse, no consumption, state untouched
+[PASS ] 75  test_n05_apply_rollback::apply_collision_each_kind_refused (2.18s)
+        collision on path / sudoers file / nft table each refused rc21 before any change
+[PASS ] 76  test_n05_apply_rollback::disk_guard_requires_two_gib_after_worst_case (1.36s)
+        disk < 2 GiB free after worst case => rc22 E_DISK, zero changes (dry-run also refuses)
+[PASS ] 77  test_n05_apply_rollback::sudoers_validation_failure_rolls_back_to_verified (11.78s)
+        visudo failure => apply rc24, automatic rollback ROLLBACK_VERIFIED, partial resources removed, evidence kept
+[PASS ] 78  test_n05_apply_rollback::network_policy_failure_rolls_back_to_verified (6.42s)
+        nft init failure => apply rc24, rollback ROLLBACK_VERIFIED, no partial table, resources removed
+[PASS ] 79  test_n05_apply_rollback::mid_install_failure_rolls_back_to_verified (6.31s)
+        mid-install failure => apply rc24, rollback ROLLBACK_VERIFIED, earlier helper files removed
+[PASS ] 80  test_n05_apply_rollback::rollback_stop_before_unprotect_keeps_protections (10.70s)
+        stuck process => rc30 ROLLBACK_FAILED, nft/sudoers/helpers preserved; after termination rollback VERIFIED
+[PASS ] 81  test_n05_apply_rollback::rollback_ordering_and_archive (7.27s)
+        rollback VERIFIED: order block->terminate->evidence->privilege->network->resources; artifacts archived; ledger root:root; parents unchanged
+[PASS ] 82  test_n05_apply_rollback::rollback_partial_status_on_noncritical_leftover (7.20s)
+        non-critical leftover dir => ROLLBACK_PARTIAL rc31 (network policy still removed)
+[PASS ] 83  test_n05_apply_rollback::rollback_requires_manifest_and_dry_run_is_readonly (4.87s)
+        rollback without manifest refused rc5; dry-run changes nothing
+[PASS ] 84  test_n05_apply_rollback::apply_rollback_restores_prestate_for_reapply_but_consumed_blocks (7.47s)
+        after rollback the decision consumption record remains (no automatic reuse); reapply blocked
+[PASS ] 85  test_n06_evidence::valid_append_head_binding_and_readback (0.13s)
+        append binds prev head (genesis then sha1), readback verified, ledger 0640, head/verify consistent
+[PASS ] 86  test_n06_evidence::raw_event_without_envelope_rejected (0.06s)
+        raw report (no envelope) and wrong envelope schema rejected
+[PASS ] 87  test_n06_evidence::invalid_event_format_rejected (0.55s)
+        malformed events (json/object/event/id/case/exec/approval/kind) each rejected with reason codes
+[PASS ] 88  test_n06_evidence::hash_and_head_binding_mismatch_rejected (0.18s)
+        raw/aggregate hash mismatch, tampered payload, stale ledger head each rejected (nothing written)
+[PASS ] 89  test_n06_evidence::submission_path_restrictions (0.24s)
+        outside path, traversal, symlink, world-readable, oversized, directory all refused
+[PASS ] 90  test_n06_evidence::chain_corruption_blocks_append_and_verify (0.11s)
+        tampered ledger => verify/head rc1, append on broken chain rc6 with no record written
+[PASS ] 91  test_n06_evidence::partial_write_rolled_back (0.21s)
+        short write => rc7 EVIDENCE_PARTIAL_WRITE, ftruncate rollback keeps chain valid, later append ok
+[PASS ] 92  test_n06_evidence::duplicate_and_conflict_detection (0.22s)
+        exact retry => EVIDENCE_DUPLICATE_EVENT; same id different content => EVIDENCE_EVENT_ID_CONFLICT
+[PASS ] 93  test_n06_evidence::submitter_vs_collector_observation_separated (0.20s)
+        submitter assertion and collector observation stored as distinct kinds; no independent PASS promotion
+[PASS ] 94  test_n06_evidence::observe_outside_intake_refused (0.03s)
+        collector observe refuses paths outside the approved intake dir
+[PASS ] 95  test_n06_evidence::root_required_without_test_mode (0.06s)
+        non-root append outside test mode => ROOT_REQUIRED rc3
+[PASS ] 96  test_n06_evidence::head_after_tamper_and_readback_mismatch (0.06s)
+        truncated final newline detected as EVIDENCE_TRAILING_PARTIAL_LINE
+
+# total=96 PASS=96 FAIL=0 ERROR=0 SKIP=0
+# result: ALL_PASS

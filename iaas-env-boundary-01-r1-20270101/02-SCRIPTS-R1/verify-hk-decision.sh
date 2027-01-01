@@ -1,0 +1,595 @@
+#!/usr/bin/env bash
+# ============================================================================
+# IAAS-FIELD-ENV-BOUNDARY-01-R1 (EB-N02, R1-B)
+# verify-hk-decision.sh — offline HK-signed decision verifier + one-shot consumer
+#
+# Verifies, without any network call:
+#   1. detached OpenSSH SSHSIG signature (ssh-keygen -Y verify) over the exact
+#      decision file bytes against the pinned allowed_signers (HK public key);
+#   2. iaas.hk_decision.1 schema, authority=HK, issued_by_non_hk=false;
+#   3. decision_type MUST equal the expected type (EXECUTION_APPROVAL,
+#      ACCEPTANCE, RESTORATION, POLICY_WAIVER are strictly separated);
+#   4. action=ISSUE; case_id; validity window against --now;
+#   5. target binding (R1 EB-N02 §7.3): target_commit, target_manifest_sha256,
+#      target_host, option, decision_scope.allowed_actions/forbidden_actions/
+#      execution_limits, single_use=true, consumed must not be self-declared;
+#   6. revocation lookup is MANDATORY for ISSUE (fail-closed):
+#      --revocations-dir must exist, contain revocation-ledger.json
+#      (iaas.hk_revocation_ledger.1) whose records match the revoke files and
+#      sha256; every revoke-*.json needs its .sig and MUST verify; a broken or
+#      unverifiable revocation record is FAIL_CLOSED (exit 13), never ignored;
+#      a valid REVOKE record targeting this decision_id => HK_DECISION_REVOKED;
+#   7. optional one-shot consumption: --consume-ledger DIR --execution-id ID
+#      atomically writes <decision_id>.consumed.json (O_CREAT|O_EXCL under
+#      flock). A second consumption of the same decision_id is rejected
+#      (HK_DECISION_ALREADY_CONSUMED) - replay is impossible.
+#
+# The success JSON is printed ONLY after signature, schema, scope, revocation
+# AND consumption have all completed (no early success line).
+#
+# Exit codes:
+#   0 ok | 2 args | 10 signature | 11 schema/scope/window | 12 revoked
+#   13 revocation ledger unavailable/corrupt/unverifiable | 14 consumption
+# ============================================================================
+set -euo pipefail
+umask 077
+
+SSH_KEYGEN="${IAAS_SSH_KEYGEN:-/usr/bin/ssh-keygen}"
+DECISION=""
+SIGNATURE=""
+ALLOWED_SIGNERS=""
+SIGNER_ID="hk"
+NAMESPACE="iaas-decision"
+EXPECT_TYPE=""
+EXPECT_CASE=""
+EXPECT_COMMIT=""
+EXPECT_MANIFEST_SHA=""
+EXPECT_HOST=""
+EXPECT_OPTION=""
+EXPECT_ACTION=""
+NOW=""
+REVOCATIONS_DIR=""
+CONSUME_LEDGER=""
+EXECUTION_ID=""
+SKIP_REVOCATION_LOOKUP=0
+INTERNAL_REVOKE="${IAAS_VHK_INTERNAL_REVOKE:-0}"
+
+die_json() {
+  local code="$1" detail="$2" rc="${3:-1}"
+  python3 - "$code" "$detail" <<'PY'
+import json, sys
+print(json.dumps({"ok": False, "reason_codes": [sys.argv[1]], "detail": sys.argv[2]}, ensure_ascii=False, sort_keys=True))
+PY
+  exit "$rc"
+}
+
+usage() {
+  cat <<'EOF'
+Usage:
+  verify-hk-decision.sh --decision FILE.json --signature FILE.sig
+                        --allowed-signers FILE
+                        --decision-type EXECUTION_APPROVAL
+                        --case CASE_ID
+                        --target-commit HEX40 --target-manifest-sha256 HEX64
+                        --target-host HOST_ID --option option-b
+                        --action-required ACTION
+                        --revocations-dir DIR
+                        [--now ISO8601]
+                        [--consume-ledger DIR --execution-id EXEC-ID]
+                        [--signer-id hk] [--namespace iaas-decision]
+
+  For ACCEPTANCE / RESTORATION / POLICY_WAIVER decisions the target-binding
+  arguments (commit/manifest/host/option/action) are not required.
+  --skip-revocation-lookup exists ONLY for the internal recursive REVOKE
+  verification (IAAS_VHK_INTERNAL_REVOKE=1); external callers passing it are
+  rejected (fail-closed).
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --decision)                DECISION="${2:-}"; shift 2 ;;
+    --signature)               SIGNATURE="${2:-}"; shift 2 ;;
+    --allowed-signers)         ALLOWED_SIGNERS="${2:-}"; shift 2 ;;
+    --signer-id)               SIGNER_ID="${2:-}"; shift 2 ;;
+    --namespace)               NAMESPACE="${2:-}"; shift 2 ;;
+    --decision-type|--expect-type) EXPECT_TYPE="${2:-}"; shift 2 ;;
+    --case|--expect-case)      EXPECT_CASE="${2:-}"; shift 2 ;;
+    --target-commit)           EXPECT_COMMIT="${2:-}"; shift 2 ;;
+    --target-manifest-sha256)  EXPECT_MANIFEST_SHA="${2:-}"; shift 2 ;;
+    --target-host)             EXPECT_HOST="${2:-}"; shift 2 ;;
+    --option)                  EXPECT_OPTION="${2:-}"; shift 2 ;;
+    --action-required)         EXPECT_ACTION="${2:-}"; shift 2 ;;
+    --now)                     NOW="${2:-}"; shift 2 ;;
+    --revocations-dir)         REVOCATIONS_DIR="${2:-}"; shift 2 ;;
+    --consume-ledger)          CONSUME_LEDGER="${2:-}"; shift 2 ;;
+    --execution-id)            EXECUTION_ID="${2:-}"; shift 2 ;;
+    --skip-revocation-lookup)  SKIP_REVOCATION_LOOKUP=1; shift ;;
+    --internal-revoke)         INTERNAL_REVOKE=1; shift ;;
+    -h|--help)                 usage; exit 0 ;;
+    *)                         die_json "ARG_INVALID" "unknown argument: $1" 2 ;;
+  esac
+done
+
+# --skip-revocation-lookup is only legitimate inside the internal REVOKE
+# recursion invoked by this same script; an external caller cannot disable the
+# revocation lookup.
+if [[ "$SKIP_REVOCATION_LOOKUP" -eq 1 && "$INTERNAL_REVOKE" != "1" ]]; then
+  die_json "HK_REVOCATION_LOOKUP_DISABLE_FORBIDDEN" "--skip-revocation-lookup is internal only" 2
+fi
+if [[ "$INTERNAL_REVOKE" == "1" ]]; then
+  [[ "${IAAS_VHK_INTERNAL_REVOKE:-0}" == "1" ]] || die_json "ARG_INVALID" "internal revoke mode requires IAAS_VHK_INTERNAL_REVOKE=1" 2
+  SKIP_REVOCATION_LOOKUP=1
+fi
+
+[[ -n "$DECISION" && -r "$DECISION" ]] || die_json "HK_DECISION_FILE_MISSING" "decision file not readable" 2
+[[ -n "$SIGNATURE" && -r "$SIGNATURE" ]] || die_json "HK_SIGNATURE_FILE_MISSING" "signature file not readable" 2
+[[ -n "$ALLOWED_SIGNERS" && -r "$ALLOWED_SIGNERS" ]] || die_json "HK_ALLOWED_SIGNERS_MISSING" "allowed_signers not readable" 2
+[[ -x "$SSH_KEYGEN" || -f "$SSH_KEYGEN" ]] || die_json "SSH_KEYGEN_MISSING" "ssh-keygen not executable" 2
+
+if [[ "$INTERNAL_REVOKE" != "1" ]]; then
+  case "$EXPECT_TYPE" in
+    EXECUTION_APPROVAL|ACCEPTANCE|RESTORATION|POLICY_WAIVER) : ;;
+    *) die_json "ARG_DECISION_TYPE_REQUIRED" "--decision-type is required" 2 ;;
+  esac
+  [[ -n "$EXPECT_CASE" ]] || die_json "ARG_CASE_REQUIRED" "--case is required" 2
+  if [[ "$EXPECT_TYPE" == "EXECUTION_APPROVAL" ]]; then
+    [[ -n "$EXPECT_COMMIT" ]] || die_json "ARG_TARGET_COMMIT_REQUIRED" "--target-commit is required for EXECUTION_APPROVAL" 2
+    [[ -n "$EXPECT_MANIFEST_SHA" ]] || die_json "ARG_TARGET_MANIFEST_REQUIRED" "--target-manifest-sha256 is required for EXECUTION_APPROVAL" 2
+    [[ -n "$EXPECT_HOST" ]] || die_json "ARG_TARGET_HOST_REQUIRED" "--target-host is required for EXECUTION_APPROVAL" 2
+    [[ -n "$EXPECT_OPTION" ]] || die_json "ARG_OPTION_REQUIRED" "--option is required for EXECUTION_APPROVAL" 2
+    [[ -n "$EXPECT_ACTION" ]] || die_json "ARG_ACTION_REQUIRED" "--action-required is required for EXECUTION_APPROVAL" 2
+  fi
+fi
+
+WORK_TMP="$(mktemp -d "${TMPDIR:-/tmp}/iaas-vhk.XXXXXXXX")"
+trap 'rm -rf -- "$WORK_TMP"' EXIT
+
+# --- 1. detached SSHSIG signature over exact file bytes ----------------------
+if ! "$SSH_KEYGEN" -Y verify -f "$ALLOWED_SIGNERS" -I "$SIGNER_ID" -n "$NAMESPACE" -s "$SIGNATURE" < "$DECISION" >"$WORK_TMP/sig.out" 2>&1; then
+  die_json "HK_SIGNATURE_INVALID" "signature verification failed" 10
+fi
+
+RECORD_SHA="$(sha256sum -- "$DECISION" | awk '{print $1}')"
+
+# --- 2-5. schema, authority, separation of types, window, target binding -----
+export IAAS_VHK_DECISION="$DECISION"
+export IAAS_VHK_RECORD_SHA="$RECORD_SHA"
+export IAAS_VHK_EXPECT_TYPE="$EXPECT_TYPE"
+export IAAS_VHK_EXPECT_CASE="$EXPECT_CASE"
+export IAAS_VHK_EXPECT_COMMIT="$EXPECT_COMMIT"
+export IAAS_VHK_EXPECT_MANIFEST_SHA="$EXPECT_MANIFEST_SHA"
+export IAAS_VHK_EXPECT_HOST="$EXPECT_HOST"
+export IAAS_VHK_EXPECT_OPTION="$EXPECT_OPTION"
+export IAAS_VHK_EXPECT_ACTION="$EXPECT_ACTION"
+export IAAS_VHK_NOW="$NOW"
+export IAAS_VHK_INTERNAL_REVOKE="$INTERNAL_REVOKE"
+export IAAS_VHK_VERDICT_OUT="$WORK_TMP/verdict.json"
+
+set +e
+python3 - <<'PY'
+import json, os, re, sys
+from datetime import datetime, timezone
+
+DECISION_TYPES = ["EXECUTION_APPROVAL", "POLICY_WAIVER", "ACCEPTANCE", "RESTORATION"]
+HEX40 = re.compile(r"^[0-9a-f]{40}$")
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
+ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+CASE_RE = re.compile(r"^IAAS-[A-Za-z0-9][A-Za-z0-9._-]{0,58}$")
+OPTIONS = ("option-b",)
+
+def parse_ts(value):
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        v = value.strip()
+        if v.endswith("Z"):
+            v = v[:-1] + "+00:00"
+        dt = datetime.fromisoformat(v)
+        if dt.tzinfo is None:
+            return None
+        return dt.astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+def write_out(payload):
+    with open(os.environ["IAAS_VHK_VERDICT_OUT"], "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False, sort_keys=True)
+
+path = os.environ["IAAS_VHK_DECISION"]
+record_sha = os.environ["IAAS_VHK_RECORD_SHA"]
+expect_type = os.environ.get("IAAS_VHK_EXPECT_TYPE", "")
+expect_case = os.environ.get("IAAS_VHK_EXPECT_CASE", "")
+expect_commit = os.environ.get("IAAS_VHK_EXPECT_COMMIT", "")
+expect_manifest = os.environ.get("IAAS_VHK_EXPECT_MANIFEST_SHA", "")
+expect_host = os.environ.get("IAAS_VHK_EXPECT_HOST", "")
+expect_option = os.environ.get("IAAS_VHK_EXPECT_OPTION", "")
+expect_action = os.environ.get("IAAS_VHK_EXPECT_ACTION", "")
+now_raw = os.environ.get("IAAS_VHK_NOW", "")
+internal_revoke = os.environ.get("IAAS_VHK_INTERNAL_REVOKE", "0") == "1"
+
+base = {"record_sha256": record_sha}
+try:
+    with open(path, "rb") as fh:
+        raw = fh.read()
+    doc = json.loads(raw.decode("utf-8"))
+except Exception:
+    write_out({"ok": False, "reason_codes": ["HK_DECISION_JSON_INVALID"], **base})
+    sys.exit(1)
+if not isinstance(doc, dict):
+    write_out({"ok": False, "reason_codes": ["HK_DECISION_NOT_OBJECT"], **base})
+    sys.exit(1)
+
+reasons = []
+did = doc.get("decision_id")
+case_id = doc.get("case_id")
+action = doc.get("action")
+dtype = doc.get("decision_type")
+
+if doc.get("schema") != "iaas.hk_decision.1":
+    reasons.append("HK_DECISION_SCHEMA_INVALID")
+if doc.get("authority") != "HK":
+    reasons.append("HK_AUTHORITY_PROOF_NOT_HK")
+if doc.get("issued_by_non_hk") is not False:
+    reasons.append("HK_AUTHORITY_PROOF_NOT_HK")
+if not isinstance(did, str) or not ID_RE.match(did):
+    reasons.append("HK_DECISION_ID_INVALID")
+if not isinstance(case_id, str) or not CASE_RE.match(case_id):
+    reasons.append("HK_DECISION_CASE_ID_INVALID")
+if action not in ("ISSUE", "REVOKE"):
+    reasons.append("HK_DECISION_ACTION_INVALID")
+if dtype not in DECISION_TYPES:
+    reasons.append("HK_DECISION_TYPE_INVALID")
+if doc.get("revoked") is not False:
+    reasons.append("HK_AUTHORITY_PROOF_REVOKED")
+if "consumed" in doc and doc.get("consumed") is not False:
+    reasons.append("HK_DECISION_SELF_DECLARED_CONSUMED")
+if parse_ts(doc.get("issued_at")) is None:
+    reasons.append("HK_DECISION_ISSUED_AT_INVALID")
+
+now = parse_ts(now_raw) if now_raw else datetime.now(timezone.utc)
+vf = parse_ts(doc.get("valid_from"))
+vu = parse_ts(doc.get("valid_until"))
+if vf is None or vu is None or vu <= vf:
+    reasons.append("HK_AUTHORITY_PROOF_WINDOW_INVALID")
+elif now is None:
+    reasons.append("HK_AUTHORITY_PROOF_TIME_UNVERIFIED")
+else:
+    if now < vf:
+        reasons.append("HK_AUTHORITY_PROOF_NOT_YET_VALID")
+    if now > vu:
+        reasons.append("HK_AUTHORITY_PROOF_EXPIRED")
+if expect_case and case_id != expect_case:
+    reasons.append("HK_AUTHORITY_PROOF_CASE_MISMATCH")
+
+if internal_revoke:
+    # REVOKE record: must revoke a named decision_id in the same case
+    if action != "REVOKE":
+        reasons.append("HK_REVOCATION_RECORD_ACTION_INVALID")
+    if not isinstance(doc.get("revokes"), str) or not ID_RE.match(doc.get("revokes") or ""):
+        reasons.append("HK_REVOCATION_RECORD_TARGET_INVALID")
+    out = {"ok": not reasons, "reason_codes": reasons, "decision_id": did,
+           "decision_type": dtype, "case_id": case_id, "action": action,
+           "decision_scope": doc.get("decision_scope"), "revokes": doc.get("revokes"), **base}
+    write_out(out)
+    sys.exit(0 if not reasons else 1)
+
+# ---- ISSUE decision ------------------------------------------------------
+if action != "ISSUE":
+    reasons.append("HK_DECISION_ACTION_NOT_ISSUE")
+if dtype != expect_type:
+    reasons.append("HK_DECISION_TYPE_MISMATCH")
+if doc.get("single_use") is not True:
+    reasons.append("HK_DECISION_SINGLE_USE_MISSING")
+if not isinstance(doc.get("decision_scope"), dict) or not doc.get("decision_scope"):
+    reasons.append("HK_DECISION_SCOPE_MISSING")
+if not isinstance(doc.get("target"), dict) or not doc.get("target"):
+    reasons.append("HK_DECISION_TARGET_MISSING")
+if not isinstance(doc.get("evidence_refs"), list):
+    reasons.append("HK_DECISION_EVIDENCE_REFS_INVALID")
+
+scope = doc.get("decision_scope") if isinstance(doc.get("decision_scope"), dict) else {}
+target = doc.get("target") if isinstance(doc.get("target"), dict) else {}
+
+if expect_type == "EXECUTION_APPROVAL":
+    tc = target.get("target_commit")
+    tm = target.get("target_manifest_sha256")
+    th = target.get("target_host")
+    opt_t = target.get("option")
+    opt_s = scope.get("option")
+    if not isinstance(tc, str) or not HEX40.match(tc):
+        reasons.append("HK_TARGET_COMMIT_INVALID")
+    elif tc != expect_commit:
+        reasons.append("HK_TARGET_COMMIT_MISMATCH")
+    if not isinstance(tm, str) or not HEX64.match(tm):
+        reasons.append("HK_TARGET_MANIFEST_SHA_INVALID")
+    elif tm != expect_manifest:
+        reasons.append("HK_TARGET_MANIFEST_SHA_MISMATCH")
+    if not isinstance(th, str) or not th:
+        reasons.append("HK_TARGET_HOST_MISSING")
+    elif th != expect_host:
+        reasons.append("HK_TARGET_HOST_MISMATCH")
+    if opt_t not in OPTIONS or opt_s not in OPTIONS:
+        reasons.append("HK_TARGET_OPTION_INVALID")
+    elif opt_t != expect_option or opt_s != expect_option:
+        reasons.append("HK_TARGET_OPTION_MISMATCH")
+    if not isinstance(target.get("package"), str) or not target.get("package"):
+        reasons.append("HK_TARGET_PACKAGE_MISSING")
+    allowed = scope.get("allowed_actions")
+    if not isinstance(allowed, list) or not allowed or not all(isinstance(a, str) and a for a in allowed):
+        reasons.append("HK_SCOPE_ALLOWED_ACTIONS_INVALID")
+    elif expect_action and expect_action not in allowed:
+        reasons.append("HK_ALLOWED_ACTION_MISSING")
+    forbidden = scope.get("forbidden_actions")
+    if not isinstance(forbidden, list) or not forbidden or not all(isinstance(a, str) and a for a in forbidden):
+        reasons.append("HK_SCOPE_FORBIDDEN_ACTIONS_INVALID")
+    limits = scope.get("execution_limits")
+    if not isinstance(limits, dict) or not limits:
+        reasons.append("HK_SCOPE_EXECUTION_LIMITS_MISSING")
+    else:
+        for k, v in limits.items():
+            if not isinstance(v, (int, float, str)) and v is not None:
+                reasons.append("HK_SCOPE_EXECUTION_LIMITS_INVALID")
+                break
+
+if dtype == "ACCEPTANCE":
+    ap = doc.get("authority_proof")
+    if not isinstance(ap, dict):
+        reasons.append("HK_AUTHORITY_PROOF_MISSING")
+    else:
+        if ap.get("schema") != "iaas.hk_authority_proof.1":
+            reasons.append("HK_AUTHORITY_PROOF_SCHEMA_INVALID")
+        if ap.get("authority") != "HK" or ap.get("issued_by_non_hk") is True:
+            reasons.append("HK_AUTHORITY_PROOF_NOT_HK")
+        if ap.get("decision") != "ACCEPT":
+            reasons.append("HK_AUTHORITY_PROOF_NOT_ACCEPT")
+        if ap.get("proof_valid") is not True:
+            reasons.append("HK_AUTHORITY_PROOF_INVALID")
+        if ap.get("revoked") is True:
+            reasons.append("HK_AUTHORITY_PROOF_REVOKED")
+        if ap.get("decision_id") != did:
+            reasons.append("HK_AUTHORITY_PROOF_DECISION_MISMATCH")
+        if ap.get("case_id") != case_id:
+            reasons.append("HK_AUTHORITY_PROOF_CASE_MISMATCH")
+        if not isinstance(ap.get("record_sha256"), str) or not HEX64.match(ap.get("record_sha256", "")):
+            reasons.append("HK_AUTHORITY_PROOF_RECORD_MISMATCH")
+        if not isinstance(ap.get("evidence_head_sha256"), str) or not HEX64.match(ap.get("evidence_head_sha256", "")):
+            reasons.append("HK_AUTHORITY_PROOF_EVIDENCE_MISMATCH")
+        for k in ("valid_from", "valid_until"):
+            if k in ap and parse_ts(ap.get(k)) is None:
+                reasons.append("HK_AUTHORITY_PROOF_WINDOW_INVALID")
+
+write_out({"ok": not reasons, "reason_codes": reasons, "decision_id": did,
+           "decision_type": dtype, "case_id": case_id, "action": action, **base})
+sys.exit(0 if not reasons else 1)
+PY
+PY_RC=$?
+set -e
+if [[ "$PY_RC" -ne 0 ]]; then
+  # schema/scope failure: emit the verdict with exit 11 (never success)
+  python3 - "$WORK_TMP/verdict.json" <<'PY' || printf '{"ok":false,"reason_codes":["HK_DECISION_SCHEMA_CHECK_FAILED"]}\n'
+import json, sys
+print(json.dumps(json.load(open(sys.argv[1], encoding="utf-8")), ensure_ascii=False, sort_keys=True))
+PY
+  exit 11
+fi
+
+DECISION_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("decision_id",""))' "$WORK_TMP/verdict.json")"
+
+# Internal REVOKE verification ends here: emit the revoke verdict only.
+if [[ "$INTERNAL_REVOKE" == "1" ]]; then
+  python3 - "$WORK_TMP/verdict.json" <<'PY'
+import json, sys
+print(json.dumps(json.load(open(sys.argv[1], encoding="utf-8")), ensure_ascii=False, sort_keys=True))
+PY
+  exit 0
+fi
+
+# --- 6. MANDATORY revocation lookup (fail-closed) ----------------------------
+if [[ "$SKIP_REVOCATION_LOOKUP" -eq 0 ]]; then
+  [[ -n "$REVOCATIONS_DIR" && -d "$REVOCATIONS_DIR" && -r "$REVOCATIONS_DIR" ]] || \
+    die_json "HK_REVOCATION_LEDGER_UNAVAILABLE" "revocation ledger directory missing or unreadable" 13
+  REV_LEDGER="$REVOCATIONS_DIR/revocation-ledger.json"
+  [[ -f "$REV_LEDGER" && -r "$REV_LEDGER" ]] || \
+    die_json "HK_REVOCATION_LEDGER_UNAVAILABLE" "revocation-ledger.json missing or unreadable" 13
+
+  # ledger structure + record/file/sha cross-check (python, exit 13 on corruption)
+  set +e
+  python3 - "$REVOCATIONS_DIR" "$REV_LEDGER" <<'PY'
+import hashlib, json, os, re, sys
+revdir, ledger = sys.argv[1], sys.argv[2]
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
+def bad(msg):
+    print("REVOCATION_LEDGER_CORRUPT:" + msg, file=sys.stderr)
+    sys.exit(13)
+try:
+    doc = json.load(open(ledger, encoding="utf-8"))
+except Exception:
+    bad("ledger_json_invalid")
+if not isinstance(doc, dict) or doc.get("schema") != "iaas.hk_revocation_ledger.1":
+    bad("ledger_schema_invalid")
+records = doc.get("records")
+if not isinstance(records, list):
+    bad("ledger_records_invalid")
+listed = {}
+for rec in records:
+    if not isinstance(rec, dict):
+        bad("ledger_record_not_object")
+    rf = rec.get("revoke_file")
+    sha = rec.get("revoke_sha256")
+    if not isinstance(rf, str) or "/" in rf or not rf.startswith("revoke-") or not rf.endswith(".json"):
+        bad("ledger_record_file_invalid")
+    if not isinstance(sha, str) or not HEX64.match(sha):
+        bad("ledger_record_sha_invalid")
+    fp = os.path.join(revdir, rf)
+    if not os.path.isfile(fp):
+        bad("ledger_record_file_missing:" + rf)
+    actual = hashlib.sha256(open(fp, "rb").read()).hexdigest()
+    if actual != sha:
+        bad("ledger_record_sha_mismatch:" + rf)
+    signed = not rec.get("signed", True)
+    try:
+        doc2 = json.load(open(fp, encoding="utf-8"))
+    except Exception:
+        bad("revoke_record_json_invalid:" + rf)
+    if doc2.get("revokes") != rec.get("decision_id"):
+        bad("ledger_record_target_mismatch:" + rf)
+    listed[rf] = rec
+on_disk = sorted(f for f in os.listdir(revdir) if f.startswith("revoke-") and f.endswith(".json"))
+if on_disk != sorted(listed.keys()):
+    bad("ledger_file_set_mismatch")
+for rf in on_disk:
+    if not os.path.isfile(os.path.join(revdir, rf + ".sig")):
+        bad("revoke_signature_missing:" + rf)
+PY
+  LED_RC=$?
+  set -e
+  if [[ "$LED_RC" -ne 0 ]]; then
+    die_json "HK_REVOCATION_LEDGER_CORRUPT" "revocation ledger structure/record integrity failed (rc=$LED_RC)" 13
+  fi
+
+  # Verify EVERY revoke record cryptographically. Any unverifiable record is
+  # fail-closed; a valid REVOKE whose target is this decision_id => REVOKED.
+  REVOKED_HIT=""
+  REV_FILES="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("\n".join(sorted(r["revoke_file"] for r in d["records"])))' "$REV_LEDGER")"
+  while IFS= read -r rf; do
+    [[ -n "$rf" ]] || continue
+    set +e
+    IAAS_VHK_INTERNAL_REVOKE=1 bash "$0" \
+      --decision "$REVOCATIONS_DIR/$rf" --signature "$REVOCATIONS_DIR/$rf.sig" \
+      --allowed-signers "$ALLOWED_SIGNERS" --signer-id "$SIGNER_ID" --namespace "$NAMESPACE" \
+      --case "$EXPECT_CASE" --now "$NOW" --internal-revoke >"$WORK_TMP/rev.out" 2>&1
+    REV_RC=$?
+    set -e
+    if [[ "$REV_RC" -ne 0 ]]; then
+      REV_SHA="$(sha256sum -- "$REVOCATIONS_DIR/$rf" | awk '{print $1}')"
+      die_json "HK_REVOCATION_VERIFY_FAILED" "revoke record failed verification: $rf (rc=$REV_RC sha256=$REV_SHA)" 13
+    fi
+    REV_TARGET="$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("revokes",""))' < "$WORK_TMP/rev.out" 2>/dev/null || true)"
+    if [[ "$REV_TARGET" == "$DECISION_ID" ]]; then
+      REVOKED_HIT="$rf"
+    fi
+  done <<< "$REV_FILES"
+
+  if [[ -n "$REVOKED_HIT" ]]; then
+    die_json "HK_DECISION_REVOKED" "decision $DECISION_ID is revoked by $REVOKED_HIT" 12
+  fi
+fi
+
+# --- 7. one-shot atomic consumption (optional but used by apply-option-b) ----
+CONSUMPTION_STATE="UNCONSUMED"
+CONSUMPTION_FILE_SHA="null"
+if [[ -n "$CONSUME_LEDGER" || -n "$EXECUTION_ID" ]]; then
+  [[ -n "$CONSUME_LEDGER" && -n "$EXECUTION_ID" ]] || die_json "HK_CONSUME_ARGS_INVALID" "--consume-ledger and --execution-id must be given together" 2
+  [[ "$EXECUTION_ID" =~ ^EXEC-[A-Za-z0-9._-]{1,64}$ ]] || die_json "HK_CONSUME_ARGS_INVALID" "invalid --execution-id" 2
+  [[ -d "$CONSUME_LEDGER" ]] || die_json "HK_CONSUME_LEDGER_UNAVAILABLE" "consume ledger directory missing" 14
+  set +e
+  CONS_OUT="$(python3 - "$CONSUME_LEDGER" "$DECISION_ID" "$RECORD_SHA" "$EXECUTION_ID" "$EXPECT_HOST" <<'PY'
+import fcntl, hashlib, json, os, sys
+from datetime import datetime, timezone
+ledger, did, dsha, exec_id, host = sys.argv[1:6]
+st = os.stat(ledger)
+import stat as stmod
+if not stmod.S_ISDIR(st.st_mode):
+    print(json.dumps({"ok": False, "reason_codes": ["HK_CONSUME_LEDGER_UNAVAILABLE"]})); sys.exit(14)
+if st.st_mode & 0o022:
+    print(json.dumps({"ok": False, "reason_codes": ["HK_CONSUME_LEDGER_UNSAFE_PERMS"]})); sys.exit(14)
+if os.geteuid() == 0 and st.st_uid != 0:
+    print(json.dumps({"ok": False, "reason_codes": ["HK_CONSUME_LEDGER_NOT_ROOT_OWNED"]})); sys.exit(14)
+if os.geteuid() != 0 and st.st_uid != os.geteuid():
+    print(json.dumps({"ok": False, "reason_codes": ["HK_CONSUME_LEDGER_NOT_OWNED"]})); sys.exit(14)
+lock = os.path.join(ledger, ".consume.lock")
+target = os.path.join(ledger, did + ".consumed.json")
+with open(lock, "a+", encoding="utf-8") as lf:
+    fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+    try:
+        if os.path.exists(target):
+            try:
+                prev = json.load(open(target, encoding="utf-8"))
+            except Exception:
+                prev = {}
+            print(json.dumps({"ok": False, "reason_codes": ["HK_DECISION_ALREADY_CONSUMED"],
+                              "decision_id": did, "previous_execution_id": prev.get("execution_id"),
+                              "previous_consumed_at": prev.get("consumed_at")}))
+            sys.exit(14)
+        rec = {
+            "schema": "iaas.hk_decision_consumption.1",
+            "decision_id": did,
+            "decision_sha256": dsha,
+            "execution_id": exec_id,
+            "target_host": host,
+            "consumed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        payload = (json.dumps(rec, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            n = os.write(fd, payload)
+            if n != len(payload):
+                os.close(fd)
+                os.unlink(target)
+                print(json.dumps({"ok": False, "reason_codes": ["HK_CONSUME_WRITE_PARTIAL"]})); sys.exit(14)
+            os.fsync(fd)
+        finally:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        dfd = os.open(ledger, os.O_RDONLY)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+        # readback verification
+        back = json.load(open(target, encoding="utf-8"))
+        if back != rec:
+            print(json.dumps({"ok": False, "reason_codes": ["HK_CONSUME_READBACK_MISMATCH"]})); sys.exit(14)
+        print(json.dumps({"ok": True, "reason_codes": [], "decision_id": did, "execution_id": exec_id,
+                          "consumed_at": rec["consumed_at"],
+                          "consumption_file_sha256": hashlib.sha256(payload).hexdigest()}))
+        sys.exit(0)
+    finally:
+        fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+PY
+)"
+  CONS_RC=$?
+  set -e
+  if [[ "$CONS_RC" -ne 0 ]]; then
+    CONS_CODE="$(printf '%s' "$CONS_OUT" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin); print(d.get("reason_codes",["HK_CONSUME_FAILED"])[0])
+except Exception: print("HK_CONSUME_FAILED")' 2>/dev/null || echo HK_CONSUME_FAILED)"
+    printf '%s\n' "$CONS_OUT"
+    exit 14
+  fi
+  CONSUMPTION_STATE="CONSUMED"
+  CONSUMPTION_FILE_SHA="\"$(printf '%s' "$CONS_OUT" | python3 -c 'import json,sys; print(json.load(sys.stdin)["consumption_file_sha256"])')\""
+fi
+
+# --- 8. single final success JSON (only after every check completed) ---------
+python3 - "$WORK_TMP/verdict.json" "$CONSUMPTION_STATE" "$CONSUMPTION_FILE_SHA" "$REVOCATIONS_DIR" <<'PY'
+import hashlib, json, os, sys
+from datetime import datetime, timezone
+verdict = json.load(open(sys.argv[1], encoding="utf-8"))
+state = sys.argv[2]
+cons_sha = sys.argv[3]
+revdir = sys.argv[4]
+out = {
+    "ok": True,
+    "reason_codes": [],
+    "decision_id": verdict.get("decision_id"),
+    "decision_type": verdict.get("decision_type"),
+    "case_id": verdict.get("case_id"),
+    "action": verdict.get("action"),
+    "record_sha256": verdict.get("record_sha256"),
+    "revocation_state": "NOT_REVOKED",
+    "consumption_state": state,
+    "revocation_ledger_sha256": None,
+    "checked_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+}
+if cons_sha != "null":
+    out["consumption_file_sha256"] = json.loads(cons_sha)
+lg = os.path.join(revdir, "revocation-ledger.json") if revdir else None
+if lg and os.path.isfile(lg):
+    out["revocation_ledger_sha256"] = hashlib.sha256(open(lg, "rb").read()).hexdigest()
+print(json.dumps(out, ensure_ascii=False, sort_keys=True))
+PY
+exit 0
