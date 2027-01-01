@@ -1,0 +1,221 @@
+{
+  "schema": "iaas.codex_watch_and_cli_safety_check.1",
+  "case_id": "IAAS-CORE-FIELD-PILOT-01-R2-20270101",
+  "checked_at_kst": "2027-01-01T17:48:00+09:00",
+  "check_mode": "READ_ONLY_SSH (systemctl show/cat, file reads, sha256 only; no stop/restart/edit, no codex exec)",
+  "host": {
+    "identifier": "Oracle Cloud VM dart2 (aarch64, kernel 6.12.0-208.112.5.2.el9uek.aarch64)",
+    "ssh_user": "opc",
+    "public_ip_included": false
+  },
+  "codex_watch_service": {
+    "unit_path": "/etc/systemd/system/codex-watch.service",
+    "unit_sha256": "1aec86fe506519a3b43c7b916fa6108a27f1388504f45d0c4515c646b7908afc",
+    "unit_bytes": 375,
+    "unit_mtime_utc": "2026-12-17T14:10:10Z",
+    "load_state": "loaded",
+    "active_state": "active",
+    "sub_state": "running",
+    "unit_file_state": "enabled",
+    "main_pid": 3644645,
+    "active_since_utc": "2026-12-18T16:09:14Z",
+    "restart_policy": "Restart=always",
+    "restart_sec": 5,
+    "user": "opc",
+    "working_directory": "/home/opc/codex-collab",
+    "exec_start": "/usr/bin/python3 /home/opc/codex-collab/watch.py",
+    "systemd_timers_matching_codex_or_watch": 0,
+    "crontab_entries_matching_codex_or_watch": 0,
+    "running_watch_processes": 1,
+    "script": {
+      "path": "/home/opc/codex-collab/watch.py",
+      "bytes": 22023,
+      "lines": 411,
+      "sha256": "ae608321a7126c5d4b507cf684590a1884c7d8ae85b946bd53f5428d883b7eab",
+      "mtime_utc": "2026-12-18T16:09:02Z"
+    },
+    "state_files": {
+      "seen_json_path": "/home/opc/codex-collab/seen.json",
+      "seen_json_sha256": "f683f7ba1dc9cc39f89300a842fe1eb542ff83dfdd5723e2c860e40858aefcb6",
+      "seen_json_entries": 1092,
+      "max_seen_mtime_utc": "2026-12-26T14:42:12Z",
+      "watch_log_path": "/home/opc/codex-collab/watch.log",
+      "watch_log_sha256": "190837664269e726b4767e4b0660efd404a8c69635cef7347f9e799f9433dcec",
+      "watch_log_last_activity_utc": "2026-12-26T14:43:13Z",
+      "watch_log_last_seq": 362,
+      "watch_log_last_rc": 0,
+      "detected_events_total": 435,
+      "watch_log_lines_after_2026_12_26": 0,
+      "watch_log_mtime_utc": "2026-12-26T14:43:13Z"
+    },
+    "watched_paths": [
+      "/home/opc/dart-collab/to-codex/ (top-level regular files only)",
+      "/home/opc/dart-collab/from-muse/ (top-level regular files only)"
+    ],
+    "ignored_by_scan": [
+      "hidden files (name starts with '.')",
+      "status.json",
+      "*.tgz",
+      "LIMIT_ALERT.md",
+      "subdirectories"
+    ],
+    "output_paths": [
+      "/home/opc/dart-collab/from-codex/ (reply files; not watched)",
+      "/home/opc/codex-collab/seen.json",
+      "/home/opc/codex-collab/watch.log",
+      "/home/opc/codex-collab/runs/*.jsonl",
+      "/home/opc/dart-collab/from-codex/LIMIT_ALERT.md"
+    ],
+    "codex_invocation_from_watch": {
+      "binary": "/home/opc/.npm-global/bin/codex",
+      "args": [
+        "exec",
+        "--skip-git-repo-check",
+        "--sandbox workspace-write",
+        "--config approval_policy=\"never\"",
+        "-C /home/opc/dart-collab",
+        "--add-dir /home/opc/codex-collab",
+        "--add-dir /home/opc/.codex/skills",
+        "--add-dir /home/opc/dart",
+        "-c model_reasoning_effort=\"high\"",
+        "-c sandbox_workspace_write.network_access=true",
+        "--json",
+        "-o <last message file>",
+        "<prompt>"
+      ],
+      "timeout_seconds": 900,
+      "backoff_seconds_after_failure": 270,
+      "single_instance": "flock on /home/opc/codex-collab/watch.lock"
+    },
+    "four_questions": {
+      "Q1_auto_consume_pilot_request_or_result": {
+        "answer": "NO",
+        "basis": "watch.py scan() reads only /home/opc/dart-collab/to-codex and /home/opc/dart-collab/from-muse (non-recursive, skipping hidden files, status.json, *.tgz, LIMIT_ALERT.md). Neither the blind audit directory /tmp/codex-blind-audit-20270101 nor any planned FIELD-PILOT-01 input/result path is under those two directories. /home/opc/dart-collab/from-muse/status.json changed 2027-01-01T08:47:48Z but is excluded and watch.log has 0 lines after 2026-12-26T14:43:13Z.",
+        "caveat": "Any file placed in to-codex/ or from-muse/ during the pilot WOULD be consumed. The pilot must not write to those two directories."
+      },
+      "Q2_duplicate_execution_possible": {
+        "answer": "YES_BY_DESIGN",
+        "basis": "State is keyed by path + (mtime,size). A changing file triggers a new run each time it changes. If codex exec returns non-zero, seen.json is not updated for those files, so the same event is retried after 270s backoff until rc=0 or forever. There is no event_id / idempotency key. A single flock prevents two watcher instances from running concurrently. No pending changes currently: last activity 2026-12-26T14:43:13Z, 0 log lines after that."
+      },
+      "Q3_can_change_audit_target_or_result_location": {
+        "answer": "WATCHER_ITSELF_NO; ITS SPAWNED CODEX HAS WORKSPACE-WRITE OVER 4 ROOTS",
+        "basis": "watch.py never edits audit directories. However its codex exec runs --sandbox workspace-write with -C /home/opc/dart-collab and --add-dir /home/opc/codex-collab, /home/opc/.codex/skills, /home/opc/dart, plus sandbox_workspace_write.network_access=true. A watch-triggered run can therefore write inside those four roots (including the VM clone /home/opc/dart and the collab directories). It is NOT granted /tmp/codex-blind-audit-20270101 or any separate pilot input/result store outside those roots; those paths are not writable through its sandbox. No watch-triggered run has occurred since 2026-12-26T14:43:13Z."
+      },
+      "Q4_usage_metering_mixed_with_other_work": {
+        "answer": "YES_AT_ACCOUNT_LEVEL",
+        "basis": "codex-watch runs as the same OS user opc with the same HOME=/home/opc and the same ~/.codex/auth.json (ChatGPT Business login) as any pilot codex exec. watch.log logs per-run usage counters (input_tokens, cached_input_tokens, output_tokens, reasoning_output_tokens) per seq, but there is no separate account or separate quota. While idle (no change in the two watched directories) it makes zero model calls. Any file change in to-codex/ or from-muse/ would start a high-reasoning codex run sharing the same Business usage with the pilot."
+      }
+    },
+    "constraints_for_field_pilot": [
+      "Do not create, modify, or delete any file under /home/opc/dart-collab/to-codex/ or /home/opc/dart-collab/from-muse/ during the pilot.",
+      "Do not stop, restart, or edit codex-watch.service (read-only observation only).",
+      "Snapshot watch.log and seen.json sha256 before and after the pilot; require 0 new watch.log lines (proves 0 watch-triggered executions).",
+      "Record watch.log delta in usage accounting; account-level Business usage is shared with codex-watch.",
+      "Do not grant the pilot codex exec --add-dir to /home/opc/dart, /home/opc/dart-collab, or /home/opc/codex-collab, and do not enable workspace-write or network_access."
+    ]
+  },
+  "codex_cli": {
+    "version": "codex-cli 0.178.0",
+    "npm_package": "@openai/codex@0.178.0",
+    "binary": "/home/opc/.npm-global/bin/codex",
+    "config": {
+      "config_toml_exists": false,
+      "etc_codex_exists": false,
+      "config_files_in_dot_codex": 0,
+      "env_var_names_matching_codex_openai_otel_telemetry_analytics": 0,
+      "analytics_keys_found": [],
+      "telemetry_keys_found": [],
+      "otel_keys_found": [],
+      "model_reasoning_effort_persisted": false,
+      "note": "~/.codex/config.toml and /etc/codex do not exist; no config file in ~/.codex; no CODEX/OPENAI/OTEL/TELEMETRY/ANALYTICS environment variable names in the SSH session. Therefore no persistent analytics/telemetry/otel setting (enabling or disabling) and no persistent model_reasoning_effort exist on the host. model_reasoning_effort=medium is passed only per invocation via -c in the existing audit runner."
+    },
+    "existing_blind_audit_20270101": {
+      "dir": "/tmp/codex-blind-audit-20270101",
+      "dir_mode": "700",
+      "dir_owner": "opc:opc",
+      "size_mb": 721,
+      "is_git_repo": false,
+      "git_check": "git rev-parse --is-inside-work-tree -> fatal: not a git repository (or any of the parent directories): .git",
+      "source_snapshot_dir": "dart-src-2d06f523 (mode 555, archive export, no .git directory)",
+      "source_archive_sha256": "d7771e2ce8cd4f6ee19ff6393331351ea70f045e58ab1ed158a02fc0d51c2772",
+      "database_file_mode": "400",
+      "prompt_sha256": "b851776b448ef56e6ed1d7f5d9c096a586d65e12eb1970ba3e3ecb0f6704bbaf",
+      "run_script_sha256": "4734bb4e94add4cd356b8bbdf92bca7f60786f0e14ad3e3115d5566e8e9c2cb6",
+      "readme_sha256": "207f47d3cc0a9dce50f7591e092bd32648ebc805fd15f87ff4f0a1d55da0f7a6",
+      "run_flags": [
+        "codex exec",
+        "--skip-git-repo-check",
+        "--sandbox read-only",
+        "-C <audit dir>",
+        "-m gpt-6.3-astra",
+        "-c model_reasoning_effort=\"medium\"",
+        "-c approval_policy=\"never\"",
+        "--json",
+        "-o <report file>",
+        "prompt from stdin (< prompt.md)"
+      ],
+      "add_dir_grants": 0,
+      "network_access_flag_granted": false,
+      "rc": 0,
+      "started_utc": "2027-01-01T06:02:01Z",
+      "finished_utc": "2027-01-01T06:22:16Z",
+      "duration_seconds": 1215,
+      "jsonl_event_lines": 210,
+      "report_sha256": "467ee09f62122dbc7ee5c154a79c9949b9224a61f37657462c23b6fb78305e30",
+      "jsonl_sha256": "f1edbf8a046a5077f390f279f97e3bdc773f8eb41a12e5c66af43680ac144f3c"
+    },
+    "sensitive_file_check_in_snapshot": {
+      "content_printed": false,
+      "real_dot_env_files": 0,
+      "files_found": [
+        "dart-src-2d06f523/.npmrc",
+        "dart-src-2d06f523/deploy/.env.example"
+      ],
+      "pem_key_auth_json_p12_netrc_id_files": 0,
+      "pattern_boolean_check": {
+        ".npmrc": {
+          "bytes": 56,
+          "auth_token_assignment": false,
+          "openai_style_key": false,
+          "bearer_token": false,
+          "github_token": false,
+          "private_key_block": false,
+          "ipv4_literal": false,
+          "email_address": false
+        },
+        ".env.example": {
+          "bytes": 675,
+          "auth_token_assignment": false,
+          "openai_style_key": false,
+          "bearer_token": false,
+          "github_token": false,
+          "private_key_block": false,
+          "ipv4_literal": false,
+          "email_address": false
+        }
+      },
+      "note": "File names only; contents were not printed. Both existing files scanned in-memory for secret patterns with false for all patterns."
+    },
+    "pilot_isolation_requirements": [
+      "New dedicated non-git snapshot directory (proposed /tmp/iaas-field-pilot-01, chmod 700) created by archive export without .git; verify git rev-parse fails inside it; run with --skip-git-repo-check; .gitignore inside the snapshot is inert data only.",
+      "Pre-run secret-file scan of snapshot: .env/real key files 0 or secret-pattern hits 0; record file names only, never contents.",
+      "codex exec flags limited to: --skip-git-repo-check --sandbox read-only -C <snapshot dir> -m gpt-6.3-astra -c model_reasoning_effort=\"medium\" -c approval_policy=\"never\" --json -o <result slot>; --add-dir 0; no workspace-write; no network_access; approval_policy=never.",
+      "Run with a minimal scrubbed environment (env -i or explicit allowlist: HOME, PATH, TERM=dumb, NO_COLOR=1) and confirm no OTEL/analytics/telemetry variable is set; do not add any analytics/telemetry/otel config key.",
+      "Record pre/post sha256 manifests of snapshot and result slot; verify 0 writes outside the allowed result slot.",
+      "Do not pass any home collab directory or /home/opc/dart into the audit process; do not touch /home/opc/dart-collab/to-codex or from-muse."
+    ]
+  },
+  "boundary": {
+    "service_stop_restart_edit": 0,
+    "codex_exec_runs": 0,
+    "vm_file_writes": 0,
+    "vm_config_changes": 0,
+    "secrets_read_or_printed": 0
+  },
+  "conclusion": {
+    "codex_watch_interaction_verdict": "READ_ONLY_CHECK_COMPLETE",
+    "codex_cli_analytics_config_verdict": "NO_LOCAL_ANALYTICS_TELEMETRY_OTEL_CONFIG_FOUND",
+    "existing_snapshot_isolation_verdict": "NON_GIT_SNAPSHOT_VERIFIED_0_SECRET_FILES",
+    "new_pilot_execution_verdict": "NOT_READY_PENDING_HK_APPROVAL_AND_ISOLATION_CONTROLS"
+  }
+}
