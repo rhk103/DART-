@@ -1,0 +1,647 @@
+{
+  "schema": "d03-track-d-delta-real-pg-e2e-and-rollback-v1",
+  "executedAt": "2027-01-01T09:42:11.176Z",
+  "isolation": {
+    "host": "127.0.0.1",
+    "port": 55492,
+    "pgVersion": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+    "databases": [
+      "dart_e2e",
+      "dart_probe",
+      "dart_nosend",
+      "dart_mig",
+      "dart_mig_lossy",
+      "dart_clean"
+    ],
+    "note": "폐기용 사본 DB만 사용(운영 DB·원본 덤프 무접촉). 모든 스크립트는 db-target-guard 로 host/port/DB명/버전을 강제해 위반 시 종료한다."
+  },
+  "deltaIndex": {
+    "B01": {
+      "file": "11-B01-SIBLING-LEDGER-PARITY.json",
+      "sha256": "f218677e7a7793b04113b92f401f669afc009c769b1bae0f34c1ddf224a1cb3b"
+    },
+    "A01": {
+      "file": "09-A01-ECONOMIC-IDENTITY.json",
+      "sha256": "be54a4e3e0a33f32449f0f3eb71adacaf2cdaf7c3ef61df49a7a8c857585dafa"
+    },
+    "A02": {
+      "file": "05-PUBLIC-EXPOSURE-MEASURED.json",
+      "sha256": "7ca72141355ef1ccb731cc9f1669c0cd609669cb65fb42bdf80c39d13191cce6"
+    },
+    "A03": {
+      "file": "06-SQL-JS-EQUIVALENCE.json",
+      "sha256": "6d5f5cad6831637be91a44446121b15c2be618262ba2c503510c2310d016d9f2"
+    },
+    "trackA": {
+      "file": "10-TRACK-A-METRICS-REVALIDATE.json",
+      "sha256": "df1775cd3524b1337d7cd092722b8fda908a26d0ea21055a17a70951ce0e5f59"
+    }
+  },
+  "integratedE2EProbe_TD16": {
+    "schema": "d03-track-d-integrated-e2e-probe-v1",
+    "executedAt": "2027-01-01T09:44:01.690Z",
+    "database": "isolated PG 18.7 127.0.0.1:55492 (copy of prod dump 2027-01-01)",
+    "network": {
+      "realTelegramCalls": 0,
+      "mockSenderOnly": true,
+      "fetchCallsBeforeScenarios": 0,
+      "fetchCallsDuringScenarios": 0,
+      "fetchUrls": [],
+      "zeroNetwork": true
+    },
+    "scenarios": {
+      "concurrent10": {
+        "requests": 10,
+        "sentOutcomes": 1,
+        "blockedOutcomes": 9,
+        "mockSendCalls": 1,
+        "disclosureStatus": "sent",
+        "dispatchAttempts": 1,
+        "chunkRows": 1,
+        "chunkStatuses": [
+          "sent"
+        ],
+        "chatIdRecorded": true,
+        "logicalKey64Hex": true,
+        "logicalKeyMatchesContract": true,
+        "generation": [
+          0
+        ],
+        "pass": true
+      },
+      "deliveryUnknown": {
+        "firstError": "simulated timeout after request sent",
+        "disclosureStatus": "failed",
+        "skipReason": "발송 결과 불명 — 운영자 확인 필요 (자동 재발송 금지)",
+        "chunkStatuses": [
+          "delivery_unknown"
+        ],
+        "chatIdRecorded": true,
+        "mockSendCallsFirstAttempt": 1,
+        "autoRetryAttempts": {
+          "reDispatchOutcome": "blocked",
+          "reDispatchReasons": [
+            "delivery_unknown"
+          ],
+          "claimResult": "null",
+          "chunkRetryStatus": "delivery_unknown"
+        },
+        "mockSendCallsAutoRetry": 0,
+        "pass": true,
+        "manualConfirmedRedelivery": {
+          "outcome": "sent",
+          "sendsTotal": 2,
+          "status": "sent",
+          "generation": 1,
+          "pass": true
+        }
+      },
+      "ineligible": {
+        "cases": [
+          {
+            "code": "C01_SHARE_CANCELLATION_OVERPARSE",
+            "outcome": "blocked",
+            "reasons": [
+              "HOLD_NOT_ELIGIBLE",
+              "C01_SHARE_CANCELLATION_OVERPARSE"
+            ],
+            "status": "quarantined",
+            "pass": true
+          },
+          {
+            "code": "AMOUNT_SAFE_INTEGER_OVERFLOW",
+            "outcome": "blocked",
+            "reasons": [
+              "HOLD_NOT_ELIGIBLE",
+              "UNSAFE_INTEGER",
+              "AMOUNT_SAFE_INTEGER_OVERFLOW",
+              "EXTREME_AMOUNT"
+            ],
+            "status": "quarantined",
+            "pass": true
+          },
+          {
+            "code": "FUTURE_EVENT_DATE",
+            "outcome": "blocked",
+            "reasons": [
+              "HOLD_NOT_ELIGIBLE",
+              "FUTURE_DATE_ANOMALY",
+              "FUTURE_EVENT_DATE"
+            ],
+            "status": "quarantined",
+            "pass": true
+          },
+          {
+            "code": "PENDING_REVIEW",
+            "outcome": "blocked",
+            "reasons": [
+              "HOLD_NOT_ELIGIBLE",
+              "PENDING_REVIEW"
+            ],
+            "status": "quarantined",
+            "pass": true
+          },
+          {
+            "code": "EXTREME_SHARES",
+            "outcome": "blocked",
+            "reasons": [
+              "HOLD_NOT_ELIGIBLE",
+              "EXTREME_SHARES"
+            ],
+            "status": "quarantined",
+            "pass": true
+          },
+          {
+            "code": "DUPLICATE_EVENT",
+            "outcome": "blocked",
+            "reasons": [
+              "HOLD_NOT_ELIGIBLE",
+              "DUPLICATE_EVENT"
+            ],
+            "pass": true
+          }
+        ],
+        "mockSendCalls": 0,
+        "interfaceVerdict": {
+          "eligible": true,
+          "reasonCodes": [],
+          "statusBucket": "ELIGIBLE"
+        },
+        "interfaceShapeOk": true,
+        "unifiedContractKeyMatch": true,
+        "pass": true
+      },
+      "chunkRecovery": {
+        "totalChunks": 3,
+        "alreadySentIndex": 0,
+        "failedIndex": 1,
+        "missingIndex": 2,
+        "outcome": "already_sent",
+        "mockSendCalls": 2,
+        "resentAlreadySentChunk": 0,
+        "sentChunks": [
+          "chunk2",
+          "chunk1"
+        ],
+        "sentIndexes": [
+          0,
+          1,
+          2
+        ],
+        "disclosureStatus": "sent",
+        "pass": true
+      },
+      "logicalChunkUnique": {
+        "logicalKey": "1d95417299a38aae0ebc9bfa11331ba6541cede84f03bbfd9539b0924ce517d6",
+        "duplicateInsertRows": 0,
+        "pass": true
+      },
+      "claimTokenCas": {
+        "firstClaim": {
+          "attempts": 1,
+          "generation": 0
+        },
+        "secondClaim": "null",
+        "staleMark": false,
+        "midStatus": "sending",
+        "validMark": true,
+        "finalStatus": "sent",
+        "messageId": 940002,
+        "pass": true
+      }
+    },
+    "allPassed": true
+  },
+  "deliverySafetyProbe_B02_C01": {
+    "schema": "d03-track-d-delta-delivery-safety-probe-v1",
+    "runId": "bef8538888cd406cb8b2bcd536cb1212",
+    "guard": {
+      "host": "127.0.0.1",
+      "port": 55492,
+      "dbName": "dart_probe",
+      "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+      "purpose": "delivery-safety-probe",
+      "runId": "bef8538888cd406cb8b2bcd536cb1212"
+    },
+    "executedAt": "2027-01-01T09:42:11.176Z",
+    "method": "mock telegram sender only (setTelegramMessageSenderForTests) — zero real network calls; isolated PG 18.7 copy",
+    "tests": {
+      "td11_missing_logical_key_zero_send": {
+        "pass": true,
+        "senderCalls": 0,
+        "code": "PRE_SEND_PERSISTENCE_FAILED"
+      },
+      "td11_empty_logical_key_zero_send": {
+        "pass": true,
+        "senderCalls": 0,
+        "code": "PRE_SEND_PERSISTENCE_FAILED"
+      },
+      "td10_intent_insert_fail_direct_zero_send": {
+        "pass": true,
+        "senderCalls": 0,
+        "code": "PRE_SEND_PERSISTENCE_FAILED",
+        "rows": 0
+      },
+      "td10_intent_insert_fail_dispatch_zero_send": {
+        "pass": true,
+        "senderCalls": 0,
+        "dispatchError": "PRE_SEND_PERSISTENCE_FAILED",
+        "status": "failed",
+        "chunkRows": 0
+      },
+      "td10_missing_chunk_intent_fail_blocks_recovery": {
+        "pass": true,
+        "senderCalls": 0,
+        "ok": false,
+        "outcome": "blocked",
+        "reasons": [
+          "chunk_persistence_failed"
+        ]
+      },
+      "td11_conflict_without_identifiable_evidence_zero_send": {
+        "pass": true,
+        "senderCalls": 0,
+        "code": "PRE_SEND_PERSISTENCE_FAILED",
+        "rows": 0
+      },
+      "td12_destination_evidence_not_reused": {
+        "pass": true,
+        "callsAfterA": 1,
+        "senderCallsTotal": 2,
+        "rows": [
+          {
+            "chat": "A",
+            "type": "disclosure",
+            "gen": 0,
+            "status": "sent"
+          },
+          {
+            "chat": "B",
+            "type": "disclosure",
+            "gen": 0,
+            "status": "sent"
+          }
+        ]
+      },
+      "td12_message_type_evidence_not_mixed": {
+        "pass": true,
+        "senderCalls": 1,
+        "rows": [
+          {
+            "type": "disclosure",
+            "status": "sent"
+          },
+          {
+            "type": "disclosure",
+            "status": "sent"
+          },
+          {
+            "type": "daily_digest",
+            "status": "sent"
+          }
+        ]
+      },
+      "td12_same_delivery_identity_concurrent_one_send": {
+        "pass": true,
+        "senderCalls": 1,
+        "fulfilled": 1,
+        "rejected": 9,
+        "distinctMessageIds": 1,
+        "rows": 1
+      },
+      "td12_legacy_unknown_chat_not_assumed": {
+        "pass": true,
+        "senderCalls": 0,
+        "legacyErr": "TelegramSendRejectedError",
+        "status": "failed",
+        "attempts": 1
+      },
+      "td12_generation_isolation": {
+        "pass": true,
+        "gen1Outcome": "sent",
+        "gen0RowsUnchanged": true,
+        "gen1RowsIntact": true,
+        "disclosureStatus": "sent"
+      }
+    },
+    "total": 11,
+    "passCount": 11,
+    "allPassed": true
+  },
+  "nosendDurabilityProbe_B03": {
+    "schema": "d03-track-d-delta-b03-nosend-durability-v1",
+    "runId": "753ed74e26fe478d9694bb62375ccac8",
+    "guard": {
+      "host": "127.0.0.1",
+      "port": 55492,
+      "dbName": "dart_nosend",
+      "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+      "purpose": "nosend-cycle-durability-probe",
+      "runId": "753ed74e26fe478d9694bb62375ccac8"
+    },
+    "executedAt": "2027-01-01T09:42:36.830Z",
+    "method": "isolated PG 18.7 copy; mocked DART/market fetch + mock telegram sender; real network 0",
+    "tests": {
+      "td13_arg_suppress_cycle_no_send_and_policy_reason": {
+        "pass": true,
+        "cycleError": null,
+        "found": 1,
+        "status": "skipped",
+        "skipReasonMatchesPolicy": true,
+        "skipReasonIsChat": false,
+        "eventSkippedPolicy": true,
+        "mockSendCalls": 0,
+        "telegramFetchAttempts": 0,
+        "chunks": 0,
+        "rawDocs": 1,
+        "collectionRun": "success"
+      },
+      "td13_same_disclosure_recollect_no_duplicate_no_send": {
+        "pass": true,
+        "cycleError": null,
+        "chunks": 0,
+        "mockSendCalls": 0,
+        "rawDocs": 1
+      },
+      "td14_persisted_policy_suppresses_without_arg": {
+        "pass": true,
+        "policySuppressed": true,
+        "policySource": "db",
+        "cycleError": null,
+        "status": "skipped",
+        "chunks": 0,
+        "mockSendCalls": 0
+      },
+      "td14_existing_queued_blocked_by_policy": {
+        "pass": true,
+        "mockSendCalls": 0,
+        "chunks": 0,
+        "outcome": "blocked",
+        "reason": null,
+        "thrown": false
+      },
+      "td14_chunk_retry_blocked_by_policy": {
+        "pass": true,
+        "mockSendCalls": 0,
+        "status": "failed",
+        "attempts": 1
+      },
+      "td14_digest_blocked_by_policy": {
+        "pass": true,
+        "mockSendCalls": 0,
+        "digestReason": "policy-suppressed",
+        "sent": false,
+        "thrown": false,
+        "digestChunks": 0
+      },
+      "td17_policy_off_past_suppressed_not_auto_resent": {
+        "pass": true,
+        "policySuppressed": false,
+        "cycleError": null,
+        "cycleFound": 1,
+        "statusAfterCycle": "skipped",
+        "mockSendCalls": 0,
+        "chunks1": 0,
+        "chunks2": 0,
+        "statusAfter": "skipped",
+        "historyOutcome": "blocked"
+      },
+      "td17_policy_suppressed_history_blocked_without_explicit_redelivery": {
+        "pass": true,
+        "ok": false,
+        "outcome": "blocked",
+        "reasons": [
+          "policy_suppressed_history"
+        ]
+      },
+      "td15_ledger_contract_exact_values": {
+        "pass": true,
+        "ledgerError": null,
+        "applyResult": {
+          "tranches": 0,
+          "events": 2
+        },
+        "firstEvent": {
+          "eventType": "issuance",
+          "status": "withdrawn",
+          "sharesDelta": "1185000",
+          "amountDelta": "118500000000",
+          "treasurySharesDelta": null
+        },
+        "trancheCount": 0,
+        "trancheStatuses": []
+      },
+      "network_zero_real_sends_and_no_unexpected_fetch": {
+        "pass": true,
+        "mockSendCalls": 0,
+        "telegramFetchAttempts": 0,
+        "interceptedNonFixtureFetchAttempts": 40,
+        "fetchHosts": {
+          "opendart.fss.or.kr": 22,
+          "finance.daum.net": 8,
+          "m.stock.naver.com": 8,
+          "navercomp.wisereport.co.kr": 4,
+          "fchart.stock.naver.com": 4,
+          "api.stock.naver.com": 4,
+          "dart.fss.or.kr": 12
+        },
+        "note": "globalThis.fetch 는 시험용 함수로 완전히 교체했고, 목에 없는 URL 은 실요청 대신 그 자리에서 예외로 차단했다(실네트워크 0)."
+      }
+    },
+    "total": 10,
+    "passCount": 10,
+    "allPassed": true
+  },
+  "migrationRollbackEvidence_MIG01": {
+    "schema": "d03-track-d-delta-mig01-rollback-evidence-v1",
+    "runId": "78457ffa0f7443c089dae4c123b3ae69",
+    "guards": {
+      "main": {
+        "host": "127.0.0.1",
+        "port": 55492,
+        "dbName": "dart_mig",
+        "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+        "purpose": "migration-rollback-evidence(main)",
+        "runId": "78457ffa0f7443c089dae4c123b3ae69"
+      },
+      "lossy": {
+        "host": "127.0.0.1",
+        "port": 55492,
+        "dbName": "dart_mig_lossy",
+        "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+        "purpose": "migration-rollback-evidence(lossy)",
+        "runId": "78457ffa0f7443c089dae4c123b3ae69"
+      }
+    },
+    "executedAt": "2027-01-01T09:39:42.913Z",
+    "files": {
+      "migration": {
+        "file": "2027-01-01-d03-v856-track-c-idempotency.sql",
+        "sha256": "df02b23727a6da8369add7dfd7c922d2bf8348dc51882f2f74555be615e8ca32",
+        "bytes": 6774
+      },
+      "evidencePreservingRollback": {
+        "file": "2027-01-01-d03-v856-track-d-evidence-preserving-rollback.sql",
+        "sha256": "3dcb4515c24f0980adc8943a1edadfaf6d7d0efa1a4a7a8717a4523c2ff9594d",
+        "bytes": 5641
+      },
+      "evidencePreservingRestore": {
+        "file": "2027-01-01-d03-v856-track-d-evidence-preserving-restore.sql",
+        "sha256": "a8c48fe62f25a8b308d123416dafdeeb724293eb7a6e0f0d352175e148f747d0",
+        "bytes": 1888
+      }
+    },
+    "pg": {
+      "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+      "fsync": "off",
+      "synchronous_commit": "on",
+      "limitation": "isolated PG 18.7 was started with fsync=off for test speed; this proves logical transactional rollback/restore, not power-loss durability"
+    },
+    "evidenceBefore": {
+      "evidenceFingerprint": "c70600e9afd51f95",
+      "chunks": [
+        {
+          "chunkFingerprint": "77888e58567a6a80",
+          "chunkIndex": 0,
+          "generation": 0,
+          "status": "sent",
+          "chatFingerprint": "2fc1634bc3f8b3e5",
+          "logicalKeyFingerprint": "dce7651665df599c",
+          "messageType": "disclosure",
+          "hasMessageId": true
+        },
+        {
+          "chunkFingerprint": "d78da17ef96c7d01",
+          "chunkIndex": 0,
+          "generation": 1,
+          "status": "sent",
+          "chatFingerprint": "2fc1634bc3f8b3e5",
+          "logicalKeyFingerprint": "dce7651665df599c",
+          "messageType": "disclosure",
+          "hasMessageId": true
+        },
+        {
+          "chunkFingerprint": "8b8c0cd74bf2e74d",
+          "chunkIndex": 1,
+          "generation": 1,
+          "status": "delivery_unknown",
+          "chatFingerprint": "2fc1634bc3f8b3e5",
+          "logicalKeyFingerprint": "dce7651665df599c",
+          "messageType": "disclosure",
+          "hasMessageId": false
+        },
+        {
+          "chunkFingerprint": "ccd33d600843f93c",
+          "chunkIndex": 0,
+          "generation": 0,
+          "status": "failed",
+          "chatFingerprint": "1f89bc3bfc0e874a",
+          "logicalKeyFingerprint": "e29e4f93d0e9f009",
+          "messageType": "disclosure",
+          "hasMessageId": false
+        }
+      ],
+      "disclosureDispatchGeneration": 2,
+      "digestGeneration": 1,
+      "policySuppressed": true
+    },
+    "baselineCounts": {
+      "disclosures": 17703,
+      "chunks": 2766
+    },
+    "compatibleRollback": {
+      "oldAppInsertWithoutNewColumnsWorks": true,
+      "schemaColumnsPresent": 5,
+      "newIndexesPresent": 2,
+      "policyTablePresent": true,
+      "evidenceUnchanged": true,
+      "noAutoResendObserved": true,
+      "passed": true
+    },
+    "evidencePreservingRollback": {
+      "columnsAfterRollback": 0,
+      "newIndexesAfterRollback": 0,
+      "policyTableAfterRollback": false,
+      "archiveRows": {
+        "archivedChunks": 4,
+        "archivedDisclosures": 1,
+        "archivedDigests": 1,
+        "archivedPolicy": 1
+      },
+      "archiveHashMismatches": 0,
+      "baseRowsPreserved": true,
+      "rollbackPassed": true
+    },
+    "evidencePreservingRestore": {
+      "columnsAfterReapply": 5,
+      "newIndexesAfterReapply": 2,
+      "restoredMatchesBefore": true,
+      "restoredEvidenceFingerprint": "c70600e9afd51f95",
+      "beforeEvidenceFingerprint": "c70600e9afd51f95",
+      "archiveHashMismatches": 0,
+      "restoredSummary": {
+        "chunkRows": 4,
+        "gen1SentRestored": true,
+        "deliveryUnknownRestored": true,
+        "destinationBChunkRestored": true,
+        "dispatchGenerationRestored": true,
+        "digestGenerationRestored": true,
+        "policySuppressedRestored": true
+      },
+      "restorePassed": true
+    },
+    "destructiveDropRollback": {
+      "measuredLoss": {
+        "chunkIdentityFieldValuesLost": 12,
+        "chunkIdentityRowsAffected": 4,
+        "disclosureDispatchGenerationValuesLost": 1,
+        "digestGenerationValuesLost": 1,
+        "policyTableRowsLost": 1,
+        "archiveAvailable": false,
+        "recoverable": false
+      },
+      "lossTotalValues": 15,
+      "note": "destructive DROP rollback loses all send-identity/generation evidence with no archive — why the evidence-preserving rollback is required",
+      "passed": true
+    },
+    "checks": {
+      "compatibleRollbackPassed": true,
+      "evidencePreservingRollbackPassed": true,
+      "evidencePreservingRestorePassed": true,
+      "destructiveLossMeasured": true,
+      "migrationSha256Recorded64": true
+    },
+    "allPassed": true
+  },
+  "allPassed": true,
+  "summary": {
+    "integratedE2E": {
+      "scenarios": 6,
+      "allPassed": true,
+      "zeroNetwork": true
+    },
+    "deliverySafety": {
+      "passCount": 11,
+      "total": 11,
+      "allPassed": true
+    },
+    "nosendDurability": {
+      "passCount": 10,
+      "total": 10,
+      "allPassed": true
+    },
+    "migrationRollback": {
+      "checks": {
+        "compatibleRollbackPassed": true,
+        "evidencePreservingRollbackPassed": true,
+        "evidencePreservingRestorePassed": true,
+        "destructiveLossMeasured": true,
+        "migrationSha256Recorded64": true
+      },
+      "allPassed": true,
+      "destructiveDropLossValues": 15,
+      "evidencePreservingRestoreHashEqual": true
+    },
+    "isolationGuard": "all scripts enforce 127.0.0.1:55492 + allowed DB names + PostgreSQL 18.7; refuse otherwise"
+  }
+}
