@@ -1,0 +1,28 @@
+# IAAS-FIELD-ENV-BOUNDARY-01 — local logic tests (NOT on production VM)
+# executed_at_kst: 2027-01-01T21:31~21:33+09:00
+# environment: local workspace shell, temp dirs under /tmp only
+
+## 1. iaas-collector.py (IAAS_COLLECTOR_TEST=1, ledger under /tmp)
+append #1 (event=FIRST_RECORD)          -> ok, seq=1, sha256 recorded
+append #2 (event=REREVIEW_EVIDENCE)     -> ok, seq=2, sha256 recorded
+verify                                  -> ok=true, count=2, head_sha256 matches seq2 sha
+head                                    -> ok=true, count=2, head_sha256 same
+tamper test (edit payload in ledger)    -> verify rc=1, reason_codes=[EVIDENCE_HASH_MISMATCH:2]
+append on broken chain                  -> rc=6, reason_codes=[EVIDENCE_HASH_MISMATCH:2] (no record written)
+
+## 2. verify-hk-decision.sh (signature step mocked by a stub ssh-keygen; schema/window/revocation logic real)
+valid ACCEPTANCE decision, now inside window, no revocation
+  -> rc=0 ok=true decision_type=ACCEPTANCE
+expired window (now after valid_until)
+  -> rc=11 reason_codes=[HK_AUTHORITY_PROOF_EXPIRED]
+expect-type mismatch (EXECUTION_APPROVAL vs ACCEPTANCE)
+  -> rc=11 reason_codes=[HK_DECISION_TYPE_MISMATCH]
+signed REVOKE record present in revocations dir
+  -> rc=12 reason_codes=[HK_DECISION_REVOKED]
+
+## 3. Limits of local tests
+- Local shell has no ssh-keygen, so real OpenSSH signature sign/verify was not
+  exercised here. The VM has openssh-clients 9.9p1 (/usr/bin/ssh-keygen) which
+  supports `-Y sign` / `-Y verify`; real signing is HK's own-device step and was
+  NOT executed in this draft.
+- The mock stub only proves the surrounding schema/window/revocation logic.

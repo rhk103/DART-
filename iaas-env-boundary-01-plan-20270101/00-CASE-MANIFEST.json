@@ -1,0 +1,121 @@
+{
+  "schema": "iaas.case_manifest.3",
+  "case_id": "IAAS-FIELD-ENV-BOUNDARY-01-DRAFT-20270101",
+  "work_id": "IAAS-FIELD-ENV-BOUNDARY-01",
+  "package_name": "iaas-env-boundary-01-plan-20270101",
+  "created_at_kst": "2027-01-01T21:33:00+09:00",
+  "status": "DRAFT_LOCAL_ONLY",
+  "iaas_only": true,
+  "d03_mixed": false,
+  "approval_issued": false,
+  "approval_consumed": false,
+  "field_pilot_authorized": false,
+  "real_execution": "BLOCKED",
+  "execution": "BLOCKED",
+  "effects": {
+    "vm_file_writes": 0,
+    "vm_user_sudo_firewall_systemd_changes": 0,
+    "vm_readonly_probes_only": true,
+    "github_writes": 0,
+    "github_app_changes": 0,
+    "github_push_rhk103_dart_dash": 0,
+    "external_ai_model_calls": 0,
+    "secret_values_printed": 0,
+    "raw_screenshots_included": 0
+  },
+  "baselines": {
+    "astra_handover": {
+      "version": "v14.40",
+      "path": "iaas-interop/inbox/IAAS-EXEC-READY-R12-PATCH-ENV-PRECHECK-01/reply-raw.txt",
+      "bytes": 92339,
+      "lines": 2158,
+      "sha256": "afa02153127bf389c0ecdb3db4078b67c28d44ce45264955ef3c2ec970bf3d1a",
+      "sections_used": ["§8.2", "§10", "§11", "§12", "§17.4", "§18", "§21"]
+    },
+    "env_precheck_01": {
+      "case_id": "IAAS-FIELD-ENV-PRECHECK-01",
+      "directory": "downloads/iaas-exec-ready-r12-patch-env-precheck-20270101/",
+      "md_sha256": "2076b273dd30ddd89bb257a35d8a45404383f1ed056eb85c35cb25abaf498696",
+      "json_sha256": "21268d41a3aeed5d7e43ea2d61745acf86e4112bce921d99b34c9bb1b73b6295",
+      "status_counts": {"VERIFIED": 2, "UNVERIFIED": 3, "CHANGE_REQUIRED": 4, "total": 9},
+      "change_required_items": [
+        "os_and_watcher_isolation_feasibility",
+        "external_egress_enforcement",
+        "independent_collector_and_evidence_store_feasibility",
+        "actual_hk_decision_authority_resolution"
+      ]
+    },
+    "billing_evidence_01": {
+      "case_id": "IAAS-FIELD-BILLING-EVIDENCE-01",
+      "files": ["06-BILLING-EVIDENCE-01.md", "06-BILLING-EVIDENCE-01.json"],
+      "evidence_source": "HK_DIRECT_UI_SCREENSHOT_ATTESTATION",
+      "screenshots_provided_count": 2,
+      "raw_screenshots_included": false,
+      "pii_fields_recorded": 0
+    }
+  },
+  "recommendation": {
+    "option": "option-b",
+    "label": "bwrap default-deny sandbox + unprivileged iaas-audit user + uid-scoped nft egress allowlist + root-owned append-only collector + HK-signed decision ledger",
+    "alternative": "option-a (bwrap wrapper only; no new user/sudo/firewall change; client egress allowlist not enforced)",
+    "extra_cost_usd": 0,
+    "dart_services_changed": 0,
+    "opc_sudo_changed": false,
+    "firewalld_or_existing_iptables_changed": false
+  },
+  "github_free_verification": {
+    "verified_at_kst": "2027-01-01T21:28:00+09:00",
+    "iaas_evidence_rulesets_api": "HTTP 403 Upgrade to GitHub Pro or make this repository public to enable this feature.",
+    "iaas_evidence_private": true,
+    "docs_protected_branches": "public repos on GitHub Free and Free for organizations; private repos require Pro/Team/Enterprise",
+    "docs_rulesets": "same availability; org-level rulesets Team/Enterprise; push rulesets Team only",
+    "rhk103_dart_dash_public": true,
+    "rhk103_dart_dash_protected": false,
+    "rhk103_dart_dash_rulesets": []
+  },
+  "deliverables": [
+    {"file": "00-CASE-MANIFEST.json", "role": "case manifest and boundary flags"},
+    {"file": "01-ENV-BOUNDARY-BLUEPRINT.md", "role": "HK executive summary, option A vs B decision matrix, rollback, zero cost, DART blast radius"},
+    {"file": "02-SCRIPTS-DRAFT/run-isolated-audit.sh", "role": "bubblewrap sandbox wrapper (dry-run default)"},
+    {"file": "02-SCRIPTS-DRAFT/verify-boundary-negatives.sh", "role": "negative boundary checks + DART blast checks"},
+    {"file": "02-SCRIPTS-DRAFT/apply-option-b.sh", "role": "option B installer (dry-run default, confirm token required)"},
+    {"file": "02-SCRIPTS-DRAFT/rollback.sh", "role": "revert option A/B (dry-run default, evidence preserved)"},
+    {"file": "02-SCRIPTS-DRAFT/iaas-egress-allow.sh", "role": "root egress allowlist nft helper"},
+    {"file": "02-SCRIPTS-DRAFT/iaas-collector.py", "role": "root append-only evidence collector (hash chain compatible with DurableStore)"},
+    {"file": "02-SCRIPTS-DRAFT/verify-hk-decision.sh", "role": "offline verifier for HK-signed decision records"},
+    {"file": "02-SCRIPTS-DRAFT/sudoers-iaas-audit", "role": "two-command sudoers fragment for iaas-audit"},
+    {"file": "02-SCRIPTS-DRAFT/egress-allowlist.conf.template", "role": "root-owned hostname allowlist template (empty = block all)"},
+    {"file": "02-SCRIPTS-DRAFT/hk-decision.schema.json", "role": "iaas.hk_decision.1 decision record schema"},
+    {"file": "02-SCRIPTS-DRAFT/README.md", "role": "script index and execution order"},
+    {"file": "02-SCRIPTS-DRAFT/SYNTAX-CHECK.log", "role": "bash -n / py_compile / JSON parse results"},
+    {"file": "02-SCRIPTS-DRAFT/VM-PROBE-READONLY.log", "role": "read-only VM tool inventory and bwrap/nft -c probe log"},
+    {"file": "02-SCRIPTS-DRAFT/LOCAL-LOGIC-TEST.log", "role": "local /tmp logic test results (collector, HK decision verifier mock)"},
+    {"file": "03-HK-APPROVAL-CARD-DRAFT.md", "role": "single consolidated HK approval checklist incl. billing evidence and App suspend slot"},
+    {"file": "04-HONEST-LIMITS.md", "role": "explicit guarantee vs non-guarantee, GitHub Free reality, single-VM limits"},
+    {"file": "05-SENSITIVE-SCAN.json", "role": "package sensitive scan (20 patterns = 20 booleans, PASS_0_HITS)"},
+    {"file": "06-BILLING-EVIDENCE-01.md", "role": "anonymized billing evidence facts"},
+    {"file": "06-BILLING-EVIDENCE-01.json", "role": "anonymized billing evidence machine record"},
+    {"file": "SHA256SUMS.txt", "role": "package checksums (generated after scan)"}
+  ],
+  "syntax_checks": {
+    "bash_n": "6/6 OK",
+    "python_py_compile": "1/1 OK",
+    "json_parse": "OK",
+    "executed_on_prod_vm": false
+  },
+  "remaining_hk_decisions": [
+    "billing evidence acceptance (server-side payment method unverified due to cropped screenshot)",
+    "option A vs option B selection (recommend B)",
+    "IAAS-HK-E02-B Pickle App suspend on rhk103-iaas-lab at execution time + restoration decision",
+    "HK ed25519 signing key on HK device + 4 decision types",
+    "codex-watch concurrent usage: keep vs separate pause decision",
+    "optional public witness repo with Free ruleset",
+    "work start approval for IAAS-FIELD-ENV-BOUNDARY-01 (separate from FIELD-PILOT)"
+  ],
+  "draft_scripts_validation": {
+    "bash_n": true,
+    "py_compile": true,
+    "local_tmp_logic_tests": true,
+    "real_ssh_keygen_signature_test": "NOT_RUN (local shell lacks ssh-keygen; HK signs on own device after approval)"
+  }
+}

@@ -1,0 +1,10 @@
+# IAAS-FIELD-ENV-BOUNDARY-01 Option B — draft sudoers fragment (DRAFT)
+# Installed to /etc/sudoers.d/90-iaas-collector (root:root 0440) only by
+# apply-option-b.sh --execute after HK approval, and validated with
+#   visudo -c -f /etc/sudoers.d/90-iaas-collector
+# The unprivileged audit user may run ONLY these two root helpers:
+#   - refresh the root-owned egress allowlist sets from the root-owned config
+#   - append one chained record to the root-owned evidence ledger
+# opc's existing sudoers rule is NOT modified by this package.
+Defaults:iaas-audit !requiretty
+iaas-audit ALL=(root) NOPASSWD: /usr/local/sbin/iaas-egress-allow refresh, /usr/local/sbin/iaas-collector append *

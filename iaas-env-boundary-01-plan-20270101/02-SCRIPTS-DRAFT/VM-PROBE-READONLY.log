@@ -1,0 +1,65 @@
+# IAAS-FIELD-ENV-BOUNDARY-01 — read-only VM probes (no host changes)
+# probe_time_kst: 2027-01-01T21:27~21:30+09:00
+# target: dart2 (Oracle Linux Server 9.8, kernel 6.12.0-208...el9uek.aarch64)
+# mode: read-only SSH via existing ORACLE_SSH_KEY; no file writes, no user/nft/
+#       firewall/systemd changes; the nft call below is `nft -c` (check only).
+
+## 1. Installed tool inventory (read-only `command -v`)
+bwrap /usr/bin/bwrap (bubblewrap 0.6.3)
+nft /usr/sbin/nft (nftables v1.0.9)
+ip /usr/sbin/ip
+unshare /usr/bin/unshare
+nsenter /usr/bin/nsenter
+setpriv /usr/bin/setpriv
+systemd-run /usr/bin/systemd-run
+timeout /usr/bin/timeout
+chattr /usr/bin/chattr
+git /usr/bin/git
+python3 /usr/bin/python3 (3.9.25 reported by ENV-PRECHECK-01)
+jq /usr/bin/jq
+openssl /usr/bin/openssl
+ssh-keygen /usr/bin/ssh-keygen (openssh-clients 9.9p1)
+gpg /usr/bin/gpg
+ss /usr/sbin/ss
+MISSING: socat, slirp4netns, pasta, minisign, sqlite3
+node: /usr/local/bin/node (v22.23.5, inside the /usr read-only bind)
+codex: /home/opc/.npm-global/bin/codex (codex-cli 0.178.0; tree size 721M)
+userns sysctl: /proc/sys/user/max_user_namespaces = 43248 (unprivileged_userns_clone file absent)
+`unshare -n` as opc: Operation not permitted; `sudo -n unshare -n` works.
+rootfs: /bin -> usr/bin, /sbin -> usr/sbin, /lib -> usr/lib, /lib64 -> usr/lib64
+services active: dart-monitor, dart-collab, codex-watch
+etc entries present: ld.so.cache, ssl, pki, localtime, passwd, group, nsswitch.conf, hosts, resolv.conf (regular file, 1 nameserver)
+disk free on /: ~13G
+nft tables before probes: ip filter, ip6 filter, inet firewalld
+sudoers check: visudo -c -> /etc/sudoers.d/90-cloud-init-users: parsed OK
+codex-watch auth path perms: /home/opc 700 opc:opc; /home/opc/.codex 755 opc:opc; auth.json 600 opc:opc (content never read)
+
+## 2. bwrap composition probe (ephemeral namespace, no host file changes)
+Command shape: bwrap --die-with-parent --new-session --unshare-all --clearenv --cap-drop ALL
+  --ro-bind /usr /usr (+ /bin,/sbin,/lib,/lib64 symlinks)
+  --ro-bind-try /etc/{ld.so.cache,ssl,pki,localtime,passwd,group,nsswitch.conf}
+  --proc /proc --dev /dev --tmpfs /tmp --tmpfs /home --tmpfs /work --chdir /work
+  --tmpfs /codex-home --ro-bind /etc/hostname /codex-home/auth.json   (harmless stand-in file)
+Observed:
+  - inside uid = 1000, sandbox root entries: bin, codex-home, dev, etc, home, lib, lib64, proc, sbin, tmp, usr, work
+  - /codex-home/auth.json: readable, NOT writable (read-only bind inside tmpfs works)
+  - /home/opc absent inside sandbox (test ! -e /home/opc -> home_opc_absent)
+  - network: `ip -br link` shows only `lo` (loopback only) -> tool-zone isolation works
+  - with `--unshare-all --share-net`: `ip -br link` shows `lo` + `enp0s6` -> client-zone flag accepted
+  - rc=0, stderr empty
+Note: the same probe run as `iaas-audit` was NOT executed (user does not exist yet; not created).
+
+## 3. nft syntax-only check (`sudo -n nft -c -f -`) — NOT applied
+Draft rules piped on stdin: table inet iaas_egress { set approved4 (ipv4_addr, interval);
+set approved6 (ipv6_addr, interval); chain output { type filter hook output priority 0;
+policy accept; meta skuid <uid> oifname "lo" accept; ... ip daddr @approved4 tcp dport 443 accept;
+... ip6 daddr @approved6 tcp dport 443 accept; ... drop } } + flush set lines.
+Result: rc=0, no stderr -> syntax valid.
+After check: `nft list tables` still shows only `ip filter`, `ip6 filter`, `inet firewalld`
+-> no table was created; host nft state unchanged.
+
+## 4. What was NOT done in these probes
+- no user/group creation, no sudoers file, no file written to the VM, no systemd change
+- no nft table created or rule applied, no firewalld change, no iptables change
+- no codex model call, no credential content read, no DB access
+- draft scripts were NOT executed on the VM (only syntax-checked locally and logic-tested in /tmp)

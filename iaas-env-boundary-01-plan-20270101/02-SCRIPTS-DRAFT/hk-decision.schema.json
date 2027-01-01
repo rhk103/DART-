@@ -1,0 +1,58 @@
+{
+  "$schema": "iaas.hk_decision.schema.1",
+  "title": "iaas.hk_decision.1",
+  "description": "HK-signed decision record envelope for IAAS-FIELD-ENV-BOUNDARY-01. The detached signature (ssh-keygen -Y sign -n iaas-decision) covers the exact file bytes; record_sha256 is sha256 of those bytes. ACCEPTANCE decisions embed an iaas.hk_authority_proof.1 object byte-compatible with resolve_hk_authority_proof() in src/budget_guard.py.",
+  "type": "object",
+  "required": [
+    "schema",
+    "decision_id",
+    "decision_type",
+    "action",
+    "case_id",
+    "authority",
+    "issued_by_non_hk",
+    "issued_at",
+    "valid_from",
+    "valid_until",
+    "revoked",
+    "decision_scope",
+    "target",
+    "evidence_refs"
+  ],
+  "properties": {
+    "schema": {"const": "iaas.hk_decision.1"},
+    "decision_id": {"type": "string", "minLength": 1, "description": "e.g. HK-DEC-20270102-0001"},
+    "decision_type": {
+      "enum": ["EXECUTION_APPROVAL", "POLICY_WAIVER", "ACCEPTANCE", "RESTORATION"]
+    },
+    "action": {"enum": ["ISSUE", "REVOKE"]},
+    "revokes": {"type": "string", "description": "decision_id targeted when action=REVOKE"},
+    "case_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+    "authority": {"const": "HK"},
+    "issued_by_non_hk": {"const": false},
+    "issued_at": {"type": "string", "description": "ISO-8601 with timezone"},
+    "valid_from": {"type": "string", "description": "ISO-8601 with timezone"},
+    "valid_until": {"type": "string", "description": "ISO-8601 with timezone, > valid_from"},
+    "revoked": {"const": false, "description": "true only inside a REVOKE record"},
+    "decision_scope": {
+      "type": "object",
+      "description": "Exact allowed actions / bounds; e.g. option selected, hosts, max runtime, output cap"
+    },
+    "target": {
+      "type": "object",
+      "description": "Version/hash binding; e.g. package path, commit, record_sha256, evidence_head_sha256"
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "authority_proof": {
+      "type": "object",
+      "description": "Required when decision_type=ACCEPTANCE. iaas.hk_authority_proof.1: schema, authority=HK, issued_by_non_hk=false, decision=ACCEPT, proof_valid=true, revoked=false, decision_id, case_id, record_sha256 (64 hex), evidence_head_sha256 (64 hex), valid_from, valid_until"
+    },
+    "signature": {
+      "type": "object",
+      "description": "Detached signature lives in a separate .sig file; never embed a private key"
+    }
+  }
+}
