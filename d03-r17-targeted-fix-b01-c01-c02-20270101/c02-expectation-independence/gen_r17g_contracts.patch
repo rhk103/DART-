@@ -1,0 +1,85 @@
+--- a/scripts/gen_r17g_contracts.py
++++ b/scripts/gen_r17g_contracts.py
+@@ -46,6 +46,40 @@
+ }
+ PHASES = ("post", "fs")
+ 
++# ── EXT-R17-C02 §11.3: 자동 기대 재고정 허용 목록 (사전 고정 — 결과 파일에서 추출하지 않는다) ──
++# 자동 재고정은 "측정 계측값" searchSteps 의 승인된 12개 단언에만 허용한다.
++# 금액·실현 가능성·판정·비율·소유권 근거·상태 등 업무 기대값은 제품 관측을 따라 바뀌지 않는다.
++# (R17-G v8.48 외부 감사에서 공개된 델타 13건 = searchSteps 12건 + FIN-H27 타이머 구조 1건)
++ALLOWED_MEASUREMENT_FIELDS = frozenset({"w.feasibleMinProof.searchSteps"})
++APPROVED_MEASUREMENT_DELTA_IDS = frozenset({
++    "R10B-01.C0.w.feasibleMinProof.searchSteps",
++    "R10B-02.C0.w.feasibleMinProof.searchSteps",
++    "R10B-05.C0.w.feasibleMinProof.searchSteps",
++    "R10B-06.C0.w.feasibleMinProof.searchSteps",
++    "R10B-07.C0.w.feasibleMinProof.searchSteps",
++    "R10B-08.C0.w.feasibleMinProof.searchSteps",
++    "OW-H01.C0.w.feasibleMinProof.searchSteps",
++    "OW-H04.C0.w.feasibleMinProof.searchSteps",
++    "R11-11H.C0.w.feasibleMinProof.searchSteps",
++    "ZK-H01.C0.w.feasibleMinProof.searchSteps",
++    "ZK-H02.C0.w.feasibleMinProof.searchSteps",
++    "ZK-H03.C0.w.feasibleMinProof.searchSteps",
++})
++
++
++def allowed_expectation_refix(assertion_id, op, path, exp, obs):
++    """실패한 기대 단언을 관측값으로 재고정해도 되는지 사전 허용 목록으로만 판정한다.
++
++    허용 목록 밖의 EQ 불일치(금액·판정·비율·상태 등)는 결과를 따라 바꾸지 않고 즉시 중단한다.
++    """
++    if op != "EQ" or path not in ALLOWED_MEASUREMENT_FIELDS or assertion_id not in APPROVED_MEASUREMENT_DELTA_IDS:
++        raise SystemExit(
++            f"UNEXPECTED_CONTRACT_DELTA: {assertion_id} op={op} path={path} "
++            f"observed={obs!r} expected={exp!r}")
++    if type(exp) is not int or type(obs) is not int or exp < 0 or obs < 0:
++        raise SystemExit(f"INVALID_MEASUREMENT: {assertion_id} before={exp!r} after={obs!r}")
++    return True
++
+ 
+ def sha_name(n):
+     return hashlib.sha256(re.sub(r"\d+(?:\.\d+)?ms", "<MS>", str(n)).encode("utf-8")).hexdigest()
+@@ -93,17 +127,17 @@
+                     t = EQ_TYPES.get(f"{sname}|{cid}|{k}|{path}") if op == "EQ_SHA256" else None
+                     ok, obs, code = r17c._apply_http_operator(det, op, path, exp, eq_sha_type=t)
+                     if not ok:
+-                        if op == "EQ":
+-                            deltas.append({
+-                                "set": sname, "caseId": cid, "checkIndex": k, "field": path,
+-                                "assertionId": f"{cid}.C{k}.{path}", "operator": "EQ",
+-                                "before": exp, "after": obs, "phases": PHASES,
+-                                "reason": "R17-A EXT-R16-02 cost accounting strengthened (selected-amount set lookup, candidate key canonicalization, best-update copy cost charged to the search budget): observed searchSteps increased; verdict/business values unchanged",
+-                                "kind": "SEARCH_STEPS_COST_ACCOUNTING_DELTA",
+-                            })
+-                            it["fields"][fi] = [path, op, obs]
+-                        else:
+-                            raise SystemExit(f"unexpected non-searchSteps v1 delta: {sname} {lbl} {cid} C{k} {path} op={op} obs={obs}")
++                        assertion_id = f"{cid}.C{k}.{path}"
++                        # EXT-R17-C02: 허용된 측정 필드(searchSteps)·승인된 델타 ID·정수 형상만 자동 재고정한다.
++                        allowed_expectation_refix(assertion_id, op, path, exp, obs)
++                        deltas.append({
++                            "set": sname, "caseId": cid, "checkIndex": k, "field": path,
++                            "assertionId": assertion_id, "operator": "EQ",
++                            "before": exp, "after": obs, "phases": PHASES,
++                            "reason": "R17-A EXT-R16-02 cost accounting strengthened (selected-amount set lookup, candidate key canonicalization, best-update copy cost charged to the search budget): observed searchSteps increased; verdict/business values unchanged",
++                            "kind": "SEARCH_STEPS_COST_ACCOUNTING_DELTA",
++                        })
++                        it["fields"][fi] = [path, op, obs]
+ # attach pins + typed sha map to the v1 contract
+ v1_out = {
+     "schema": "d03-r17g-http-assertion-contract-v1",
+@@ -408,6 +442,12 @@
+     "generatedAt": __import__("datetime").datetime.now(__import__("datetime").timezone(__import__("datetime").timedelta(hours=9))).isoformat(timespec="seconds"),
+     "v1Contract": {
+         "baseSets": 10, "baseAssertionsVerified": "3,348 field assertions (post+fs) + keys/pass/name assertions",
++        "automaticExpectationRefixPolicy": {
++            "enforced": True,
++            "allowedMeasurementFields": sorted(ALLOWED_MEASUREMENT_FIELDS),
++            "approvedMeasurementDeltaIds": sorted(APPROVED_MEASUREMENT_DELTA_IDS),
++            "rule": "EXT-R17-C02: only predeclared measurement fields (searchSteps) on predeclared assertion IDs may be re-fixed; any other EQ mismatch raises UNEXPECTED_CONTRACT_DELTA and stops contract generation",
++        },
+         "changedFieldAssertions": delta_list,
+         "changedFieldAssertionCount": len(delta_list),
+         "changedReason": "R17-A EXT-R16-02 strengthened search-cost accounting (candidate key canonicalization, deferred Set lookup, best-update copy cost, leaf/constraint scan cost). searchSteps (a measured instrumentation counter, not a verdict/business value) increased; all verdict/state/amount fields unchanged.",
