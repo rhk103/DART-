@@ -1,0 +1,747 @@
+{
+  "schema": "d03-r17fix-b01-verification-v1",
+  "task": "EXT-R17-B01 — receipt 소비자 의미 분리·필수 지문/바이트/내구성 검증·외부 실행 ID",
+  "generatedAt": "2027-01-01T05:19:57.133Z",
+  "fixtures": {
+    "rb189SnapshotSha256": "04671fa7b6d2246b76bdda8c32089982c8e755d0db7256d7beb607646634e54b",
+    "rb189SnapshotBytes": 6381,
+    "rb189PublishedReceiptObservedSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "rb189BaselineReceiptReconstructedFrom": "published receipt, observedSha256 restored to intended.sha256 (= actual file sha)",
+    "rb189BaselineObservedEqualsIntended": true,
+    "rb189BaselineObservedEqualsPostReplaceSha": true,
+    "rb189BaselineIntendedBytesEqualActual": true,
+    "rb189BaselineGuardExitCode": 2,
+    "rb189BaselineMode": "check",
+    "rb189BaselineRollbackAllowed": false,
+    "rb189BaselineDatabaseOperationSucceeded": null,
+    "rb189BaselineCommitOutcome": "NOT_STARTED"
+  },
+  "consumers": {
+    "old": "fixtures/r17b_receipt_consumer_v1.mjs (R17-B 게시 원본)",
+    "new": "r17b_receipt_consumer.mjs (CONSUMER_ID=d03-r17b-finalization-receipt-consumer-v2)"
+  },
+  "caseCount": 23,
+  "oldAssertPass": 23,
+  "newAssertPass": 23,
+  "defectCaseCount": 13,
+  "defectCasesOldAccepted": 13,
+  "defectCasesNewAccepted": 0,
+  "allPass": true,
+  "results": [
+    {
+      "id": "B01-01",
+      "title": "RB-189 정상 대조 스냅샷 + 외부 실행 ID 일치 — 스냅샷 최종화 확인과 DB 복구 의미 분리",
+      "receiptVariant": "reconstructed",
+      "expectedOld": "v1 은 normalRecovery=true — 스냅샷 확인 성공을 DB 정상 복구로 혼동",
+      "expectedNew": "v2 는 snapshotFinalizationVerified=true·databaseRecoveryStatus=NOT_ASSESSED_BY_RECEIPT_CONSUMER·operationalCutoverReady=false·normalRecovery 키 없음, 스냅샷 가드 exitCode=2 유지",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "snapshotFinalizationVerified": true,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "MATCHED",
+        "reasons": []
+      },
+      "defectCase": false,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-02",
+      "title": "운영 모드(--require-external-run-id) + 일치 실행 ID — 정상 수용",
+      "receiptVariant": "reconstructed",
+      "expectedOld": "v1 은 플래그를 인식하지 않음",
+      "expectedNew": "v2 운영 모드에서도 일치 시 최종화 확인 accepted",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "snapshotFinalizationVerified": true,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "MATCHED",
+        "reasons": []
+      },
+      "defectCase": false,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-03",
+      "title": "운영 모드(--require-external-run-id)인데 외부 실행 ID 미지정 — 거부해야 함",
+      "receiptVariant": "reconstructed",
+      "expectedOld": "v1 은 --require-external-run-id 를 무시하고 accepted=true",
+      "expectedNew": "v2 는 EXTERNAL_RUN_ID_REQUIRED 로 거부(exit 3)",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "EXTERNAL_RUN_ID_REQUIRED"
+        ]
+      },
+      "defectCase": true,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-04",
+      "title": "플래그 없는 일반 확인 + 외부 실행 ID 없음 — 최종화만 확인하고 결박 상태를 명시",
+      "receiptVariant": "reconstructed",
+      "expectedOld": "v1 accepted=true(normalRecovery=true)",
+      "expectedNew": "v2 externalRunIdBinding=NOT_PROVIDED, 운영 사용은 --require-external-run-id 강제",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "snapshotFinalizationVerified": true,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": []
+      },
+      "defectCase": false,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-05",
+      "title": "disk.observedSha256 = 빈 문자열 — 필수 지문 비교 생략 취약점",
+      "receiptVariant": "observed-sha-empty",
+      "expectedOld": "v1: 빈 문자열은 null 도 아니고 truthy 도 아니라 null 검사·비교 모두 통과 → accepted=true",
+      "expectedNew": "v2: 형식 검증에서 RECEIPT_OBSERVED_SHA_INVALID + 실제값 불일치로 거부",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "RECEIPT_OBSERVED_SHA_INVALID",
+          "SNAPSHOT_STALE_VS_RECEIPT_OBSERVATION"
+        ]
+      },
+      "defectCase": true,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-06",
+      "title": "intended.sha256 = 빈 문자열 — 예상 지문 비교 생략 취약점",
+      "receiptVariant": "intended-sha-empty",
+      "expectedOld": "v1 accepted=true",
+      "expectedNew": "v2 RECEIPT_INTENDED_SHA_INVALID + SNAPSHOT_CONTENT_NOT_INTENDED 로 거부",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "RECEIPT_INTENDED_SHA_INVALID",
+          "SNAPSHOT_CONTENT_NOT_INTENDED"
+        ]
+      },
+      "defectCase": true,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-07",
+      "title": "예상·관측 지문 모두 빈 문자열 — 두 비교가 모두 생략되는 최악 경로",
+      "receiptVariant": "both-sha-empty",
+      "expectedOld": "v1 accepted=true",
+      "expectedNew": "v2 두 지문 모두 형식 거부",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "RECEIPT_OBSERVED_SHA_INVALID",
+          "RECEIPT_INTENDED_SHA_INVALID",
+          "SNAPSHOT_STALE_VS_RECEIPT_OBSERVATION",
+          "SNAPSHOT_CONTENT_NOT_INTENDED"
+        ]
+      },
+      "defectCase": true,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-08",
+      "title": "disk.observedSha256 = 숫자 0 (falsy) — truthy 조건 비교 생략 경로",
+      "receiptVariant": "observed-sha-zero",
+      "expectedOld": "v1 accepted=true",
+      "expectedNew": "v2 sha 형식 위반으로 거부",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "RECEIPT_OBSERVED_SHA_INVALID",
+          "SNAPSHOT_STALE_VS_RECEIPT_OBSERVATION"
+        ]
+      },
+      "defectCase": true,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-09",
+      "title": "intended.bytes = 문자열 \"6381\" — 숫자 타입 검사만 있고 누락 시 통과",
+      "receiptVariant": "intended-bytes-string",
+      "expectedOld": "v1 은 typeof number 조건만 있어 문자열 길이를 무시하고 accepted=true",
+      "expectedNew": "v2 RECEIPT_INTENDED_BYTES_INVALID 로 거부",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "RECEIPT_INTENDED_BYTES_INVALID"
+        ]
+      },
+      "defectCase": true,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-10",
+      "title": "disk.observedBytes = 6380 (실제 6381) — 관측 바이트 수 미검증",
+      "receiptVariant": "observed-bytes-wrong",
+      "expectedOld": "v1 은 disk.observedBytes 를 전혀 대조하지 않음 → accepted=true",
+      "expectedNew": "v2 실제 길이 불일치로 거부",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "SNAPSHOT_BYTES_STALE_VS_RECEIPT_OBSERVATION"
+        ]
+      },
+      "defectCase": true,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-11",
+      "title": "disk.observedBytes = null — 바이트 수 누락",
+      "receiptVariant": "observed-bytes-null",
+      "expectedOld": "v1 accepted=true",
+      "expectedNew": "v2 RECEIPT_OBSERVED_BYTES_INVALID 로 거부",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "RECEIPT_OBSERVED_BYTES_INVALID"
+        ]
+      },
+      "defectCase": true,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-12",
+      "title": "durability.tempFileFsyncCompleted=false 인데 finalize.fileSynced=true — 내구성 모순",
+      "receiptVariant": "dur-temp-false",
+      "expectedOld": "v1 은 directory fsync 두 필드만 확인 → accepted=true",
+      "expectedNew": "v2 DURABILITY_EVIDENCE_CONTRADICTORY:TEMP_FILE_FSYNC 로 거부",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "DURABILITY_EVIDENCE_CONTRADICTORY:TEMP_FILE_FSYNC"
+        ]
+      },
+      "defectCase": true,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-13",
+      "title": "durability.postReplaceReadbackCompleted=false 인데 finalize.postReplaceReadbackVerified=true",
+      "receiptVariant": "dur-readback-false",
+      "expectedOld": "v1 accepted=true",
+      "expectedNew": "v2 DURABILITY_EVIDENCE_CONTRADICTORY:POST_REPLACE_READBACK 로 거부",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "DURABILITY_EVIDENCE_CONTRADICTORY:POST_REPLACE_READBACK"
+        ]
+      },
+      "defectCase": true,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-14",
+      "title": "durability.finalSnapshotDurability=미확인 문구인데 directory fsync 필드는 true",
+      "receiptVariant": "dur-flag-contradict",
+      "expectedOld": "v1 accepted=true",
+      "expectedNew": "v2 DURABILITY_EVIDENCE_CONTRADICTORY:FINAL_SNAPSHOT_DURABILITY 로 거부",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "DURABILITY_EVIDENCE_CONTRADICTORY:FINAL_SNAPSHOT_DURABILITY"
+        ]
+      },
+      "defectCase": true,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-15",
+      "title": "finalize.postReplaceBytes = 6380 (실제 6381) — 교체 후 재읽기 길이 불일치",
+      "receiptVariant": "postreplace-bytes-wrong",
+      "expectedOld": "v1 accepted=true",
+      "expectedNew": "v2 FINALIZE_POST_REPLACE_BYTES_MISMATCH 로 거부",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "FINALIZE_POST_REPLACE_BYTES_MISMATCH"
+        ]
+      },
+      "defectCase": true,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-16",
+      "title": "finalize.postReplaceSha256 = 다른 값 — 교체 후 재읽기 지문 불일치",
+      "receiptVariant": "postreplace-sha-wrong",
+      "expectedOld": "v1 accepted=true",
+      "expectedNew": "v2 FINALIZE_POST_REPLACE_SHA_MISMATCH 로 거부",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "FINALIZE_POST_REPLACE_SHA_MISMATCH"
+        ]
+      },
+      "defectCase": true,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-17",
+      "title": "스냅샷 바이트 사후 변조(1바이트 추가) — 기존 거부 동작 보존",
+      "receiptVariant": "reconstructed",
+      "expectedOld": "v1 거부",
+      "expectedNew": "v2 동일 거부(STALE·BYTES_NOT_INTENDED)",
+      "old": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "normalRecovery": false,
+        "reasons": [
+          "SNAPSHOT_STALE_VS_RECEIPT_OBSERVATION",
+          "SNAPSHOT_CONTENT_NOT_INTENDED",
+          "SNAPSHOT_BYTES_NOT_INTENDED"
+        ]
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "SNAPSHOT_STALE_VS_RECEIPT_OBSERVATION",
+          "SNAPSHOT_CONTENT_NOT_INTENDED",
+          "SNAPSHOT_BYTES_NOT_INTENDED",
+          "SNAPSHOT_BYTES_STALE_VS_RECEIPT_OBSERVATION",
+          "FINALIZE_POST_REPLACE_BYTES_MISMATCH",
+          "FINALIZE_POST_REPLACE_SHA_MISMATCH"
+        ]
+      },
+      "defectCase": false,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-18",
+      "title": "RB-183 실제 저장 입력(디렉터리 fsync 실패) — CONTENT_OBSERVED_DURABILITY_UNCONFIRMED 보존",
+      "receiptVariant": "rb189-published-forged",
+      "expectedOld": "v1 거부(내구성 미확인)",
+      "expectedNew": "v2 동일 verdict·동일 reasons 단일 사유 유지 + 의미 분리 필드",
+      "old": {
+        "exitCode": 3,
+        "verdict": "CONTENT_OBSERVED_DURABILITY_UNCONFIRMED",
+        "accepted": false,
+        "normalRecovery": false,
+        "reasons": [
+          "DURABILITY_DIRECTORY_FSYNC_NOT_CONFIRMED"
+        ]
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "CONTENT_OBSERVED_DURABILITY_UNCONFIRMED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "DURABILITY_DIRECTORY_FSYNC_NOT_CONFIRMED"
+        ]
+      },
+      "defectCase": false,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-19",
+      "title": "RB-178 실제 저장 입력(교체 후 재읽기 EIO) — 기존 거부 동작 보존",
+      "receiptVariant": "rb189-published-forged",
+      "expectedOld": "v1 거부",
+      "expectedNew": "v2 동일 거부",
+      "old": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "normalRecovery": false,
+        "reasons": [
+          "READBACK_STATUS_UNAVAILABLE",
+          "POST_REPLACE_READBACK_NOT_VERIFIED",
+          "RECEIPT_OBSERVED_SHA_NULL"
+        ]
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "READBACK_STATUS_UNAVAILABLE",
+          "POST_REPLACE_READBACK_NOT_VERIFIED",
+          "RECEIPT_OBSERVED_SHA_NULL",
+          "RECEIPT_OBSERVED_BYTES_INVALID",
+          "DURABILITY_DIRECTORY_FSYNC_NOT_CONFIRMED"
+        ]
+      },
+      "defectCase": false,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-20",
+      "title": "RB-185 실제 저장 입력(최종화 지연 150ms·정상) — 정상 수용 보존",
+      "receiptVariant": "rb189-published-forged",
+      "expectedOld": "v1 수용",
+      "expectedNew": "v2 수용(최종화 확인만), 의미 분리 필드 포함",
+      "old": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "normalRecovery": true,
+        "reasons": []
+      },
+      "new": {
+        "exitCode": 0,
+        "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+        "accepted": true,
+        "snapshotFinalizationVerified": true,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": []
+      },
+      "defectCase": false,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-21",
+      "title": "게시된 RB-189 (b) 위조 receipt(observedSha256=000…) — 기존 거부 동작 보존",
+      "receiptVariant": "rb189-published-forged",
+      "expectedOld": "v1 거부",
+      "expectedNew": "v2 동일 거부",
+      "old": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "normalRecovery": false,
+        "reasons": [
+          "RECEIPT_OBSERVED_NOT_INTENDED",
+          "SNAPSHOT_STALE_VS_RECEIPT_OBSERVATION"
+        ]
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "NOT_PROVIDED",
+        "reasons": [
+          "RECEIPT_OBSERVED_NOT_INTENDED",
+          "SNAPSHOT_STALE_VS_RECEIPT_OBSERVATION"
+        ]
+      },
+      "defectCase": false,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-22",
+      "title": "다른 실행의 외부 실행 ID 로 확인 — RUN_ID_EXPECTED_MISMATCH 보존",
+      "receiptVariant": "reconstructed",
+      "expectedOld": "v1 거부",
+      "expectedNew": "v2 거부 + binding=MISMATCH",
+      "old": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "normalRecovery": false,
+        "reasons": [
+          "RUN_ID_EXPECTED_MISMATCH"
+        ]
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "MISMATCH",
+        "reasons": [
+          "RUN_ID_EXPECTED_MISMATCH"
+        ]
+      },
+      "defectCase": false,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    },
+    {
+      "id": "B01-23",
+      "title": "형식이 잘못된 외부 실행 ID — 형상 검증",
+      "receiptVariant": "reconstructed",
+      "expectedOld": "v1 RUN_ID_EXPECTED_MISMATCH",
+      "expectedNew": "v2 RUN_ID_EXPECTED_INVALID",
+      "old": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "normalRecovery": false,
+        "reasons": [
+          "RUN_ID_EXPECTED_MISMATCH"
+        ]
+      },
+      "new": {
+        "exitCode": 3,
+        "verdict": "REJECTED",
+        "accepted": false,
+        "snapshotFinalizationVerified": false,
+        "databaseRecoveryStatus": "NOT_ASSESSED_BY_RECEIPT_CONSUMER",
+        "operationalCutoverReady": false,
+        "externalRunIdBinding": "INVALID",
+        "reasons": [
+          "RUN_ID_EXPECTED_INVALID"
+        ]
+      },
+      "defectCase": false,
+      "oldAssert": true,
+      "newAssert": true,
+      "newHasNormalRecoveryKey": false
+    }
+  ]
+}
