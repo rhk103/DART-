@@ -1,0 +1,1185 @@
+{
+  "tree": "/workspace/.tmp/d03_r5g/dart",
+  "startedAt": "2026-12-29T11:10:44.962Z",
+  "finishedAt": "2026-12-29T11:10:45.310Z",
+  "summary": {
+    "total": 26,
+    "pass": 26,
+    "fail": 0,
+    "checks": 111,
+    "checksPass": 111
+  },
+  "cases": [
+    {
+      "caseId": "R2B-07-01a",
+      "title": "키 누락 레거시 행 + GET → extractionVersion으로 비금액 수정 → 200",
+      "checks": [
+        {
+          "name": "GET 200",
+          "pass": true,
+          "detail": 200
+        },
+        {
+          "name": "GET 표시 extracted에 lowestAdjustmentPrice: null 추가(정규화)",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "GET extractionVersion은 저장 원본 그대로(키 없음)",
+          "pass": true,
+          "detail": {
+            "keys": [
+              "legacyNote",
+              "fundingAmount",
+              "recipientDetails"
+            ]
+          }
+        },
+        {
+          "name": "POST(previous=extractionVersion) 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "DB 정본 legacyNote 갱신·금액 유지",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정됨",
+            "fundingAmount": 2000000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "DB 사본 갱신 + siblingOnlyField 보존",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정됨",
+            "fundingAmount": 2000000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "siblingOnlyField": "keep-sibling"
+          }
+        },
+        {
+          "name": "이력 1행: previous=저장 원본(키 누락), DB 봉투 v2 submittedDraft=요청본·afterStored=저장 직후 정본 [R5-G 계약 갱신]",
+          "pass": true,
+          "detail": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R2B-07-01b",
+      "title": "키 누락 레거시 행 + GET 표시 extracted를 previousExtracted로 보내는 호환 경로 → 200",
+      "checks": [
+        {
+          "name": "POST(previous=GET.extracted) 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "DB 정본 legacyNote 갱신",
+          "pass": true,
+          "detail": "표시객체호환"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R2B-07-02",
+      "title": "명시적 null 상태 정상 정정 → 200",
+      "checks": [
+        {
+          "name": "GET extractionVersion에 lowestAdjustmentPrice: null 명시",
+          "pass": true,
+          "detail": {
+            "legacyNote": "과거 노트",
+            "fundingAmount": 2000000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "lowestAdjustmentPrice": null
+          }
+        },
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "DB 명시 null 유지 + 정정 반영",
+          "pass": true,
+          "detail": {
+            "legacyNote": "명시널정정",
+            "fundingAmount": 2000000000,
+            "recipientDetails": [
+              {
+                "name": "레거시투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "lowestAdjustmentPrice": null
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R2B-07-03",
+      "title": "실제 숫자 상태 정상 정정 → 200",
+      "checks": [
+        {
+          "name": "GET extractionVersion/표시 모두 lowestAdjustmentPrice 3000",
+          "pass": true,
+          "detail": {
+            "v": 3000,
+            "d": 3000
+          }
+        },
+        {
+          "name": "POST 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "DB 숫자 보존 + 정정 반영",
+          "pass": true,
+          "detail": {
+            "issuePrice": 5000,
+            "legacyNote": "과거 노트",
+            "fundingAmount": 2500000000,
+            "conversionPrice": 5000,
+            "recipientDetails": [
+              {
+                "name": "숫자투자조합",
+                "relationship": "계열회사",
+                "investmentRatio": 100,
+                "investmentAmount": 2000000000
+              }
+            ],
+            "lowestAdjustmentPrice": 3000
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R2B-07-04",
+      "title": "GET 이후 타 사용자 수정 → 409 (원본 버전·표시 객체 모두)",
+      "checks": [
+        {
+          "name": "타 사용자 수정 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "원본 버전 previous로 내 정정 409",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+          }
+        },
+        {
+          "name": "표시 객체 previous로 내 정정 409",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+          }
+        },
+        {
+          "name": "DB 타 사용자 값 유지(덮어쓰기 0)",
+          "pass": true,
+          "detail": "타인수정"
+        },
+        {
+          "name": "이력 1건",
+          "pass": true,
+          "detail": 1
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R2B-07-05",
+      "title": "GET 이후 다른 경로(power-map)에서 금액 상태 변경 → 409",
+      "checks": [
+        {
+          "name": "타 경로 power-map 정정 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "stale reports 정정 409",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+          }
+        },
+        {
+          "name": "DB HELD 상태 유지",
+          "pass": true,
+          "detail": {
+            "name": "상태투자조합",
+            "amountStatus": "HELD",
+            "relationship": "계열회사",
+            "allocationRowKey": "ROW-HELD-1",
+            "investmentAmount": null
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R2B-07-06",
+      "title": "동일 요청 재시도 → 409",
+      "checks": [
+        {
+          "name": "첫 요청 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "동일 요청 재시도 409",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+          }
+        },
+        {
+          "name": "이력 1건 유지",
+          "pass": true,
+          "detail": 1
+        },
+        {
+          "name": "DB 값 1회 반영 유지",
+          "pass": true,
+          "detail": "재시도"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R2B-07-07",
+      "title": "reports ↔ power-map(disclosure) 동등 판정 (3상황)",
+      "checks": [
+        {
+          "name": "S1 reports 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "S1 pm-disclosure 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "S2 reports 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "S2 pm-disclosure 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "S3 reports 409",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+          }
+        },
+        {
+          "name": "S3 pm-disclosure 409",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "error": "최신 추출값이 다른 변경으로 바뀌었습니다. 새로고침 후 다시 수정해 주세요."
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L01:reports",
+      "title": "SQL NULL(도달 불가·NOT NULL) [reports]",
+      "checks": [
+        {
+          "name": "SQL NULL 저장 시 23502 not-null 위반(도달 불가)",
+          "pass": true,
+          "detail": {
+            "code": "23502",
+            "message": "null value in column \"extracted\" of relation \"dart_power_map_disclosures\" violates not-null constraint"
+          }
+        },
+        {
+          "name": "extracted 컬럼 NOT NULL 스키마",
+          "pass": true,
+          "detail": {
+            "is_nullable": "NO"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L01b:reports",
+      "title": "미추출 빈 객체 {} → 정정본 전체 사본 [reports]",
+      "checks": [
+        {
+          "name": "HTTP 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "정본 정정 반영",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정 노트",
+            "fundingAmount": 150000000,
+            "recipientDetails": [
+              {
+                "name": "과거 투자자",
+                "relationship": "특수관계인",
+                "investmentRatio": 10,
+                "investmentAmount": 150000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "빈 사본 = 정정본 전체 사본(부분 델타 아님)",
+          "pass": true,
+          "detail": {
+            "got": {
+              "legacyNote": "정정 노트",
+              "fundingAmount": 150000000,
+              "recipientDetails": [
+                {
+                  "name": "과거 투자자",
+                  "relationship": "특수관계인",
+                  "investmentRatio": 10,
+                  "investmentAmount": 150000000
+                }
+              ]
+            },
+            "want": {
+              "fundingAmount": 150000000,
+              "legacyNote": "정정 노트",
+              "recipientDetails": [
+                {
+                  "name": "과거 투자자",
+                  "investmentAmount": 150000000,
+                  "investmentRatio": 10,
+                  "relationship": "특수관계인"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "사본에 미변경 필드 fundingAmount·investmentAmount 포함",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정 노트",
+            "fundingAmount": 150000000,
+            "recipientDetails": [
+              {
+                "name": "과거 투자자",
+                "relationship": "특수관계인",
+                "investmentRatio": 10,
+                "investmentAmount": 150000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "이력 1건",
+          "pass": true,
+          "detail": 1
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L02:reports",
+      "title": "JSON null → 덮어쓰기 거부(400) [reports]",
+      "checks": [
+        {
+          "name": "HTTP 400",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "error": "동반 저장 사본 형식 오류: 세력지도 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(JSON null)",
+            "issues": [
+              "세력지도 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(JSON null)"
+            ]
+          }
+        },
+        {
+          "name": "형식 오류 메시지에 동반 사본 덮어쓰기 거부 명시",
+          "pass": true,
+          "detail": "동반 저장 사본 형식 오류: 세력지도 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(JSON null)"
+        },
+        {
+          "name": "사본 원문 보존(jsonb text 동일)",
+          "pass": true,
+          "detail": {
+            "before": "null",
+            "after": "null"
+          }
+        },
+        {
+          "name": "정본 무변경",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L03:reports",
+      "title": "배열 → 덮어쓰기 거부(400) [reports]",
+      "checks": [
+        {
+          "name": "HTTP 400",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "error": "동반 저장 사본 형식 오류: 세력지도 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(배열)",
+            "issues": [
+              "세력지도 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(배열)"
+            ]
+          }
+        },
+        {
+          "name": "형식 오류 메시지에 동반 사본 덮어쓰기 거부 명시",
+          "pass": true,
+          "detail": "동반 저장 사본 형식 오류: 세력지도 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(배열)"
+        },
+        {
+          "name": "사본 원문 보존(jsonb text 동일)",
+          "pass": true,
+          "detail": {
+            "before": "[1, 2, 3]",
+            "after": "[1, 2, 3]"
+          }
+        },
+        {
+          "name": "정본 무변경",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L04:reports",
+      "title": "문자열 → 증거 보존(400) [reports]",
+      "checks": [
+        {
+          "name": "HTTP 400",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "error": "동반 저장 사본 형식 오류: 세력지도 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(string)",
+            "issues": [
+              "세력지도 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(string)"
+            ]
+          }
+        },
+        {
+          "name": "형식 오류 메시지에 동반 사본 덮어쓰기 거부 명시",
+          "pass": true,
+          "detail": "동반 저장 사본 형식 오류: 세력지도 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(string)"
+        },
+        {
+          "name": "사본 원문 보존(jsonb text 동일)",
+          "pass": true,
+          "detail": {
+            "before": "\"손상증거-레거시-문자열\"",
+            "after": "\"손상증거-레거시-문자열\""
+          }
+        },
+        {
+          "name": "정본 무변경",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L05:reports",
+      "title": "정상 객체 → 델타 병합·정상 필드 유지(200) [reports]",
+      "checks": [
+        {
+          "name": "HTTP 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "정본 정정 반영",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정 노트",
+            "fundingAmount": 150000000,
+            "recipientDetails": [
+              {
+                "name": "과거 투자자",
+                "relationship": "특수관계인",
+                "investmentRatio": 10,
+                "investmentAmount": 150000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "사본 정정 반영 + siblingOnlyField 보존 + 미변경 필드 유지",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정 노트",
+            "fundingAmount": 150000000,
+            "recipientDetails": [
+              {
+                "name": "과거 투자자",
+                "relationship": "특수관계인",
+                "investmentRatio": 10,
+                "investmentAmount": 150000000
+              }
+            ],
+            "siblingOnlyField": "keep-sibling"
+          }
+        },
+        {
+          "name": "이력 1건",
+          "pass": true,
+          "detail": 1
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L01:pm-disclosure",
+      "title": "SQL NULL(도달 불가·NOT NULL) [pm-disclosure]",
+      "checks": [
+        {
+          "name": "SQL NULL 저장 시 23502 not-null 위반(도달 불가)",
+          "pass": true,
+          "detail": {
+            "code": "23502",
+            "message": "null value in column \"extracted\" of relation \"dart_power_map_disclosures\" violates not-null constraint"
+          }
+        },
+        {
+          "name": "extracted 컬럼 NOT NULL 스키마",
+          "pass": true,
+          "detail": {
+            "is_nullable": "NO"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L01b:pm-disclosure",
+      "title": "미추출 빈 객체 {} → 정정본 전체 사본 [pm-disclosure]",
+      "checks": [
+        {
+          "name": "HTTP 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "정본 정정 반영",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정 노트",
+            "fundingAmount": 150000000,
+            "recipientDetails": [
+              {
+                "name": "과거 투자자",
+                "relationship": "특수관계인",
+                "investmentRatio": 10,
+                "investmentAmount": 150000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "빈 사본 = 정정본 전체 사본(부분 델타 아님)",
+          "pass": true,
+          "detail": {
+            "got": {
+              "legacyNote": "정정 노트",
+              "fundingAmount": 150000000,
+              "recipientDetails": [
+                {
+                  "name": "과거 투자자",
+                  "relationship": "특수관계인",
+                  "investmentRatio": 10,
+                  "investmentAmount": 150000000
+                }
+              ]
+            },
+            "want": {
+              "fundingAmount": 150000000,
+              "legacyNote": "정정 노트",
+              "recipientDetails": [
+                {
+                  "name": "과거 투자자",
+                  "investmentAmount": 150000000,
+                  "investmentRatio": 10,
+                  "relationship": "특수관계인"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "사본에 미변경 필드 fundingAmount·investmentAmount 포함",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정 노트",
+            "fundingAmount": 150000000,
+            "recipientDetails": [
+              {
+                "name": "과거 투자자",
+                "relationship": "특수관계인",
+                "investmentRatio": 10,
+                "investmentAmount": 150000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "이력 1건",
+          "pass": true,
+          "detail": 1
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L02:pm-disclosure",
+      "title": "JSON null → 덮어쓰기 거부(400) [pm-disclosure]",
+      "checks": [
+        {
+          "name": "HTTP 400",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "error": "동반 저장 사본 형식 오류: 세력지도 backfill 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(JSON null)",
+            "issues": [
+              "세력지도 backfill 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(JSON null)"
+            ]
+          }
+        },
+        {
+          "name": "형식 오류 메시지에 동반 사본 덮어쓰기 거부 명시",
+          "pass": true,
+          "detail": "동반 저장 사본 형식 오류: 세력지도 backfill 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(JSON null)"
+        },
+        {
+          "name": "사본 원문 보존(jsonb text 동일)",
+          "pass": true,
+          "detail": {
+            "before": "null",
+            "after": "null"
+          }
+        },
+        {
+          "name": "정본 무변경",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L03:pm-disclosure",
+      "title": "배열 → 덮어쓰기 거부(400) [pm-disclosure]",
+      "checks": [
+        {
+          "name": "HTTP 400",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "error": "동반 저장 사본 형식 오류: 세력지도 backfill 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(배열)",
+            "issues": [
+              "세력지도 backfill 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(배열)"
+            ]
+          }
+        },
+        {
+          "name": "형식 오류 메시지에 동반 사본 덮어쓰기 거부 명시",
+          "pass": true,
+          "detail": "동반 저장 사본 형식 오류: 세력지도 backfill 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(배열)"
+        },
+        {
+          "name": "사본 원문 보존(jsonb text 동일)",
+          "pass": true,
+          "detail": {
+            "before": "[1, 2, 3]",
+            "after": "[1, 2, 3]"
+          }
+        },
+        {
+          "name": "정본 무변경",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L04:pm-disclosure",
+      "title": "문자열 → 증거 보존(400) [pm-disclosure]",
+      "checks": [
+        {
+          "name": "HTTP 400",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "error": "동반 저장 사본 형식 오류: 세력지도 backfill 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(string)",
+            "issues": [
+              "세력지도 backfill 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(string)"
+            ]
+          }
+        },
+        {
+          "name": "형식 오류 메시지에 동반 사본 덮어쓰기 거부 명시",
+          "pass": true,
+          "detail": "동반 저장 사본 형식 오류: 세력지도 backfill 사본(dart_power_map_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(string)"
+        },
+        {
+          "name": "사본 원문 보존(jsonb text 동일)",
+          "pass": true,
+          "detail": {
+            "before": "\"손상증거-레거시-문자열\"",
+            "after": "\"손상증거-레거시-문자열\""
+          }
+        },
+        {
+          "name": "정본 무변경",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L05:pm-disclosure",
+      "title": "정상 객체 → 델타 병합·정상 필드 유지(200) [pm-disclosure]",
+      "checks": [
+        {
+          "name": "HTTP 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "정본 정정 반영",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정 노트",
+            "fundingAmount": 150000000,
+            "recipientDetails": [
+              {
+                "name": "과거 투자자",
+                "relationship": "특수관계인",
+                "investmentRatio": 10,
+                "investmentAmount": 150000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "사본 정정 반영 + siblingOnlyField 보존 + 미변경 필드 유지",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정 노트",
+            "fundingAmount": 150000000,
+            "recipientDetails": [
+              {
+                "name": "과거 투자자",
+                "relationship": "특수관계인",
+                "investmentRatio": 10,
+                "investmentAmount": 150000000
+              }
+            ],
+            "siblingOnlyField": "keep-sibling"
+          }
+        },
+        {
+          "name": "이력 1건",
+          "pass": true,
+          "detail": 1
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L01:pm-backfill",
+      "title": "SQL NULL(도달 불가·NOT NULL) [pm-backfill]",
+      "checks": [
+        {
+          "name": "SQL NULL 저장 시 23502 not-null 위반(도달 불가)",
+          "pass": true,
+          "detail": {
+            "code": "23502",
+            "message": "null value in column \"extracted\" of relation \"dart_disclosures\" violates not-null constraint"
+          }
+        },
+        {
+          "name": "extracted 컬럼 NOT NULL 스키마",
+          "pass": true,
+          "detail": {
+            "is_nullable": "NO"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L01b:pm-backfill",
+      "title": "미추출 빈 객체 {} → 정정본 전체 사본 [pm-backfill]",
+      "checks": [
+        {
+          "name": "HTTP 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "정본 정정 반영",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정 노트",
+            "fundingAmount": 150000000,
+            "recipientDetails": [
+              {
+                "name": "과거 투자자",
+                "relationship": "특수관계인",
+                "investmentRatio": 10,
+                "investmentAmount": 150000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "빈 사본 = 정정본 전체 사본(부분 델타 아님)",
+          "pass": true,
+          "detail": {
+            "got": {
+              "legacyNote": "정정 노트",
+              "fundingAmount": 150000000,
+              "recipientDetails": [
+                {
+                  "name": "과거 투자자",
+                  "relationship": "특수관계인",
+                  "investmentRatio": 10,
+                  "investmentAmount": 150000000
+                }
+              ]
+            },
+            "want": {
+              "fundingAmount": 150000000,
+              "legacyNote": "정정 노트",
+              "recipientDetails": [
+                {
+                  "name": "과거 투자자",
+                  "investmentAmount": 150000000,
+                  "investmentRatio": 10,
+                  "relationship": "특수관계인"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "사본에 미변경 필드 fundingAmount·investmentAmount 포함",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정 노트",
+            "fundingAmount": 150000000,
+            "recipientDetails": [
+              {
+                "name": "과거 투자자",
+                "relationship": "특수관계인",
+                "investmentRatio": 10,
+                "investmentAmount": 150000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "이력 1건",
+          "pass": true,
+          "detail": 1
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L02:pm-backfill",
+      "title": "JSON null → 덮어쓰기 거부(400) [pm-backfill]",
+      "checks": [
+        {
+          "name": "HTTP 400",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "error": "동반 저장 사본 형식 오류: 공시 정본 사본(dart_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(JSON null)",
+            "issues": [
+              "공시 정본 사본(dart_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(JSON null)"
+            ]
+          }
+        },
+        {
+          "name": "형식 오류 메시지에 동반 사본 덮어쓰기 거부 명시",
+          "pass": true,
+          "detail": "동반 저장 사본 형식 오류: 공시 정본 사본(dart_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(JSON null)"
+        },
+        {
+          "name": "사본 원문 보존(jsonb text 동일)",
+          "pass": true,
+          "detail": {
+            "before": "null",
+            "after": "null"
+          }
+        },
+        {
+          "name": "정본 무변경",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L03:pm-backfill",
+      "title": "배열 → 덮어쓰기 거부(400) [pm-backfill]",
+      "checks": [
+        {
+          "name": "HTTP 400",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "error": "동반 저장 사본 형식 오류: 공시 정본 사본(dart_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(배열)",
+            "issues": [
+              "공시 정본 사본(dart_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(배열)"
+            ]
+          }
+        },
+        {
+          "name": "형식 오류 메시지에 동반 사본 덮어쓰기 거부 명시",
+          "pass": true,
+          "detail": "동반 저장 사본 형식 오류: 공시 정본 사본(dart_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(배열)"
+        },
+        {
+          "name": "사본 원문 보존(jsonb text 동일)",
+          "pass": true,
+          "detail": {
+            "before": "[1, 2, 3]",
+            "after": "[1, 2, 3]"
+          }
+        },
+        {
+          "name": "정본 무변경",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L04:pm-backfill",
+      "title": "문자열 → 증거 보존(400) [pm-backfill]",
+      "checks": [
+        {
+          "name": "HTTP 400",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "error": "동반 저장 사본 형식 오류: 공시 정본 사본(dart_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(string)",
+            "issues": [
+              "공시 정본 사본(dart_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(string)"
+            ]
+          }
+        },
+        {
+          "name": "형식 오류 메시지에 동반 사본 덮어쓰기 거부 명시",
+          "pass": true,
+          "detail": "동반 저장 사본 형식 오류: 공시 정본 사본(dart_disclosures): 저장된 추출값이 JSON 객체가 아니라서 덮어쓰지 않습니다(string)"
+        },
+        {
+          "name": "사본 원문 보존(jsonb text 동일)",
+          "pass": true,
+          "detail": {
+            "before": "\"손상증거-레거시-문자열\"",
+            "after": "\"손상증거-레거시-문자열\""
+          }
+        },
+        {
+          "name": "정본 무변경",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "이력 0건",
+          "pass": true,
+          "detail": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "F6-L05:pm-backfill",
+      "title": "정상 객체 → 델타 병합·정상 필드 유지(200) [pm-backfill]",
+      "checks": [
+        {
+          "name": "HTTP 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "정본 정정 반영",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정 노트",
+            "fundingAmount": 150000000,
+            "recipientDetails": [
+              {
+                "name": "과거 투자자",
+                "relationship": "특수관계인",
+                "investmentRatio": 10,
+                "investmentAmount": 150000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "사본 정정 반영 + siblingOnlyField 보존 + 미변경 필드 유지",
+          "pass": true,
+          "detail": {
+            "legacyNote": "정정 노트",
+            "fundingAmount": 150000000,
+            "recipientDetails": [
+              {
+                "name": "과거 투자자",
+                "relationship": "특수관계인",
+                "investmentRatio": 10,
+                "investmentAmount": 150000000
+              }
+            ],
+            "siblingOnlyField": "keep-sibling"
+          }
+        },
+        {
+          "name": "이력 1건",
+          "pass": true,
+          "detail": 1
+        }
+      ],
+      "pass": true
+    }
+  ]
+}

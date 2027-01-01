@@ -1,0 +1,309 @@
+{
+ "schema": "d03-v228-bluemtec-frozen-spec-v1",
+ "frozenAt": "2026-12-27T09:45:00.000Z",
+ "note": "D-03 v8.22 §14·§16[9] 블루엠텍 분리 시험 6건(원본 보존 1 + 신규 5). 기존 R3 원본 기대·fixture·시험·실패 이력은 무수정 보존한다. 사후에 기대를 바꾸지 않는다.",
+ "sourceAudit": "v8.22 §14 · §16 [9] · v8.21 Track F (04-bluemtec-projection-contract.md)",
+ "evidencePreserved": {
+  "plainTextCapture": {
+   "path": "/workspace/tmp/fullscan/s438056.json",
+   "sha256": "2e6ba545596c5311fc20572b0af221534bcf54193d16103d8ec2d4286b7b10b5",
+   "bytes": 1006382,
+   "note": "DART 원본 XML 미보존 — 평문 추출본(2023-10-13 증권신고서 20231013000344)"
+  },
+  "r3Fixture795B": {
+   "path": "/workspace/dart/tests/fixtures/repro/r3-blueemtech-ipo-floor.xml",
+   "sha256": "8877232839bebfc83fb56f23704db3cb12a9e45610bc66b61cc3d3d745d5516c",
+   "bytes": 795
+  },
+  "manifest": {
+   "path": "/workspace/dart/tests/fixtures/repro/manifest.json",
+   "sha256": "be9145ec813cc5ca1084d21ff6e0ee3757fd2ffc3f6ced6c37df1831c65e1f78",
+   "bytes": 4839
+  },
+  "reproTest": {
+   "path": "/workspace/dart/artifacts/api-server/test/repro-corpus.test.mjs",
+   "sha256": "a09fd8af106fee33674bc4b6729ae3557b1b5f5a49a362a66b012f2545894610",
+   "bytes": 12341
+  }
+ },
+ "originalPriceRoles": {
+  "10692": {
+   "role": "PRIOR_CB_INITIAL_CONVERSION_PRICE",
+   "meaning": "과거 제2회 사모 전환사채 최초 전환가격",
+   "sourceLines": [
+    4231,
+    4335,
+    19580
+   ]
+  },
+  "15000": {
+   "role": "OFFER_PRICE_RANGE_LOW",
+   "meaning": "현재 공모 희망가액 하단(15,000~19,000원)",
+   "sourceLines": [
+    539,
+    622,
+    746,
+    779,
+    503
+   ]
+  },
+  "10500": {
+   "role": "CONDITIONAL_REFIXING_CONVERSION_PRICE",
+   "meaning": "과거 제2회 CB의 조건부 리픽싱 반영 전환가액(15,000×70%) — 최저조정가액 아님",
+   "sourceLines": [
+    4335
+   ]
+  },
+  "lowestAdjustmentPrice": {
+   "role": "ABSENT",
+   "meaning": "원문 '최저 조정가액'·'조정가액' 0회"
+  }
+ },
+ "counts": {
+  "total": 6,
+  "precommittedNew": 5,
+  "preservedOriginal": 1
+ },
+ "tests": [
+  {
+   "id": "R3-original",
+   "unit": "V228-BLUEMTEC",
+   "kind": "originalPreservedExpectation",
+   "verdictType": "PRESERVED_ORIGINAL",
+   "required": false,
+   "basis": "v8.22 §14 기존 회귀시험 처리 방향 · §16 [9]",
+   "goal": "기존 R3 원본 기대(conversionPrice 10,500)·795 B fixture·시험·실패 이력을 무수정 보존 — v228 합격 기준이 아님",
+   "input": {
+    "manifestId": "R3-blueemtech-ipo-floor",
+    "fixture": "/workspace/dart/tests/fixtures/repro/r3-blueemtech-ipo-floor.xml",
+    "fixtureSha256": "8877232839bebfc83fb56f23704db3cb12a9e45610bc66b61cc3d3d745d5516c",
+    "fixtureBytes": 795,
+    "manifestExpected": {
+     "fundingAmount": 15000000000,
+     "conversionPrice": 10500,
+     "lowestAdjustmentPrice": null
+    },
+    "reproTest": {
+     "path": "/workspace/dart/artifacts/api-server/test/repro-corpus.test.mjs",
+     "sha256": "a09fd8af106fee33674bc4b6729ae3557b1b5f5a49a362a66b012f2545894610",
+     "assertLines": "parsed.conversionPrice === item.expected.conversionPrice"
+    }
+   },
+   "expect": {
+    "preservedExpectationUnchanged": true,
+    "mustNotWeakenOrEditOriginal": true,
+    "existingFailureHistory": "v227 실측 conversionPrice null !== 10500 (repro-corpus.test.mjs L118 실패) — 기존 실패 이력 보존",
+    "forbidden": [
+     "기존 manifest R3 expected 변경",
+     "795 B fixture 수정",
+     "repro-corpus.test.mjs 수정",
+     "CI 수락 지위 변경(별도 정책 승인 전)"
+    ]
+   },
+   "observationContract": {
+    "observation": "manifest.parseCases[R3-blueemtech-ipo-floor].expected 그대로, v227/v228 parseReportDocumentHtml(795B fixture) 결과 conversionPrice 와 비교 — 원본은 실패로 남는 것이 정상."
+   },
+   "duplicateCheck": {
+    "duplicateOfExisting": "기존 manifest R3",
+    "relation": "preserved_original",
+    "note": "원본 자체를 기록·보존."
+   }
+  },
+  {
+   "id": "R3-current-projection",
+   "unit": "V228-BLUEMTEC",
+   "kind": "recipientDoc",
+   "verdictType": "PRECOMMITTED",
+   "required": true,
+   "basis": "v8.22 §14 외부 업무 계약 판정 · §16 [9]",
+   "goal": "현재 보통주 공모의 주된 사건 conversionPrice = null — 과거 CB 가격을 현재 확정 전환가액으로 투영하지 않는다",
+   "input": {
+    "fixture": "/workspace/dart/tests/fixtures/repro/r3-blueemtech-ipo-floor.xml",
+    "fixtureSha256": "8877232839bebfc83fb56f23704db3cb12a9e45610bc66b61cc3d3d745d5516c",
+    "receiptNo": "20231013000344",
+    "html": null,
+    "parseMode": "795 B 보존 fixture 원문 그대로"
+   },
+   "expect": {
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "currentConfirmedConversionPrice": null,
+    "conversionPriceDecisionValueIsNull": true,
+    "forbidden": [
+     "10,500원을 현재 보통주 공모의 conversionPrice 로 노출",
+     "lowestAdjustmentPrice 10,500 승격"
+    ]
+   },
+   "observationContract": {
+    "probeExports": [
+     "parseReportDocumentHtml",
+     "internalDecisionsOf"
+    ],
+    "observation": "795 B fixture 를 parseReportDocumentHtml(xml, '20231013000344') 로 파싱 → structured.conversionPrice / lowestAdjustmentPrice / internalDecisions.conversionPrice.value. trace 에 10500 후보가 남는 것은 정상(확정만 차단)."
+   },
+   "duplicateCheck": {
+    "duplicateOfExisting": null,
+    "relation": "none",
+    "note": "기존 R3 은 10,500 기대 원본 보존(R3-original). 이 시험은 조건부 승인된 반대 방향(null) 계약을 별도 동결한 신규."
+   }
+  },
+  {
+   "id": "R3-historical-cb",
+   "unit": "V228-BLUEMTEC",
+   "kind": "recipientDoc",
+   "verdictType": "PRECOMMITTED",
+   "required": true,
+   "basis": "v8.22 §14 · v8.21 Track F §2.1 · §16 [9]",
+   "goal": "과거 제2회 CB 최초 전환가격 10,692원 — 과거 증권 근거로만 보존(현재 공모 확정 전환가 아님), 과거 CB 회차 2회를 현재 지분증권 회차로 승계 금지",
+   "input": {
+    "html": "<DOCUMENT><P>증권신고서(지분증권)</P><P>모집 또는 매출 증권의 종류 및 수 : 1,400,000</P><P>모집 또는 매출총액 : 21,000,000,000 원</P><TABLE><TR><TD>1. 신주의 종류와 수</TD><TD>기명식보통주 (주)</TD><TD>1,400,000</TD></TR><TR><TD>6. 신주 발행가액</TD><TD>기명식보통주 (원)</TD><TD>15,000</TD></TR></TABLE><P>모집 총액 : 21,000,000,000</P><P>[기발행한 전환사채 현황]</P><TABLE><TR><TD>구분</TD><TD>내용</TD></TR><TR><TD>사채인수자</TD><TD>한국산업은행</TD></TR><TR><TD>발행일</TD><TD>2022.09.28</TD></TR><TR><TD>사채 액면금액</TD><TD>3,000,000,000원</TD></TR><TR><TD>만기일</TD><TD>2025-09-28</TD></TR><TR><TD>전환가격</TD><TD>1) 최초 전환가격 10,692원 2) 한국거래소가 개설하는 유가증권시장 또는 코스닥 시장에 상장시 공모가(또는 합병가액)의 70%의 가격 3) 발행회사가 종전의 전환가격을 하회하는 발행가격</TD></TR><TR><TD>전환권 행사로 발행될 주식 총수</TD><TD>280,583주</TD></TR></TABLE><P>(2) 미상환 전환사채 발행현황</P><TABLE><TR><TD>구분</TD><TD>회차</TD><TD>발행일</TD><TD>만기일</TD><TD>권면총액</TD><TD>전환가액</TD><TD>전환가능주식수</TD></TR><TR><TD>기명식 담보부원화사모전환사채</TD><TD>2회차</TD><TD>2022년 9월 28일</TD><TD>2025년 09월 28일</TD><TD>3,000,000,000</TD><TD>10,692</TD><TD>280,583</TD></TR></TABLE><P>주1) 제2회 사모 전환사채 계약 상에는 리픽싱 조항이 있으며, 향후 공모과정에서 공모가액의 70%인 가액이 전환가액을 하회하는 경우 전환가격 및 수량이 변동될 수 있습니다.</P></DOCUMENT>",
+    "fixtureNote": "보존 원문 s438056.json 평문의 표222·미상환 전환사채 표·4231 전환가격 조항 값을 합성 구조로 옮긴 재현 입력(특정 회사 하드코딩 규칙 아님)"
+   },
+   "expect": {
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "currentIssueRoundNot": [
+     "2회",
+     "제2회"
+    ],
+    "priceRoleEvidence": {
+     "10692": "PRIOR_CB_INITIAL_CONVERSION_PRICE"
+    },
+    "historicalCbRetained": {
+     "conversionPrice": 10692,
+     "round": "2회차",
+     "convertibleShares": 280583
+    },
+    "forbidden": [
+     "10,692원을 현재 공모의 확정 전환가액으로 투영",
+     "과거 CB 2회차를 현재 지분증권 회차로 승계(issueRound/eventId '2회')"
+    ]
+   },
+   "observationContract": {
+    "probeExports": [
+     "parseReportDocumentHtml",
+     "internalDecisionsOf"
+    ],
+    "observation": "structured.conversionPrice===null, structured.issueRound 이 null/제2회 아님, internalDecisions 에서 10692 역할 증거(role PRIOR_CB_INITIAL_CONVERSION_PRICE 류)와 과거 CB 사실(10692·2회차·280,583주)이 현재 확정 필드와 분리 보존되는지."
+   },
+   "duplicateCheck": {
+    "duplicateOfExisting": null,
+    "relation": "none",
+    "note": "EVT-14(합성 3가격 역할)와 결이 같으나 블루엠텍 원문 표·조항 사실을 옮긴 분리 시험으로 신규 — 중복 아님."
+   }
+  },
+  {
+   "id": "R3-conditional-refixing",
+   "unit": "V228-BLUEMTEC",
+   "kind": "recipientDoc",
+   "verdictType": "PRECOMMITTED",
+   "required": true,
+   "basis": "v8.22 §14 · v8.21 Track F §2.3 · §16 [9]",
+   "goal": "과거 CB 조건부 리픽싱 전환가 10,500원(15,000×70%) — 조건부 시나리오 근거로만 보존, 최저조정가액 임의 승격·현재 확정가 금지",
+   "input": {
+    "html": "<DOCUMENT><P>증권신고서(지분증권)</P><P>모집 또는 매출 증권의 종류 및 수 : 1,400,000</P><P>모집 또는 매출총액 : 21,000,000,000 원</P><TABLE><TR><TD>1. 신주의 종류와 수</TD><TD>기명식보통주 (주)</TD><TD>1,400,000</TD></TR><TR><TD>6. 신주 발행가액</TD><TD>기명식보통주 (원)</TD><TD>15,000</TD></TR></TABLE><P>모집 총액 : 21,000,000,000</P><P>당사가 2022년 9월 28일 산업은행을 대상으로 발행한 전환사채는 현재 미상환된 상태이며 보통주 전환 시 발행예정주식수는 280,583주 입니다. 다만, 동 전환사채 계약서 상에는 한국거래소가 개설하는 유가증권시장 또는 코스닥 시장에 상장(혹은 우회상장)시 공모가(또는 합병가액)의 70%의 가격이 최초 전환가격인 10,692원을 하회할 경우, 해당 가격으로 조정되는 리픽싱 조항이 존재합니다. 당사가 금번 증권신고서 상에 제시한 희망 공모가액 하단(15,000원)기준 리픽싱이 반영된 전환가액은 10,500원이고, 발행예정주식수는 285,714주 입니다.</P></DOCUMENT>",
+    "fixtureNote": "보존 원문 4335 문단(희망 공모가액 하단 15,000원 기준 리픽싱 반영 전환가액 10,500원, 발행예정주식수 285,714주)을 합성 구조로 옮긴 재현 입력"
+   },
+   "expect": {
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "projectionOfScenario": "CONDITIONAL_EVIDENCE",
+    "priceRoleEvidence": {
+     "10500": "CONDITIONAL_REFIXING_CONVERSION_PRICE"
+    },
+    "notClassifiedAsLowestAdjustmentPrice": true,
+    "forbidden": [
+     "10,500원을 최저 조정가액으로 분류",
+     "조건부 시나리오 10,500원을 현재 확정 전환가액으로 승격",
+     "원문에 없는 '최저 조정가액' 용어 생성"
+    ]
+   },
+   "observationContract": {
+    "probeExports": [
+     "parseReportDocumentHtml",
+     "internalDecisionsOf"
+    ],
+    "observation": "structured.conversionPrice===null, structured.lowestAdjustmentPrice===null, internalDecisions 에서 10,500 조건부 역할 증거(CONDITIONAL_REFIXING_CONVERSION_PRICE 류·temporalRole CONDITIONAL) 보존."
+   },
+   "duplicateCheck": {
+    "duplicateOfExisting": null,
+    "relation": "none",
+    "note": "EVT-13(시나리오 리픽싱 일반)과 결이 같으나 블루엠텍 원문 문단·산술(15,000×70%=10,500) 사실에 고정한 분리 시험."
+   }
+  },
+  {
+   "id": "R3-offering-price",
+   "unit": "V228-BLUEMTEC",
+   "kind": "recipientDoc",
+   "verdictType": "PRECOMMITTED",
+   "required": true,
+   "basis": "v8.22 §14 · v8.21 Track F §2.2 · §16 [9]",
+   "goal": "현재 공모희망가액 하단 15,000원 — 공모가액 범위 하단으로만 보존(전환가액·최저조정가액 아님), 공모 금액 사실 유지",
+   "input": {
+    "html": "<DOCUMENT><P>증권신고서(지분증권)</P><P>모집 또는 매출 증권의 종류 및 수 : 1,400,000</P><P>모집 또는 매출총액 : 21,000,000,000 원</P><TABLE><TR><TD>증권의 종류</TD><TD>증권수량</TD><TD>액면가액</TD><TD>모집(매출) 가액</TD><TD>모집(매출) 총액</TD><TD>모집(매출) 방법</TD></TR><TR><TD>기명식보통주</TD><TD>1,400,000</TD><TD>100</TD><TD>15,000</TD><TD>21,000,000,000</TD><TD>일반공모</TD></TR></TABLE><P>모집(매출)가액, 모집(매출)총액, 인수금액 및 인수대가는 대표주관회사인 하나증권㈜, 공동주관회사인 키움증권㈜와 발행회사인 ㈜블루엠텍이 협의하여 제시한 공모희망가액인 15,000원 ~ 19,000원 중 최저가액인 15,000원 기준입니다. 참고목적으로 희망공모가액 최고가인 19,000원 기준 금번 공모의 모집(매출)총액은 26,600,000,000원입니다.</P></DOCUMENT>",
+    "fixtureNote": "보존 원문 표지 28~31행(`1,400,000` 단위 글자 없음)·공모개황 표(496~505행)·539행 공모희망가액 15,000~19,000원 문장을 합성 구조로 옮긴 재현 입력"
+   },
+   "expect": {
+    "fundingAmount": 21000000000,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "priceRoleEvidence": {
+     "15000": "OFFER_PRICE_RANGE_LOW"
+    },
+    "forbidden": [
+     "15,000원을 최저 조정가액 또는 전환가액으로 분류",
+     "공모가액 하단 대신 원문에 없는 18,000·952,380 같은 합성 수치 사용"
+    ],
+    "note": "평문 원문 표지(28~31행)가 단위 글자 없이 `1,400,000` 이라 plainStockProspectus 후처리 가드가 적용되지 않을 수 있다 — 공개 issuePrice/newShares 필드 강제 단언은 두지 않고, 공모희망가액 하단 15,000원의 역할 증거(OFFER_PRICE_RANGE_LOW)와 현재 전환가액 부재를 단언한다."
+   },
+   "observationContract": {
+    "probeExports": [
+     "parseReportDocumentHtml",
+     "internalDecisionsOf"
+    ],
+    "observation": "structured.fundingAmount===21000000000, conversionPrice/lowestAdjustmentPrice null, 15000 공모가 범위 하단 역할 증거(OFFER_PRICE_RANGE_LOW 류). structured.issuePrice 는 참고 관측치(단언 아님)."
+   },
+   "duplicateCheck": {
+    "duplicateOfExisting": null,
+    "relation": "none",
+    "note": "기존 R3 795 B fixture 와 달리 원문 수치(1,400,000주·21,000,000,000원·15,000~19,000원)를 보존한 재현 입력 — 신규."
+   }
+  },
+  {
+   "id": "R3-positive-control",
+   "unit": "V228-BLUEMTEC",
+   "kind": "recipientDoc",
+   "verdictType": "PRECOMMITTED",
+   "required": true,
+   "basis": "v8.22 §14 조건 3 · §16 [9] '실제 전환권이 있는 현재 증권의 정상 양성 대조군 필수'",
+   "goal": "현재 증권 자체가 전환권이 있는 전환사채일 때 conversionPrice·lowestAdjustmentPrice 가 정상 추출되는 양성 대조군",
+   "input": {
+    "html": "<DOCUMENT><P>주요사항보고서(전환사채권발행결정)</P><TABLE><TR><TD>사채의 종류</TD><TD>제3회 무기명식 무보증 전환사채</TD></TR><TR><TD>사채의 권면총액 (원)</TD><TD>5,000,000,000</TD></TR><TR><TD>전환가액 (원)</TD><TD>8,500</TD></TR><TR><TD>최저 조정가액 (원)</TD><TD>7,650</TD></TR><TR><TD>전환가능주식수 (주)</TD><TD>588,235</TD></TR></TABLE></DOCUMENT>",
+    "fixtureNote": "현재 발행 증권이 제3회 전환사채(전환권 있음)인 합성 양성 대조 문서"
+   },
+   "expect": {
+    "conversionPrice": 8500,
+    "lowestAdjustmentPrice": 7650,
+    "issueRound": "3회",
+    "fundingAmount": 5000000000,
+    "conversionPriceDecisionStatus": "resolved",
+    "forbidden": [
+     "지분증권 공모 null 을 맞추려고 전환권 있는 사채의 conversionPrice 까지 삭제",
+     "전환 조건 필드를 일괄 null 로 만드는 수정"
+    ]
+   },
+   "observationContract": {
+    "probeExports": [
+     "parseReportDocumentHtml",
+     "internalDecisionsOf"
+    ],
+    "observation": "structured.conversionPrice===8500, lowestAdjustmentPrice===7650, issueRound==='3회', fundingAmount===5000000000, internalDecisions.conversionPrice.status==='resolved'."
+   },
+   "duplicateCheck": {
+    "duplicateOfExisting": null,
+    "relation": "none",
+    "note": "블루엠텍 분리 시험의 필수 양성 대조군. 기존 CPY-01(전환가액 5,000)과 입력·기대가 다르다."
+   }
+  }
+ ]
+}

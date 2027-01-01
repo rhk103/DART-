@@ -1,0 +1,200 @@
+TAP version 13
+# [test-db-shim] pg.Client → postgres://r2c_test:***@127.0.0.1:55441/r2c_test
+# [test-db-shim] pg.Client → postgres://r2c_test:***@127.0.0.1:55441/r2c_test
+# [test-db-shim] pg.Client → postgres://r2c_test:***@127.0.0.1:55441/r2c_test
+# [PowerMapEdges] 사전계산 미동기화 2건 — 이번 빌드는 전량 스캔으로 폴백하고 뒤에서 동기화합니다.
+# [PowerMap] 사전계산 미사용 — 공시 테이블 전량 스캔으로 빌드합니다.
+# [PowerMapEdges] 자기 치유 동기화 2건 요청 · 2행 갱신
+# [13:48:31.000] [33mWARN[39m (419): [36mDART company directory refresh failed; retaining last-known-good snapshot[39m
+#     err: {
+#       "type": "Error",
+#       "message": "DART 회사코드 목록에 종목코드가 있는 회사가 없습니다.",
+#       "stack":
+#           Error: DART 회사코드 목록에 종목코드가 있는 회사가 없습니다.
+#               at file:///workspace/.tmp/d03_r2c/dart/artifacts/api-server/dist/app.mjs:110960:15
+#               at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+#     }
+# [13:48:31.014] [32mINFO[39m (419): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 1,
+#       "method": "GET",
+#       "url": "/api/admin/power-map"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 44
+# [13:48:31.028] [32mINFO[39m (419): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 2,
+#       "method": "GET",
+#       "url": "/api/admin/reports"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 10
+# [13:48:31.041] [32mINFO[39m (419): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 3,
+#       "method": "GET",
+#       "url": "/api/admin/reports"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 11
+# [13:48:31.060] [32mINFO[39m (419): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 4,
+#       "method": "GET",
+#       "url": "/api/admin/dashboard"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 17
+# Subtest: 세력지도 전용 공시는 지도에는 포함되고 일반 목록·대시보드·Telegram 모음에서는 제외된다
+not ok 1 - 세력지도 전용 공시는 지도에는 포함되고 일반 목록·대시보드·Telegram 모음에서는 제외된다
+  ---
+  duration_ms: 126.073021
+  location: '/workspace/.tmp/d03_r2c/dart/artifacts/api-server/test/power-map-backfill-isolation.test.mjs:136:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The expression evaluated to a falsy value:
+    
+      assert.ok(dashboard.recentReports.some((report) => report.receiptNo === normalReceipt))
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    file:///workspace/.tmp/d03_r2c/dart/artifacts/api-server/test/power-map-backfill-isolation.test.mjs:186:16
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async withHttpServer (file:///workspace/.tmp/d03_r2c/dart/artifacts/api-server/test/power-map-backfill-isolation.test.mjs:80:12)
+    async file:///workspace/.tmp/d03_r2c/dart/artifacts/api-server/test/power-map-backfill-isolation.test.mjs:146:7
+    async withDatabase (file:///workspace/.tmp/d03_r2c/dart/artifacts/api-server/test/power-map-backfill-isolation.test.mjs:68:12)
+    async TestContext.<anonymous> (file:///workspace/.tmp/d03_r2c/dart/artifacts/api-server/test/power-map-backfill-isolation.test.mjs:137:3)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# {"phase":"listed","rangesComplete":1,"rangesTotal":1,"reports":2}
+# {"phase":"analyzed","processed":1,"total":2,"retryingFailed":false,"dateFrom":"2998-04-15","dateTo":"2998-04-16","listedReports":2,"skippedExisting":1,"analyzed":0,"inserted":0,"noFlow":0,"failed":0,"metadataRefreshed":0}
+# {"phase":"analyzed","processed":2,"total":2,"retryingFailed":false,"dateFrom":"2998-04-15","dateTo":"2998-04-16","listedReports":2,"skippedExisting":2,"analyzed":0,"inserted":0,"noFlow":0,"failed":0,"metadataRefreshed":0}
+# Subtest: 보강 실행은 접수번호가 일반 저장소 또는 보강 저장소에 있으면 다시 분석하지 않는다
+ok 2 - 보강 실행은 접수번호가 일반 저장소 또는 보강 저장소에 있으면 다시 분석하지 않는다
+  ---
+  duration_ms: 20.999715
+  ...
+# Subtest: 새 워커 프로세스는 월별 체크포인트부터 재개하고 초기 완료 뒤에는 이틀만 조회한다
+ok 3 - 새 워커 프로세스는 월별 체크포인트부터 재개하고 초기 완료 뒤에는 이틀만 조회한다
+  ---
+  duration_ms: 936.38597
+  ...
+# {"phase":"listed","rangesComplete":1,"rangesTotal":1,"reports":0}
+# Subtest: heartbeat는 화면 갱신 시각만 바꾸고 실제 진척 시각은 유지한다
+ok 4 - heartbeat는 화면 갱신 시각만 바꾸고 실제 진척 시각은 유지한다
+  ---
+  duration_ms: 5002.007287
+  ...
+# Subtest: 보강 상태·실행 API는 관리자 인증과 CSRF 실패를 거부한다
+ok 5 - 보강 상태·실행 API는 관리자 인증과 CSRF 실패를 거부한다
+  ---
+  duration_ms: 37.250547
+  ...
+# Subtest: 실행 중인 보강을 다시 요청해도 중복 요청을 만들지 않는다
+ok 6 - 실행 중인 보강을 다시 요청해도 중복 요청을 만들지 않는다
+  ---
+  duration_ms: 12.866069
+  ...
+# [13:48:37.043] [32mINFO[39m (419): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 5,
+#       "method": "GET",
+#       "url": "/api/admin/power-map/backfill"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 401
+#     }
+#     [35mresponseTime[39m: 1
+# [13:48:37.050] [32mINFO[39m (419): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 6,
+#       "method": "POST",
+#       "url": "/api/admin/power-map/backfill"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 401
+#     }
+#     [35mresponseTime[39m: 4
+# [13:48:37.058] [32mINFO[39m (419): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 7,
+#       "method": "GET",
+#       "url": "/api/admin/power-map/backfill"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 7
+# [13:48:37.060] [32mINFO[39m (419): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 8,
+#       "method": "POST",
+#       "url": "/api/admin/power-map/backfill"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 403
+#     }
+#     [35mresponseTime[39m: 1
+# [13:48:37.063] [32mINFO[39m (419): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 9,
+#       "method": "GET",
+#       "url": "/api/admin/auth/session"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 1
+# [13:48:37.066] [32mINFO[39m (419): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 10,
+#       "method": "POST",
+#       "url": "/api/admin/power-map/backfill"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 202
+#     }
+#     [35mresponseTime[39m: 1
+# [13:48:37.079] [32mINFO[39m (419): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 11,
+#       "method": "GET",
+#       "url": "/api/admin/auth/session"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 1
+# [13:48:37.082] [32mINFO[39m (419): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 12,
+#       "method": "POST",
+#       "url": "/api/admin/power-map/backfill"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 202
+#     }
+#     [35mresponseTime[39m: 1
+1..6
+# tests 6
+# suites 0
+# pass 5
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7345.075344

@@ -1,0 +1,143 @@
+{
+ "record_type": "IAAS_C1_R2_5_OUTPUT_PATH_ISOLATION_CONTRACT",
+ "schema": "iaas-c1-r2-5.output-path-isolation.1",
+ "generated_at_kst": "2027-01-01T00:40:00+09:00",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.5",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-026",
+ "source_round": 7,
+ "title_ko": "R2.5 N02 정정: 모든 생성 출력(evidence JSON·로그·체크섬)은 --output-root 아래에만 기록하고, 동결 입력과 같거나 그 내부·상위이면 실행 전에 거부한다",
+ "addressed_findings": [
+  "C1R24-N02"
+ ],
+ "rule_version": "R2.5_OUTPUT_ISOLATION_V1",
+ "amends": {
+  "r2_4_changelog_reproduce_instruction": {
+   "path": "downloads/iaas-c1-r2-4-state-binding-correction-20261231/00-R2-4-CHANGELOG.md",
+   "sha256": "7095e79e96520a1f06dab0a2188280a723550fcbcfc9aacee214d543e2fed48a",
+   "amended_section": "L121~124 독립 재현 안내(--out /tmp/... 만 지정) — R2.4 검사기는 최종 결과만 --out에 쓰고 보조 증거 다수를 HERE/evidence에 직접 기록했다.",
+   "replacement_ko": "재현은 반드시 동결 입력이 아닌 별도 출력 루트(--output-root)로 전체를 분리한다. --output-root가 동결 입력과 같거나 그 내부·상위이면 실행 전에 exit 2로 거부한다.",
+   "originals_modified": false
+  },
+  "r2_4_verifier": {
+   "path": "downloads/iaas-c1-r2-4-state-binding-correction-20261231/verify_r2_4_integrated.py",
+   "sha256": "da109b2d3046f60fbc9d526c7ccb330769eadf308ca5d464b2b5f99a15746fca",
+   "note_ko": "동결 원문은 수정·재실행하지 않는다. R2.5 검사기가 대체 구현이다."
+  }
+ },
+ "r7_refs": {
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-026",
+  "round": 7,
+  "reply_path": "iaas-interop/inbox/IAAS-C1-REMEDIATION-DESIGN-R2-4-PILOT-026-R7/reply-raw.txt",
+  "reply_sha256": "5270625ff311591f66aceee678b4a33e241688eba667e399f722266e4284c6a8",
+  "reply_bytes": 117042,
+  "handover_version": "14.18",
+  "baseline_kst": "2027-01-01T00:16:26+09:00",
+  "verdict": "FAIL",
+  "recommended_next_work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.5",
+  "findings_addressed": [
+   "C1R24-N01",
+   "C1R24-N02",
+   "C1R24-N03",
+   "C1R24-N04",
+   "C1R24-N05"
+  ],
+  "counterexamples": [
+   "R7-CE-01",
+   "R7-CE-02",
+   "R7-CE-03",
+   "R7-CE-04",
+   "R7-CE-05",
+   "R7-CE-06",
+   "R7-CE-07"
+  ]
+ },
+ "boundary": {
+  "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.5",
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-026",
+  "source_round": 7,
+  "status": "R2_5_DESIGN_ONLY_NOT_IMPLEMENTED_NOT_APPROVED",
+  "approval_issued": false,
+  "real_execution_layer_ready": false,
+  "pre_a": "NOT_RUN",
+  "hk_d7": "NOT_ISSUED",
+  "real_product_663": "NOT_RUN",
+  "execution": "BLOCKED",
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "iaas_only": true,
+  "c1_implementation": "NOT_IMPLEMENTED"
+ },
+ "input_universe": {
+  "frozen_input_roots": [
+   "downloads/iaas-c1-r2-a-sequence-ledger-20261231",
+   "downloads/iaas-c1-r2-b-auth-binding-20261231",
+   "downloads/iaas-c1-r2-c-manifest-prea-20261231",
+   "downloads/iaas-c1-r2-1-integrated-correction-20261231",
+   "downloads/iaas-c1-r2-2-entry-evidence-correction-20261231",
+   "downloads/iaas-c1-r2-3-state-evidence-correction-20261231",
+   "downloads/iaas-c1-r2-4-state-binding-correction-20261231"
+  ],
+  "frozen_input_write_allowed": false
+ },
+ "output_root_rule": {
+  "cli_argument": "--output-root",
+  "default_when_omitted": "시스템 임시 격리 루트(tempfile.mkdtemp, prefix iaas_r25_out_) — 패키지 디렉터리를 기본값으로 쓰지 않는다",
+  "single_write_helper": "out_path(name) -> OUTPUT_ROOT 하위인지 검사 후 경로 반환. 벗어나면 OUTPUT_PATH_ESCAPES_OUTPUT_ROOT 예외",
+  "accepted_classifications": [
+   "R2_5_PACKAGE_EVIDENCE_DIR(패키지의 evidence/ 하위만)",
+   "EXTERNAL_OUTPUT_ROOT",
+   "SYSTEM_ISOLATED_TEMP_OUTPUT_ROOT"
+  ],
+  "refuse_before_any_write": true,
+  "refusal_exit_code": 2,
+  "refusal_message_prefix": "OUTPUT_ROOT_REJECTED"
+ },
+ "refusal_rules": [
+  "출력 루트 == 동결 입력 루트 -> OUTPUT_ROOT_EQUALS_FROZEN_INPUT",
+  "출력 루트가 동결 입력의 내부 -> OUTPUT_ROOT_INSIDE_FROZEN_INPUT",
+  "출력 루트가 동결 입력의 상위(조상) -> OUTPUT_ROOT_IS_ANCESTOR_OF_FROZEN_INPUT",
+  "출력 루트 == 검사기 패키지 디렉터리 -> OUTPUT_ROOT_EQUALS_VERIFIER_PACKAGE_DIR",
+  "출력 루트가 패키지 디렉터리의 내부이면서 evidence/가 아님 -> OUTPUT_ROOT_INSIDE_PACKAGE_OUTSIDE_DESIGNATED_EVIDENCE_DIR"
+ ],
+ "audit_hook_rule": {
+  "mechanism": "sys.addaudithook — open(쓰기 모드), os.mkdir, os.rmdir, os.remove, os.truncate, os.rename, os.replace, os.link, os.symlink 이벤트 기록",
+  "allowed_write_roots": [
+   "OUTPUT_ROOT",
+   "이번 실행이 만든 격리 임시 샌드박스(tempfile.mkdtemp, 레거시 검사기 임시 사본·회귀 실행·합성 보존 시험)"
+  ],
+  "required_result": "written_outside_allowed_roots == 0"
+ },
+ "original_protection_rule": {
+  "before_after": "실행 전·후 동결 입력 7개 루트의 전체 파일 목록·바이트·sha256 다이제스트 대조",
+  "required_result": "changed 0 / missing 0 / added 0 / __pycache__ 0"
+ },
+ "evidence_files_written_under_output_root": [
+  "r6-ce-01-08-state-evaluation.json",
+  "r6-ce-run.log",
+  "r7-ce-01-07-state-evaluation.json",
+  "r7-ce-run.log",
+  "r4-ce-01-12-state-evaluation-r2-5.json",
+  "r5-ce-01-10-state-evaluation-r2-5.json",
+  "entry-state-truth-table-r2-5.json",
+  "connected-path-transition-log-r2-5.json",
+  "failure-branch-evaluation-r2-5.json",
+  "post-consumption-boundary-evaluation-r2-5.json",
+  "branch-parity-evaluation-r2-5.json",
+  "negative-control-evaluation-r2-5.json",
+  "applied-views-r2-5.json",
+  "preservation-905-recheck.json",
+  "preservation-scope-synthetic-test.json",
+  "output-isolation-reproduction-probe.json",
+  "output-root-rejection-tests.json",
+  "output-isolation-audit.json",
+  "original-protection-audit.json",
+  "parent-cache-contact-and-output-path.json",
+  "r2-3-regression-run.json",
+  "r2-2-regression-run.json",
+  "r2-1-regression-run.json",
+  "verification-result.json",
+  "verification-run.log"
+ ],
+ "reproduce_command_ko": "python3 verify_r2_5_integrated.py --output-root /tmp/iaas-r25-out (동결 입력과 겹치지 않는 별도 출력 루트)",
+ "reproduction_probe_rule": "패키지 임시 사본에서 --output-root를 외부 임시 디렉터리로 두고 전체 검사를 재실행(재현 역할)해 사본 패키지 생성·변경 0, 동결 원본 변경 0, 모든 결과 파일이 지정 출력 루트에만 있음을 대조한다(R7-CE-02)."
+}

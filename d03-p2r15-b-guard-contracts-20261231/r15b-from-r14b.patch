@@ -1,0 +1,651 @@
+diff --git a/scripts/rollback_guard.mjs b/scripts/rollback_guard.mjs
+index a2bb049..3af3afa 100644
+--- a/scripts/rollback_guard.mjs
++++ b/scripts/rollback_guard.mjs
+@@ -1,6 +1,30 @@
+ #!/usr/bin/env node
+ /**
+- * D-03 P2-R6-C → P2-R7-C → P2-R8-C → P2-R9-C → P2-R10-C → P2-R11-B → P2-R12-B → P2-R13-B → P2-R14-B — 정정 이력 봉투 v2/v3 롤백 안전 가드 (무DDL 다운그레이드 도구).
++ * D-03 P2-R6-C → P2-R7-C → P2-R8-C → P2-R9-C → P2-R10-C → P2-R11-B → P2-R12-B → P2-R13-B → P2-R14-B → P2-R15-B — 정정 이력 봉투 v2/v3 롤백 안전 가드 (무DDL 다운그레이드 도구).
++ *
++ * R15-B (v8.45 EXT-R14-06·07·08·09) 교정:
++ *   · EXT-R14-06: 손상된 v3 RESTORE 출처 입증에서 대상 행(restoreOfCorrectionId)의 신원을 엄격히 요구한다.
++ *     대상 접수번호가 없으면 RESTORE_TARGET_RECEIPT_IDENTITY_ABSENT(unproven), 대상 공시 ID 형상이 유효한 양의
++ *     안전 정수가 아니면 RESTORE_TARGET_DISCLOSURE_IDENTITY_INVALID(unproven) 로 입증 불가 강제 격리한다(기존에는
++ *     값이 없으면 불일치 검사를 건너뛰어 proven 이 될 수 있었다). 또 대상 행 자신의 v3 원천 귀속을 검증한다 — 대상
++ *     봉투의 originReceiptNo/originDisclosureId 가 대상 행의 공시와 다르면 RESTORE_TARGET_ATTRIBUTION_SCOPE_MISMATCH,
++ *     originCorrectionId 가 대상 행 id 와 다르면 RESTORE_TARGET_ATTRIBUTION_ROW_MISMATCH(동일 공시 내 상충 복원 계보)
++ *     로 차단한다. 같은 규칙을 정상(direct) RESTORE 경로(rollbackTrustIssue)에도 적용한다.
++ *   · EXT-R14-07: applyStateContract 가 commitOutcome 을 닫힌 허용목록(COMMITTED·COMMITTED_RECHECK_FAILED·
++ *     COMMIT_OUTCOME_UNKNOWN·ROLLED_BACK·NOT_STARTED)으로만 인정한다. 미등록 문자열은 계약 위반(stateContractValid=false·
++ *     rc 0 금지)이며 NOT_STARTED 로 자동 해석하지 않는다. 상태 계약 위반 시 행동 권한(legacyCodeStartAllowed·
++ *     operationalCutoverPrerequisitesMet·rollbackAllowed)을 모두 false 로 강하한다. 파생 재대조/개입 요구가 true 인데
++ *     legacyCodeStartAllowed=true 인 조합(재대조 필요와 자동 기동 허용 동시 존재)을 최종 불변식으로 차단한다.
++ *   · EXT-R14-08: fallback 결과 JSON 은 작성 시점에 아직 관찰하지 않은 사실을 선기록하지 않는다 — 1단계(임시
++ *     스냅샷)는 stderrWritten=null·stderrDelivery="PENDING"·fallbackWritten=null·delivered=null·durable=null 로 쓰고,
++ *     fallback 쓰기·파일 fsync·부모 디렉터리 fsync·재읽기와 stderr 시도가 끝난 뒤 실제 관찰값으로 같은 파일을
++ *     갱신(2단계)한다. 내구성 계약을 contentWritten·fileSynced·directorySynced·readbackVerified·delivered·durable·
++ *     stderrDelivery 로 분리하며 durable 은 네 조건 전부 충족 시에만 true 다(부모 디렉터리 fsync 실패 시 false).
++ *   · EXT-R14-09: 결과 전달 전체가 하나의 벽시계 예산(ROLLBACK_GUARD_RESULT_DELIVERY_TIMEOUT_MS, 기본 30초)을
++ *     공유한다 — stdout·fallback·stderr·fallback 갱신·마커가 모두 같은 절대 마감시각을 쓰고, 채널별 하위 마감은 그
++ *     예산 안에서 분배한다. 부분 쓰기가 성공한 뒤에도 경과시간을 검사한다. resultDelivery 에 deliveryBudgetMs·
++ *     deliveryElapsedMs·stdoutDeadlineMs 등 전체 처리시간을 기록한다. rc 7 은 DB 무변경이 아니다 — 자동 재시도 금지,
++ *     백업/완료 기록(commit record)의 runId 로 DB 변경·운영 증거를 재대조한다.
+  *
+  * R14-B (v8.44 EXT-R13-05·06·07·08·09) 교정:
+  *   · EXT-R13-05 (BLOCKER): 형상(shape)과 원천 귀속(provenance)을 상호 배타적 단일 분류가 아니라 두 축으로 분리한다.
+@@ -172,11 +196,19 @@
+  * 환경 변수(시험 전용 장애 주입 — 설정하지 않으면 정상 경로와 완전히 동일):
+  *   ROLLBACK_GUARD_TEST_FAULT=backup-write-enospc|backup-fsync-fail|backup-readback-corrupt|
+  *                               crash-after-backup|crash-mid-update|crash-after-commit|
+- *                               result-fallback-enospc|state-contract-corrupt:<variant>
++ *                               result-fallback-enospc|result-fallback-filefsync-fail|result-fallback-dirfsync-fail|
++ *                               state-contract-corrupt:<variant>
++ *                               (variant: unknown-derived-false|split-false|rc0-unresolved-reconciliation|recheck-failed-with-success|
++ *                                rejected-with-db-success|type-invalid|unregistered-commit-outcome|
++ *                                recheck-required-with-start-allowed|rollback-allowed-residual)
+  *   ROLLBACK_GUARD_TEST_HOLD_MS=<N>  락 획득·백업 검증 뒤 UPDATE 전까지 N ms 보유(동시 쓰기 차단 실측용)
+  *   ROLLBACK_GUARD_RESULT_FALLBACK=<path>  stdout 출력 채널 장애 시 같은 결과 JSON 을 보존할 전용 결과 파일 경로(선택).
+  *                               O_CREAT|O_EXCL 로만 신규 생성하며(기존 파일·백업·완료 기록 덮어쓰기 거부) 기록 후 재읽기 검증한다.
+- *   ROLLBACK_GUARD_RESULT_DELIVERY_TIMEOUT_MS=<N>  결과 출력 대기 마감시간(기본 30000ms — 소비자가 멈춘 파이프에서 무한 대기 금지)
++ *                               작성 시점에 아직 모른 값은 PENDING/null 로 남기고, 전달 단계가 끝난 뒤 실제 관찰값으로
++ *                               같은 파일을 갱신한다(O_EXCL 생성은 최초 1회, 갱신은 inode 동일성 확인 후에만).
++ *   ROLLBACK_GUARD_RESULT_DELIVERY_TIMEOUT_MS=<N>  결과 전달 전체의 단일 벽시계 예산(기본 30000ms). stdout·fallback·
++ *                               stderr·fallback 갱신·stderr 마커가 모두 이 절대 마감시각 안에서 완료되어야 한다 — 소비자가
++ *                               멈춘 파이프에서도 무한 대기하지 않고, 채널별 하위 마감시간도 이 예산 안에서 분배한다.
+  *
+  * 종료코드: 0 안전/완료 · 2 봉투 잔존(무다운그레이드 롤백 불가) · 3 비신뢰 봉투로 차단(원천 귀속 충돌은 --allow-untrusted 로도 차단) ·
+  *           4 복원 대상 신원/상태 불일치(원자적 무변경) · 1 오류(백업 실패·모듈 계약 미충족·초기화 실패 등 DB 무변경) ·
+@@ -186,16 +218,18 @@
+  *             rc 6 은 "외부 재확인까지 성공했다"는 뜻이 아니다(외부 재확인 실패는 rc 5).
+  *           7 결과 JSON 전달 실패 — stdout·stderr·fallback 모든 채널에 결과를 남기지 못했고 원래 종료코드가 0 이었다.
+  *             (원래 rc 가 5·6 등 비정상이면 COMMIT 사실을 담고 있으므로 그 코드를 유지한다.)
++ *             rc 7 은 DB 무변경을 뜻하지 않는다 — COMMIT 이 이미 확정되었을 수 있으므로 자동 재시도하지 말고, 백업·완료 기록
++ *             (commit record)에 기록된 runId 로 DB 변경과 운영 증거를 재대조한 뒤 운영자가 판단한다.
+  */
+ import { createRequire } from "node:module";
+ import { createHash, randomUUID } from "node:crypto";
+ import {
+-  closeSync, constants as fsConstants, fsyncSync, openSync, readFileSync, unlinkSync, writeSync, writeFileSync,
++  closeSync, constants as fsConstants, fstatSync, ftruncateSync, fsyncSync, openSync, readFileSync, statSync, unlinkSync, writeSync, writeFileSync,
+ } from "node:fs";
+ import { dirname, resolve as resolvePath } from "node:path";
+ import { pathToFileURL } from "node:url";
+ 
+-const TOOL_VERSION = "r14b-1";
++const TOOL_VERSION = "r15b-1";
+ const BACKUP_VERSION = 2;
+ /** EXT-R10-14: 실제 DML 대상과 환경 신원 조회·락 식별의 단일 근거(SSOT).
+  *  이전 구현은 DML 은 `public.dart_disclosure_extraction_corrections` 로 고정하면서
+@@ -228,6 +262,10 @@ const STATE_CONTRACT_DEFAULTS = Object.freeze({
+ const STATE_CONTRACT_KEYS = Object.freeze(Object.keys(STATE_CONTRACT_DEFAULTS));
+ const STATE_TRI_STATE_KEYS = Object.freeze(["databaseOperationSucceeded", "dataCompatibleWithLegacyCode", "databaseChanged"]);
+ const STATE_BOOLEAN_KEYS = Object.freeze(["operationalEvidenceComplete", "operationalCutoverPrerequisitesMet", "legacyCodeStartAllowed", "reconciliationRequired"]);
++/** EXT-R14-07: commitOutcome 의 닫힌 허용목록 — 이 밖의 문자열은 계약 위반이며 자동으로 NOT_STARTED/불명확으로 해석하지 않는다. */
++const COMMIT_OUTCOME_ALLOWED_VALUES = Object.freeze(["COMMITTED", "COMMITTED_RECHECK_FAILED", "COMMIT_OUTCOME_UNKNOWN", "ROLLED_BACK", "NOT_STARTED"]);
++/** EXT-R14-07: 행동 권한 필드 — 상태 계약 위반·재대조/개입 요구 시 모두 false 로 강하한다(자료 호환성 사실과 분리). */
++const ACTION_PERMISSION_KEYS = Object.freeze(["legacyCodeStartAllowed", "operationalCutoverPrerequisitesMet", "rollbackAllowed"]);
+ /** EXT-R12-04·05 + EXT-R13-07·08: 상태 필드 의미 계약(단일 정의) — 모든 출력의 공통 불변식 경계.
+  *   · databaseOperationSucceeded — (호환 필드) 서버가 DB COMMIT 을 확정했는가. 실제 COMMIT 이 없는 정상 무변경(no-op)·조회
+  *       작업에서는 기존 호환을 위해 true 일 수 있으므로, 쓰기 필요 여부는 writeRequired, COMMIT 확정 여부는 commitConfirmed 로
+@@ -270,9 +308,14 @@ function applyStateContract(payload, exitCode = null) {
+       result[key] = null;
+     }
+   }
++  let commitOutcomeRegistered = true;
+   if (typeof result.commitOutcome !== "string" || result.commitOutcome.length === 0) {
+     violations.push(`commitOutcome:type:${typeof result.commitOutcome}`);
+     result.commitOutcome = "NOT_STARTED";
++  } else if (!COMMIT_OUTCOME_ALLOWED_VALUES.includes(result.commitOutcome)) {
++    // EXT-R14-07: 미등록 commitOutcome 은 계약 위반이다 — NOT_STARTED 로 강등하지 않고 보존하며 사실 파생은 보수적(불명확)으로 한다.
++    commitOutcomeRegistered = false;
++    violations.push(`commitOutcome:unregistered:${result.commitOutcome}`);
+   }
+   if (typeof result.externalRecheckVerified !== "boolean") {
+     if (hasOwn("externalRecheckVerified")) violations.push(`externalRecheckVerified:type:${typeof result.externalRecheckVerified}`);
+@@ -283,10 +326,11 @@ function applyStateContract(payload, exitCode = null) {
+     violations.push("legacyCodeStartAllowed:without-compatible+evidence");
+     result.legacyCodeStartAllowed = false;
+   }
+-  const commitConfirmedOutcome = result.commitOutcome === "COMMITTED" || result.commitOutcome === "COMMITTED_RECHECK_FAILED";
+-  const commitUnknownOutcome = result.commitOutcome === "COMMIT_OUTCOME_UNKNOWN";
+-  const commitRejectedOutcome = result.commitOutcome === "ROLLED_BACK";
+-  const notStartedOutcome = result.commitOutcome === "NOT_STARTED";
++  const commitConfirmedOutcome = commitOutcomeRegistered
++    && (result.commitOutcome === "COMMITTED" || result.commitOutcome === "COMMITTED_RECHECK_FAILED");
++  const commitUnknownOutcome = !commitOutcomeRegistered || result.commitOutcome === "COMMIT_OUTCOME_UNKNOWN";
++  const commitRejectedOutcome = commitOutcomeRegistered && result.commitOutcome === "ROLLED_BACK";
++  const notStartedOutcome = commitOutcomeRegistered && result.commitOutcome === "NOT_STARTED";
+   // EXT-R13-07 불변식: COMMIT 상태별 사실관계.
+   if (commitUnknownOutcome) {
+     if (result.databaseChanged !== null) { violations.push(`databaseChanged:must-be-null-when-commit-unknown:${JSON.stringify(result.databaseChanged)}`); result.databaseChanged = null; }
+@@ -380,17 +424,26 @@ function applyStateContract(payload, exitCode = null) {
+     }
+   }
+   result.reconciliationRequired = expectedOperatorIntervention;
++  // EXT-R14-07: 최종 파생된 재대조·개입 요구와 행동 권한의 동시 성립을 금지한다(재대조 필요 + 자동 기동 허용 차단).
++  const actionPermissionBlocked = result.databaseReconciliationRequired === true || result.evidenceRepairRequired === true
++    || result.operatorInterventionRequired === true || result.reconciliationRequired === true;
++  if (result.legacyCodeStartAllowed === true && actionPermissionBlocked) {
++    violations.push("legacyCodeStartAllowed:with-reconciliation-or-intervention-required");
++    result.legacyCodeStartAllowed = false;
++  }
+   // EXT-R13-07: 정상 종료(rc 0)에는 미해결 재대조 상태가 없어야 한다.
+   if (exitCode === 0 && (result.reconciliationRequired === true || result.operatorInterventionRequired === true
+     || result.databaseReconciliationRequired === true || result.evidenceRepairRequired === true)) {
+     violations.push("exitCode:0-with-unresolved-reconciliation");
+   }
+   if (violations.length > 0) {
+-    // fail-closed: 상태 계약 자체가 잘못됨 → 자동 기동·정상 완료 판정 금지, 재대조·개입 요구.
++    // fail-closed: 상태 계약 자체가 잘못됨 → 자동 기동·정상 완료 판정 금지, 재대조·개입 요구, 행동 권한 전부 false.
+     result.legacyCodeStartAllowed = false;
+     result.operationalCutoverPrerequisitesMet = false;
+     result.operationalCutoverReady = false;
+     result.operationalCutoverComplete = false;
++    // EXT-R14-07: 상태 계약 위반 시 rollbackAllowed 잔존 금지 — 자료 호환성 사실과 행동 가능성을 혼동하지 않는다.
++    if (Object.prototype.hasOwnProperty.call(result, "rollbackAllowed")) result.rollbackAllowed = false;
+     result.databaseReconciliationRequired = true;
+     result.evidenceRepairRequired = true;
+     result.operatorInterventionRequired = true;
+@@ -445,35 +498,58 @@ function injectStateContractContradiction(payload, variant) {
+   if (variant === "type-invalid") {
+     return { ...p, reconciliationRequired: "yes", databaseChanged: "no" };
+   }
++  // EXT-R14-07 (RB-149): 미등록 commitOutcome — 문자열이지만 허용목록 밖의 값.
++  if (variant === "unregistered-commit-outcome") {
++    return { ...p, commitOutcome: "UNRECOGNIZED_STATE" };
++  }
++  // EXT-R14-07 (RB-150): 재대조 필요(파생) + 자동 기동 허용(legacyCodeStartAllowed=true) 동시 존재.
++  if (variant === "recheck-required-with-start-allowed") {
++    return { ...p, commitOutcome: "COMMITTED_RECHECK_FAILED", databaseChanged: true, databaseOperationSucceeded: true,
++      externalRecheckVerified: false, operationSucceeded: false, restoreSucceeded: false, operationalEvidenceComplete: true,
++      dataCompatibleWithLegacyCode: true, legacyCodeStartAllowed: true, rollbackAllowed: true,
++      databaseReconciliationRequired: true, evidenceRepairRequired: false, operatorInterventionRequired: true, reconciliationRequired: true };
++  }
++  // EXT-R14-07 (RB-151): 상태 계약 위반 + rollbackAllowed 잔존.
++  if (variant === "rollback-allowed-residual") {
++    return { ...p, commitOutcome: "COMMIT_OUTCOME_UNKNOWN", databaseChanged: false, databaseOperationSucceeded: false,
++      dataCompatibleWithLegacyCode: true, rollbackAllowed: true, legacyCodeStartAllowed: false,
++      operationalEvidenceComplete: false, databaseReconciliationRequired: true, evidenceRepairRequired: true,
++      operatorInterventionRequired: true, reconciliationRequired: true };
++  }
+   return p;
+ }
+ /** EXT-R12-06: fd 전체 바이트를 동기 writeSyscall 로 기록한다.
+  *  process.stdout.write 는 파이프에서 비동기 버퍼링되어 곧바로 process.exit 하면 잘릴 수 있다(공식 문서 경고).
+  *  out() 은 이 함수로 전체 텍스트를 fd 1 에 기록 완료한 뒤에만 종료한다.
+- *  EXT-R13-09: EAGAIN 대기는 벽시계 마감시간(timeoutMs)으로 제한한다 — 읽지 않는 소비자에서 무한 대기하지 않는다. */
+-function writeAllSyncFd(fd, buffer, timeoutMs = RESULT_DELIVERY_TIMEOUT_MS) {
+-  // EXT-R13-09: 파이프 stdout/stderr 를 비차단으로 전환해 커널 블로킹 write 로 마감시간이 무력화되지 않게 한다(EAGAIN 은 아래 루프가 마감까지 재시도).
++ *  EXT-R13-09 + EXT-R14-09: EAGAIN 대기뿐 아니라 성공한 부분 쓰기 뒤에도 절대 마감시각(전달 전체 예산)을 검사한다 —
++ *  "일부씩 쓰기에 계속 성공하지만 전체 마감을 넘는" 경우에도 예산 안에서 중단한다.
++ *  timeoutMs 는 예산(메시지·기본 계산용), absoluteDeadlineAt 이 주어지면 그것이 실제 절대 마감시각이다. */
++function writeAllSyncFd(fd, buffer, timeoutMs = RESULT_DELIVERY_TIMEOUT_MS, absoluteDeadlineAt = null) {
+   try {
+     if (fd === 1 && process.stdout?._handle && typeof process.stdout._handle.setBlocking === "function") process.stdout._handle.setBlocking(false);
+     if (fd === 2 && process.stderr?._handle && typeof process.stderr._handle.setBlocking === "function") process.stderr._handle.setBlocking(false);
+   } catch {}
+   let offset = 0;
+   let spins = 0;
+-  const deadline = Date.now() + Math.max(0, timeoutMs);
++  const startedAt = Date.now();
++  const deadline = absoluteDeadlineAt !== null && Number.isFinite(absoluteDeadlineAt)
++    ? absoluteDeadlineAt : startedAt + Math.max(0, timeoutMs);
++  const timeoutError = () => {
++    const e = new Error(`result delivery timeout after ${Date.now() - startedAt}ms (budget=${timeoutMs}ms) waiting for fd ${fd} (${buffer.length - offset} bytes pending)`);
++    e.code = "DELIVERY_TIMEOUT";
++    return e;
++  };
+   // 파이프 fd 는 libuv 가 O_NONBLOCK 으로 열어 두므로 버퍼가 차면 writeSync 가 EAGAIN 을 던진다 — 완료 또는 마감까지 재시도한다.
+   const sleeper = new Int32Array(new SharedArrayBuffer(4));
+   while (offset < buffer.length) {
++    if (Date.now() >= deadline) throw timeoutError();
+     let written;
+     try {
+       written = writeSync(fd, buffer, offset, buffer.length - offset);
+     } catch (error) {
+       if (error && (error.code === "EAGAIN" || error.code === "EWOULDBLOCK")) {
+         const remaining = deadline - Date.now();
+-        if (remaining <= 0) {
+-          const e = new Error(`result delivery timeout after ${timeoutMs}ms waiting for fd ${fd} (${buffer.length - offset} bytes pending)`);
+-          e.code = "DELIVERY_TIMEOUT";
+-          throw e;
+-        }
++        if (remaining <= 0) throw timeoutError();
+         spins += 1;
+         Atomics.wait(sleeper, 0, 0, Math.min(25, 1 + spins, remaining));
+         continue;
+@@ -483,10 +559,23 @@ function writeAllSyncFd(fd, buffer, timeoutMs = RESULT_DELIVERY_TIMEOUT_MS) {
+     if (!(written > 0)) { const e = new Error(`short write to fd ${fd}`); e.code = "EIO"; throw e; }
+     offset += written;
+     spins = 0;
++    // EXT-R14-09: 부분 쓰기가 성공해 계속 진행 중이어도 전체 마감을 넘기지 않는다.
++    if (offset < buffer.length && Date.now() >= deadline) throw timeoutError();
+   }
+ }
++/** EXT-R14-09: 하나의 전체 전달 예산(절대 마감시각) 안에서 이번 단계가 쓸 하위 마감시각을 배분한다.
++ *   shareOfRemaining=0.5 → 남은 예산의 절반만 이번 채널에 쓰고 나머지는 뒤 단계(fallback·stderr·갱신·마커)에 남긴다.
++ *   전체 마감을 절대 넘지 않는다(채널별 마감시간과 전체 마감시간 분리). */
++function deliveryStageDeadline(totalDeadlineAt, shareOfRemaining) {
++  const now = Date.now();
++  const remaining = totalDeadlineAt - now;
++  if (remaining <= 0) return now;
++  return now + Math.max(0, Math.floor(remaining * shareOfRemaining));
++}
++const DELIVERY_STDOUT_BUDGET_SHARE = 0.5;
++const DELIVERY_STDERR_BUDGET_SHARE = 0.5;
+ /** EXT-R13-09: 결과 전달 축의 정적 정보(1차 stdout JSON 및 실패 사본에 공통). */
+-function resultDeliveryBase() {
++function resultDeliveryBase(deliveryStartedAt = null) {
+   const fb = process.env.ROLLBACK_GUARD_RESULT_FALLBACK || "";
+   return {
+     runId: EXECUTION_ID,
+@@ -494,16 +583,22 @@ function resultDeliveryBase() {
+     fallbackConfigured: Boolean(fb),
+     fallbackPath: fb || null,
+     deliveryTimeoutMs: RESULT_DELIVERY_TIMEOUT_MS,
++    deliveryBudgetMs: RESULT_DELIVERY_TIMEOUT_MS,
++    ...(deliveryStartedAt !== null ? { deliveryStartedAt: new Date(deliveryStartedAt).toISOString() } : {}),
+   };
+ }
+-/** EXT-R13-09: fallback 결과 파일 전용 쓰기.
++/** EXT-R13-09 + EXT-R14-08: fallback 결과 파일 전용 쓰기(1단계 — 작성 시점에 이미 관찰한 사실만 기록).
+  *  · 실행 ID(runId)가 담긴 텍스트를 O_CREAT|O_EXCL 로만 신규 생성한다 — 기존 파일(이전 실행 결과·증거)은 절대 덮어쓰지 않는다.
+  *  · 백업 파일·완료 기록 경로와 같으면 기록하지 않고 충돌 오류를 돌려준다.
+- *  · writeAll → fsync(파일) → 부모 디렉터리 fsync(best-effort 기록) → 재읽기 바이트 일치 검증.
+- *  · 실패 시 이번 호출이 만든 파일만 제거한다. 성공 여부(sha256·bytes)를 실제 결과로 돌려준다. */
+-function writeFallbackResult(fallbackPathValue, text) {
+-  const info = { configured: Boolean(fallbackPathValue), path: fallbackPathValue || null, written: false, error: null,
+-    bytes: null, sha256: null, removed: false, dirFsync: null };
++ *  · writeAll(contentWritten) → fsync 파일(fileSynced) → fsync 부모 디렉터리(directorySynced) → 재읽기(readbackVerified)를
++ *    각각 독립 단계로 기록한다. written=contentWritten&&fileSynced&&readbackVerified, durable=written&&directorySynced.
++ *    부모 디렉터리 fsync 실패는 durable=false 로만 기록한다(파일 내용은 남겨 stderr/운영자 확인에 쓴다).
++ *  · 실패 시 이번 호출이 만든 파일만 제거한다. 성공 여부(sha256·bytes·단계별 결과)를 실제 결과로 돌려준다. */
++function writeFallbackResult(fallbackPathValue, text, absoluteDeadlineAt = null) {
++  const info = { configured: Boolean(fallbackPathValue), path: fallbackPathValue || null, created: false,
++    contentWritten: false, fileSynced: false, directorySynced: false, readbackVerified: false,
++    written: false, durable: false, error: null, bytes: null, sha256: null, removed: false, dirFsync: null,
++    fileFsyncError: null, inode: null };
+   if (!fallbackPathValue) return info;
+   const resolved = resolvePath(fallbackPathValue);
+   const forbidden = new Map();
+@@ -522,6 +617,8 @@ function writeFallbackResult(fallbackPathValue, text) {
+     try {
+       fd = openSync(fallbackPathValue, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL, 0o600);
+       created = true;
++      info.created = true;
++      try { const st = fstatSync(fd); info.inode = { dev: st.dev, ino: st.ino }; } catch {}
+     } catch (error) {
+       info.error = error && error.code === "EEXIST" ? "FALLBACK_EXISTS" : `FALLBACK_OPEN_FAILED:${error?.code ?? "ERR"}`;
+       return info;
+@@ -533,21 +630,36 @@ function writeFallbackResult(fallbackPathValue, text) {
+       e.code = "ENOSPC";
+       throw e;
+     }
+-    writeAllSyncFd(fd, bytes, RESULT_DELIVERY_TIMEOUT_MS);
+-    fsyncSync(fd);
++    writeAllSyncFd(fd, bytes, RESULT_DELIVERY_TIMEOUT_MS, absoluteDeadlineAt);
++    info.contentWritten = true;
++    if (tokens.includes("result-fallback-filefsync-fail")) {
++      const e = new Error("fault injected: file fsync failure during result fallback write");
++      e.code = "EIO"; throw e;
++    }
++    try { fsyncSync(fd); info.fileSynced = true; }
++    catch (error) { info.fileFsyncError = error?.code ?? String(error?.message ?? error); throw error; }
+     closeSync(fd);
+     fd = null;
+     try {
+       const dfd = openSync(dirname(fallbackPathValue), "r");
+-      try { fsyncSync(dfd); info.dirFsync = "ok"; } catch (error) { info.dirFsync = `ERR:${error?.code ?? "ERR"}`; } finally { closeSync(dfd); }
+-    } catch (error) { info.dirFsync = `OPEN_ERR:${error?.code ?? "ERR"}`; }
++      try {
++        if (tokens.includes("result-fallback-dirfsync-fail")) {
++          const e = new Error("fault injected: directory fsync failure during result fallback write");
++          e.code = "EIO"; throw e;
++        }
++        fsyncSync(dfd); info.dirFsync = "ok"; info.directorySynced = true;
++      } catch (error) { info.dirFsync = `ERR:${error?.code ?? "ERR"}`; info.directorySynced = false; }
++      finally { closeSync(dfd); }
++    } catch (error) { info.dirFsync = `OPEN_ERR:${error?.code ?? "ERR"}`; info.directorySynced = false; }
+     const readBack = readFileSync(fallbackPathValue);
+     if (!readBack.equals(bytes)) {
+       const e = new Error("result fallback read-back verification failed: bytes differ from written content");
+       e.code = "FALLBACK_READBACK_MISMATCH";
+       throw e;
+     }
+-    info.written = true;
++    info.readbackVerified = true;
++    info.written = info.contentWritten && info.fileSynced && info.readbackVerified;
++    info.durable = info.written && info.directorySynced;
+     info.bytes = bytes.length;
+     info.sha256 = sha256Hex(text);
+     return info;
+@@ -557,6 +669,55 @@ function writeFallbackResult(fallbackPathValue, text) {
+       try { unlinkSync(fallbackPathValue); info.removed = true; } catch { info.removed = false; }
+     }
+     info.written = false;
++    info.durable = false;
++    info.contentWritten = false;
++    info.fileSynced = false;
++    info.readbackVerified = false;
++    info.error = error?.code ?? String(error?.message ?? error);
++    return info;
++  }
++}
++/** EXT-R14-08 2단계: 1단계 fallback 스냅샷은 아직 일어나지 않은 사실을 선기록하지 않는다(PENDING/null).
++ *  fallback 기록·fsync·부모 fsync·재읽기와 stderr 시도가 모두 끝난 뒤 실제 관찰값으로 같은 파일을 갱신한다.
++ *  O_EXCL 로 이번 실행이 만든 파일(inode 동일)만 갱신하며, 실패하면 1단계 PENDING 스냅샷이 그대로 남는다. */
++function finalizeFallbackResult(fallbackPathValue, text, fallbackInfo, absoluteDeadlineAt = null) {
++  const info = { attempted: true, contentWritten: false, fileSynced: false, readbackVerified: false, written: false,
++    error: null, bytes: null, sha256: null };
++  if (!fallbackPathValue || !fallbackInfo || fallbackInfo.created !== true || fallbackInfo.written !== true) {
++    info.attempted = false;
++    return info;
++  }
++  const bytes = Buffer.from(text, "utf8");
++  let fd = null;
++  try {
++    if (absoluteDeadlineAt !== null && Date.now() >= absoluteDeadlineAt) {
++      const e = new Error("result fallback finalize deadline exceeded");
++      e.code = "DELIVERY_TIMEOUT"; throw e;
++    }
++    let st;
++    try { st = statSync(fallbackPathValue); } catch (error) { info.error = `FINALIZE_STAT_FAILED:${error?.code ?? "ERR"}`; return info; }
++    if (!fallbackInfo.inode || st.dev !== fallbackInfo.inode.dev || st.ino !== fallbackInfo.inode.ino) {
++      info.error = "FINALIZE_TARGET_CHANGED"; return info;
++    }
++    fd = openSync(fallbackPathValue, fsConstants.O_WRONLY);
++    writeAllSyncFd(fd, bytes, RESULT_DELIVERY_TIMEOUT_MS, absoluteDeadlineAt);
++    info.contentWritten = true;
++    try { ftruncateSync(fd, bytes.length); } catch {}
++    fsyncSync(fd);
++    info.fileSynced = true;
++    closeSync(fd); fd = null;
++    const readBack = readFileSync(fallbackPathValue);
++    if (!readBack.equals(bytes)) {
++      const e = new Error("result fallback finalize read-back verification failed");
++      e.code = "FALLBACK_READBACK_MISMATCH"; throw e;
++    }
++    info.readbackVerified = true;
++    info.written = true;
++    info.bytes = bytes.length;
++    info.sha256 = sha256Hex(text);
++    return info;
++  } catch (error) {
++    if (fd !== null) { try { closeSync(fd); } catch {} }
+     info.error = error?.code ?? String(error?.message ?? error);
+     return info;
+   }
+@@ -569,6 +730,9 @@ const out = (obj, code) => {
+   const faultTokens = TEST_FAULT.split(",").map((x) => x.trim()).filter(Boolean);
+   const scFault = faultTokens.find((t) => t.startsWith("state-contract-corrupt:"));
+   if (scFault) payloadInput = injectStateContractContradiction(payloadInput, scFault.slice("state-contract-corrupt:".length));
++  // EXT-R14-09: 결과 전달 전체의 단일 벽시계 예산 — stdout·fallback·stderr·fallback 갱신·마커가 같은 절대 마감을 공유한다.
++  const deliveryStartedAt = Date.now();
++  const deliveryDeadlineAt = deliveryStartedAt + RESULT_DELIVERY_TIMEOUT_MS;
+   // 직렬화는 플래그 설정 전에 수행한다 — 직렬화 예외(시험 주입 포함)가 나면 호출자의 catch 가 다시 out() 으로 보고할 수 있어야 한다.
+   const contracted = applyStateContract(payloadInput, exitCode);
+   let effectiveCode = exitCode;
+@@ -577,63 +741,103 @@ const out = (obj, code) => {
+     effectiveCode = 1; // 상태 계약 위반: 정상 종료(0) 금지.
+     exitCodeEnforcedByState = true;
+   }
++  // stdout 채널은 전체 예산의 일부만 쓰고 나머지를 fallback·stderr·갱신·마커를 위해 남긴다(채널별 하위 마감 vs 전체 마감 분리).
++  const stdoutDeadlineAt = deliveryStageDeadline(deliveryDeadlineAt, DELIVERY_STDOUT_BUDGET_SHARE);
++  const stdoutDeadlineMs = Math.max(0, stdoutDeadlineAt - deliveryStartedAt);
+   const primaryPayload = {
+     ...contracted,
+     exitCode: effectiveCode,
+     ...(exitCodeEnforcedByState ? { stateContractEnforcedExitCode: effectiveCode, stateContractOriginalExitCode: exitCode } : {}),
+-    resultDelivery: resultDeliveryBase(),
++    resultDelivery: {
++      ...resultDeliveryBase(deliveryStartedAt), channel: "stdout",
++      stdoutDeadlineMs, deliveryElapsedMs: 0, deliveryDeadlineExceeded: false,
++    },
+   };
+   const text = JSON.stringify(primaryPayload) + "\n";
+   if (finalResultEmitted) return process.exit(effectiveCode);
+   finalResultEmitted = true;
+   const bytes = Buffer.from(text, "utf8");
+   try {
+-    writeAllSyncFd(1, bytes, RESULT_DELIVERY_TIMEOUT_MS);
++    writeAllSyncFd(1, bytes, RESULT_DELIVERY_TIMEOUT_MS, stdoutDeadlineAt);
+   } catch (error) {
+     // 출력 채널 장애: 같은 결과 JSON 을 전용 fallback 파일과 stderr 에 보존한다.
+-    // EXT-R13-09: 결과 전달 상태를 별도 축(resultDelivery)으로 관리하고, 모든 채널 실패 시 rc 0 을 유지하지 않는다.
+-    // 순서: ① fallback 파일(전용 O_EXCL, 내용은 자기 기록 성공을 전제로 한 최종 상태) ② stderr JSON(실제 fallback 결과 반영,
+-    // 자기 자신의 전달 성공은 파일이 도달한 경우에만 참이 되는 자기실현 표기) ③ stderr 마커(실측 stderr/fullback 결과).
++    // EXT-R13-09 + EXT-R14-08 + EXT-R14-09: 모든 단계가 같은 전달 예산 안에서 실행되고, fallback 파일은
++    //   1단계(PENDING 스냅샷) → 전달 관찰 → 2단계(실제 관찰값 갱신) 순서로만 사실을 기록한다.
+     const reason = error?.code ?? String(error?.message ?? error);
+     const fbPath = process.env.ROLLBACK_GUARD_RESULT_FALLBACK || null;
+-    const baseDelivery = resultDeliveryBase();
+-    let fallback = { configured: Boolean(fbPath), path: fbPath || null, written: false, error: null, bytes: null, sha256: null };
++    const baseDelivery = resultDeliveryBase(deliveryStartedAt);
++    let fallback = { configured: Boolean(fbPath), path: fbPath || null, created: false, written: false, durable: false,
++      contentWritten: false, fileSynced: false, directorySynced: false, readbackVerified: false,
++      error: null, bytes: null, sha256: null, removed: false, dirFsync: null, inode: null };
+     if (fbPath) {
+-      const fbPayload = {
++      // 1단계: 아직 일어나지 않은 stderr 성공·전달·내구성을 선기록하지 않는다 — 미수행 단계는 PENDING/null.
++      const provisionalFbPayload = {
+         ...primaryPayload,
+         resultDelivery: {
+-          ...baseDelivery, channel: "stderr+fallback",
+-          stdoutAttempted: true, stdoutWritten: false, stdoutError: reason,
+-          stderrAttempted: true, stderrWritten: true, stderrError: null,
+-          fallbackAttempted: true, fallbackWritten: true, fallbackError: null,
+-          delivered: true, durable: true, exitCode: effectiveCode,
++          ...baseDelivery, channel: "stderr+fallback", snapshotPhase: "PROVISIONAL_BEFORE_VERIFICATION",
++          stdoutAttempted: true, stdoutWritten: false, stdoutError: reason, stdoutDeadlineMs,
++          stderrAttempted: false, stderrWritten: null, stderrError: null, stderrDelivery: "PENDING",
++          fallbackAttempted: true, fallbackWritten: null, fallbackError: null,
++          fallbackContentWritten: "PENDING", fallbackFileSynced: "PENDING",
++          fallbackDirectorySynced: "PENDING", fallbackReadbackVerified: "PENDING",
++          delivered: null, durable: null, exitCode: effectiveCode,
++          deliveryElapsedMs: Date.now() - deliveryStartedAt, deliveryDeadlineExceeded: false,
+         },
+       };
+-      const fbText = JSON.stringify(fbPayload) + "\n";
+-      fallback = writeFallbackResult(fbPath, fbText);
++      fallback = writeFallbackResult(fbPath, JSON.stringify(provisionalFbPayload) + "\n", deliveryDeadlineAt);
+     }
++    const fallbackDurable = Boolean(fallback.written === true && fallback.durable === true);
++    const stderrDeadlineAt = deliveryStageDeadline(deliveryDeadlineAt, DELIVERY_STDERR_BUDGET_SHARE);
++    // stderr JSON 은 이 메시지 자체가 stderr 로 도착했을 때만 소비자가 읽는다 — 도착하면 stderr 전달은 성공이다.
+     const stderrPayload = {
+       ...primaryPayload,
+       resultDelivery: {
+         ...baseDelivery, channel: "stderr",
+-        stdoutAttempted: true, stdoutWritten: false, stdoutError: reason,
+-        stderrAttempted: true, stderrWritten: true, stderrError: null,
+-        fallbackAttempted: Boolean(fbPath), fallbackWritten: fallback.written, fallbackError: fallback.error,
+-        delivered: true, durable: Boolean(fallback.written), exitCode: effectiveCode,
++        stdoutAttempted: true, stdoutWritten: false, stdoutError: reason, stdoutDeadlineMs,
++        stderrAttempted: true, stderrWritten: true, stderrError: null, stderrDelivery: "DELIVERED",
++        fallbackConfigured: Boolean(fbPath), fallbackAttempted: Boolean(fbPath),
++        fallbackWritten: fallback.written, fallbackError: fallback.error,
++        fallbackContentWritten: fallback.contentWritten, fallbackFileSynced: fallback.fileSynced,
++        fallbackDirectorySynced: fallback.directorySynced, fallbackReadbackVerified: fallback.readbackVerified,
++        delivered: true, durable: fallbackDurable, exitCode: effectiveCode,
++        deliveryElapsedMs: Date.now() - deliveryStartedAt,
++        deliveryDeadlineExceeded: (Date.now() - deliveryStartedAt) > RESULT_DELIVERY_TIMEOUT_MS,
++        stderrDeadlineMs: Math.max(0, stderrDeadlineAt - deliveryStartedAt),
+       },
+     };
+     let stderrWritten = false;
+     let stderrError = null;
+-    try { writeAllSyncFd(2, Buffer.from(JSON.stringify(stderrPayload) + "\n", "utf8"), RESULT_DELIVERY_TIMEOUT_MS); stderrWritten = true; }
++    try { writeAllSyncFd(2, Buffer.from(JSON.stringify(stderrPayload) + "\n", "utf8"), RESULT_DELIVERY_TIMEOUT_MS, stderrDeadlineAt); stderrWritten = true; }
+     catch (e2) { stderrError = e2?.code ?? String(e2?.message ?? e2); }
+     const delivered = stderrWritten || fallback.written;
+     // 모든 전달 수단 실패: 정상 종료(0)를 반환하지 않는다(rc 7 = RESULT_DELIVERY_FAILED).
+-    // 이미 비정상 rc(5·6 등)는 COMMIT 사실을 담고 있으므로 유지한다.
++    // 이미 비정상 rc(5·6 등)는 COMMIT 사실을 담고 있으므로 유지한다. rc 7 은 DB 무변경이 아니다 — 자동 재시도 금지·DB 재대조.
+     let exitCodeEnforcedByDelivery = false;
+     if (!delivered && effectiveCode === 0) { effectiveCode = 7; exitCodeEnforcedByDelivery = true; }
+-    // 마커: 기존 형식(ROLLBACK_GUARD_STDOUT_WRITE_FAILED:<reason>:exitCode=<n>:fallback=<path>) 유지 + runId·전달 상태 확장.
+-    const marker = `ROLLBACK_GUARD_STDOUT_WRITE_FAILED:${reason}:exitCode=${effectiveCode}:fallback=${fbPath ?? "none"}:runId=${EXECUTION_ID}:stderrWritten=${stderrWritten}:stderrError=${stderrError ?? "none"}:fallbackWritten=${fallback.written}:fallbackError=${fallback.error ?? "none"}:delivered=${delivered}:durable=${Boolean(fallback.written)}:deliveryFailed=${!delivered}:exitCodeEnforcedByDelivery=${exitCodeEnforcedByDelivery}\n`;
+-    try { writeAllSyncFd(2, Buffer.from(marker, "utf8"), Math.min(RESULT_DELIVERY_TIMEOUT_MS, 5000)); } catch {}
++    const elapsedAfterStderr = Date.now() - deliveryStartedAt;
++    const observedDelivery = {
++      ...baseDelivery, channel: "stderr+fallback", snapshotPhase: "FINAL_AFTER_DELIVERY",
++      stdoutAttempted: true, stdoutWritten: false, stdoutError: reason, stdoutDeadlineMs,
++      stderrAttempted: true, stderrWritten, stderrError, stderrDelivery: stderrWritten ? "DELIVERED" : "FAILED",
++      fallbackConfigured: Boolean(fbPath), fallbackAttempted: Boolean(fbPath),
++      fallbackWritten: fallback.written, fallbackError: fallback.error,
++      fallbackContentWritten: fallback.contentWritten, fallbackFileSynced: fallback.fileSynced,
++      fallbackDirectorySynced: fallback.directorySynced, fallbackReadbackVerified: fallback.readbackVerified,
++      delivered, durable: fallbackDurable, exitCode: effectiveCode,
++      deliveryElapsedMs: elapsedAfterStderr,
++      deliveryDeadlineExceeded: elapsedAfterStderr > RESULT_DELIVERY_TIMEOUT_MS,
++      stderrDeadlineMs: Math.max(0, stderrDeadlineAt - deliveryStartedAt),
++    };
++    // 2단계: 이번 실행이 만든 fallback 파일만 실제 관찰값으로 갱신한다(stderr 실패 시에도 실제 실패를 기록).
++    let fallbackFinalize = { attempted: false, error: null };
++    if (fbPath && fallback.created === true && fallback.written === true) {
++      const finalText = JSON.stringify({ ...primaryPayload, resultDelivery: { ...observedDelivery, fallbackFinalized: true } }) + "\n";
++      fallbackFinalize = finalizeFallbackResult(fbPath, finalText, fallback, deliveryDeadlineAt);
++    }
++    const markerElapsed = Date.now() - deliveryStartedAt;
++    const marker = `ROLLBACK_GUARD_STDOUT_WRITE_FAILED:${reason}:exitCode=${effectiveCode}:fallback=${fbPath ?? "none"}:runId=${EXECUTION_ID}:stderrWritten=${stderrWritten}:stderrError=${stderrError ?? "none"}:fallbackWritten=${fallback.written}:fallbackError=${fallback.error ?? "none"}:delivered=${delivered}:durable=${fallbackDurable}:deliveryFailed=${!delivered}:exitCodeEnforcedByDelivery=${exitCodeEnforcedByDelivery}:directorySynced=${fallback.directorySynced === true}:deliveryElapsedMs=${markerElapsed}:deliveryBudgetMs=${RESULT_DELIVERY_TIMEOUT_MS}:deliveryDeadlineExceeded=${markerElapsed > RESULT_DELIVERY_TIMEOUT_MS}:finalizeError=${fallbackFinalize?.error ?? "none"}\n`;
++    const markerDeadlineAt = Math.min(deliveryDeadlineAt, Date.now() + 5000);
++    if (Date.now() < markerDeadlineAt) { try { writeAllSyncFd(2, Buffer.from(marker, "utf8"), 5000, markerDeadlineAt); } catch {} }
+   }
+   // DB 연결 정리는 비동기로 요청만 하고, stdout 은 이미 전체 기록됐으므로 곧바로 종료해도 절단이 없다.
+   try { if (client && typeof client.end === "function") { client.end().catch(() => {}); } } catch {}
+@@ -1370,6 +1574,43 @@ try {
+  *   제품 모듈의 귀속 판정(evaluateDirectAttribution)은 이들을 unverified 로 거부하므로, 가드도 같은 기준으로
+  *   fail-closed(block_untrusted) 처리한다. v2 봉투·레거시(비봉투)의 기존 계약은 바꾸지 않는다.
+  */
++/**
++ * EXT-R14-06: RESTORE 대상 행(restoreOfCorrectionId)의 신원을 엄격히 검증한다.
++ *   "대상 신원이 명시적으로 불일치하지 않음" ≠ "대상 신원이 독립적으로 입증됨".
++ *   대상 접수번호 부재·공시 ID 형상 오류는 불일치 검사를 건너뛰는 대신 입증 불가(unproven)로 반환한다.
++ *   통과 시 null. */
++function restoreTargetIdentityIssue(target, receipt, disclosureId) {
++  const targetReceiptRaw = target.receiptNo !== undefined ? target.receiptNo : target.receipt_no;
++  const targetDisclosureRaw = target.disclosureId !== undefined ? target.disclosureId : target.disclosure_id;
++  const targetReceipt = typeof targetReceiptRaw === "string" && targetReceiptRaw.trim().length > 0 ? targetReceiptRaw : null;
++  if (targetReceipt === null) return { status: "unproven", issue: "RESTORE_TARGET_RECEIPT_IDENTITY_ABSENT" };
++  const targetDisclosure = typeof targetDisclosureRaw === "number" && Number.isSafeInteger(targetDisclosureRaw) && targetDisclosureRaw > 0
++    ? targetDisclosureRaw : null;
++  if (targetDisclosure === null) return { status: "unproven", issue: "RESTORE_TARGET_DISCLOSURE_IDENTITY_INVALID" };
++  if (targetReceipt !== receipt || targetDisclosure !== disclosureId) {
++    return { status: "conflict", issue: "RESTORE_TARGET_FOREIGN_SCOPE" };
++  }
++  const targetId = typeof target.id === "number" && Number.isSafeInteger(target.id) && target.id > 0 ? target.id : null;
++  if (targetId === null) return { status: "unproven", issue: "RESTORE_TARGET_IDENTITY_ABSENT" };
++  return null;
++}
++/** EXT-R14-06: 대상 행 자신의 원천 귀속을 검증한다 — 같은 공시 안의 다른 행 봉투(originCorrectionId 불일치)나
++ *  다른 공시의 출처를 가리키는 대상 봉투는 "동일 공시 내 상충 복원 계보"(conflict)로 차단한다. 통과 시 null. */
++function restoreTargetAttributionIssue(targetDecoded, targetId, receipt, disclosureId) {
++  if (!targetDecoded || targetDecoded.kind !== "direct") return { status: "unproven", issue: "RESTORE_TARGET_UNVERIFIED" };
++  if (targetDecoded.envelopeVersion === 3) {
++    if (targetDecoded.originReceiptNo === null || targetDecoded.originDisclosureId === null) {
++      return { status: "unproven", issue: "RESTORE_TARGET_UNVERIFIED" };
++    }
++    if (targetDecoded.originReceiptNo !== receipt || targetDecoded.originDisclosureId !== disclosureId) {
++      return { status: "conflict", issue: "RESTORE_TARGET_ATTRIBUTION_SCOPE_MISMATCH" };
++    }
++    if (targetDecoded.originCorrectionId !== null && targetDecoded.originCorrectionId !== targetId) {
++      return { status: "conflict", issue: "RESTORE_TARGET_ATTRIBUTION_ROW_MISMATCH" };
++    }
++  }
++  return null;
++}
+ function rollbackTrustIssue(record, action, rowsById) {
+   if (action.kind !== "downgrade_to_draft") return null;
+   if (typeof decodeCorrectionHistoryRecord !== "function") return "ENV_CONTRACT_MISSING";
+@@ -1395,19 +1636,15 @@ function rollbackTrustIssue(record, action, rowsById) {
+   if (decoded.operation === "RESTORE" && decoded.restoreOfCorrectionId !== null) {
+     const target = rowsById ? rowsById.get(decoded.restoreOfCorrectionId) : undefined;
+     if (!target) return "RESTORE_TARGET_MISSING";
+-    const targetReceiptRaw = target.receiptNo !== undefined ? target.receiptNo : target.receipt_no;
+-    const targetDisclosureRaw = target.disclosureId !== undefined ? target.disclosureId : target.disclosure_id;
+-    if (targetReceiptRaw !== undefined && targetReceiptRaw !== null && String(targetReceiptRaw) !== receipt) {
+-      return "RESTORE_TARGET_FOREIGN_SCOPE";
+-    }
+-    if (typeof targetDisclosureRaw === "number" && Number.isSafeInteger(targetDisclosureRaw) && targetDisclosureRaw !== disclosureId) {
+-      return "RESTORE_TARGET_FOREIGN_SCOPE";
+-    }
++    // EXT-R14-06: 대상 신원 부재·형상 오류를 건너뛰지 않는다(입증 불가 → 격리).
++    const targetIdentityIssue = restoreTargetIdentityIssue(target, receipt, disclosureId);
++    if (targetIdentityIssue) return targetIdentityIssue.issue;
+     let targetDecoded = null;
+     try {
+       targetDecoded = decodeCorrectionHistoryRecord({ correctedExtracted: target.correctedExtracted, id: target.id ?? decoded.restoreOfCorrectionId });
+     } catch (error) { targetDecoded = null; }
+-    if (!targetDecoded || targetDecoded.kind !== "direct") return "RESTORE_TARGET_UNVERIFIED";
++    const targetAttributionIssue = restoreTargetAttributionIssue(targetDecoded, target.id, receipt, disclosureId);
++    if (targetAttributionIssue) return targetAttributionIssue.issue;
+     if (targetDecoded.source !== decoded.source) return "RESTORE_SOURCE_ATTRIBUTION_MISMATCH";
+   }
+   return null;
+@@ -1423,11 +1660,16 @@ const PROVENANCE_QUARANTINE_ISSUES = Object.freeze(new Set([
+   // EXT-R13-05: 형상 손상 + 출처 미입증/충돌 복합 경로의 독립 재판정 issue.
+   "ORIGIN_PROVENANCE_INVALID", "OPERATION_TARGET_LINK_MISMATCH", "RESTORE_TARGET_NOT_PRECEDING",
+   "V2_ORIGIN_UNBOUND", "UNSUPPORTED_ENVELOPE_VERSION", "UNVERIFIED_ENVELOPE",
++  // EXT-R14-06: RESTORE 대상 신원 부재·형상 오류·대상 원천 귀속 상충.
++  "RESTORE_TARGET_IDENTITY_ABSENT", "RESTORE_TARGET_RECEIPT_IDENTITY_ABSENT", "RESTORE_TARGET_DISCLOSURE_IDENTITY_INVALID",
++  "RESTORE_TARGET_ATTRIBUTION_SCOPE_MISMATCH", "RESTORE_TARGET_ATTRIBUTION_ROW_MISMATCH",
+ ]));
+ const PROVENANCE_UNPROVEN_ISSUES = Object.freeze(new Set([
+   "ORIGIN_PROVENANCE_ABSENT", "ORIGIN_PROVENANCE_INVALID", "ENVELOPE_DECODE_FAILED", "ENV_CONTRACT_MISSING",
+   "RESTORE_TARGET_UNVERIFIED", "OPERATION_TARGET_LINK_MISMATCH", "V2_ORIGIN_UNBOUND",
+   "UNSUPPORTED_ENVELOPE_VERSION", "UNVERIFIED_ENVELOPE",
++  // EXT-R14-06: 신원 부재·형상 오류는 불일치가 아니라 입증 불가(unproven)다.
++  "RESTORE_TARGET_IDENTITY_ABSENT", "RESTORE_TARGET_RECEIPT_IDENTITY_ABSENT", "RESTORE_TARGET_DISCLOSURE_IDENTITY_INVALID",
+ ]));
+ const provenanceStatusForIssue = (issue) => (PROVENANCE_UNPROVEN_ISSUES.has(issue) ? "unproven" : "conflict");
+ function rawSubmittedDraftOf(record) {
+@@ -1491,19 +1733,15 @@ function independentShapeProvenance(record, rowsById) {
+     if (restoreOf >= rowId) return { status: "conflict", issue: "RESTORE_TARGET_NOT_PRECEDING", envelopeVersion: 3 };
+     const target = rowsById ? rowsById.get(restoreOf) : undefined;
+     if (!target) return { status: "conflict", issue: "RESTORE_TARGET_MISSING", envelopeVersion: 3 };
+-    const targetReceiptRaw = target.receiptNo !== undefined ? target.receiptNo : target.receipt_no;
+-    const targetDisclosureRaw = target.disclosureId !== undefined ? target.disclosureId : target.disclosure_id;
+-    if (targetReceiptRaw !== undefined && targetReceiptRaw !== null && String(targetReceiptRaw) !== receipt) {
+-      return { status: "conflict", issue: "RESTORE_TARGET_FOREIGN_SCOPE", envelopeVersion: 3 };
+-    }
+-    if (typeof targetDisclosureRaw === "number" && Number.isSafeInteger(targetDisclosureRaw) && targetDisclosureRaw !== disclosureId) {
+-      return { status: "conflict", issue: "RESTORE_TARGET_FOREIGN_SCOPE", envelopeVersion: 3 };
+-    }
++    // EXT-R14-06: 대상 접수번호 부재·공시 ID 형상 오류를 불일치 검사 생략으로 넘기지 않는다(입증 불가 → 격리).
++    const targetIdentityIssue = restoreTargetIdentityIssue(target, receipt, disclosureId);
++    if (targetIdentityIssue) return { ...targetIdentityIssue, envelopeVersion: 3 };
+     let targetDecoded = null;
+     try {
+       targetDecoded = decodeCorrectionHistoryRecord({ correctedExtracted: target.correctedExtracted, id: target.id ?? restoreOf });
+     } catch (error) { targetDecoded = null; }
+-    if (!targetDecoded || targetDecoded.kind !== "direct") return { status: "unproven", issue: "RESTORE_TARGET_UNVERIFIED", envelopeVersion: 3 };
++    const targetAttributionIssue = restoreTargetAttributionIssue(targetDecoded, target.id, receipt, disclosureId);
++    if (targetAttributionIssue) return { ...targetAttributionIssue, envelopeVersion: 3 };
+     if (targetDecoded.source !== raw.source) return { status: "conflict", issue: "RESTORE_SOURCE_ATTRIBUTION_MISMATCH", envelopeVersion: 3 };
+   } else {
+     return { status: "unproven", issue: "ORIGIN_PROVENANCE_INVALID", envelopeVersion: 3 };
+@@ -2111,6 +2349,7 @@ try {
+         tool: "rollback_guard.mjs",
+         toolVersion: TOOL_VERSION,
+         generatedAt,
++        runId: EXECUTION_ID, // EXT-R14-09: 결과 전달 전면 실패(rc 7) 시에도 DB 변경·운영 증거를 실행 ID 로 재대조한다.
+         workId: workId ?? null,
+         environment: environment ?? null,
+         target: targetIdentity,
+@@ -2332,13 +2571,13 @@ try {
+       try {
+         commitRecordPath = `${backupPath}.committed.json`;
+         const recordText = JSON.stringify({
+-          toolVersion: TOOL_VERSION, workId: workId ?? null, environment: environment ?? null,
++          toolVersion: TOOL_VERSION, runId: EXECUTION_ID, workId: workId ?? null, environment: environment ?? null,
+           backupPath, backupSha256: sha256, committedAt, downgradedIds: onDisk.rows.map((r) => r.id),
+           target: { database: targetIdentity.database, schema: targetIdentity.schema, table: targetIdentity.table },
+           commitOutcome: finalOutcome, externalRecheck,
+         }, null, 2) + "\n";
+         const recordInfo = writeCommitRecordDurable(commitRecordPath, recordText, {
+-          commitOutcome: finalOutcome, backupSha256: sha256, backupPath, toolVersion: TOOL_VERSION,
++          commitOutcome: finalOutcome, backupSha256: sha256, backupPath, toolVersion: TOOL_VERSION, runId: EXECUTION_ID,
+         });
+         commitRecordDurable = recordInfo.durable === true;
+         commitRecordSha256 = recordInfo.sha256;

@@ -1,0 +1,80 @@
+--- ORIGINAL/pg18_link/pg18_fixture_v2.sql
++++ DIAGNOSTIC-PATCHED/pg18_link/pg18_fixture_v2.sql
+@@ -165,5 +165,5 @@
+          'conversionPrice', 2500,
+          'dilutionRate', 10.5,
+-         'gateIssues', (
++         'gateIssues', CASE WHEN g % 60 = 0 THEN (
+             SELECT jsonb_agg(jsonb_build_object(
+               'code', 'unit_scale_suspect',
+@@ -171,8 +171,17 @@
+               'reason', 'fixture hold',
+               'severity', 'hold',
+-              'checkedValue', CASE WHEN g % 60 = 0 THEN 1000000 ELSE 5000000000 END
++              'checkedValue', 1000000
+             ))
+             FROM generate_series(1, 6) k
+-         )
++         ) ELSE (
++            SELECT jsonb_agg(jsonb_build_object(
++              'code', 'unit_scale_suspect',
++              'field', 'fundingAmount',
++              'reason', 'fixture hold',
++              'severity', 'hold',
++              'checkedValue', 5000000000
++            ))
++            FROM generate_series(1, 6) k
++         ) END
+        ),
+        'fixture summary',
+--- ORIGINAL/readonly-query-plan-v2.sql
++++ DIAGNOSTIC-PATCHED/readonly-query-plan-v2.sql
+@@ -619,5 +619,5 @@
+          THEN funding / (issue_price * new_shares) END AS ratio
+   FROM f
+-)
++),
+ s AS (
+   SELECT r.*, CASE WHEN ratio > 0 THEN ln(ratio)/ln(10::numeric) END AS log10_ratio
+@@ -707,5 +707,5 @@
+          THEN funding / COALESCE(NULLIF(fund_amt_sum,0), NULLIF(tranche_amt_sum,0)) END AS ratio
+   FROM f
+-)
++),
+ s AS (
+   SELECT r.*, CASE WHEN ratio > 0 THEN ln(ratio)/ln(10::numeric) END AS log10_ratio
+@@ -785,5 +785,5 @@
+          THEN funding / rec_amt_sum END AS ratio
+   FROM f
+-)
++),
+ s AS (
+   SELECT r.*, CASE WHEN ratio > 0 THEN ln(ratio)/ln(10::numeric) END AS log10_ratio
+@@ -867,5 +867,5 @@
+   SELECT r.*, CASE WHEN shares_ref > 0 THEN implied_shares / shares_ref END AS ratio
+   FROM r
+-)
++),
+ t AS (
+   SELECT s.*, CASE WHEN ratio > 0 THEN ln(ratio)/ln(10::numeric) END AS log10_ratio
+@@ -946,5 +946,5 @@
+     CASE WHEN funding > 0 AND expected_krw > 0 THEN funding / expected_krw END AS ratio
+   FROM r
+-)
++),
+ t AS (
+   SELECT s.*, CASE WHEN ratio > 0 THEN ln(ratio)/ln(10::numeric) END AS log10_ratio
+@@ -2510,5 +2510,5 @@
+                    THEN abs(implied_shares - shares_ref) / shares_ref END AS gap
+   FROM r
+-)
++),
+ t AS (
+   SELECT s.*,
+@@ -3738,4 +3738,6 @@
+        count(*) FILTER (WHERE NOT is_fixture AND jsonb_typeof(extracted) = 'object' AND extracted <> '{}'::jsonb
+                           AND NOT (extracted ?| ARRAY['category', 'receiptNo', 'fieldSources', 'corpName', 'stockCode', 'corporateEntities', 'corporateOwners', 'subsidiaryContext', 'exchangeTarget', 'exchangeTargetPrice', 'exchangeTargetName', 'equityStockKind', 'underlyingIssue', 'hasPriceDeclineRefixing', 'exactIssuanceName', 'issueRound', 'originalDisclosureDate', 'gateIssues', 'correctionReason', 'receiptTime', 'correctionItems', 'fundingAmount', 'marketCapRatio', 'issuePrice', 'referencePrice', 'disclosedDiscountRate', 'conversionPrice', 'conversionPriceHistory', 'lowestAdjustmentPrice', 'premiumRate', 'subscribers', 'lockupPeriod', 'bondRestriction', 'maturityRate', 'couponRate', 'conversionPeriod', 'conversionAmount', 'conversionMarketCapRatio', 'conversionExercise', 'currentPrice', 'currentPriceSource', 'currentPriceAsOf', 'discountPremiumRate', 'originalDisclosurePrice', 'originalDiscountPremiumRate', 'newShares', 'shareCancellation', 'treasuryShare', 'preferredStockTerms', 'mergerCompletion', 'withdrawalTarget', 'treasuryShareAcquiredShares', 'treasuryShareDisposedShares', 'treasuryShareDate', 'newShareListingDate', 'bondListingDate', 'mergerAdjustment', 'postMergerAdjustment', 'invariants', 'corporateAction', 'convertibleSharesBefore', 'shareholderSubscriptionPeriod', 'publicSubscriptionPeriod', 'newShareAllotmentDate', 'pricingDate', 'issuanceMethod', 'stockPledgeRisk', 'existingShares', 'dilutionRate', 'dilutionRatePostIssuance', 'disclosedDilutionRate', 'disclosedDilutionRatePostIssuance', 'paymentDate', 'disposalDate', 'disposalEndDate', 'disposalPeriodText', 'maturityDate', 'interestPaymentMethod', 'currency', 'exchangeRate', 'foreignAmount', 'borrowingTerms', 'useOfFundsItems', 'convertibleBondRights', 'useOfFundsTranches', 'useOfFunds', 'recipientDetails', 'recipientTableRejected', 'companyExecutives', 'outstandingBonds', 'outstandingBondsAsOf', 'outstandingBondsInheritedFrom', 'issuanceResult', 'treasuryBondSale', 'treasuryBondAcquisition', 'callOption', 'putOption', 'refixing', 'delayHistory', 'totalOverhang', 'isWithdrawal', 'withdrawalReason', 'priceAdjustment', 'priceAdjustments', 'priceAdjustmentNotice', 'priceAdjustmentAppliedAt', 'callOptionDesignation', 'relatedDisclosures', 'inheritedFromRceptNo', 'amountStatus', 'amountCandidates', 'recipientProjectionMarker', 'extractedDocumentId', 'extractedEventId', 'extractedTemporalRole', 'roundProvenance']::text[])) AS object_unknown_keys_rows,
++       count(*) FILTER (WHERE NOT is_fixture AND jsonb_typeof(extracted) = 'object' AND extracted <> '{}'::jsonb
++                          AND (extracted ?| ARRAY['category', 'receiptNo', 'fieldSources', 'corpName', 'stockCode', 'corporateEntities', 'corporateOwners', 'subsidiaryContext', 'exchangeTarget', 'exchangeTargetPrice', 'exchangeTargetName', 'equityStockKind', 'underlyingIssue', 'hasPriceDeclineRefixing', 'exactIssuanceName', 'issueRound', 'originalDisclosureDate', 'gateIssues', 'correctionReason', 'receiptTime', 'correctionItems', 'fundingAmount', 'marketCapRatio', 'issuePrice', 'referencePrice', 'disclosedDiscountRate', 'conversionPrice', 'conversionPriceHistory', 'lowestAdjustmentPrice', 'premiumRate', 'subscribers', 'lockupPeriod', 'bondRestriction', 'maturityRate', 'couponRate', 'conversionPeriod', 'conversionAmount', 'conversionMarketCapRatio', 'conversionExercise', 'currentPrice', 'currentPriceSource', 'currentPriceAsOf', 'discountPremiumRate', 'originalDisclosurePrice', 'originalDiscountPremiumRate', 'newShares', 'shareCancellation', 'treasuryShare', 'preferredStockTerms', 'mergerCompletion', 'withdrawalTarget', 'treasuryShareAcquiredShares', 'treasuryShareDisposedShares', 'treasuryShareDate', 'newShareListingDate', 'bondListingDate', 'mergerAdjustment', 'postMergerAdjustment', 'invariants', 'corporateAction', 'convertibleSharesBefore', 'shareholderSubscriptionPeriod', 'publicSubscriptionPeriod', 'newShareAllotmentDate', 'pricingDate', 'issuanceMethod', 'stockPledgeRisk', 'existingShares', 'dilutionRate', 'dilutionRatePostIssuance', 'disclosedDilutionRate', 'disclosedDilutionRatePostIssuance', 'paymentDate', 'disposalDate', 'disposalEndDate', 'disposalPeriodText', 'maturityDate', 'interestPaymentMethod', 'currency', 'exchangeRate', 'foreignAmount', 'borrowingTerms', 'useOfFundsItems', 'convertibleBondRights', 'useOfFundsTranches', 'useOfFunds', 'recipientDetails', 'recipientTableRejected', 'companyExecutives', 'outstandingBonds', 'outstandingBondsAsOf', 'outstandingBondsInheritedFrom', 'issuanceResult', 'treasuryBondSale', 'treasuryBondAcquisition', 'callOption', 'putOption', 'refixing', 'delayHistory', 'totalOverhang', 'isWithdrawal', 'withdrawalReason', 'priceAdjustment', 'priceAdjustments', 'priceAdjustmentNotice', 'priceAdjustmentAppliedAt', 'callOptionDesignation', 'relatedDisclosures', 'inheritedFromRceptNo', 'amountStatus', 'amountCandidates', 'recipientProjectionMarker', 'extractedDocumentId', 'extractedEventId', 'extractedTemporalRole', 'roundProvenance']::text[])) AS object_known_rows,
+        min(id) AS min_id, max(id) AS max_id,
+        now() AS recon_queried_at

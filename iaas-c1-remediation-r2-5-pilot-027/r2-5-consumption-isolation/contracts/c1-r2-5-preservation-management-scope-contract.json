@@ -1,0 +1,100 @@
+{
+ "record_type": "IAAS_C1_R2_5_PRESERVATION_MANAGEMENT_SCOPE_CONTRACT",
+ "schema": "iaas-c1-r2-5.preservation-management-scope.1",
+ "generated_at_kst": "2027-01-01T00:40:00+09:00",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.5",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-026",
+ "source_round": 7,
+ "title_ko": "R2.5 N05 정정: 보존 905 엔트리의 관리 경계(39개 루트)에서 추가 경로를 실제 파일시스템 열거로 계산한다. 측정 불가는 0이 아니라 NOT_MEASURED(null)로 기록한다",
+ "addressed_findings": [
+  "C1R24-N05"
+ ],
+ "rule_version": "R2.5_PRESERVATION_SCOPE_V1",
+ "amends": {
+  "r2_4_verifier_a03": {
+   "path": "downloads/iaas-c1-r2-4-state-binding-correction-20261231/verify_r2_4_integrated.py",
+   "sha256": "da109b2d3046f60fbc9d526c7ccb330769eadf308ca5d464b2b5f99a15746fca",
+   "amended_section": "A-03 changed_missing_added = \"%d/%d/%d\" % (bad, miss, 0) — 추가 경로를 열거하지 않고 0 리터럴 기록",
+   "replacement_ko": "관리 루트 39개 아래 현재 파일 전체를 os.walk로 열거해 기준선 경로 집합과의 차집합을 추가로 계산한다. 측정 범위가 없으면 added=null·added_status=NOT_MEASURED.",
+   "originals_modified": false
+  }
+ },
+ "r7_refs": {
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-026",
+  "round": 7,
+  "reply_path": "iaas-interop/inbox/IAAS-C1-REMEDIATION-DESIGN-R2-4-PILOT-026-R7/reply-raw.txt",
+  "reply_sha256": "5270625ff311591f66aceee678b4a33e241688eba667e399f722266e4284c6a8",
+  "reply_bytes": 117042,
+  "handover_version": "14.18",
+  "baseline_kst": "2027-01-01T00:16:26+09:00",
+  "verdict": "FAIL",
+  "recommended_next_work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.5",
+  "findings_addressed": [
+   "C1R24-N01",
+   "C1R24-N02",
+   "C1R24-N03",
+   "C1R24-N04",
+   "C1R24-N05"
+  ],
+  "counterexamples": [
+   "R7-CE-01",
+   "R7-CE-02",
+   "R7-CE-03",
+   "R7-CE-04",
+   "R7-CE-05",
+   "R7-CE-06",
+   "R7-CE-07"
+  ]
+ },
+ "boundary": {
+  "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.5",
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-026",
+  "source_round": 7,
+  "status": "R2_5_DESIGN_ONLY_NOT_IMPLEMENTED_NOT_APPROVED",
+  "approval_issued": false,
+  "real_execution_layer_ready": false,
+  "pre_a": "NOT_RUN",
+  "hk_d7": "NOT_ISSUED",
+  "real_product_663": "NOT_RUN",
+  "execution": "BLOCKED",
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "iaas_only": true,
+  "c1_implementation": "NOT_IMPLEMENTED"
+ },
+ "baseline": {
+  "source_path": "downloads/iaas-c1-r2-c-manifest-prea-20261231/evidence/preservation-905-r2c-after.json",
+  "sha256": "9f3ab13fef72e693da691e949758c6a51135aa82379ab870eecb8436f19b7813",
+  "management_entries": 905,
+  "bytes": 44750230,
+  "entries_unique_paths_measured_by_verifier": true,
+  "management_total_note_ko": "Astra Round 7은 905를 중복 제거된 고유 경로 수가 아닌 관리 엔트리 수량으로 보았다. R2.5 검사기는 중복 여부를 가정하지 않고 management_entries·unique_baseline_paths·duplicate_baseline_entries를 각각 계산한다."
+ },
+ "management_scope_rule": {
+  "root_derivation_ko": "각 기준선 엔트리 path의 상위 2개 경로 요소(예: downloads/<폴더>)를 관리 루트로 도출한다(현재 39개).",
+  "enumeration": "각 관리 루트 아래 모든 파일을 os.walk로 열거(심볼릭 링크 추적 없음)해 경로 집합을 만든다.",
+  "added_definition_ko": "현재 열거 집합 minus 기준선 경로 집합.",
+  "outside_scope_rule_ko": "관리 루트 밖(다운로드의 신규 버전 폴더, 임시 출력 등)은 관리 경계 밖이므로 추가로 세지 않는다(허용 목록은 관리 루트 자체).",
+  "no_zero_fill_rule_ko": "추가 수량은 계산 결과로만 기록하며, 측정 범위가 정의되지 않으면 added=null, added_status=NOT_MEASURED, changed_missing_added='bad/miss/NOT_MEASURED'로 기록한다."
+ },
+ "measurement_fields": [
+  "management_entries",
+  "unique_baseline_paths",
+  "duplicate_baseline_entries",
+  "ok",
+  "changed",
+  "missing",
+  "bytes",
+  "added_status",
+  "added",
+  "added_paths",
+  "enumerated_files",
+  "scope_roots",
+  "changed_missing_added"
+ ],
+ "synthetic_test_rule_ko": "합성 관리 범위(2개 루트·3파일, 3단 경로)에 관리 범위 내 신규 파일 1개를 추가해 added=1·added_paths=[scopeA/sub/added-extra.json]을 검출하고, 관리 범위 밖 파일은 세지 않으며, 측정 범위 미정의는 NOT_MEASURED를 반환해야 한다(R7-CE-03).",
+ "added_status_values": [
+  "MEASURED",
+  "NOT_MEASURED"
+ ]
+}

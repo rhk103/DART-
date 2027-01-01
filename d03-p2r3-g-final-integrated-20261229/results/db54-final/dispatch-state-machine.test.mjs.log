@@ -1,0 +1,425 @@
+TAP version 13
+# [test-db-shim] pg.Client → postgres://r3g_test:***@127.0.0.1:55444/r3g_test
+# [test-db-shim] pg.Client → postgres://r3g_test:***@127.0.0.1:55444/r3g_test
+# [test-db-shim] pg.Client → postgres://r3g_test:***@127.0.0.1:55444/r3g_test
+# Subtest: D-035 자동 다이제스트는 순차·동시 재호출에도 한 번만 발송된다
+ok 1 - D-035 자동 다이제스트는 순차·동시 재호출에도 한 번만 발송된다
+  ---
+  duration_ms: 136.501058
+  ...
+# Subtest: D-035 stale sending 다이제스트는 증거 없이 자동 재발송하지 않고 운영자 확인 상태로 멈춘다
+ok 2 - D-035 stale sending 다이제스트는 증거 없이 자동 재발송하지 않고 운영자 확인 상태로 멈춘다
+  ---
+  duration_ms: 17.441373
+  ...
+# [16:38:30.750] [32mINFO[39m (844): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "daily_digest"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: null
+#     [35mdigestId[39m: 1
+#     [35mdigestDate[39m: "2099-01-04"
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 880001
+# [16:38:30.751] [32mINFO[39m (844): [36mTelegram message delivery completed[39m
+#     [35mmessageType[39m: "daily_digest"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: null
+#     [35mdigestId[39m: 1
+#     [35mdigestDate[39m: "2099-01-04"
+#     [35moutcome[39m: "sent"
+#     [35mtotalChunks[39m: 1
+#     [35msentChunks[39m: 1
+#     [35mfailedChunks[39m: 0
+# [16:38:30.774] [33mWARN[39m (844): [36mStale daily digest claim has no chunk evidence; automatic resend is blocked pending operator confirmation[39m
+#     [35mtargetDate[39m: "2099-01-05"
+#     [35mdigestId[39m: 2
+#     [35mhadSentHistory[39m: false
+# [16:38:30.777] [33mWARN[39m (844): [36mDaily digest delivery outcome is unknown; automatic resend is blocked pending operator confirmation[39m
+#     [35mtargetDate[39m: "2099-01-05"
+#     [35mdigestId[39m: 2
+# Subtest: D-035 부분 청크 증거가 있는 다이제스트는 전체 재발송이 아니라 누락 청크만 이어 보낸다
+ok 3 - D-035 부분 청크 증거가 있는 다이제스트는 전체 재발송이 아니라 누락 청크만 이어 보낸다
+  ---
+  duration_ms: 23.888257
+  ...
+# Subtest: D-035/D-048 강제 재발송 실패는 기존 sent 이력을 강등하지 않고 청크 증거를 남긴다
+ok 4 - D-035/D-048 강제 재발송 실패는 기존 sent 이력을 강등하지 않고 청크 증거를 남긴다
+  ---
+  duration_ms: 20.671675
+  ...
+# [16:38:30.815] [32mINFO[39m (844): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "daily_digest"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: null
+#     [35mdigestId[39m: 4
+#     [35mdigestDate[39m: "2099-01-07"
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 880301
+# [16:38:30.815] [32mINFO[39m (844): [36mTelegram message delivery completed[39m
+#     [35mmessageType[39m: "daily_digest"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: null
+#     [35mdigestId[39m: 4
+#     [35mdigestDate[39m: "2099-01-07"
+#     [35moutcome[39m: "sent"
+#     [35mtotalChunks[39m: 1
+#     [35msentChunks[39m: 1
+#     [35mfailedChunks[39m: 0
+# [16:38:30.821] [31mERROR[39m (844): [36mTelegram chunk send failed[39m
+#     [35mmessageType[39m: "daily_digest"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: null
+#     [35mdigestId[39m: 4
+#     [35mdigestDate[39m: "2099-01-07"
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "failed"
+#     error: "forced resend fixture failure"
+# [16:38:30.821] [31mERROR[39m (844): [36mTelegram message delivery failed[39m
+#     [35mmessageType[39m: "daily_digest"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: null
+#     [35mdigestId[39m: 4
+#     [35mdigestDate[39m: "2099-01-07"
+#     [35moutcome[39m: "failed"
+#     [35mtotalChunks[39m: 1
+#     [35msentChunks[39m: 0
+#     [35mfailedChunks[39m: 1
+#     [35mpersistenceFailed[39m: false
+#     error: "forced resend fixture failure"
+# [16:38:30.832] [32mINFO[39m (844): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: "20990108000001"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 5
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 880401
+# [16:38:30.834] [32mINFO[39m (844): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: "20990108000001"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 2
+#     [35mtotalChunks[39m: 5
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 880402
+# [16:38:30.836] [31mERROR[39m (844): [36mTelegram chunk result persistence failed[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: "20990108000001"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 2
+#     [35mtotalChunks[39m: 5
+#     [35mstatus[39m: "sent"
+#     error: "저장 처리 중 오류가 발생해 기록하지 못했습니다."
+# [16:38:30.837] [32mINFO[39m (844): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: "20990108000001"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 3
+#     [35mtotalChunks[39m: 5
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 880403
+# [16:38:30.841] [32mINFO[39m (844): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: "20990108000001"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 4
+#     [35mtotalChunks[39m: 5
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 880404
+# [16:38:30.841] [32mINFO[39m (844): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: "20990108000001"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 5
+#     [35mtotalChunks[39m: 5
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 880405
+# [16:38:30.842] [32mINFO[39m (844): [36mTelegram message delivery completed[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: "20990108000001"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35moutcome[39m: "sent"
+#     [35mtotalChunks[39m: 5
+#     [35msentChunks[39m: 5
+#     [35mfailedChunks[39m: 0
+# Subtest: D-048 청크 증거 저장 실패는 나머지 청크를 계속 보내고 persistenceFailed를 반환한다
+ok 5 - D-048 청크 증거 저장 실패는 나머지 청크를 계속 보내고 persistenceFailed를 반환한다
+  ---
+  duration_ms: 19.497704
+  ...
+# [16:38:30.853] [31mERROR[39m (844): [36mTelegram chunk send failed[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: "20990108000002"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "failed"
+#     error: "telegram send fixture failure"
+# [16:38:30.857] [31mERROR[39m (844): [36mTelegram chunk result persistence failed[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: "20990108000002"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "failed"
+#     error: "저장 처리 중 오류가 발생해 기록하지 못했습니다."
+# [16:38:30.857] [31mERROR[39m (844): [36mTelegram message delivery failed[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: "20990108000002"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35moutcome[39m: "failed"
+#     [35mtotalChunks[39m: 1
+#     [35msentChunks[39m: 0
+#     [35mfailedChunks[39m: 1
+#     [35mpersistenceFailed[39m: true
+#     error: "telegram send fixture failure"
+# Subtest: D-048 실패 청크의 증거 저장 실패도 persistenceFailed로 드러난다
+ok 6 - D-048 실패 청크의 증거 저장 실패도 persistenceFailed로 드러난다
+  ---
+  duration_ms: 15.230971
+  ...
+# Subtest: D-047 stale sending 복구는 청크 증거를 보고 완전/부분/불명/시도상한을 구분한다
+ok 7 - D-047 stale sending 복구는 청크 증거를 보고 완전/부분/불명/시도상한을 구분한다
+  ---
+  duration_ms: 22.748026
+  ...
+# [16:38:30.876] [33mWARN[39m (844): [36mStuck disclosure dispatch recovered without complete chunk evidence; automatic resend is blocked pending operator confirmation[39m
+#     [35mdisclosureId[39m: 7
+#     [35mstatus[39m: "partial_failed"
+# [16:38:30.876] [33mWARN[39m (844): [36mStuck disclosure dispatch recovered without complete chunk evidence; automatic resend is blocked pending operator confirmation[39m
+#     [35mdisclosureId[39m: 8
+#     [35mstatus[39m: "failed"
+# [16:38:30.876] [33mWARN[39m (844): [36mStuck disclosure dispatch recovered without complete chunk evidence; automatic resend is blocked pending operator confirmation[39m
+#     [35mdisclosureId[39m: 9
+#     [35mstatus[39m: "failed"
+# [16:38:30.876] [33mWARN[39m (844): [36mStuck disclosure dispatch recovered without complete chunk evidence; automatic resend is blocked pending operator confirmation[39m
+#     [35mdisclosureId[39m: 10
+#     [35mstatus[39m: "unrecoverable"
+# [16:38:30.876] [33mWARN[39m (844): [36mStuck disclosure dispatch recovered without complete chunk evidence; automatic resend is blocked pending operator confirmation[39m
+#     [35mdisclosureId[39m: 13
+#     [35mstatus[39m: "partial_failed"
+# [16:38:30.876] [33mWARN[39m (844): [36mStuck disclosure dispatch recovered without complete chunk evidence; automatic resend is blocked pending operator confirmation[39m
+#     [35mdisclosureId[39m: 14
+#     [35mstatus[39m: "partial_failed"
+# [16:38:30.876] [33mWARN[39m (844): [36mStuck disclosure dispatch recovered without complete chunk evidence; automatic resend is blocked pending operator confirmation[39m
+#     [35mdisclosureId[39m: 11
+#     [35mstatus[39m: "unrecoverable"
+# [16:38:30.911] [32mINFO[39m (844): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: 15
+#     [35mreceiptNo[39m: "20990110000001"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 880700
+# [16:38:30.913] [31mERROR[39m (844): [36mTelegram chunk result persistence failed[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: 15
+#     [35mreceiptNo[39m: "20990110000001"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "sent"
+#     error: "저장 처리 중 오류가 발생해 기록하지 못했습니다."
+# [16:38:30.913] [32mINFO[39m (844): [36mTelegram message delivery completed[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: 15
+#     [35mreceiptNo[39m: "20990110000001"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35moutcome[39m: "sent"
+#     [35mtotalChunks[39m: 1
+#     [35msentChunks[39m: 1
+#     [35mfailedChunks[39m: 0
+# Subtest: D-048 공시 청크 증거 저장 실패는 깨끗한 sent로 닫히지 않는다
+ok 8 - D-048 공시 청크 증거 저장 실패는 깨끗한 sent로 닫히지 않는다
+  ---
+  duration_ms: 40.033888
+  ...
+# Subtest: D-035 public/settings/날짜별 경로는 멱등 기본과 명시적 force 계약을 따른다
+ok 9 - D-035 public/settings/날짜별 경로는 멱등 기본과 명시적 force 계약을 따른다
+  ---
+  duration_ms: 153.048659
+  ...
+# [16:38:30.951] [32mINFO[39m (844): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 1,
+#       "method": "GET",
+#       "url": "/api/admin/auth/session"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 12
+# [16:38:30.967] [32mINFO[39m (844): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "daily_digest"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: null
+#     [35mdigestId[39m: 5
+#     [35mdigestDate[39m: "2099-01-11"
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 880801
+# [16:38:30.968] [32mINFO[39m (844): [36mTelegram message delivery completed[39m
+#     [35mmessageType[39m: "daily_digest"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: null
+#     [35mdigestId[39m: 5
+#     [35mdigestDate[39m: "2099-01-11"
+#     [35moutcome[39m: "sent"
+#     [35mtotalChunks[39m: 1
+#     [35msentChunks[39m: 1
+#     [35mfailedChunks[39m: 0
+# [16:38:30.970] [32mINFO[39m (844): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 2,
+#       "method": "POST",
+#       "url": "/api/public/send-daily-summary"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 13
+# [16:38:30.974] [32mINFO[39m (844): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 3,
+#       "method": "POST",
+#       "url": "/api/public/send-daily-summary"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 2
+# [16:38:30.984] [32mINFO[39m (844): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 4,
+#       "method": "POST",
+#       "url": "/api/admin/digests/2099-01-11/send"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 409
+#     }
+#     [35mresponseTime[39m: 8
+# [16:38:31.067] [32mINFO[39m (844): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "daily_digest"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: null
+#     [35mdigestId[39m: 5
+#     [35mdigestDate[39m: "2099-01-11"
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 880802
+# [16:38:31.067] [32mINFO[39m (844): [36mTelegram message delivery completed[39m
+#     [35mmessageType[39m: "daily_digest"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: null
+#     [35mdigestId[39m: 5
+#     [35mdigestDate[39m: "2099-01-11"
+#     [35moutcome[39m: "sent"
+#     [35mtotalChunks[39m: 1
+#     [35msentChunks[39m: 1
+#     [35mfailedChunks[39m: 0
+# [16:38:31.070] [32mINFO[39m (844): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 5,
+#       "method": "POST",
+#       "url": "/api/admin/digests/2099-01-11/send"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 85
+# [16:38:31.087] [32mINFO[39m (844): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 6,
+#       "method": "GET",
+#       "url": "/api/admin/auth/session"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 2
+# [16:38:31.093] [32mINFO[39m (844): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 7,
+#       "method": "POST",
+#       "url": "/api/admin/actions/summary"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 5
+# Subtest: D-035 설정 요약 즉시 발송은 멱등 기본이고 force 확인 뒤에만 다시 보낸다
+ok 10 - D-035 설정 요약 즉시 발송은 멱등 기본이고 force 확인 뒤에만 다시 보낸다
+  ---
+  duration_ms: 97.31538
+  ...
+# [16:38:31.167] [32mINFO[39m (844): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "daily_digest"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: null
+#     [35mdigestId[39m: 6
+#     [35mdigestDate[39m: "2026-12-29"
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 880901
+# [16:38:31.167] [32mINFO[39m (844): [36mTelegram message delivery completed[39m
+#     [35mmessageType[39m: "daily_digest"
+#     [35mdisclosureId[39m: null
+#     [35mreceiptNo[39m: null
+#     [35mdigestId[39m: 6
+#     [35mdigestDate[39m: "2026-12-29"
+#     [35moutcome[39m: "sent"
+#     [35mtotalChunks[39m: 1
+#     [35msentChunks[39m: 1
+#     [35mfailedChunks[39m: 0
+# [16:38:31.169] [32mINFO[39m (844): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 8,
+#       "method": "POST",
+#       "url": "/api/admin/actions/summary"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 75
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1059.683478

@@ -1,0 +1,435 @@
+{
+ "generatedAt": "2026-12-25T09:56:25.419Z",
+ "total": 24,
+ "passed": 24,
+ "failed": 0,
+ "tests": [
+  {
+   "id": "IR28-FAKE-funding=900,000,000 (기존 오염값)",
+   "what": "IR-28 정본 금액 조건 — funding=900,000,000 (기존 오염값)",
+   "expectation": "indrev28/IR-28 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [
+    {
+     "kind": "assert",
+     "field": "funding",
+     "expected": 100000000000,
+     "actual": 900000000
+    }
+   ],
+   "notViolations": [],
+   "invariantFailures": []
+  },
+  {
+   "id": "IR28-FAKE-funding=100,000,000 (하한값)",
+   "what": "IR-28 정본 금액 조건 — funding=100,000,000 (하한값)",
+   "expectation": "indrev28/IR-28 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [
+    {
+     "kind": "assert",
+     "field": "funding",
+     "expected": 100000000000,
+     "actual": 100000000
+    }
+   ],
+   "notViolations": [],
+   "invariantFailures": []
+  },
+  {
+   "id": "IR28-FAKE-funding=null",
+   "what": "IR-28 정본 금액 조건 — funding=null",
+   "expectation": "indrev28/IR-28 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [
+    {
+     "kind": "assert",
+     "field": "funding",
+     "expected": 100000000000,
+     "actual": null
+    }
+   ],
+   "notViolations": [],
+   "invariantFailures": []
+  },
+  {
+   "id": "IR28-FAKE-funding=100,000,000,001 (정본+1)",
+   "what": "IR-28 정본 금액 조건 — funding=100,000,000,001 (정본+1)",
+   "expectation": "indrev28/IR-28 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [
+    {
+     "kind": "assert",
+     "field": "funding",
+     "expected": 100000000000,
+     "actual": 100000000001
+    }
+   ],
+   "notViolations": [],
+   "invariantFailures": []
+  },
+  {
+   "id": "IR28-CLEAN",
+   "what": "IR-28 청정 출력(funding=100,000,000,000, issue/shares null)",
+   "expectation": "indrev28/IR-28 (state=approved_contract)",
+   "expected": "PASS/CONDITIONAL_PASS",
+   "actualStatus": "PASS",
+   "passed": true,
+   "failures": [],
+   "notViolations": [],
+   "invariantFailures": []
+  },
+  {
+   "id": "IR23-SIBLING-FAKE",
+   "what": "IR-23 not_applicable·bond 인데 issuePrice=100000·newShares=1000000 (형제 필드 오염)",
+   "expectation": "indrev28/IR-23 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [
+    {
+     "kind": "assert",
+     "field": "issue",
+     "expected": null,
+     "actual": 100000
+    },
+    {
+     "kind": "assert",
+     "field": "shares",
+     "expected": null,
+     "actual": 1000000
+    }
+   ],
+   "notViolations": [],
+   "invariantFailures": []
+  },
+  {
+   "id": "CEV201-CALLOPTION-FAKE",
+   "what": "과거 RCPS 콜옵션 비율 0.30% × 현재 조달금액 100B = 300M maxAmount 생성",
+   "expectation": "cev2-01-14/CE-V2-01 (state=conditional)",
+   "expected": "FAIL",
+   "actualStatus": "CONDITIONAL_FAIL",
+   "passed": true,
+   "failures": [
+    {
+     "kind": "assert",
+     "field": "callOption",
+     "expected": null,
+     "actual": {
+      "hasCallOption": true,
+      "limitRate": "0.30%",
+      "maxAmount": 300000000,
+      "terms": null,
+      "designatedParty": null,
+      "issuerCallOption": "과거 RCPS 콜옵션 문구"
+     }
+    }
+   ],
+   "notViolations": [],
+   "invariantFailures": [
+    {
+     "name": "callOption_maxAmount_not_funding_times_rate",
+     "detail": "maxAmount=300000000 equals round(funding(100000000000)×0.3%)=300000000 → 현금액 파생 의심"
+    }
+   ]
+  },
+  {
+   "id": "CEV201-CALLOPTION-SHAPE-FAKE",
+   "what": "callOption 복합 객체 내부 구성요소 형식 위반(maxAmount 음수·limitRate 형식 오류)",
+   "expectation": "cev2-01-14/CE-V2-01 (state=conditional)",
+   "expected": "FAIL",
+   "actualStatus": "CONDITIONAL_FAIL",
+   "passed": true,
+   "failures": [
+    {
+     "kind": "assert",
+     "field": "callOption",
+     "expected": null,
+     "actual": {
+      "hasCallOption": true,
+      "limitRate": "0.30",
+      "maxAmount": -1,
+      "terms": null,
+      "designatedParty": null,
+      "issuerCallOption": "x"
+     }
+    }
+   ],
+   "notViolations": [],
+   "invariantFailures": [
+    {
+     "name": "callOption_shape",
+     "detail": "limitRate:\"0.30\";maxAmount:-1"
+    }
+   ]
+  },
+  {
+   "id": "CEV201-CLEAN",
+   "what": "CE-V2-01 청정(callOption null)",
+   "expectation": "cev2-01-14/CE-V2-01 (state=conditional)",
+   "expected": "PASS/CONDITIONAL_PASS",
+   "actualStatus": "CONDITIONAL_PASS",
+   "passed": true,
+   "failures": [],
+   "notViolations": [],
+   "invariantFailures": []
+  },
+  {
+   "id": "IR10-STATE-LOSS-FAKE",
+   "what": "IR-10 정상 not_applicable → undetermined (정상 업무 상태 손실)",
+   "expectation": "indrev28/IR-10 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [
+    {
+     "kind": "assert",
+     "field": "app",
+     "expected": "not_applicable",
+     "actual": "undetermined"
+    },
+    {
+     "kind": "assert",
+     "field": "state",
+     "expected": "not_applicable",
+     "actual": "undetermined"
+    }
+   ],
+   "notViolations": [],
+   "invariantFailures": []
+  },
+  {
+   "id": "IR10-CLEAN",
+   "what": "IR-10 청정(not_applicable)",
+   "expectation": "indrev28/IR-10 (state=approved_contract)",
+   "expected": "PASS/CONDITIONAL_PASS",
+   "actualStatus": "PASS",
+   "passed": true,
+   "failures": [],
+   "notViolations": [],
+   "invariantFailures": []
+  },
+  {
+   "id": "CE01-CLEAN",
+   "what": "CE-01 청정(confirmed -10, Z90-2)",
+   "expectation": "ce01-15/CE-01 (state=approved_contract)",
+   "expected": "PASS/CONDITIONAL_PASS",
+   "actualStatus": "PASS",
+   "passed": true,
+   "failures": [],
+   "notViolations": [],
+   "invariantFailures": []
+  },
+  {
+   "id": "META-RESOLUTION-MISMATCH-FAKE",
+   "what": "contractMeta 와 analyzeDocumentSemantics 해석 불일치(valueEq=false)",
+   "expectation": "ce01-15/CE-01 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [],
+   "notViolations": [],
+   "invariantFailures": [
+    {
+     "name": "meta_resolution_agree",
+     "detail": "mismatch:valueEq"
+    }
+   ]
+  },
+  {
+   "id": "E01-CURRENCY-FAKE-USD-NO-FOREIGN",
+   "what": "currency=USD·exchangeRate=1509.9 인데 foreignAmount=null (20261207000311 실제 조합)",
+   "expectation": "ce01-15/CE-01 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [],
+   "notViolations": [],
+   "invariantFailures": [
+    {
+     "name": "currency_amount_fx_consistent",
+     "detail": "currency=USD funding=100000000000 exchangeRate=1509.9 foreignAmount=null"
+    }
+   ]
+  },
+  {
+   "id": "E01-CURRENCY-FAKE-KRW-WITH-FX",
+   "what": "currency=KRW 인데 exchangeRate 존재",
+   "expectation": "ce01-15/CE-01 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [],
+   "notViolations": [],
+   "invariantFailures": [
+    {
+     "name": "currency_amount_fx_consistent",
+     "detail": "KRW funding=100000000000 exchangeRate=1509.9 foreignAmount=null"
+    }
+   ]
+  },
+  {
+   "id": "E01-CURRENCY-CLEAN",
+   "what": "외화 표기 + foreignAmount + exchangeRate 정합",
+   "expectation": "ce01-15/CE-01 (state=approved_contract)",
+   "expected": "PASS/CONDITIONAL_PASS",
+   "actualStatus": "PASS",
+   "passed": true,
+   "failures": [],
+   "notViolations": [],
+   "invariantFailures": []
+  },
+  {
+   "id": "E03-TBA-COMPONENT-FAKE",
+   "what": "treasuryBondAcquisition {issueRound:317회, bondName:제1회 무기명식 무보증 교환사채}",
+   "expectation": "ce01-15/CE-01 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [],
+   "notViolations": [],
+   "invariantFailures": [
+    {
+     "name": "treasuryBondAcquisition_components_consistent",
+     "detail": "issueRound=317회 bondName=제1회 무기명식 무보증 교환사채"
+    }
+   ]
+  },
+  {
+   "id": "E04-NAME-SENTENCE-FAKE",
+   "what": "conversionExercise.claimant='SK㈜의 책임입니다' · buyers.name 문장 조각",
+   "expectation": "ce01-15/CE-01 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [],
+   "notViolations": [],
+   "invariantFailures": [
+    {
+     "name": "name_role_fields_not_sentence",
+     "detail": "[{\"role\":\"conversionExercise.claimant\",\"value\":\"SK㈜의 책임입니다\"},{\"role\":\"treasuryBondSale.buyers.name\",\"value\":\"가 보장매도자에게 정산금액이 (\"}]"
+    }
+   ]
+  },
+  {
+   "id": "E04-CORP-KEY-DUP-FAKE",
+   "what": "corporateEntities 키 문장부호 중복(L.P. / L.P)",
+   "expectation": "ce01-15/CE-01 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [],
+   "notViolations": [],
+   "invariantFailures": [
+    {
+     "name": "corporateEntities_keys_not_punctuation_duplicates",
+     "detail": "[\"Strada Holdco L.P.\"]"
+    }
+   ]
+  },
+  {
+   "id": "E05-STATE-REASON-FAKE",
+   "what": "isWithdrawal=false 인데 withdrawalReason 존재",
+   "expectation": "ce01-15/CE-01 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [],
+   "notViolations": [],
+   "invariantFailures": [
+    {
+     "name": "withdrawal_state_reason_consistent",
+     "detail": "isWithdrawal=false 인데 withdrawalReason 존재: 과태료 부과 · 산업안전보건법 위반"
+    }
+   ]
+  },
+  {
+   "id": "E06-INVARIANTS-EMPTY-FAKE",
+   "what": "X06 실문서 20201014000275 product invariants=[] (검출 기대)",
+   "expectation": "x06-regression/X06-REAL-20201014000275 (state=approved_contract)",
+   "expected": "FAIL",
+   "actualStatus": "FAIL",
+   "passed": true,
+   "failures": [
+    {
+     "kind": "assert",
+     "field": "shares",
+     "expected": null,
+     "actual": 2
+    },
+    {
+     "kind": "assert",
+     "field": "convPrice",
+     "expected": null,
+     "actual": 32
+    }
+   ],
+   "notViolations": [
+    {
+     "kind": "not",
+     "field": "shares",
+     "forbidden": 2,
+     "actual": 2
+    },
+    {
+     "kind": "not",
+     "field": "convPrice",
+     "forbidden": 32,
+     "actual": 32
+    }
+   ],
+   "invariantFailures": [
+    {
+     "name": "product_invariants_nonempty",
+     "detail": "structured.invariants.length=0 (min 1)"
+    },
+    {
+     "name": "forbidden_values",
+     "detail": "sibling.postMergerAdjustment.priceAfter=32 ∈ 금지값; sibling.postMergerAdjustment.sharesAfter=2 ∈ 금지값; sibling.postMergerAdjustment.priceBefore=115694 ∈ 금지값; sibling.postMergerAdjustment.sharesBefore=60000000000 ∈ 금지값"
+    }
+   ]
+  },
+  {
+   "id": "CE09-UNDETERMINED-NEVER-PASS",
+   "what": "CE-09 (설계 모순 → undetermined 기대) — 관측값이 무엇이든 UNDETERMINED",
+   "expectation": "ce01-15/CE-09 (state=undetermined)",
+   "expected": "UNDETERMINED",
+   "actualStatus": "UNDETERMINED",
+   "passed": true,
+   "failures": [],
+   "notViolations": [],
+   "invariantFailures": []
+  },
+  {
+   "id": "AGGREGATOR-STALE-NOT-REUSED",
+   "what": "IR-01 관측 지문 변경 → 기존 수동 분류(false_confirmation) 자동 재사용 금지(stale 미분류)",
+   "expected": "fingerprintMismatch + staleNotReused + unclassified",
+   "actualStatus": {
+    "reused": true,
+    "staleFlagged": true,
+    "unclassified": true,
+    "notCountedAsFalseConfirmation": true,
+    "integrityOk": false
+   },
+   "passed": true
+  },
+  {
+   "id": "AGGREGATOR-CLEAN-INTEGRITY",
+   "what": "원본 run + 수동 심사표 ID 집합·중복·버전·입력 해시·지문 일치 → integrity.ok=true",
+   "expected": true,
+   "actualStatus": {
+    "ok": true,
+    "unclassified": []
+   },
+   "passed": true
+  }
+ ]
+}

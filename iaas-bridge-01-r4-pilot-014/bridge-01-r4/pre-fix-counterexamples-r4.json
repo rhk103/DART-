@@ -1,0 +1,209 @@
+{
+ "record_type": "IAAS_REAL_EXECUTION_BRIDGE_01_R4_PRE_FIX_COUNTEREXAMPLES",
+ "schema": "reb.r4.pre-fix-counterexamples.1",
+ "generated_at_kst": "2026-12-30T13:43:45+09:00",
+ "baseline": "R3 /workspace/downloads/iaas-real-execution-bridge-01-r3 (read-only import + static read)",
+ "counterexample_count": 8,
+ "defect_reproduced_count": 8,
+ "all_defects_reproduced": true,
+ "r3_baseline_file_count": 35,
+ "r3_sha256sums_entries": 34,
+ "r3_sha256_matched": 34,
+ "r3_sha256_all_match": true,
+ "r3_sha256sums_sha256": "ede48481890a62ad3e45b50f5ae617cb9bedf6dcf6f27c345cf28213efd8a232",
+ "r2_baseline_file_count": 32,
+ "r2_sha256sums_entries": 31,
+ "r2_sha256_all_match": true,
+ "r1_baseline_file_count": 28,
+ "r1_sha256sums_entries": 27,
+ "r1_sha256_all_match": true,
+ "r3_originals_untouched": true,
+ "prefix_tmp_root": "/workspace/.tmp/iaas_bridge_01_r4/prefix",
+ "counterexamples": [
+  {
+   "id": "REB4-N01",
+   "severity": "High",
+   "title": "PRE-A 항목별 관측 의미·원시 증거 결합 부족",
+   "reproduced": true,
+   "observation": {
+    "r3_verify_ok_with_swapped_item_evidence": true,
+    "r3_issues": [],
+    "digest_matches": true,
+    "swapped_item_id": "ELR1-F07-G1-PR-01",
+    "swapped_payload_metric": "pre_a_item_02_measurement",
+    "swapped_payload_measured_value": "SYNTH-OBS-02",
+    "r3_has_item_contract": false
+   },
+   "r3_source_refs": [
+    "bridge_phase_evidence.py:L160-203 (validate_observation_payload: payload only)",
+    "bridge_phase_evidence.py:L300-310 (payload validated without item contract)"
+   ]
+  },
+  {
+   "id": "REB4-N02",
+   "severity": "Medium",
+   "title": "승인 연결과 PRE-B 시간 관계 누락",
+   "reproduced": true,
+   "observation": {
+    "link_after_pre_b": true,
+    "hk_d7_issued_at": "2026-12-30T04:41:29.134161Z",
+    "pre_b_performed_at": "2026-12-30T04:41:59.134161Z",
+    "link_linked_at": "2026-12-30T04:42:06.634161Z",
+    "dispatch_requested_at": "2026-12-30T04:42:14.134161Z",
+    "r3_phase_order_ok": true,
+    "r3_order_proven": true,
+    "r3_blocking": [],
+    "r3_has_link_preb_check": false
+   },
+   "r3_source_refs": [
+    "bridge_approval.py:L614-617 (PRE-B compared with HK-D7 only)",
+    "bridge_approval.py:L646-658 (order_proven lacks link<=PRE-B)"
+   ]
+  },
+  {
+   "id": "REB4-N03",
+   "severity": "High",
+   "title": "최종 수용 확인의 영속성 공백",
+   "reproduced": true,
+   "observation": {
+    "normal_run_final_state": "COMPLETED",
+    "normal_run_events": [
+     "APPROVAL_CONSUMED",
+     "DISPATCH_OWNERSHIP_ACQUIRED",
+     "PRE_GO_GATES_VERIFIED",
+     "SPAWN_GATE_CONFIRMED",
+     "CHILD_SPAWNED",
+     "GO_SENT",
+     "RESULT_CAPTURED",
+     "EVIDENCE_RECORDED",
+     "EVIDENCE_SEALED",
+     "EXECUTION_COMPLETED"
+    ],
+    "FINAL_ACCEPTANCE_CONFIRMED_event_present": false,
+    "normal_run_summary_final_acceptance_confirmed": true,
+    "r3_ledger_has_final_acceptance_table": false,
+    "completed_without_final_verification_recover": {
+     "action": "ALREADY_COMPLETED_REFUSE_RERUN",
+     "auto_resume_allowed": false,
+     "auto_rerun_allowed": false,
+     "state_class": "TERMINAL_COMPLETED"
+    },
+    "r3_reopen_fault_injectable": false,
+    "r3_guard_source_has_FINAL_ACCEPTANCE_CONFIRMED": false
+   },
+   "r3_source_refs": [
+    "bridge_pipeline.py:L993-995 (final acceptance only in return summary)",
+    "bridge_ledger.py:L819-821 (COMPLETED -> ALREADY_COMPLETED_REFUSE_RERUN regardless of confirmation)",
+    "bridge_ledger.py (no final_acceptance record/table)"
+   ]
+  },
+  {
+   "id": "REB4-N04",
+   "severity": "Medium",
+   "title": "경로 검사와 실제 파일 기록의 객체 보호 분리",
+   "reproduced": true,
+   "evidence_type": "STATIC_SOURCE_ANALYSIS (no write attempted on any protected path)",
+   "observation": {
+    "r3_guarded_write_text_plain_open_w": true,
+    "r3_guard_has_O_EXCL": false,
+    "r3_guard_has_guarded_create_text": false,
+    "r3_guard_has_verify_open_file_object": false,
+    "r3_post_validate_check_then_plain_write": true,
+    "r3_capture_check_then_plain_write": true
+   },
+   "r3_source_refs": [
+    "bridge_output_guard.py:L211-219 (open(p,'w') after path check; no O_EXCL / file object)",
+    "post_validate_r3.py:L55 assert_write_target -> L118 Path.write_text",
+    "capture_r3_preservation_snapshot.py:L211-215 assert_write_target -> Path.write_text"
+   ]
+  },
+  {
+   "id": "REB4-N05",
+   "severity": "Medium",
+   "title": "정상 합성 자식의 자동 재실행 허용 표현",
+   "reproduced": true,
+   "observation": {
+    "r3_supervisor_classification": "NORMAL_EXIT_0",
+    "r3_supervisor_execution_uncertain": false,
+    "r3_supervisor_auto_rerun_allowed": true,
+    "r3_ledger_completed_recover_action": "ALREADY_COMPLETED_REFUSE_RERUN",
+    "r3_ledger_completed_auto_rerun_allowed": false,
+    "contradiction": true
+   },
+   "r3_source_refs": [
+    "bridge_supervisor.py:L863 (auto_rerun_allowed = not execution_uncertain)",
+    "bridge_ledger.py:L819-821 (COMPLETED auto_rerun_allowed = False)"
+   ]
+  },
+  {
+   "id": "REB4-N06",
+   "severity": "High",
+   "title": "일반 자식 실패 시 영속 종결 확인 누락",
+   "reproduced": true,
+   "observation": {
+    "r3_stage_failed": "child_execution",
+    "r3_child_classification": "NONZERO_EXIT",
+    "r3_explicitly_terminated": true,
+    "r3_ledger_state_after": "RUNNING",
+    "r3_ledger_states": [
+     "REQUESTED",
+     "VALIDATED",
+     "AUTHORIZED",
+     "DISPATCH_MARKED",
+     "RUNNING"
+    ],
+    "r3_events": [
+     "APPROVAL_CONSUMED",
+     "DISPATCH_OWNERSHIP_ACQUIRED",
+     "PRE_GO_GATES_VERIFIED",
+     "SPAWN_GATE_CONFIRMED",
+     "CHILD_SPAWNED",
+     "GO_SENT",
+     "CHILD_EXECUTION_FAILED"
+    ],
+    "uncertainty_transition_failed": false
+   },
+   "r3_source_refs": [
+    "bridge_pipeline.py:L519-541 (record_event/mark_uncertain exceptions ignored; explicitly_terminated=true unconditional)"
+   ]
+  },
+  {
+   "id": "REB4-OBS-01",
+   "severity": "Low",
+   "title": "CLI 필수 인자 누락 rc 2와 정책 거부 rc 78 구분 부재",
+   "evidence_type": "R3 RESULT/CONTRACT CHECK",
+   "reproduced": true,
+   "observation": {
+    "r3_out05_missing_arg_rc": 2,
+    "r3_out05_ok": true,
+    "r3_guard_has_exit_code_contract": false,
+    "r3_guard_constants": [],
+    "r3_report_claims_rc78": true
+   },
+   "r3_source_refs": [
+    "test-results.json OUT-05 missing_arg_rc=2",
+    "bridge_output_guard.py:L193-207 (no exit-code contract distinction)"
+   ]
+  },
+  {
+   "id": "REB4-OBS-02",
+   "severity": "Low",
+   "title": "R3 보고서 시작 시각 13:01:15 vs 원시 기록 13:01:11",
+   "reproduced": true,
+   "evidence_type": "RAW_TIME_CROSS_CHECK (R3 originals unmodified)",
+   "observation": {
+    "r3_report_contains_130115": true,
+    "r3_test_results_started_at_kst": "2026-12-30T13:01:11+09:00",
+    "r3_test_log_first_line": "[2026-12-30T13:01:11.408+09:00] IAAS-REAL-EXECUTION-BRIDGE-01-R3 synthetic test run start (164 tests; output_root=/workspace/downloads/iaas-real-execution-bridge-01-r3)",
+    "r3_finished_at_kst": "2026-12-30T13:02:09+09:00",
+    "corrected_value_kst": "13:01:11"
+   },
+   "r3_source_refs": [
+    "00-BRIDGE-01-R3-REPORT.md L124 (13:01:15)",
+    "test-results.json L3 (started_at_kst 13:01:11)",
+    "test-log.txt L0 (13:01:11.408)"
+   ]
+  }
+ ],
+ "prefix_temp_root_residue": 0
+}

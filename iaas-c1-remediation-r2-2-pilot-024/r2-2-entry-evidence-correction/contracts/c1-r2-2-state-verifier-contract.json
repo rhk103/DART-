@@ -1,0 +1,187 @@
+{
+ "record_type": "IAAS_C1_R2_2_STATE_VERIFIER_CONTRACT",
+ "schema": "iaas-c1-r2-2.state-verifier.1",
+ "generated_at_kst": "2026-12-31T21:00:00+09:00",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.2",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-023",
+ "source_round": 4,
+ "title_ko": "R2.2 N04 정정: 통합 검사기 상태 기반 강화 — 구조 검사 통과와 정상 상태 충족 가능성(reachability/satisfiability)의 분리 및 S08 필수 원소 적용 뷰 검출",
+ "addressed_findings": [
+  "C1R21-N04"
+ ],
+ "related_closed": [
+  "C1R2-N02",
+  "C1R2-N04",
+  "C1R2-N06"
+ ],
+ "supersedes": {
+  "r2_1_verifier_scope": {
+   "file": "downloads/iaas-c1-r2-1-integrated-correction-20261231/verify_r2_1_integrated.py",
+   "sha256": "6a5216514cbe59cbeb029f5fa31d2ebc6c93df6c2a5b8efc2638e28680130318",
+   "superseded_checks": [
+    "C-04 (BLOCKED 문자열 존재 확인만)",
+    "C-05 (S08 직접 확인 누락)"
+   ],
+   "retained_checks": "R2.1 48검사·음성 대조 9/9는 회귀 검사로 그대로 유지(재실행 확인)."
+  },
+  "originals_modified": false
+ },
+ "boundary": {
+  "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.2",
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-023",
+  "source_round": 4,
+  "source_commit": "dd2727a04ec8ebb019f2fa4669d8a769edbb12c8",
+  "parent_reference_commit": "c90dbcafc27fb422e255cb0178a4c62b76d1ba03",
+  "status": "R2_2_DESIGN_ONLY_NOT_IMPLEMENTED_NOT_APPROVED",
+  "approval_issued": false,
+  "real_execution_layer_ready": false,
+  "pre_a": "NOT_RUN",
+  "hk_d7": "NOT_ISSUED",
+  "real_product_663": "NOT_RUN",
+  "execution": "BLOCKED",
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "iaas_only": true,
+  "c1_implementation": "NOT_IMPLEMENTED"
+ },
+ "r4_refs": {
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-023",
+  "reply_sha256": "f96ebd9a290849abb27b7d9bb8bd48eba59951c6555d9b4104d973f13f998639",
+  "sections": [
+   "§10.2",
+   "§10.3",
+   "§10.4",
+   "§11.2",
+   "§14"
+  ],
+  "counterexamples": [
+   "R4-CE-01",
+   "R4-CE-02",
+   "R4-CE-03",
+   "R4-CE-04",
+   "R4-CE-05",
+   "R4-CE-06",
+   "R4-CE-07",
+   "R4-CE-08",
+   "R4-CE-09",
+   "R4-CE-10",
+   "R4-CE-11",
+   "R4-CE-12"
+  ]
+ },
+ "root_cause_ko": "R2.1 검사기 C-04는 실제 상태 입력으로 DER-01/03을 계산하는 대신 제출된 두 결과 문자열에 BLOCKED 포함 여부만 확인했고, C-05는 설명에 S08을 포함하면서 실제 조건식은 S04·S09·S05만 검사했다. 그래서 STATIC_STRUCTURE_CHECKS=PASS와 NORMAL_FIRST_ENTRY_REACHABLE=false가 동시에 성립할 수 있었다.",
+ "required_verification_semantics": {
+  "separate_results": [
+   "STATIC_STRUCTURE_CHECKS",
+   "NORMAL_FIRST_ENTRY_REACHABLE",
+   "NORMAL_FIRST_DISPATCH_REACHABLE",
+   "NORMAL_PATH_REACHABLE"
+  ],
+  "gate_rule": "gate PASS iff STATIC_STRUCTURE_CHECKS==PASS AND NORMAL_PATH_REACHABLE==true. 구조 검사만 통과하고 정상 상태 충족 가능성이 false면 gate=FAIL.",
+  "state_based_evaluation": "규칙별 결과는 예상 문자열 대조가 아니라 입력 상태로부터 계약의 state_evaluation_rules를 계산해 산출한다. 각 반례는 입력 상태·평가 규칙 ID·계산 판정·기대 결과·일치 여부·부작용 수·소비/재사용/자동재개 상태를 기록한다.",
+  "counterexample_coverage_required": [
+   "R4-CE-01",
+   "R4-CE-02",
+   "R4-CE-03",
+   "R4-CE-04",
+   "R4-CE-05",
+   "R4-CE-06",
+   "R4-CE-07",
+   "R4-CE-08",
+   "R4-CE-09",
+   "R4-CE-10",
+   "R4-CE-11",
+   "R4-CE-12"
+  ],
+  "normal_and_defect_model": "각 R4-CE에 대해 정상 모델 수락(기대 결과 일치)과 결함 모델 거부(변조 모델이 기대 결과와 다른 판정을 내면 검출)를 각각 기록한다."
+ },
+ "required_check_categories": [
+  {
+   "category": "NORMAL_REACHABILITY",
+   "requirement": "정상 최초 소비(R4-CE-01)와 정상 최초 실행(R4-CE-02)이 모두 도달 가능"
+  },
+  {
+   "category": "REGRESSION_BLOCK",
+   "requirement": "과거 시도 기록 소실 시 재소비(R4-CE-06)·재실행(R4-CE-07) 차단"
+  },
+  {
+   "category": "UNCONFIRMED_BLOCK",
+   "requirement": "최초성 입증 실패 시 차단(R4-CE-09), 같은 run_id 다른 attempt 거부(R4-CE-08)"
+  },
+  {
+   "category": "ORDER_INVERSION_REJECT",
+   "requirement": "실효 권한 검증 이전 소비 자격 평가 거부(R4-CE-05, R4-CE-12)"
+  },
+  {
+   "category": "ANCHOR_CONTRADICTION_REJECT",
+   "requirement": "존재하지 않는 A1 기반 검증 성공 주장 거부(R4-CE-03), 영수증 0 최초 dispatch 수용(R4-CE-04)"
+  },
+  {
+   "category": "APPLIED_VIEW_S08_REQUIRED",
+   "requirement": "S08 필수 검증 원소가 빠진 적용 뷰 거부(R4-CE-10)"
+  },
+  {
+   "category": "REOBSERVATION_DISTINCT",
+   "requirement": "동일 앵커·동일 payload 반복 관측은 재열람 허용·신규 발급 아님(R4-CE-11)"
+  },
+  {
+   "category": "EXISTING_FUNCTION_RETAINED",
+   "requirement": "GO 3판정·단일 dispatch·8불변조건·범위 그룹·S08 시점 유지"
+  }
+ ],
+ "s08_required_elements": {
+  "entry_gate_required_tokens": [
+   "HK_PHASE2_START_AUTHORIZATION_MATCHES",
+   "COMMON_REPO_INDEPENDENT_FRESHNESS_CONFIRMED",
+   "PHASE2_FIRST_ENTRY_GATE"
+  ],
+  "entry_gate_required_literals": [
+   "A1 존재",
+   "HK workflow_dispatch 1회 (Phase-2)"
+  ],
+  "actions_required_tokens": [
+   "PHASE2_FIRST_ENTRY_GATE",
+   "C1_EXECUTION_ENVIRONMENT_REVALIDATION",
+   "DISPATCH_ELIGIBLE 평가"
+  ],
+  "missing_element_result": "VERIFIER_FAIL"
+ },
+ "no_string_only_guards": {
+  "rule_ko": "C-04/C-05류의 문자열·존재 확인만으로 정상 경로 충족 가능성을 대체하지 않는다. R2.2 검사기는 상태 계산 결과를 최소 R4-CE-01~12 전건에 대해 산출하고, 정상 모델 수락·결함 모델 거부를 각각 기록한다.",
+  "prohibited": [
+   "expected_block_string_only_pass",
+   "rule_id_presence_only_as_reachability_proof"
+  ]
+ },
+ "verifier_file": "verify_r2_2_integrated.py",
+ "verifier_sections_required": [
+  "STATIC_STRUCTURE_CHECKS",
+  "STATE_EVALUATION",
+  "NORMAL_REACHABILITY",
+  "DEFECT_MODEL_REJECTION",
+  "APPLIED_VIEW_CHECKS",
+  "R2_1_REGRESSION"
+ ],
+ "state_evaluator_requirements": {
+  "input_schema": [
+   "evaluation_point",
+   "current_run",
+   "context",
+   "common_repo",
+   "recovery_status",
+   "hsa_record",
+   "hsa_registry",
+   "anchors",
+   "effects"
+  ],
+  "rule_source": "contracts/c1-r2-2-first-entry-and-ledger-rollback-contract.json state_evaluation_rules",
+  "fail_closed_default": "ENTRY_OR_EFFECT_UNCERTAIN / BLOCKED",
+  "no_hardcoded_true": true
+ },
+ "verifier_checks": {
+  "V-N04-01": "검사기가 STATIC_STRUCTURE_CHECKS와 NORMAL_FIRST_ENTRY_REACHABLE를 별도로 산출하고 gate는 둘 다 참일 때만 PASS다.",
+  "V-N04-02": "R2.1 계약 모델에서 STATIC=PASS·REACHABLE=false·gate=FAIL이 동시에 성립함을 음성 대조로 재현한다.",
+  "V-N04-03": "S08 필수 원소 누락 적용 뷰 4종 변조에서 검사기가 FAIL한다.",
+  "V-N04-04": "R4-CE-01~12 전건이 필수 기록 항목을 갖추고 정상 모델 수락·결함 모델 거부가 모두 참이다."
+ }
+}

@@ -1,0 +1,126 @@
+{
+  "scenario": "F1-S1",
+  "title": "최초 기동 후 첫 관리자 정정",
+  "startedAt": "2026-12-28T14:41:55+0000",
+  "checks": [
+    {
+      "name": "precondition: dispatch schema objects absent before first boot",
+      "pass": true,
+      "detail": {
+        "cols": "0",
+        "index": "0"
+      }
+    },
+    {
+      "name": "index.mjs boot: Server listening seen",
+      "pass": true,
+      "detail": "Server listening"
+    },
+    {
+      "name": "boot prewarm completed: '원문 보관 표·발송 상태 열 확인' logged",
+      "pass": true,
+      "detail": {
+        "found": "원문 보관 표·발송 상태 열 확인",
+        "warnings": []
+      }
+    },
+    {
+      "name": "boot prewarm actually created 6 dispatch columns + index + message_type column",
+      "pass": true,
+      "detail": {
+        "listenSeen": "Server listening",
+        "prewarmSuccessLineSeen": "원문 보관 표·발송 상태 열 확인",
+        "prewarmWarnings": [],
+        "columnsAfterBoot": 6,
+        "indexAfterBoot": 1,
+        "telegramChunksMessageTypeColumn": 1,
+        "logPath": "/workspace/.tmp/d03_r2g/f1out/results/f1-s1-startup-first/index-server-34100.log"
+      }
+    },
+    {
+      "name": "first admin correction after first boot → 200",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "durationMs": 46,
+        "bodySnippet": "{\"id\":1,\"receiptNo\":\"2099122901001\",\"title\":\"유상증자 결정\",\"corpName\":\"알디 검증 법인\",\"corpCode\":null,\"stockCode\":\"654321\",\"category\":\"유상증자\",\"categoryCode\":\"equity\",\"canonicalId\":\"stock:654321\",\"reportDate\":\"2099-12-27\",\"status\":\"sent\",\"sentAt\":null,\"dartUrl\":\"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=2099"
+      }
+    },
+    {
+      "name": "first admin correction fast (<2s; no 15s self-deadlock timeout)",
+      "pass": true,
+      "detail": 46
+    },
+    {
+      "name": "DB persisted normal+backfill (2B) and history=1",
+      "pass": true,
+      "detail": {
+        "normalFunding": 2000000000,
+        "backfillFunding": 2000000000,
+        "siblingOnlyField": "keep-sibling",
+        "history": 1
+      }
+    },
+    {
+      "name": "boot prewarm DDL ran once (no second ensure DDL after cached)",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "name": "PG log: 0 statement timeout (57014) / 0 deadlock / 0 ERROR during boot+first correction",
+      "pass": true,
+      "detail": {
+        "ensureDdlBatchCount": 1,
+        "timeout57014Count": 0,
+        "statementCancelCount": 0,
+        "deadlockCount": 0,
+        "errorCount": 0,
+        "errorSample": [],
+        "lockWaitCount": 0
+      }
+    }
+  ],
+  "fixture": {
+    "reportId": 1,
+    "receiptNo": "2099122901001"
+  },
+  "boot": {
+    "listenSeen": "Server listening",
+    "prewarmSuccessLineSeen": "원문 보관 표·발송 상태 열 확인",
+    "prewarmWarnings": [],
+    "columnsAfterBoot": 6,
+    "indexAfterBoot": 1,
+    "telegramChunksMessageTypeColumn": 1,
+    "logPath": "/workspace/.tmp/d03_r2g/f1out/results/f1-s1-startup-first/index-server-34100.log"
+  },
+  "healthz": {
+    "status": 200,
+    "durationMs": 14
+  },
+  "firstCorrection": {
+    "status": 200,
+    "durationMs": 46,
+    "bodySnippet": "{\"id\":1,\"receiptNo\":\"2099122901001\",\"title\":\"유상증자 결정\",\"corpName\":\"알디 검증 법인\",\"corpCode\":null,\"stockCode\":\"654321\",\"category\":\"유상증자\",\"categoryCode\":\"equity\",\"canonicalId\":\"stock:654321\",\"reportDate\":\"2099-12-27\",\"status\":\"sent\",\"sentAt\":null,\"dartUrl\":\"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=2099"
+  },
+  "db": {
+    "normalFunding": 2000000000,
+    "backfillFunding": 2000000000,
+    "siblingOnlyField": "keep-sibling",
+    "history": 1
+  },
+  "pgLogSegment": {
+    "ensureDdlBatchCount": 1,
+    "timeout57014Count": 0,
+    "statementCancelCount": 0,
+    "deadlockCount": 0,
+    "errorCount": 0,
+    "errorSample": [],
+    "lockWaitCount": 0
+  },
+  "indexProcessExit": 0,
+  "summary": {
+    "pass": 9,
+    "total": 9,
+    "allPass": true
+  }
+}

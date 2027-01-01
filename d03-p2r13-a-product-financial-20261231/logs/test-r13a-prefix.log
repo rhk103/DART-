@@ -1,0 +1,331 @@
+TAP version 13
+# Subtest: FIN-01: 동일 금액·동일 그룹 — 같은 소유 단위의 같은 금액은 한 번만 집계한다
+ok 1 - FIN-01: 동일 금액·동일 그룹 — 같은 소유 단위의 같은 금액은 한 번만 집계한다
+  ---
+  duration_ms: 65.505767
+  ...
+# Subtest: FIN-02: 동일 금액·명백히 다른 그룹 — 독립된 두 소유 단위로 합산한다
+ok 2 - FIN-02: 동일 금액·명백히 다른 그룹 — 독립된 두 소유 단위로 합산한다
+  ---
+  duration_ms: 0.427501
+  ...
+# Subtest: FIN-03: 동일 금액·다른 물리 셀·동일 그룹 — 강한 그룹 근거가 셀보다 우선해 한 단위로 집계한다
+ok 3 - FIN-03: 동일 금액·다른 물리 셀·동일 그룹 — 강한 그룹 근거가 셀보다 우선해 한 단위로 집계한다
+  ---
+  duration_ms: 0.23655
+  ...
+# Subtest: FIN-04a: 같은 금액 셀을 서로 다른 강한 그룹이 주장(충돌 미확인) — 충돌 그룹 G1과의 중복 귀속을 차단하고 160억으로 계산한다
+not ok 4 - FIN-04a: 같은 금액 셀을 서로 다른 강한 그룹이 주장(충돌 미확인) — 충돌 그룹 G1과의 중복 귀속을 차단하고 160억으로 계산한다
+  ---
+  duration_ms: 1.004351
+  location: '/workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:98:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    G1=70억 + 독립 미확인 90억 = 160억 (교정 전 90억)
+    + actual - expected
+    
+    + 9000000000
+    - 16000000000
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 16000000000
+  actual: 9000000000
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:110:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: FIN-04b: 확정 그룹 G3=90억 + 셀을 G2·G4가 주장하는 미확인 90억 — 지명되지 않은 G3와의 중복을 차단한다
+not ok 5 - FIN-04b: 확정 그룹 G3=90억 + 셀을 G2·G4가 주장하는 미확인 90억 — 지명되지 않은 G3와의 중복을 차단한다
+  ---
+  duration_ms: 0.38718
+  location: '/workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:119:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    확정 90억 + 독립 미확인 90억 (교정 전 90억)
+    + actual - expected
+    
+    + 9000000000
+    - 18000000000
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 18000000000
+  actual: 9000000000
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:128:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: FIN-04c: 서로소 근거의 미확인 버킷 두 곳(같은 90억) — 두 독립 단위로 합산한다
+not ok 6 - FIN-04c: 서로소 근거의 미확인 버킷 두 곳(같은 90억) — 두 독립 단위로 합산한다
+  ---
+  duration_ms: 0.5811
+  location: '/workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:133:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {G-F4C1,G-F4C2} 와 {G-F4C3,G-F4C4} 는 서로소 — 독립 2단위
+    + actual - expected
+    
+    + 9000000000
+    - 18000000000
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 18000000000
+  actual: 9000000000
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:143:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: FIN-04d: 키 집합이 겹치는 미확인 셀 충돌은 한 단위로 묶되, 지명 없는 충돌 그룹 G1과는 합산한다
+not ok 7 - FIN-04d: 키 집합이 겹치는 미확인 셀 충돌은 한 단위로 묶되, 지명 없는 충돌 그룹 G1과는 합산한다
+  ---
+  duration_ms: 0.465391
+  location: '/workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:148:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    G1=70억 + 겹침으로 1단위로 묶인 미확인 90억
+    + actual - expected
+    
+    + 9000000000
+    - 16000000000
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 16000000000
+  actual: 9000000000
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:160:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: FIN-04e: 약한 그룹 이름뿐인 행은 단위를 확정하지 못하므로 기존 모델(중복 가능)을 유지한다
+ok 8 - FIN-04e: 약한 그룹 이름뿐인 행은 단위를 확정하지 못하므로 기존 모델(중복 가능)을 유지한다
+  ---
+  duration_ms: 0.32212
+  ...
+# Subtest: FIN-05: 동일 금액·귀속 단서 없음 — 허용된 중복 가능성 범위(90억~180억)를 유지한다
+ok 9 - FIN-05: 동일 금액·귀속 단서 없음 — 허용된 중복 가능성 범위(90억~180억)를 유지한다
+  ---
+  duration_ms: 1.546011
+  ...
+# Subtest: FIN-06: 선택 조합 1,024(경계) — 전수 비교로 EXACT 판정한다
+ok 10 - FIN-06: 선택 조합 1,024(경계) — 전수 비교로 EXACT 판정한다
+  ---
+  duration_ms: 11.425808
+  ...
+# Subtest: FIN-07: 선택 조합 2,048(>1,024) — 보수 계산으로 전환하고 실현 최소를 미확정 표시한다
+ok 11 - FIN-07: 선택 조합 2,048(>1,024) — 보수 계산으로 전환하고 실현 최소를 미확정 표시한다
+  ---
+  duration_ms: 0.465381
+  ...
+# Subtest: FIN-08: HELD·미기재 근거 혼재 — 관측된 금액 범위만 합산하고 보류 근거를 분리 보존한다
+ok 12 - FIN-08: HELD·미기재 근거 혼재 — 관측된 금액 범위만 합산하고 보류 근거를 분리 보존한다
+  ---
+  duration_ms: 0.3041
+  ...
+# Subtest: PB-U01: 정상 물리 출처 — UPDATE RETURNING·재읽기 모두 일치하면 id 와 봉투를 반환한다
+ok 13 - PB-U01: 정상 물리 출처 — UPDATE RETURNING·재읽기 모두 일치하면 id 와 봉투를 반환한다
+  ---
+  duration_ms: 1.431551
+  ...
+# Subtest: PB-U02: UPDATE RETURNING 의 물리 receipt_no 불일치 — BINDING_UNVERIFIED, 재읽기 미실행
+not ok 14 - PB-U02: UPDATE RETURNING 의 물리 receipt_no 불일치 — BINDING_UNVERIFIED, 재읽기 미실행
+  ---
+  duration_ms: 0.58431
+  location: '/workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:312:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /CORRECTION_HISTORY_BINDING_UNVERIFIED/. Input:
+    
+    'Error: CORRECTION_HISTORY_BINDING_REREAD_FAILED'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+  error: 'CORRECTION_HISTORY_BINDING_REREAD_FAILED'
+  stack: |-
+    bindInsertedCorrectionHistoryRowId (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/.r13a-shared-49.mjs:29867:11)
+    async waitForActual (node:assert:875:5)
+    async Function.rejects (node:assert:996:25)
+    async TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:314:3)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  operator: 'rejects'
+  stack: |-
+    async TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:314:3)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: PB-U03: UPDATE RETURNING 의 물리 disclosure_id 불일치 — BINDING_UNVERIFIED, 재읽기 미실행
+not ok 15 - PB-U03: UPDATE RETURNING 의 물리 disclosure_id 불일치 — BINDING_UNVERIFIED, 재읽기 미실행
+  ---
+  duration_ms: 0.372521
+  location: '/workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:321:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /CORRECTION_HISTORY_BINDING_UNVERIFIED/. Input:
+    
+    'Error: CORRECTION_HISTORY_BINDING_REREAD_FAILED'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+  error: 'CORRECTION_HISTORY_BINDING_REREAD_FAILED'
+  stack: |-
+    bindInsertedCorrectionHistoryRowId (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/.r13a-shared-49.mjs:29867:11)
+    async waitForActual (node:assert:875:5)
+    async Function.rejects (node:assert:996:25)
+    async TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:323:3)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  operator: 'rejects'
+  stack: |-
+    async TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:323:3)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: PB-U04: UPDATE RETURNING 에 물리 출처 컬럼 누락·null — BINDING_UNVERIFIED
+not ok 16 - PB-U04: UPDATE RETURNING 에 물리 출처 컬럼 누락·null — BINDING_UNVERIFIED
+  ---
+  duration_ms: 0.31116
+  location: '/workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:330:1'
+  failureType: 'testCodeFailure'
+  error: '{}'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+  error: 'CORRECTION_HISTORY_BINDING_REREAD_FAILED'
+  stack: |-
+    bindInsertedCorrectionHistoryRowId (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/.r13a-shared-49.mjs:29867:11)
+    async waitForActual (node:assert:875:5)
+    async Function.rejects (node:assert:996:25)
+    async TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:333:5)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  operator: 'rejects'
+  stack: |-
+    async TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:333:5)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: PB-U05: UPDATE 는 정상이나 재읽기 물리 receipt_no 불일치 — BINDING_UNVERIFIED
+not ok 17 - PB-U05: UPDATE 는 정상이나 재읽기 물리 receipt_no 불일치 — BINDING_UNVERIFIED
+  ---
+  duration_ms: 0.23895
+  location: '/workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:342:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  operator: 'rejects'
+  stack: |-
+    async TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:344:3)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: PB-U06: UPDATE 는 정상이나 재읽기 물리 disclosure_id 불일치 — BINDING_UNVERIFIED
+not ok 18 - PB-U06: UPDATE 는 정상이나 재읽기 물리 disclosure_id 불일치 — BINDING_UNVERIFIED
+  ---
+  duration_ms: 0.27483
+  location: '/workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:351:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  operator: 'rejects'
+  stack: |-
+    async TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:353:3)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: PB-U06B: UPDATE 는 정상이나 재읽기 물리 출처 누락 — BINDING_UNVERIFIED
+not ok 19 - PB-U06B: UPDATE 는 정상이나 재읽기 물리 출처 누락 — BINDING_UNVERIFIED
+  ---
+  duration_ms: 0.2296
+  location: '/workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:360:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  operator: 'rejects'
+  stack: |-
+    async TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:362:3)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: PB-U07: 물리 receipt_no 의 앞뒤 공백은 출처 정규화(trim) 후 대조한다
+ok 20 - PB-U07: 물리 receipt_no 의 앞뒤 공백은 출처 정규화(trim) 후 대조한다
+  ---
+  duration_ms: 0.192781
+  ...
+# Subtest: PB-U08: RESTORE 경로(operation=RESTORE·restoreOfCorrectionId)도 물리 출처를 대조한다
+not ok 21 - PB-U08: RESTORE 경로(operation=RESTORE·restoreOfCorrectionId)도 물리 출처를 대조한다
+  ---
+  duration_ms: 0.40684
+  location: '/workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:375:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  operator: 'rejects'
+  stack: |-
+    async TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:389:5)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: PB-U09: power-map(backfill) 출처 — 반환 봉투 출처와 물리 disclosure_id 가 다르면 BINDING_UNVERIFIED
+not ok 22 - PB-U09: power-map(backfill) 출처 — 반환 봉투 출처와 물리 disclosure_id 가 다르면 BINDING_UNVERIFIED
+  ---
+  duration_ms: 0.23711
+  location: '/workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:396:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  operator: 'rejects'
+  stack: |-
+    async TestContext.<anonymous> (file:///workspace/.tmp/d03_r13a/dart/artifacts/api-server/test/d03-r13a-physical-origin-feasible-min.test.mjs:403:3)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 10
+# fail 12
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 907.112219

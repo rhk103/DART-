@@ -1,0 +1,1681 @@
+diff --git a/artifacts/api-server/src/routes/admin/shared.ts b/artifacts/api-server/src/routes/admin/shared.ts
+index 98a9107..f69b637 100644
+--- a/artifacts/api-server/src/routes/admin/shared.ts
++++ b/artifacts/api-server/src/routes/admin/shared.ts
+@@ -2000,6 +2000,18 @@ export type FinancialConsistencyWarning = {
+   feasibleMinStatus?: "EXACT" | "CONSERVATIVE_ONLY";
+   /** EXT-R13-02·03·04: 실현 가능한 최소 합계의 정확성 상태와 배정 증거 — 실행 가능한 배정 증거가 있을 때만 EXACT. */
+   feasibleMinProof?: FinancialFeasibleMinProof;
++  /** EXT-R14-02: 동일 공동 소유권 배정 제약 아래 실현 가능한 최대 합계 — EXACT 일 때만 숫자, 아니면 null. */
++  feasibleMaximum?: number | null;
++  /** EXT-R14-02: 최대 합계 상태 — EXACT(실현 가능 최대) · RELAXED_UPPER_BOUND(행 합산 상한만) · UNCONFIRMED(표현 불가·근거 불가). */
++  feasibleMaximumStatus?: "EXACT" | "RELAXED_UPPER_BOUND" | "UNCONFIRMED";
++  /** EXT-R14-02: 실현 가능한 최대 합계 계산 증거. */
++  feasibleMaximumProof?: FinancialFeasibleMaximumProof;
++  /** EXT-R14-02: possibleTotalMax 는 소유권 제약을 완화한 단순 행 합산 상한임을 표시하는 의미 표지. */
++  possibleTotalMaxKind?: "RELAXED_ROW_SUM_UPPER_BOUND";
++  /** EXT-R14-02: 단순 행 합산 상한(가능한 최대 합계 legacy 필드와 같은 값). */
++  relaxedUpperBound?: number | null;
++  /** EXT-R14-03: fundingComparison 판정 근거 — 실현 최소 초과 · 실현 범위 내 초과 · 실현 최대 이내 · 보수 하한 초과 · 소유권 근거 불일치 · 범위 미확정. */
++  fundingComparisonBasis?: "FEASIBLE_MINIMUM_EXCEEDS_FUNDING" | "FEASIBLE_RANGE_EXCEEDS_FUNDING" | "FEASIBLE_MAXIMUM_WITHIN_FUNDING" | "LOWER_BOUND_EXCEEDS_FUNDING" | "RELAXED_UPPER_BOUND_WITHIN_FUNDING" | "INCONSISTENT_OWNERSHIP_EVIDENCE" | "RANGE_UNCONFIRMED";
+   /** EXT-R10-11: totalInvestmentAmount 가 확정 금액이 아니라 미확정 보수 하한임을 명시하는 의미 표지. */
+   totalInvestmentAmountKind?: "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND";
+   /** 소유 단위(그룹) 근거 상태(EXT-R8-04·EXT-R9-05~07): PROVEN(근거로 분리/중복 제거) · UNVERIFIED(그룹 신원 미확인) · CONFLICT(같은 그룹 근거에 다른 금액 · 상충 후보 · 같은 셀 다른 그룹). */
+@@ -2142,70 +2154,152 @@ function safeAddAmount(left: number, right: number): number | null {
+   return Number.isSafeInteger(sum) ? sum : null;
+ }
+ 
+-/** EXT-R13-03: 소유권 단위 배정 탐색 예산(단계). 초과하면 보수적 하한만 돌려주고 EXACT 로 표시하지 않는다. */
++/** EXT-R13-03 → EXT-R14-04: 소유권 단위 배정 탐색 예산(단계). 기본 상한 400,000 을 넘겨 확대할 수 없다. */
+ const DEFAULT_OWNERSHIP_COVER_SEARCH_BUDGET = 400_000;
++/** EXT-R14-04: 기본 상한. 명시 인자·환경변수가 더 큰 값을 요구해도 이 상한으로 제한한다. */
++const OWNERSHIP_COVER_SEARCH_BUDGET_CAP = DEFAULT_OWNERSHIP_COVER_SEARCH_BUDGET;
++/** EXT-R14-04: 탐색 재귀 깊이 상한 — 예산 소진 전 호출 스택 문제를 막고 통제된 보수 강등을 만든다. */
++const OWNERSHIP_COVER_MAX_RECURSION_DEPTH = 128;
+ const OWNERSHIP_COVER_SEARCH_BUDGET_ENV = "DART_OWNERSHIP_COVER_SEARCH_BUDGET";
+ 
+-/**
+- * EXT-R13-03: 탐색 예산을 해석한다(명시 인자 → 격리 시험용 환경변수 → 기본 400,000).
+- *   예산은 탐색을 더 일찍 멈추게 할 뿐 결과를 EXACT 로 승격하는 방향으로는 절대 작동하지 않는다.
+- */
+-function resolveOwnershipCoverSearchBudget(override: unknown): number {
+-  if (typeof override === "number" && Number.isSafeInteger(override) && override > 0) return override;
+-  const raw = process.env[OWNERSHIP_COVER_SEARCH_BUDGET_ENV];
+-  if (typeof raw === "string" && /^[1-9][0-9]*$/.test(raw.trim())) {
+-    const parsed = Number(raw.trim());
+-    if (Number.isSafeInteger(parsed)) return parsed;
++/** EXT-R13-03 → EXT-R14-04·F14-13: 탐색 예산을 해석한다(명시 인자 → 격리 시험용 환경변수 → 기본 400,000).
++ *   양의 안전 정수만 채택하고, 기본 상한(400,000)을 넘는 요청은 상한으로 절감한다(정책: 예산 확대 불가).
++ *   예산은 탐색을 더 일찍 멈추게 할 뿐 결과를 EXACT 로 승격하는 방향으로는 절대 작동하지 않는다. */
++function resolveOwnershipCoverSearchBudget(override: unknown): { budget: number; requested: number | null; capped: boolean } {
++  let requested: number | null = null;
++  if (typeof override === "number" && Number.isSafeInteger(override) && override > 0) {
++    requested = override;
++  } else {
++    const raw = process.env[OWNERSHIP_COVER_SEARCH_BUDGET_ENV];
++    if (typeof raw === "string" && /^[1-9][0-9]*$/.test(raw.trim())) {
++      const parsed = Number(raw.trim());
++      if (Number.isSafeInteger(parsed) && parsed > 0) requested = parsed;
++    }
++  }
++  if (requested === null) return { budget: DEFAULT_OWNERSHIP_COVER_SEARCH_BUDGET, requested: null, capped: false };
++  if (requested > OWNERSHIP_COVER_SEARCH_BUDGET_CAP) {
++    return { budget: OWNERSHIP_COVER_SEARCH_BUDGET_CAP, requested, capped: true };
+   }
+-  return DEFAULT_OWNERSHIP_COVER_SEARCH_BUDGET;
++  return { budget: requested, requested, capped: false };
+ }
+ 
+-/** 탐색 예산 상태 — 상위 금액 조합 탐색과 내부 배정 탐색이 같은 단계 예산을 공유한다. */
+-type OwnershipCoverSearchBudget = { steps: number; budget: number; exhausted: boolean };
++/** 탐색 예산 상태 — 상위 금액 조합 탐색과 내부 배정 탐색(최소·최대)이 같은 단계 예산을 공유한다.
++ *   EXT-R14-04: preprocessing·분기·재귀마다 consumeOwnershipCoverStep 을 호출하고, 재귀 깊이도 별도 상한으로 통제한다.
++ *   EXT-R14-M01: searchSteps 는 consumeOwnershipCoverStep 호출 횟수(전처리·분기·탐색 노드 + 소진을 감지한 호출 포함)다.
++ *     소진을 감지한 호출도 1회로 세므로 searchSteps 는 예산+1 이 될 수 있다. */
++type OwnershipCoverSearchBudget = {
++  steps: number;
++  budget: number;
++  exhausted: boolean;
++  depthExceeded: boolean;
++  maxDepthObserved: number;
++  depthLimit: number;
++};
+ 
+ function consumeOwnershipCoverStep(budget: OwnershipCoverSearchBudget): boolean {
+-  if (budget.exhausted) return false;
++  if (budget.exhausted || budget.depthExceeded) return false;
+   budget.steps += 1;
+   if (budget.steps > budget.budget) { budget.exhausted = true; return false; }
+   return true;
+ }
+ 
+-/** EXT-R13-02: 실현 가능한 최소 합계 해석에서 물리 행 하나가 어느 소유 단위에 배정됐는지. */
++function chargeOwnershipCoverWork(budget: OwnershipCoverSearchBudget, units: number): void {
++  for (let i = 0; i < units; i += 1) {
++    if (!consumeOwnershipCoverStep(budget)) return;
++  }
++}
++
++/** EXT-R13-02 → EXT-R14-01: 실현 가능한 최소/최대 해석에서 물리 행 하나가 어느 소유 단위에 배정됐는지.
++ *   원래 물리 행이 주장한 금액(rawRowAmount)과 이 해석에서 선택한 단위 금액(selectedInterpretationAmount)을
++ *   엄격히 분리한다. `bucketAmount` 는 기존 호환용 별칭(선택 해석 금액과 동일)이다. */
+ export type FinancialFeasibleMinAssignmentRow = {
+   /** 물리 행 참조(물리 행 키 `key:…`, 없으면 이름 대체 신원 `name:…` 또는 `recipientDetails[i]`). */
+   rowRef: string;
+-  /** 이 행이 속한 금액 버킷(원). */
++  /** 기존 호환 별칭 — selectedInterpretationAmount 와 같은 값(선택한 해석에서 이 행이 속한 단위 금액). */
+   bucketAmount: number;
++  /** EXT-R14-01: 원래 물리 행이 주장한 원문 금액(관측값, 0 포함). 미기재·보류는 null. */
++  rawRowAmount: number | null;
++  /** EXT-R14-01: 이 해석에서 선택된 소유 단위 금액(원). 원본 행 주장 금액을 덮어쓰지 않는다. */
++  selectedInterpretationAmount: number;
++  /** EXT-R14-01: 원문 주장 금액과 선택 해석 금액의 일치 상태. */
++  amountAgreement: "MATCH" | "DIFFERENT" | "UNKNOWN";
++  /** EXT-R14-01: 증거 상태 — 관측=선택 · 상충 대안 · 후보 배정 · 근거 없음 배정 · 단위 배정(금액 미관측). */
++  evidenceState:
++    | "OBSERVED_AND_SELECTED"
++    | "CONFLICTING_ALTERNATIVE"
++    | "CANDIDATE_ASSIGNMENT"
++    | "UNCONSTRAINED_ASSIGNMENT"
++    | "UNIT_ASSIGNED_AMOUNT_UNOBSERVED"
++    | "UNASSIGNED";
++  /** 행 신원 근거 — 물리 행 키 또는 이름 대체 신원. */
++  rowIdentityBasis?: "ROW_KEY" | "NAME_FALLBACK";
+   /** 배정된 소유 단위 키 — 배정 증거가 없으면 null. */
+   unitKey: string | null;
+   /** 배정 근거 — 확정 단위(PROVEN_UNIT) · 후보 키에서 선택(SELECTED_CANDIDATE_KEY) · 근거 없음(UNCONSTRAINED) · 미배정(UNASSIGNED). */
+   basis: "PROVEN_UNIT" | "SELECTED_CANDIDATE_KEY" | "UNCONSTRAINED" | "UNASSIGNED";
+ };
+ 
+-/** EXT-R13-02·03·04: 실현 가능한 최소 합계 계산의 정확성 상태와 배정 증거(기계 판독용). */
++export type FinancialFeasibleProofReason =
++  | "SEARCH_BUDGET_EXCEEDED"
++  | "INCONSISTENT_EVIDENCE"
++  | "COMBINATION_LIMIT_EXCEEDED"
++  | "UNSAFE_INTEGER_SUM"
++  | "RECURSION_DEPTH_EXCEEDED"
++  | "AMBIGUOUS_ROW_IDENTITY";
++
++/** EXT-R13-02·03·04 → EXT-R14-01~05·M01~M02: 실현 가능한 최소 합계 계산의 정확성 상태와 배정 증거(기계 판독용). */
+ export type FinancialFeasibleMinProof = {
+   feasibleMinStatus: "EXACT" | "CONSERVATIVE_ONLY";
+   /** 최소성까지 입증됐는가(EXACT 일 때만 true). */
+   exactnessProven: boolean;
+   /** 모든 배정이 공동으로 성립(실행 가능한 배정 증거 존재)함이 검증됐는가. */
+   feasibilityVerified: boolean;
+-  /** 탐색이 예산 안에 완료됐는가(예산 소진 시 false). */
++  /** 탐색이 예산·깊이 한도 안에 완료됐는가(중단 시 false). */
+   searchComplete: boolean;
+   /** EXACT 가 아닌 사유 — EXACT 면 null. */
+-  reason: null | "SEARCH_BUDGET_EXCEEDED" | "INCONSISTENT_EVIDENCE" | "COMBINATION_LIMIT_EXCEEDED" | "UNSAFE_INTEGER_SUM";
++  reason: null | FinancialFeasibleProofReason;
+   /** 최적 해석에서 선택한 소유 단위 키(정렬). 근거 없는 행에만 쓰인 가상 단위는 `unconstrained:<금액>`. */
+   selectedUnitKeys: string[];
+   /** 선택한 단위 키 → 배정 금액(원, unitKey 정렬). EXACT 가 아니면 빈 배열. */
+   selectedUnitAmounts: Array<{ unitKey: string; amount: number }>;
++  /** EXT-R14-01: 확정 소유 단위별 원문 금액 주장 전부와 이 해석의 선택 금액(단위 키 정렬). */
++  unitAmountClaims: Array<{ unitKey: string; observedAmounts: number[]; selectedAmount: number | null }>;
+   /** 물리 행별 배정(EXACT 일 때만, rowRef 정렬). */
+   assignmentByRow: FinancialFeasibleMinAssignmentRow[];
+   /** 배정할 수 없는(배정 증거를 만들지 못한) 미확인 행 참조(정렬) — EXACT 면 빈 배열. */
+   unassignedRows: string[];
+-  /** 실행 가능한 해석 수 · 실행 불가능(근거 상충) 해석 수. */
++  /** 실행 가능한 해석 수 · 실행 불가능(근거 상충) 해석 수 · 산술 표현 불가 해석 수. */
+   acceptedInterpretations: number;
+   infeasibleInterpretations: number;
++  /** EXT-R14-05: 정수 표현 한계로 합계를 안전하게 표현하지 못한 해석 수(소유권 불가능과 분리). */
++  arithmeticUnrepresentableInterpretations: number;
++  /** EXT-R14-M02: acceptedInterpretations 집계 상태 — 예산·깊이 중단 시 PARTIAL_* 로 부분 집계임을 명시. */
++  interpretationCountsState: "COMPLETE" | "PARTIAL_BUDGET_ABORTED" | "PARTIAL_RECURSION_DEPTH_ABORTED" | "NOT_RUN";
++  /** EXT-R14-M01: searchSteps 계수 정의 — 전처리·분기·탐색·소진 감지 consume 호출 전부를 센다. */
++  searchStepsDefinition: "CONSUME_CALLS_INCLUDING_PREPROCESSING_BRANCHING_SEARCH_AND_EXHAUSTION_DETECTION";
+   searchSteps: number;
+   searchBudget: number;
++  /** EXT-R14-04·F14-13: 기본 상한(400,000), 요청값, 상한 절감 여부. */
++  searchBudgetCap: number;
++  searchBudgetRequested: number | null;
++  searchBudgetWasCapped: boolean;
++  maxRecursionDepthObserved: number;
++  recursionDepthLimit: number;
++};
++
++/** EXT-R14-02: 실현 가능한 최대 합계 계산의 정확성 상태와 배정 증거. */
++export type FinancialFeasibleMaximumProof = {
++  feasibleMaximumStatus: "EXACT" | "RELAXED_UPPER_BOUND" | "UNCONFIRMED";
++  feasibleMaximum: number | null;
++  /** 단순 행 합산 상한(소유권 제약을 완화한 보수 상한) — possibleTotalMax 와 같은 값. */
++  relaxedUpperBound: number | null;
++  reason: null | FinancialFeasibleProofReason;
++  selectedUnitAmounts: Array<{ unitKey: string; amount: number }>;
++  assignmentByRow: FinancialFeasibleMinAssignmentRow[];
++  acceptedInterpretations: number;
++  arithmeticUnrepresentableInterpretations: number;
++  maxRecursionDepthObserved: number;
++  recursionDepthLimit: number;
+ };
+ 
+ /** EXT-R13-02·04: 같은 금액 버킷에서 후보 키 집합이 같은 미확인 공동 행 묶음 — 실제 배정 제약 하나. */
+@@ -2230,13 +2324,15 @@ type OwnershipCoverSolution = {
+ type OwnershipCoverOutcome =
+   | { kind: "SOLVED"; solution: OwnershipCoverSolution }
+   | { kind: "INFEASIBLE" }
+-  | { kind: "EXHAUSTED" };
++  | { kind: "EXHAUSTED" }
++  | { kind: "ARITHMETIC_UNREPRESENTABLE" };
+ 
+ /**
+- * EXT-R13-02·04: 최소 소유 단위 배정(히팅 집합) 탐색.
++ * EXT-R13-02·04 → EXT-R14-04·05: 최소 소유 단위 배정(히팅 집합) 탐색.
+  *   하나의 소유 단위로 묶는 모든 행에는 그 전체가 공유하는 소유 단위 키가 있어야 한다 — 쌍별 호환이 아니라
+  *   "선택한 키 집합 중 각 제약의 후보 키가 하나 이상 있고, 한 키는 금액 하나만 갖는다"는 실제 배정을 푼다.
+- *   목적: 새로 선택하는 단위 금액 합 최소화. 예산을 소진하면 EXHAUSTED — 상위가 EXACT 승격을 금지한다.
++ *   목적: 새로 선택하는 단위 금액 합 최소화. 예산·깊이를 초과하면 EXHAUSTED — 상위가 EXACT 승격을 금지한다.
++ *   EXT-R14-05: 안전 정수 합계가 불가능하면 INFEASIBLE(소유권 불가능)과 분리된 ARITHMETIC_UNREPRESENTABLE 로 돌려준다.
+  */
+ function solveOwnershipUnitAssignment(input: {
+   constraints: readonly OwnershipCoverConstraint[];
+@@ -2249,13 +2345,16 @@ function solveOwnershipUnitAssignment(input: {
+     let extraTotal = 0;
+     for (const amount of freeAmounts) {
+       const next = safeAddAmount(extraTotal, amount);
+-      if (next === null) return { kind: "INFEASIBLE" };
++      if (next === null) return { kind: "ARITHMETIC_UNREPRESENTABLE" };
+       extraTotal = next;
+     }
+     return { kind: "SOLVED", solution: { chosenByKey: new Map(), freeAmounts, extraTotal } };
+   }
++  // EXT-R14-04: 제약 정렬·후보 키 스캔 같은 전처리 비용도 예산에서 차감한다.
++  chargeOwnershipCoverWork(budget, constraints.length);
++  if (budget.exhausted || budget.depthExceeded) return { kind: "EXHAUSTED" };
+   // 홀더 객체로 둔다(TS 흐름 좁힘 방지) — 중첩 탐색 함수가 갱신한다.
+-  const holder: { best: OwnershipCoverSolution | null } = { best: null };
++  const holder: { best: OwnershipCoverSolution | null; arithmeticFailure: boolean } = { best: null, arithmeticFailure: false };
+   const chosenByKey = new Map<string, number>();
+   let runningCost = 0;
+ 
+@@ -2272,14 +2371,14 @@ function solveOwnershipUnitAssignment(input: {
+     let extraTotal = runningCost;
+     for (const amount of freeAmounts) {
+       const next = safeAddAmount(extraTotal, amount);
+-      if (next === null) return null;
++      if (next === null) { holder.arithmeticFailure = true; return null; }
+       extraTotal = next;
+     }
+     return { chosenByKey: new Map(chosenByKey), freeAmounts, extraTotal };
+   };
+ 
+   // 유효한 하한: 후보 키가 서로 겹치지 않는 남은 제약들은 각자 다른 단위를 필요로 하므로 금액을 1회씩 더한 값 이상이다.
+-  const disjointPackingLowerBound = (remaining: readonly number[]): number => {
++  const disjointPackingLowerBound = (remaining: readonly number[]): number | null => {
+     const order = [...remaining].sort((left, right) => {
+       const a = constraints[left]!;
+       const b = constraints[right]!;
+@@ -2294,13 +2393,18 @@ function solveOwnershipUnitAssignment(input: {
+     for (const index of order) {
+       const constraint = constraints[index]!;
+       if (constraint.keys.some((key) => used.has(key))) continue;
+-      bound += constraint.amount;
++      const next = safeAddAmount(bound, constraint.amount);
++      if (next === null) return null;
++      bound = next;
+       for (const key of constraint.keys) used.add(key);
+     }
+     return bound;
+   };
+ 
+-  const search = (remaining: readonly number[]): void => {
++  const search = (remaining: readonly number[], depth: number): void => {
++    if (budget.exhausted || budget.depthExceeded) return;
++    if (depth > budget.maxDepthObserved) budget.maxDepthObserved = depth;
++    if (depth > budget.depthLimit) { budget.depthExceeded = true; return; }
+     if (!consumeOwnershipCoverStep(budget)) return;
+     const currentBest = holder.best;
+     if (currentBest !== null && runningCost >= currentBest.extraTotal) return;
+@@ -2309,7 +2413,13 @@ function solveOwnershipUnitAssignment(input: {
+       if (solution !== null && (currentBest === null || solution.extraTotal < currentBest.extraTotal)) holder.best = solution;
+       return;
+     }
+-    if (currentBest !== null && runningCost + disjointPackingLowerBound(remaining) >= currentBest.extraTotal) return;
++    if (currentBest !== null) {
++      const lowerBound = disjointPackingLowerBound(remaining);
++      if (lowerBound !== null) {
++        const boundTotal = safeAddAmount(runningCost, lowerBound);
++        if (boundTotal !== null && boundTotal >= currentBest.extraTotal) return;
++      }
++    }
+     let pick = -1;
+     let pickKeys: string[] = [];
+     let pickCount = Number.POSITIVE_INFINITY;
+@@ -2334,7 +2444,9 @@ function solveOwnershipUnitAssignment(input: {
+     }
+     const picked = constraints[pick]!;
+     for (const key of pickKeys) {
+-      if (budget.exhausted) return;
++      if (budget.exhausted || budget.depthExceeded) return;
++      // EXT-R14-04: 각 분기 시도도 예산에서 차감한다.
++      if (!consumeOwnershipCoverStep(budget)) return;
+       const nextRemaining: number[] = [];
+       for (const index of remaining) {
+         if (index === pick) continue;
+@@ -2342,18 +2454,21 @@ function solveOwnershipUnitAssignment(input: {
+         if (constraint.amount === picked.amount && constraint.keys.includes(key)) continue;
+         nextRemaining.push(index);
+       }
++      const nextRunningCost = safeAddAmount(runningCost, picked.amount);
++      if (nextRunningCost === null) { holder.arithmeticFailure = true; continue; }
+       chosenByKey.set(key, picked.amount);
+-      runningCost += picked.amount;
+-      search(nextRemaining);
++      runningCost = nextRunningCost;
++      search(nextRemaining, depth + 1);
+       runningCost -= picked.amount;
+       chosenByKey.delete(key);
+     }
+   };
+ 
+-  search(constraints.map((_, index) => index));
+-  if (budget.exhausted) return { kind: "EXHAUSTED" };
++  search(constraints.map((_, index) => index), 0);
++  if (budget.exhausted || budget.depthExceeded) return { kind: "EXHAUSTED" };
+   const best = holder.best;
+-  return best === null ? { kind: "INFEASIBLE" } : { kind: "SOLVED", solution: best };
++  if (best === null) return holder.arithmeticFailure ? { kind: "ARITHMETIC_UNREPRESENTABLE" } : { kind: "INFEASIBLE" };
++  return { kind: "SOLVED", solution: best };
+ }
+ 
+ type OwnershipInterpretationOutcome =
+@@ -2367,10 +2482,37 @@ type OwnershipInterpretationOutcome =
+       assignment: FinancialFeasibleMinAssignmentRow[];
+     }
+   | { kind: "INFEASIBLE" }
+-  | { kind: "EXHAUSTED" };
++  | { kind: "EXHAUSTED" }
++  | { kind: "ARITHMETIC_UNREPRESENTABLE" };
++
++/** EXT-R14-01: 배정 행 하나를 원문 금액·선택 해석 금액 분리 필드와 함께 만든다. */
++function ownershipAssignmentRow(input: {
++  rowRef: string;
++  rawRowAmount: number | null;
++  selectedAmount: number;
++  unitKey: string;
++  basis: FinancialFeasibleMinAssignmentRow["basis"];
++  evidenceState: FinancialFeasibleMinAssignmentRow["evidenceState"];
++  rowIdentityBasis?: "ROW_KEY" | "NAME_FALLBACK";
++}): FinancialFeasibleMinAssignmentRow {
++  const agreement: "MATCH" | "DIFFERENT" | "UNKNOWN" = input.rawRowAmount === null
++    ? "UNKNOWN"
++    : (input.rawRowAmount === input.selectedAmount ? "MATCH" : "DIFFERENT");
++  return {
++    rowRef: input.rowRef,
++    bucketAmount: input.selectedAmount,
++    rawRowAmount: input.rawRowAmount,
++    selectedInterpretationAmount: input.selectedAmount,
++    amountAgreement: agreement,
++    evidenceState: input.evidenceState,
++    ...(input.rowIdentityBasis ? { rowIdentityBasis: input.rowIdentityBasis } : {}),
++    unitKey: input.unitKey,
++    basis: input.basis,
++  };
++}
+ 
+ /**
+- * EXT-R13-02·03·04: 금액 선택 해석 하나(확정 단위 + 충돌 단위 금액 선택)에 대해 미확인 버킷 행들의
++ * EXT-R13-02·03·04 → EXT-R14-04·05: 금액 선택 해석 하나(확정 단위 + 충돌 단위 금액 선택)에 대해 미확인 버킷 행들의
+  * 실제 공동 소유권 배정을 풀고, 그 해석의 추가 금액과 배정 증거를 돌려준다.
+  *   · 같은 금액의 선택 단위 키를 지명한 행은 그 단위에 흡수(추가 금액 0).
+  *   · 근거 없는 행(possibleUnitKeys=null)은 같은 금액 단위가 있으면 흡수, 없으면 새 단위 1회.
+@@ -2384,6 +2526,10 @@ function evaluateOwnershipInterpretation(input: {
+   }>;
+   budget: OwnershipCoverSearchBudget;
+ }): OwnershipInterpretationOutcome {
++  // EXT-R14-04: 해석별 버킷 필터링·제약 구축 전처리 비용도 예산에서 차감한다.
++  const entryCount = input.buckets.reduce((count, bucket) => count + bucket.entries.length, 0);
++  chargeOwnershipCoverWork(input.budget, entryCount + input.selectedUnits.length);
++  if (input.budget.exhausted || input.budget.depthExceeded) return { kind: "EXHAUSTED" };
+   const selectedByAmount = new Map<number, string[]>();
+   for (const unit of input.selectedUnits) {
+     const list = selectedByAmount.get(unit.amount) ?? [];
+@@ -2404,7 +2550,10 @@ function evaluateOwnershipInterpretation(input: {
+     for (const entry of bucket.entries) {
+       if (entry.possibleUnitKeys === null) {
+         if (sameAmountSelected.length > 0) {
+-          absorbedRows.push({ rowRef: entry.rowRef, bucketAmount: bucket.amount, unitKey: sameAmountSelected[0]!, basis: "UNCONSTRAINED" });
++          absorbedRows.push(ownershipAssignmentRow({
++            rowRef: entry.rowRef, rawRowAmount: bucket.amount, selectedAmount: bucket.amount,
++            unitKey: sameAmountSelected[0]!, basis: "UNCONSTRAINED", evidenceState: "UNCONSTRAINED_ASSIGNMENT",
++          }));
+         } else {
+           const list = freeRowRefsByAmount.get(bucket.amount) ?? [];
+           list.push(entry.rowRef);
+@@ -2414,7 +2563,10 @@ function evaluateOwnershipInterpretation(input: {
+       }
+       const sameAmountHit = [...new Set(entry.possibleUnitKeys)].sort().find((key) => sameAmountSelected.includes(key));
+       if (sameAmountHit !== undefined) {
+-        absorbedRows.push({ rowRef: entry.rowRef, bucketAmount: bucket.amount, unitKey: sameAmountHit, basis: "SELECTED_CANDIDATE_KEY" });
++        absorbedRows.push(ownershipAssignmentRow({
++          rowRef: entry.rowRef, rawRowAmount: bucket.amount, selectedAmount: bucket.amount,
++          unitKey: sameAmountHit, basis: "SELECTED_CANDIDATE_KEY", evidenceState: "CANDIDATE_ASSIGNMENT",
++        }));
+         continue;
+       }
+       // EXT-R13-04: 다른 금액에 이미 선택된 단위 키는 이 금액의 단위가 될 수 없다(한 단위는 금액 하나).
+@@ -2436,6 +2588,7 @@ function evaluateOwnershipInterpretation(input: {
+   for (const constraint of constraints) constraint.rowRefs.sort();
+   const outcome = solveOwnershipUnitAssignment({ constraints, unconstrainedAmounts, budget: input.budget });
+   if (outcome.kind === "EXHAUSTED") return { kind: "EXHAUSTED" };
++  if (outcome.kind === "ARITHMETIC_UNREPRESENTABLE") return { kind: "ARITHMETIC_UNREPRESENTABLE" };
+   if (outcome.kind === "INFEASIBLE") return { kind: "INFEASIBLE" };
+   const solution = outcome.solution;
+   const assignment: FinancialFeasibleMinAssignmentRow[] = [...absorbedRows];
+@@ -2447,19 +2600,198 @@ function evaluateOwnershipInterpretation(input: {
+     // 이론상 도달 불가 — 배정 증거를 만들지 못하면 이 해석을 실행 가능으로 세지 않는다(EXACT 금지).
+     if (unitKey === undefined) return { kind: "INFEASIBLE" };
+     for (const rowRef of constraint.rowRefs) {
+-      assignment.push({ rowRef, bucketAmount: constraint.amount, unitKey, basis: "SELECTED_CANDIDATE_KEY" });
++      assignment.push(ownershipAssignmentRow({
++        rowRef, rawRowAmount: constraint.amount, selectedAmount: constraint.amount,
++        unitKey, basis: "SELECTED_CANDIDATE_KEY", evidenceState: "CANDIDATE_ASSIGNMENT",
++      }));
+     }
+   }
+   for (const [amount, rowRefs] of freeRowRefsByAmount) {
+     const chosenAtAmount = selectedUnitAmounts.find((unit) => unit.amount === amount);
+     const unitKey = chosenAtAmount !== undefined ? chosenAtAmount.unitKey : `unconstrained:${amount}`;
+     for (const rowRef of rowRefs) {
+-      assignment.push({ rowRef, bucketAmount: amount, unitKey, basis: "UNCONSTRAINED" });
++      assignment.push(ownershipAssignmentRow({
++        rowRef, rawRowAmount: amount, selectedAmount: amount,
++        unitKey, basis: "UNCONSTRAINED", evidenceState: "UNCONSTRAINED_ASSIGNMENT",
++      }));
+     }
+   }
+   return { kind: "FEASIBLE", extraTotal: solution.extraTotal, selectedUnitAmounts, assignment };
+ }
+ 
++type OwnershipMaxSolution = {
++  /** 새로 선택한 단위 키 → 배정 금액(원). */
++  chosenByKey: Map<string, number>;
++  freeAmounts: number[];
++  assignmentKeys: string[];
++  extraTotal: number;
++};
++
++type OwnershipMaxOutcome =
++  | {
++      kind: "SOLVED";
++      /** 이 해석에서 최대 합계에 도달하는 추가 금액(새 단위 + 근거 없는 행 단위). */
++      extraTotal: number;
++      /** 최대 해석에서 선택한 전체 소유 단위(확정·충돌 선택·새 단위·가상 단위). */
++      selectedUnitAmounts: Array<{ unitKey: string; amount: number }>;
++      /** 최대 해석의 미확인 버킷 행 배정 증거. */
++      assignment: FinancialFeasibleMinAssignmentRow[];
++    }
++  | { kind: "INFEASIBLE" }
++  | { kind: "EXHAUSTED" }
++  | { kind: "ARITHMETIC_UNREPRESENTABLE" };
++
++/**
++ * EXT-R14-02: 최소 합계와 같은 공동 소유권 배정 제약(한 소유 단위 키 = 한 금액, 행은 후보 키 중 하나에 배정,
++ * 같은 단위·같은 금액 중복 합산 금지) 아래에서 **실현 가능한 최대 합계**의 추가 금액과 배정 증거를 구한다.
++ *   · 선택 단위(확정·충돌 선택)는 이미 합계에 포함 — 미확인 행이 새 단위 키에 배정되면 그 금액을 1회 더한다.
++ *   · 근거 없는 행(possibleUnitKeys=null)은 독립된 가상 단위로 최대 1회씩 더한다(기존 최대 계약 유지).
++ *   · 같은 금액·같은 후보 키 집합의 여러 행도 서로 다른 키에 배정되면 각 키 금액을 1회씩 더한다(키 용량 한계).
++ */
++function evaluateOwnershipInterpretationMaximum(input: {
++  selectedUnits: ReadonlyArray<{ unitKey: string; amount: number }>;
++  buckets: ReadonlyArray<{
++    amount: number;
++    entries: ReadonlyArray<{ rowRef: string; possibleUnitKeys: readonly string[] | null }>;
++  }>;
++  budget: OwnershipCoverSearchBudget;
++}): OwnershipMaxOutcome {
++  const freeEntries: Array<{ rowRef: string; amount: number }> = [];
++  const entries: Array<{ rowRef: string; amount: number; keys: string[] }> = [];
++  let preprocessingUnits = input.selectedUnits.length;
++  for (const bucket of input.buckets) preprocessingUnits += bucket.entries.length;
++  chargeOwnershipCoverWork(input.budget, preprocessingUnits);
++  if (input.budget.exhausted || input.budget.depthExceeded) return { kind: "EXHAUSTED" };
++  const selectedByAmount = new Map<number, string[]>();
++  const selectedByKey = new Map<string, number>();
++  for (const unit of input.selectedUnits) {
++    const list = selectedByAmount.get(unit.amount) ?? [];
++    list.push(unit.unitKey);
++    selectedByAmount.set(unit.amount, list);
++    selectedByKey.set(unit.unitKey, unit.amount);
++  }
++  for (const list of selectedByAmount.values()) list.sort();
++  for (const bucket of input.buckets) {
++    const boundElsewhere = new Set<string>();
++    for (const [amount, keys] of selectedByAmount) {
++      if (amount === bucket.amount) continue;
++      for (const key of keys) boundElsewhere.add(key);
++    }
++    for (const entry of bucket.entries) {
++      if (entry.possibleUnitKeys === null) {
++        freeEntries.push({ rowRef: entry.rowRef, amount: bucket.amount });
++        continue;
++      }
++      const keys = [...new Set(entry.possibleUnitKeys)].filter((key) => !boundElsewhere.has(key)).sort();
++      if (keys.length === 0) return { kind: "INFEASIBLE" };
++      entries.push({ rowRef: entry.rowRef, amount: bucket.amount, keys });
++    }
++  }
++  entries.sort((left, right) => {
++    if (left.keys.length !== right.keys.length) return left.keys.length - right.keys.length;
++    if (left.amount !== right.amount) return left.amount - right.amount;
++    if (left.rowRef !== right.rowRef) return left.rowRef < right.rowRef ? -1 : 1;
++    const ls = left.keys.join("\u0000");
++    const rs = right.keys.join("\u0000");
++    return ls < rs ? -1 : ls > rs ? 1 : 0;
++  });
++  let freeTotal = 0;
++  let freeArithmeticFailure = false;
++  for (const entry of freeEntries) {
++    const next = safeAddAmount(freeTotal, entry.amount);
++    if (next === null) { freeArithmeticFailure = true; break; }
++    freeTotal = next;
++  }
++  if (freeArithmeticFailure) return { kind: "ARITHMETIC_UNREPRESENTABLE" };
++  const suffixAmounts: Array<number | null> = new Array(entries.length + 1).fill(0);
++  suffixAmounts[entries.length] = 0;
++  for (let index = entries.length - 1; index >= 0; index -= 1) {
++    const next = suffixAmounts[index + 1] === null ? null : safeAddAmount(suffixAmounts[index + 1] as number, entries[index]!.amount);
++    suffixAmounts[index] = next;
++  }
++  const holder: { best: OwnershipMaxSolution | null; bestExtra: number; arithmeticFailure: boolean } = {
++    best: null, bestExtra: -1, arithmeticFailure: false,
++  };
++  const chosenByKey = new Map<string, number>(selectedByKey);
++  const assignmentKeys: string[] = new Array(entries.length).fill("");
++  const search = (index: number, runningExtra: number, depth: number): void => {
++    if (input.budget.exhausted || input.budget.depthExceeded) return;
++    if (depth > input.budget.maxDepthObserved) input.budget.maxDepthObserved = depth;
++    if (depth > input.budget.depthLimit) { input.budget.depthExceeded = true; return; }
++    if (!consumeOwnershipCoverStep(input.budget)) return;
++    if (holder.best !== null) {
++      const remaining = suffixAmounts[index];
++      if (remaining !== null && remaining !== undefined) {
++        const bound = safeAddAmount(runningExtra, remaining);
++        if (bound !== null && bound <= holder.bestExtra) return;
++      }
++    }
++    if (index === entries.length) {
++      const total = safeAddAmount(runningExtra, freeTotal);
++      if (total === null) { holder.arithmeticFailure = true; return; }
++      if (total > holder.bestExtra) {
++        holder.best = {
++          chosenByKey: new Map(chosenByKey),
++          freeAmounts: freeEntries.map((entry) => entry.amount),
++          assignmentKeys: [...assignmentKeys],
++          extraTotal: total,
++        };
++        holder.bestExtra = total;
++      }
++      return;
++    }
++    const entry = entries[index]!;
++    const available = entry.keys.filter((key) => !chosenByKey.has(key) || chosenByKey.get(key) === entry.amount);
++    if (available.length === 0) return;
++    for (const key of available) {
++      if (input.budget.exhausted || input.budget.depthExceeded) return;
++      if (!consumeOwnershipCoverStep(input.budget)) return;
++      const alreadyChosen = chosenByKey.has(key);
++      let nextExtra = runningExtra;
++      if (!alreadyChosen) {
++        const added = safeAddAmount(runningExtra, entry.amount);
++        if (added === null) { holder.arithmeticFailure = true; continue; }
++        nextExtra = added;
++        chosenByKey.set(key, entry.amount);
++      }
++      assignmentKeys[index] = key;
++      search(index + 1, nextExtra, depth + 1);
++      assignmentKeys[index] = "";
++      if (!alreadyChosen) chosenByKey.delete(key);
++    }
++  };
++  search(0, 0, 0);
++  if (input.budget.exhausted || input.budget.depthExceeded) return { kind: "EXHAUSTED" };
++  if (holder.arithmeticFailure) return { kind: "ARITHMETIC_UNREPRESENTABLE" };
++  if (holder.best === null) return { kind: "INFEASIBLE" };
++  const solution = holder.best;
++  const selectedUnitAmounts: Array<{ unitKey: string; amount: number }> = input.selectedUnits.map((unit) => ({ ...unit }));
++  for (const [unitKey, amount] of solution.chosenByKey) {
++    if (!selectedByKey.has(unitKey)) selectedUnitAmounts.push({ unitKey, amount });
++  }
++  for (let index = 0; index < solution.freeAmounts.length; index += 1) {
++    const amount = solution.freeAmounts[index]!;
++    selectedUnitAmounts.push({ unitKey: `unconstrained-max:${amount}#${index}`, amount });
++  }
++  selectedUnitAmounts.sort((left, right) => (left.unitKey < right.unitKey ? -1 : left.unitKey > right.unitKey ? 1 : 0));
++  const maxAssignment: FinancialFeasibleMinAssignmentRow[] = [];
++  for (let index = 0; index < entries.length; index += 1) {
++    const entry = entries[index]!;
++    maxAssignment.push(ownershipAssignmentRow({
++      rowRef: entry.rowRef, rawRowAmount: entry.amount, selectedAmount: entry.amount,
++      unitKey: solution.assignmentKeys[index]!, basis: "SELECTED_CANDIDATE_KEY", evidenceState: "CANDIDATE_ASSIGNMENT",
++    }));
++  }
++  for (let index = 0; index < freeEntries.length; index += 1) {
++    const entry = freeEntries[index]!;
++    maxAssignment.push(ownershipAssignmentRow({
++      rowRef: entry.rowRef, rawRowAmount: entry.amount, selectedAmount: entry.amount,
++      unitKey: `unconstrained-max:${entry.amount}#${index}`, basis: "UNCONSTRAINED", evidenceState: "UNCONSTRAINED_ASSIGNMENT",
++    }));
++  }
++  return { kind: "SOLVED", extraTotal: solution.extraTotal, selectedUnitAmounts, assignment: maxAssignment };
++}
++
+ function resolveConsistencyDenominator(record: Record<string, unknown>): FinancialConsistencyAssessment["denominator"] {
+   const candidates = consistencyDenominatorCandidates(record);
+   // EXT-R8-06 §12.4: 분모 후보에도 안전 정수 경계를 적용한다 — 안전 정수 범위 밖·비정수 금액은 확인된 금액이 아닌 무효 금액이다.
+@@ -2768,11 +3100,18 @@ export type FinancialAmountRangeDescription = {
+   possibleTotalMin: number;
+   possibleTotalMax: number;
+   feasibleMinStatus: "EXACT" | "CONSERVATIVE_ONLY";
++  /** EXT-R14-02: 실현 가능한 최대 합계(EXACT 일 때만 숫자). */
++  feasibleMaximum?: number | null;
++  /** EXT-R14-02: 최대 합계 상태. 생략하면 기존 문구 계약(legacy)을 유지한다. */
++  feasibleMaximumStatus?: "EXACT" | "RELAXED_UPPER_BOUND" | "UNCONFIRMED";
++  /** EXT-R14-02: 단순 행 합산 상한 — feasibleMaximum 와 다르면 별도 라벨로 함께 표시한다. */
++  relaxedUpperBound?: number | null;
+ };
+ 
+ /**
+- * EXT-R11-01: 사람이 읽는 경고 문구가 기계 판독 금액(conservativeLowerBound·possibleTotalMin·possibleTotalMax)과
+- * 항상 같은 값을 쓰도록 하는 단일 금액 범위 서술기. 실현 가능한 최소가 확정(EXACT)되지 않으면 숫자를 최소로 제시하지 않는다.
++ * EXT-R11-01 → EXT-R14-02·03: 사람이 읽는 경고 문구가 기계 판독 금액과 항상 같은 값을 쓰도록 하는 단일 금액 범위 서술기.
++ *   실현 가능한 최소가 확정(EXACT)되지 않으면 숫자를 최소로 제시하지 않는다.
++ *   실현 가능한 최대가 EXACT 가 아니면 그 수치를 '가능한 최대 합계'로 제시하지 않는다(UNCONFIRMED 는 숫자 자체를 차단).
+  */
+ export function describeFinancialAmountRange(input: FinancialAmountRangeDescription): string {
+   const format = (value: number): string => `${value.toLocaleString("en-US")}원`;
+@@ -2782,7 +3121,23 @@ export function describeFinancialAmountRange(input: FinancialAmountRangeDescript
+   } else {
+     parts.push("실현 가능한 최소 합계 미확정(보수적 하한값만 제공)");
+   }
+-  parts.push(`가능한 최대 합계 ${format(input.possibleTotalMax)}`);
++  if (input.feasibleMaximumStatus === undefined) {
++    parts.push(`가능한 최대 합계 ${format(input.possibleTotalMax)}`);
++  } else if (input.feasibleMaximumStatus === "EXACT" && typeof input.feasibleMaximum === "number") {
++    const relaxed = input.relaxedUpperBound === undefined ? input.possibleTotalMax : input.relaxedUpperBound;
++    if (typeof relaxed === "number" && relaxed !== input.feasibleMaximum) {
++      parts.push(`실현 가능한 최대 합계 ${format(input.feasibleMaximum)}`);
++      parts.push(`행 합산 상한(완화) ${format(relaxed)}`);
++    } else {
++      parts.push(`가능한 최대 합계 ${format(input.feasibleMaximum)}`);
++    }
++  } else if (input.feasibleMaximumStatus === "RELAXED_UPPER_BOUND") {
++    const relaxed = input.relaxedUpperBound === undefined ? input.possibleTotalMax : input.relaxedUpperBound;
++    parts.push("실현 가능한 최대 합계 미확정");
++    if (typeof relaxed === "number") parts.push(`행 합산 상한(완화) ${format(relaxed)}`);
++  } else {
++    parts.push("실현 가능한 최대 합계 미확정");
++  }
+   return parts.join(" · ");
+ }
+ 
+@@ -2792,10 +3147,12 @@ export type FinancialRatioDescription = {
+   feasibleMinStatus: "EXACT" | "CONSERVATIVE_ONLY";
+   feasibleMinRatioPercent: number | null;
+   possibleMaxRatioPercent: number | null;
++  /** EXT-R14-03: 최대 합계가 미확정이면 최대 비율도 숫자로 제시하지 않는다. */
++  feasibleMaximumStatus?: "EXACT" | "RELAXED_UPPER_BOUND" | "UNCONFIRMED";
+ };
+ 
+ /**
+- * EXT-R11-07: 보수적 하한 기준 비율(하한 추정치)과 실현 가능한 최소 비율을 구분해 서술한다.
++ * EXT-R11-07 → EXT-R14-03: 보수적 하한 기준 비율(하한 추정치)과 실현 가능한 최소 비율을 구분해 서술한다.
+  * 실현 가능한 최소가 미확정이면 비율을 확정처럼 제시하지 않고 '미확정'으로 표시한다.
+  */
+ export function describeFinancialRatioSemantics(input: FinancialRatioDescription): string {
+@@ -2807,7 +3164,11 @@ export function describeFinancialRatioSemantics(input: FinancialRatioDescription
+   } else {
+     parts.push("실현 가능한 최소 비율 미확정");
+   }
+-  if (typeof input.possibleMaxRatioPercent === "number") parts.push(`가능한 최대 비율 ${input.possibleMaxRatioPercent.toFixed(1)}%`);
++  if (input.feasibleMaximumStatus === "UNCONFIRMED") {
++    parts.push("가능한 최대 비율 미확정");
++  } else if (typeof input.possibleMaxRatioPercent === "number") {
++    parts.push(`가능한 최대 비율 ${input.possibleMaxRatioPercent.toFixed(1)}%`);
++  }
+   return parts.join(" · ");
+ }
+ 
+@@ -3314,8 +3675,16 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+         .filter((unit) => unit.explicitAmounts.length === 1)
+         .map((unit) => ({ unitKey: unit.unitKey, amount: unit.explicitAmounts[0]! }));
+       const combinationCount = conflictUnits.reduce((count, unit) => count * unit.choices.length, 1);
+-      const searchBudgetLimit = resolveOwnershipCoverSearchBudget(options?.ownershipCoverSearchBudget);
+-      const coverBudget: OwnershipCoverSearchBudget = { steps: 0, budget: searchBudgetLimit, exhausted: false };
++      const budgetResolution = resolveOwnershipCoverSearchBudget(options?.ownershipCoverSearchBudget);
++      const searchBudgetLimit = budgetResolution.budget;
++      const coverBudget: OwnershipCoverSearchBudget = {
++        steps: 0,
++        budget: searchBudgetLimit,
++        exhausted: false,
++        depthExceeded: false,
++        maxDepthObserved: 0,
++        depthLimit: OWNERSHIP_COVER_MAX_RECURSION_DEPTH,
++      };
+       const unresolvedBucketInputs = unresolvedBuckets.map((bucket) => ({
+         amount: bucket.amount,
+         entries: bucket.entries.map((entry) => ({
+@@ -3323,6 +3692,27 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+           possibleUnitKeys: entry.possibleUnitKeys,
+         })),
+       }));
++      // EXT-R14-04: 최상위 전처리(후보 키 집합 구축·버킷 분류) 비용도 예산에서 차감한다.
++      const topLevelPreprocessUnits = conflictUnits.length
++        + unresolvedBucketInputs.reduce((count, bucket) => count + bucket.entries.length, 0);
++      chargeOwnershipCoverWork(coverBudget, topLevelPreprocessUnits);
++      // EXT-R14-04 · F14-04: 물리 행 키가 없고 표시 이름이 겹치는 등 배정 행 신원이 불명확하면 확정 배정 증거를 만들지 않는다.
++      const jointPositiveRows = positiveRows.filter((row) => isJointOwnershipClass(row.ownershipClass));
++      const unresolvedRefCounts = new Map<string, number>();
++      for (const bucket of unresolvedBuckets) {
++        for (const entry of bucket.entries) {
++          const ref = entry.row.rowRef ?? entry.row.target;
++          unresolvedRefCounts.set(ref, (unresolvedRefCounts.get(ref) ?? 0) + 1);
++        }
++      }
++      const ambiguousRowIdentity = unresolvedBuckets.some((bucket) => bucket.entries.some((entry) => {
++        if (entry.row.rowRef === null) return true;
++        if (entry.row.nameFallback) {
++          const sameNameRows = jointPositiveRows.filter((row) => row.nameFallback && row.rowRef === entry.row.rowRef).length;
++          if (sameNameRows > 1) return true;
++        }
++        return (unresolvedRefCounts.get(entry.row.rowRef ?? entry.row.target) ?? 0) > 1;
++      }));
+       type FeasibleInterpretation = {
+         total: number;
+         selectedUnits: Array<{ unitKey: string; amount: number }>;
+@@ -3332,44 +3722,95 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+       // 홀더 객체(TS 흐름 좁힘 방지) — 중첩 해석 열거가 갱신한다.
+       const interpretation = {
+         best: null as FeasibleInterpretation | null,
++        maxBest: null as FeasibleInterpretation | null,
+         accepted: 0,
+         infeasible: 0,
++        arithmetic: 0,
++        maxArithmetic: 0,
++        maxUnavailable: false,
+         reason: null as FinancialFeasibleMinProof["reason"],
+       };
++      let interpretationCountsState: FinancialFeasibleMinProof["interpretationCountsState"] = "NOT_RUN";
+       let feasibleMinJoint: number | null = jointMin;
+       let feasibleMinStatus: "EXACT" | "CONSERVATIVE_ONLY" = "CONSERVATIVE_ONLY";
+-      if (combinationCount <= 1024) {
++      const coverAborted = (): boolean => coverBudget.exhausted || coverBudget.depthExceeded;
++      const abortedReason = (): FinancialFeasibleMinProof["reason"] => (
++        coverBudget.exhausted ? "SEARCH_BUDGET_EXCEEDED" : "RECURSION_DEPTH_EXCEEDED"
++      );
++      if (ambiguousRowIdentity) {
++        interpretation.reason = "AMBIGUOUS_ROW_IDENTITY";
++        interpretationCountsState = "NOT_RUN";
++      } else if (combinationCount > 1024) {
++        interpretation.reason = "COMBINATION_LIMIT_EXCEEDED";
++        interpretationCountsState = "NOT_RUN";
++      } else if (coverAborted()) {
++        interpretation.reason = abortedReason();
++        interpretationCountsState = coverBudget.exhausted ? "PARTIAL_BUDGET_ABORTED" : "PARTIAL_RECURSION_DEPTH_ABORTED";
++      } else {
++        interpretationCountsState = "COMPLETE";
+         const chosen: Array<{ unitKey: string; amount: number }> = [];
+-        const enumerateInterpretations = (index: number): void => {
+-          if (coverBudget.exhausted) return;
++        const enumerateInterpretations = (index: number, depth: number): void => {
++          if (coverAborted()) return;
++          if (depth > coverBudget.maxDepthObserved) coverBudget.maxDepthObserved = depth;
++          if (depth > coverBudget.depthLimit) { coverBudget.depthExceeded = true; return; }
+           if (index < conflictUnits.length) {
+             const unit = conflictUnits[index]!;
+             for (const choice of unit.choices) {
+               chosen.push({ unitKey: unit.unitKey, amount: choice });
+-              enumerateInterpretations(index + 1);
++              enumerateInterpretations(index + 1, depth + 1);
+               chosen.pop();
+-              if (coverBudget.exhausted) return;
++              if (coverAborted()) return;
+             }
+             return;
+           }
+           const selectedUnits = [...fixedUnits, ...chosen];
+           const selectedSum = safeAmountSum(selectedUnits.map((unit) => unit.amount));
+-          if (selectedSum === null) { interpretation.reason = interpretation.reason ?? "UNSAFE_INTEGER_SUM"; return; }
++          if (selectedSum === null) {
++            interpretation.arithmetic += 1;
++            interpretation.reason = interpretation.reason ?? "UNSAFE_INTEGER_SUM";
++            return;
++          }
+           const outcome = evaluateOwnershipInterpretation({ selectedUnits, buckets: unresolvedBucketInputs, budget: coverBudget });
+           if (outcome.kind === "EXHAUSTED") return;
++          if (outcome.kind === "ARITHMETIC_UNREPRESENTABLE") {
++            interpretation.arithmetic += 1;
++            interpretation.reason = interpretation.reason ?? "UNSAFE_INTEGER_SUM";
++            return;
++          }
+           if (outcome.kind === "INFEASIBLE") { interpretation.infeasible += 1; return; }
+-          interpretation.accepted += 1;
+           const total = safeAddAmount(selectedSum, outcome.extraTotal);
+-          if (total === null) { interpretation.reason = interpretation.reason ?? "UNSAFE_INTEGER_SUM"; return; }
++          if (total === null) {
++            interpretation.arithmetic += 1;
++            interpretation.reason = interpretation.reason ?? "UNSAFE_INTEGER_SUM";
++            return;
++          }
++          interpretation.accepted += 1;
+           if (interpretation.best === null || total < interpretation.best.total) {
+             interpretation.best = { total, selectedUnits, selectedUnitAmounts: outcome.selectedUnitAmounts, assignment: outcome.assignment };
+           }
++          if (coverAborted()) return;
++          // EXT-R14-02: 같은 해석·같은 공동 소유권 제약에서 실현 가능한 최대 합계를 구한다.
++          const maxOutcome = evaluateOwnershipInterpretationMaximum({ selectedUnits, buckets: unresolvedBucketInputs, budget: coverBudget });
++          if (maxOutcome.kind === "EXHAUSTED") return;
++          if (maxOutcome.kind === "ARITHMETIC_UNREPRESENTABLE") { interpretation.maxArithmetic += 1; return; }
++          if (maxOutcome.kind === "INFEASIBLE") { interpretation.maxUnavailable = true; return; }
++          const maxTotal = safeAddAmount(selectedSum, maxOutcome.extraTotal);
++          if (maxTotal === null) { interpretation.maxArithmetic += 1; return; }
++          if (interpretation.maxBest === null || maxTotal > interpretation.maxBest.total) {
++            interpretation.maxBest = {
++              total: maxTotal,
++              selectedUnits,
++              selectedUnitAmounts: maxOutcome.selectedUnitAmounts,
++              assignment: maxOutcome.assignment,
++            };
++          }
+         };
+-        enumerateInterpretations(0);
+-        if (coverBudget.exhausted) {
++        enumerateInterpretations(0, 0);
++        if (coverAborted()) {
+           feasibleMinStatus = "CONSERVATIVE_ONLY";
+           feasibleMinJoint = jointMin;
+-          interpretation.reason = "SEARCH_BUDGET_EXCEEDED";
++          interpretation.reason = abortedReason();
++          interpretationCountsState = coverBudget.exhausted ? "PARTIAL_BUDGET_ABORTED" : "PARTIAL_RECURSION_DEPTH_ABORTED";
+         } else if (interpretation.best !== null) {
+           feasibleMinStatus = "EXACT";
+           feasibleMinJoint = interpretation.best.total;
+@@ -3377,14 +3818,38 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+         } else {
+           feasibleMinStatus = "CONSERVATIVE_ONLY";
+           feasibleMinJoint = jointMin;
+-          interpretation.reason = interpretation.reason ?? "INCONSISTENT_EVIDENCE";
++          interpretation.reason = interpretation.arithmetic > 0
++            ? "UNSAFE_INTEGER_SUM"
++            : (interpretation.reason ?? "INCONSISTENT_EVIDENCE");
+         }
+-      } else {
+-        feasibleMinStatus = "CONSERVATIVE_ONLY";
+-        feasibleMinJoint = jointMin;
+-        interpretation.reason = "COMBINATION_LIMIT_EXCEEDED";
+       }
+       const bestInterpretation: FeasibleInterpretation | null = feasibleMinStatus === "EXACT" ? interpretation.best : null;
++      const bestMaxInterpretation: FeasibleInterpretation | null =
++        feasibleMinStatus === "EXACT" && interpretation.maxBest !== null
++          && interpretation.maxArithmetic === 0 && !interpretation.maxUnavailable
++          ? interpretation.maxBest
++          : null;
++      let feasibleMaximumStatus: "EXACT" | "RELAXED_UPPER_BOUND" | "UNCONFIRMED";
++      let feasibleMaxJoint: number | null = null;
++      let feasibleMaximumReason: FinancialFeasibleMinProof["reason"] = null;
++      if (bestMaxInterpretation !== null) {
++        feasibleMaximumStatus = "EXACT";
++        feasibleMaxJoint = bestMaxInterpretation.total;
++      } else if (feasibleMinStatus === "EXACT") {
++        feasibleMaximumStatus = "UNCONFIRMED";
++        feasibleMaximumReason = interpretation.maxArithmetic > 0 ? "UNSAFE_INTEGER_SUM" : "INCONSISTENT_EVIDENCE";
++      } else if (
++        interpretation.reason === "SEARCH_BUDGET_EXCEEDED"
++        || interpretation.reason === "RECURSION_DEPTH_EXCEEDED"
++        || interpretation.reason === "COMBINATION_LIMIT_EXCEEDED"
++        || interpretation.reason === "AMBIGUOUS_ROW_IDENTITY"
++      ) {
++        feasibleMaximumStatus = "RELAXED_UPPER_BOUND";
++        feasibleMaximumReason = interpretation.reason;
++      } else {
++        feasibleMaximumStatus = "UNCONFIRMED";
++        feasibleMaximumReason = interpretation.reason;
++      }
+       const unresolvedBucketRowRefs = unresolvedBuckets
+         .flatMap((bucket) => bucket.entries.map((entry) => entry.row.rowRef ?? entry.row.target))
+         .sort();
+@@ -3395,18 +3860,25 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+           const chosenAmount = bestInterpretation.selectedUnits.find((selected) => selected.unitKey === unit.unitKey)?.amount;
+           if (chosenAmount === undefined) continue;
+           for (const unitRow of unit.rows) {
+-            proofAssignmentByRow.push({
++            const rawAmount = unitRow.explicitAmount;
++            proofAssignmentByRow.push(ownershipAssignmentRow({
+               rowRef: unitRow.rowRef ?? unitRow.target,
+-              bucketAmount: chosenAmount,
++              rawRowAmount: rawAmount,
++              selectedAmount: chosenAmount,
+               unitKey: unit.unitKey,
+               basis: "PROVEN_UNIT",
+-            });
++              evidenceState: rawAmount === null
++                ? "UNIT_ASSIGNED_AMOUNT_UNOBSERVED"
++                : (rawAmount === chosenAmount ? "OBSERVED_AND_SELECTED" : "CONFLICTING_ALTERNATIVE"),
++              rowIdentityBasis: unitRow.nameFallback ? "NAME_FALLBACK" : "ROW_KEY",
++            }));
+           }
+         }
+         proofAssignmentByRow.push(...bestInterpretation.assignment);
+         proofAssignmentByRow.sort((left, right) => {
+           if (left.rowRef !== right.rowRef) return left.rowRef < right.rowRef ? -1 : 1;
+           if (left.bucketAmount !== right.bucketAmount) return left.bucketAmount - right.bucketAmount;
++          if (left.rawRowAmount !== right.rawRowAmount) return (left.rawRowAmount ?? -1) - (right.rawRowAmount ?? -1);
+           if (left.unitKey === right.unitKey) return 0;
+           if (left.unitKey === null) return -1;
+           if (right.unitKey === null) return 1;
+@@ -3415,26 +3887,44 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+         proofSelectedUnitAmounts.push(...bestInterpretation.selectedUnitAmounts.map((unit) => ({ ...unit })));
+         proofSelectedUnitAmounts.sort((left, right) => (left.unitKey < right.unitKey ? -1 : left.unitKey > right.unitKey ? 1 : 0));
+       }
++      const unitAmountClaims = jointUnitEvidence.map((unit) => ({
++        unitKey: unit.unitKey,
++        observedAmounts: [...unit.explicitAmounts],
++        selectedAmount: bestInterpretation?.selectedUnits.find((selected) => selected.unitKey === unit.unitKey)?.amount ?? null,
++      }));
+       const feasibleMinProof: FinancialFeasibleMinProof = {
+         feasibleMinStatus,
+         exactnessProven: feasibleMinStatus === "EXACT",
+         feasibilityVerified: feasibleMinStatus === "EXACT",
+-        searchComplete: !coverBudget.exhausted && combinationCount <= 1024,
++        searchComplete: !coverAborted() && combinationCount <= 1024 && !ambiguousRowIdentity,
+         reason: feasibleMinStatus === "EXACT" ? null : interpretation.reason,
+         selectedUnitKeys: proofSelectedUnitAmounts.map((unit) => unit.unitKey),
+         selectedUnitAmounts: proofSelectedUnitAmounts,
++        unitAmountClaims,
+         assignmentByRow: proofAssignmentByRow,
+         unassignedRows: feasibleMinStatus === "EXACT" ? [] : unresolvedBucketRowRefs,
+         acceptedInterpretations: interpretation.accepted,
+         infeasibleInterpretations: interpretation.infeasible,
++        arithmeticUnrepresentableInterpretations: interpretation.arithmetic,
++        interpretationCountsState,
++        searchStepsDefinition: "CONSUME_CALLS_INCLUDING_PREPROCESSING_BRANCHING_SEARCH_AND_EXHAUSTION_DETECTION",
+         searchSteps: coverBudget.steps,
+         searchBudget: searchBudgetLimit,
++        searchBudgetCap: OWNERSHIP_COVER_SEARCH_BUDGET_CAP,
++        searchBudgetRequested: budgetResolution.requested,
++        searchBudgetWasCapped: budgetResolution.capped,
++        maxRecursionDepthObserved: coverBudget.maxDepthObserved,
++        recursionDepthLimit: coverBudget.depthLimit,
+       };
+       if (feasibleMinStatus !== "EXACT") {
+         // 미확정 상태를 사유 코드로도 보존한다(신원·문구에 함께 반영 — 확정처럼 보이지 않게).
+         if (feasibleMinProof.reason === "SEARCH_BUDGET_EXCEEDED") unresolvedAmbiguityCodes.add("OWNERSHIP_COVER_SEARCH_BUDGET_EXCEEDED");
+         else if (feasibleMinProof.reason === "INCONSISTENT_EVIDENCE") unresolvedAmbiguityCodes.add("OWNERSHIP_UNIT_CAPACITY_CONFLICT");
++        else if (feasibleMinProof.reason === "UNSAFE_INTEGER_SUM") unresolvedAmbiguityCodes.add("OWNERSHIP_ARITHMETIC_UNREPRESENTABLE");
++        else if (feasibleMinProof.reason === "RECURSION_DEPTH_EXCEEDED") unresolvedAmbiguityCodes.add("OWNERSHIP_COVER_RECURSION_DEPTH_EXCEEDED");
++        else if (feasibleMinProof.reason === "AMBIGUOUS_ROW_IDENTITY") unresolvedAmbiguityCodes.add("OWNERSHIP_ASSIGNMENT_AMBIGUOUS_ROW_IDENTITY");
+       }
++
+       const individualMinSum = safeAmountSum(individualDefiniteRows.map((row) => row.amount as number));
+       const individualMaxSum = safeAmountSum([
+         ...individualDefiniteRows.map((row) => row.amount as number),
+@@ -3443,9 +3933,66 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+       const comparedTotalAmount = individualMinSum !== null && jointMin !== null ? safeAddAmount(individualMinSum, jointMin) : null;
+       const comparedMaxAmount = individualMaxSum !== null && jointMax !== null ? safeAddAmount(individualMaxSum, jointMax) : null;
+       const feasibleMinTotal = individualMinSum !== null && feasibleMinJoint !== null ? safeAddAmount(individualMinSum, feasibleMinJoint) : null;
++      const feasibleMaxTotalRaw = individualMaxSum !== null && feasibleMaxJoint !== null
++        ? safeAddAmount(individualMaxSum, feasibleMaxJoint)
++        : null;
++      let effectiveFeasibleMaximumStatus: "EXACT" | "RELAXED_UPPER_BOUND" | "UNCONFIRMED" = feasibleMaximumStatus;
++      let feasibleMaximumTotal: number | null = null;
++      if (effectiveFeasibleMaximumStatus === "EXACT") {
++        if (feasibleMaxTotalRaw !== null) feasibleMaximumTotal = feasibleMaxTotalRaw;
++        else { effectiveFeasibleMaximumStatus = "UNCONFIRMED"; feasibleMaximumReason = "UNSAFE_INTEGER_SUM"; }
++      }
++      const maxProofSelectedUnitAmounts: Array<{ unitKey: string; amount: number }> = [];
++      const maxProofAssignmentByRow: FinancialFeasibleMinAssignmentRow[] = [];
++      if (bestMaxInterpretation !== null && effectiveFeasibleMaximumStatus === "EXACT") {
++        for (const unit of jointUnitEvidence) {
++          const chosenAmount = bestMaxInterpretation.selectedUnits.find((selected) => selected.unitKey === unit.unitKey)?.amount;
++          if (chosenAmount === undefined) continue;
++          for (const unitRow of unit.rows) {
++            const rawAmount = unitRow.explicitAmount;
++            maxProofAssignmentByRow.push(ownershipAssignmentRow({
++              rowRef: unitRow.rowRef ?? unitRow.target,
++              rawRowAmount: rawAmount,
++              selectedAmount: chosenAmount,
++              unitKey: unit.unitKey,
++              basis: "PROVEN_UNIT",
++              evidenceState: rawAmount === null
++                ? "UNIT_ASSIGNED_AMOUNT_UNOBSERVED"
++                : (rawAmount === chosenAmount ? "OBSERVED_AND_SELECTED" : "CONFLICTING_ALTERNATIVE"),
++              rowIdentityBasis: unitRow.nameFallback ? "NAME_FALLBACK" : "ROW_KEY",
++            }));
++          }
++        }
++        maxProofAssignmentByRow.push(...bestMaxInterpretation.assignment);
++        maxProofAssignmentByRow.sort((left, right) => {
++          if (left.rowRef !== right.rowRef) return left.rowRef < right.rowRef ? -1 : 1;
++          if (left.bucketAmount !== right.bucketAmount) return left.bucketAmount - right.bucketAmount;
++          if (left.rawRowAmount !== right.rawRowAmount) return (left.rawRowAmount ?? -1) - (right.rawRowAmount ?? -1);
++          if (left.unitKey === right.unitKey) return 0;
++          if (left.unitKey === null) return -1;
++          if (right.unitKey === null) return 1;
++          return left.unitKey < right.unitKey ? -1 : 1;
++        });
++        maxProofSelectedUnitAmounts.push(...bestMaxInterpretation.selectedUnitAmounts.map((unit) => ({ ...unit })));
++        maxProofSelectedUnitAmounts.sort((left, right) => (left.unitKey < right.unitKey ? -1 : left.unitKey > right.unitKey ? 1 : 0));
++      }
++      const feasibleMaximumProof: FinancialFeasibleMaximumProof = {
++        feasibleMaximumStatus: effectiveFeasibleMaximumStatus,
++        feasibleMaximum: feasibleMaximumTotal,
++        relaxedUpperBound: comparedMaxAmount,
++        reason: effectiveFeasibleMaximumStatus === "EXACT" ? null : feasibleMaximumReason,
++        selectedUnitAmounts: maxProofSelectedUnitAmounts,
++        assignmentByRow: maxProofAssignmentByRow,
++        acceptedInterpretations: interpretation.accepted,
++        arithmeticUnrepresentableInterpretations: interpretation.maxArithmetic,
++        maxRecursionDepthObserved: coverBudget.maxDepthObserved,
++        recursionDepthLimit: coverBudget.depthLimit,
++      };
+       if (comparedTotalAmount === null || comparedMaxAmount === null || feasibleMinTotal === null) {
+         // EXT-R8-06 §12.4 → EXT-R9-08: 안전 정수 범위를 벗어난 금액·합계는 숫자 덧셈으로 초과를 확정하지 않고, 부정확한 합계·비율을 필드에 남기지 않는다(보류).
++        // EXT-R14-05: 이 보류는 소유권 제약 불가능성과 별개의 축이다 — feasibleMinProof(사유 UNSAFE_INTEGER_SUM 등)를 함께 보존한다.
+         const unsafeBasis = consistencyRowIdentityBasis(positiveRows);
++        const unsafeAmbiguityCodes = [...unresolvedAmbiguityCodes].sort();
+         warnings.push({
+           code: "UNVERIFIED_SCOPE_UNSAFE_INTEGER_AMOUNT",
+           classification: "UNVERIFIED_SCOPE",
+@@ -3465,7 +4012,15 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+           denominatorSource: denominator.source,
+           ...denominatorWarningExtras,
+           fundingComparison: "UNKNOWN",
++          fundingComparisonBasis: "RANGE_UNCONFIRMED",
+           ownershipEvidenceStatus,
++          feasibleMinProof,
++          feasibleMaximum: null,
++          feasibleMaximumStatus: effectiveFeasibleMaximumStatus,
++          feasibleMaximumProof,
++          relaxedUpperBound: null,
++          possibleTotalMaxKind: "RELAXED_ROW_SUM_UPPER_BOUND",
++          ...(unsafeAmbiguityCodes.length > 0 ? { ownershipAmbiguityCodes: unsafeAmbiguityCodes } : {}),
+           rowIdentityBasis: unsafeBasis,
+           ...(unsafeBasis === "NAME_FALLBACK" ? { identityNotice: NAME_FALLBACK_IDENTITY_NOTICE } : {}),
+           detail: `안전 정수 범위 미확인: 투자금액 합계가 안전 정수(2^53-1) 범위를 벗어났거나 정수가 아닌 금액이 있어 조달금액 ${limit.toLocaleString("en-US")}원과의 초과 여부를 숫자 덧셈으로 확정하지 않으며 정확한 합계·비율을 기록하지 않습니다 — 금액을 원 단위 안전 정수로 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요`,
+@@ -3526,7 +4081,9 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+           //   · derivedRatioPercent 는 보수적 하한 기준 '하한 추정치'로 표지한다(확정 투자비율도 실현 최소 비율도 아니다).
+           //   · feasibleMinRatioPercent 는 실현 가능한 최소 합계(EXACT) 기준 비율만 숫자로 두고, 미확정이면 null·미확정 표기.
+           const feasibleMinRatio = feasibleMinStatus === "EXACT" ? (deriveRatio(feasibleMin) ?? null) : null;
+-          const possibleMaxRatio = deriveRatio(comparedMax) ?? null;
++          const possibleMaxRatio = effectiveFeasibleMaximumStatus === "UNCONFIRMED"
++            ? null
++            : (deriveRatio(effectiveFeasibleMaximumStatus === "EXACT" && feasibleMaximumTotal !== null ? feasibleMaximumTotal : comparedMax) ?? null);
+           const feasibleMinRatioKind: "EXACT_FEASIBLE_MIN" | "UNCONFIRMED_CONSERVATIVE_ONLY" | "NOT_CALCULATED_ZERO_DENOMINATOR" =
+             denominator.amount !== null && denominator.amount > 0
+               ? (feasibleMinStatus === "EXACT" ? "EXACT_FEASIBLE_MIN" : "UNCONFIRMED_CONSERVATIVE_ONLY")
+@@ -3545,6 +4102,9 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+             possibleTotalMin: feasibleMin,
+             possibleTotalMax: comparedMax,
+             feasibleMinStatus,
++            feasibleMaximum: feasibleMaximumTotal,
++            feasibleMaximumStatus: effectiveFeasibleMaximumStatus,
++            relaxedUpperBound: comparedMax,
+           });
+           const ratioSemanticsText = describeFinancialRatioSemantics({
+             denominatorAmount: limit,
+@@ -3552,6 +4112,7 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+             feasibleMinStatus,
+             feasibleMinRatioPercent: feasibleMinRatio,
+             possibleMaxRatioPercent: possibleMaxRatio,
++            feasibleMaximumStatus: effectiveFeasibleMaximumStatus,
+           });
+           const comparedRows: ConsistencyRowEvidence[] = [...individualRows, ...jointRows];
+           const components: FinancialConsistencyComponent[] = comparedRows.map((row) => ({
+@@ -3564,13 +4125,46 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+           }));
+           const compositionIdentities = components.map((component) => component.componentIdentity).sort();
+           const comparedIdentityBasis = consistencyRowIdentityBasis(comparedRows);
+-          // EXT-R11-07: 확정 초과 여부는 수학적 보수 하한이 아니라, 실현 가능한 해석을 전수 비교한
+-          //   실현 가능한 최소 합계(EXACT)를 기준으로 판정한다. 보수 하한만 있는 경우(CONSERVATIVE_ONLY)에만 하한으로 판정한다.
+-          //   예: 그룹 {70억, 90억} + 미확인 90억, 조달 80억 → 실현 최소 90억 > 80억 → DEFINITE_EXCESS.
+-          const effectiveMinimum = feasibleMinStatus === "EXACT" ? feasibleMin : comparedMin;
+-          const fundingComparison: "WITHIN" | "POSSIBLE_EXCESS" | "DEFINITE_EXCESS" = effectiveMinimum > limit
+-            ? "DEFINITE_EXCESS"
+-            : comparedMax > limit ? "POSSIBLE_EXCESS" : "WITHIN";
++          // EXT-R11-07 → EXT-R14-02·03: 확정 초과 여부는 실현 가능한 최소·최대 합계(같은 공동 소유권 배정 제약)를
++          //   기준으로 판정한다. 단순 행 합산 상한(comparedMax)만으로 POSSIBLE_EXCESS 를 주장하지 않는다.
++          //   실행 가능한 배정 해석이 0건이면(INCONSISTENT_EVIDENCE) DEFINITE_EXCESS 를 차단하고 UNKNOWN·근거 코드로 강등한다.
++          let fundingComparison: "WITHIN" | "POSSIBLE_EXCESS" | "DEFINITE_EXCESS" | "UNKNOWN";
++          let fundingComparisonBasis: NonNullable<FinancialConsistencyWarning["fundingComparisonBasis"]>;
++          if (feasibleMinStatus === "EXACT") {
++            if (feasibleMin > limit) {
++              fundingComparison = "DEFINITE_EXCESS";
++              fundingComparisonBasis = "FEASIBLE_MINIMUM_EXCEEDS_FUNDING";
++            } else if (effectiveFeasibleMaximumStatus === "EXACT" && feasibleMaximumTotal !== null) {
++              if (feasibleMaximumTotal > limit) {
++                fundingComparison = "POSSIBLE_EXCESS";
++                fundingComparisonBasis = "FEASIBLE_RANGE_EXCEEDS_FUNDING";
++              } else {
++                fundingComparison = "WITHIN";
++                fundingComparisonBasis = "FEASIBLE_MAXIMUM_WITHIN_FUNDING";
++              }
++            } else if (comparedMax <= limit) {
++              fundingComparison = "WITHIN";
++              fundingComparisonBasis = "RELAXED_UPPER_BOUND_WITHIN_FUNDING";
++            } else {
++              fundingComparison = "UNKNOWN";
++              fundingComparisonBasis = "RANGE_UNCONFIRMED";
++            }
++          } else if (feasibleMinProof.reason === "INCONSISTENT_EVIDENCE") {
++            fundingComparison = "UNKNOWN";
++            fundingComparisonBasis = "INCONSISTENT_OWNERSHIP_EVIDENCE";
++          } else if (feasibleMinProof.reason === "UNSAFE_INTEGER_SUM") {
++            fundingComparison = "UNKNOWN";
++            fundingComparisonBasis = "RANGE_UNCONFIRMED";
++          } else if (comparedMin > limit) {
++            fundingComparison = "DEFINITE_EXCESS";
++            fundingComparisonBasis = "LOWER_BOUND_EXCEEDS_FUNDING";
++          } else if (comparedMax <= limit) {
++            fundingComparison = "WITHIN";
++            fundingComparisonBasis = "RELAXED_UPPER_BOUND_WITHIN_FUNDING";
++          } else {
++            fundingComparison = "UNKNOWN";
++            fundingComparisonBasis = "RANGE_UNCONFIRMED";
++          }
+           const ambiguityCodes = [...unresolvedAmbiguityCodes].sort();
+           if (overlapRowsExist) {
+             // ④ 공동·그룹·사건 총액의 중복 귀속 가능성 — 개별 초과가 아닌 확정 모순이 아닌 UNVERIFIED_SCOPE(EXT-R7-06 반례 C·FC-14).
+@@ -3587,6 +4181,11 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+               possibleTotalMin: feasibleMin,
+               possibleTotalMax: comparedMax,
+               feasibleMinStatus,
++              feasibleMaximum: feasibleMaximumTotal,
++              feasibleMaximumStatus: effectiveFeasibleMaximumStatus,
++              possibleTotalMaxKind: "RELAXED_ROW_SUM_UPPER_BOUND",
++              relaxedUpperBound: comparedMax,
++              fundingComparisonBasis,
+               totalInvestmentAmountKind: "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND",
+               fundingAmount: limit,
+               fundingComparison,
+@@ -3616,9 +4215,15 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+               possibleTotalMax: comparedMax,
+               feasibleMinStatus,
+               feasibleMinProof,
++              feasibleMaximum: feasibleMaximumTotal,
++              feasibleMaximumStatus: effectiveFeasibleMaximumStatus,
++              feasibleMaximumProof,
++              possibleTotalMaxKind: "RELAXED_ROW_SUM_UPPER_BOUND",
++              relaxedUpperBound: comparedMax,
+               totalInvestmentAmountKind: "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND",
+               fundingAmount: limit,
+               fundingComparison,
++              fundingComparisonBasis,
+               denominatorSource: denominator.source,
+               ...denominatorWarningExtras,
+               ownershipEvidenceStatus,
+@@ -3627,7 +4232,7 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+               rowIdentityBasis: comparedIdentityBasis,
+               ...(comparedIdentityBasis === "NAME_FALLBACK" ? { identityNotice: NAME_FALLBACK_IDENTITY_NOTICE } : {}),
+               components,
+-              detail: `소유권 범위 미확인: ${amountRangeText} — 비율: ${ratioSemanticsText}; 조달금액 ${limit.toLocaleString("en-US")}원 대비 ${fundingComparison} 상태이고, 공동·그룹 총액 소유 표식 또는 같은 이름·금액의 중복 근거 후보 ${jointRows.length + duplicateLegacyRows.length + jointConflictRows.length}건은 개별 독립 금액의 단순 합계로 확정할 수 없습니다(소유권 근거 상태: ${ownershipEvidenceStatus}${ambiguityCodes.length > 0 ? `, 모호 사유: ${ambiguityCodes.join(",")}` : ""})${conflictWithinNote} — 공동 금액의 중복 귀속 여부를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요`,
++              detail: `소유권 범위 미확인: ${amountRangeText} — 비율: ${ratioSemanticsText}; 조달금액 ${limit.toLocaleString("en-US")}원 대비 ${fundingComparison}(${fundingComparisonBasis}) 상태이고, 공동·그룹 총액 소유 표식 또는 같은 이름·금액의 중복 근거 후보 ${jointRows.length + duplicateLegacyRows.length + jointConflictRows.length}건은 개별 독립 금액의 단순 합계로 확정할 수 없습니다(소유권 근거 상태: ${ownershipEvidenceStatus}${ambiguityCodes.length > 0 ? `, 모호 사유: ${ambiguityCodes.join(",")}` : ""})${conflictWithinNote} — 공동 금액의 중복 귀속 여부를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요`,
+             });
+           } else {
+             const identityPayload = {
+@@ -3638,6 +4243,11 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+               possibleTotalMin: feasibleMin,
+               possibleTotalMax: comparedMax,
+               feasibleMinStatus,
++              feasibleMaximum: feasibleMaximumTotal,
++              feasibleMaximumStatus: effectiveFeasibleMaximumStatus,
++              possibleTotalMaxKind: "RELAXED_ROW_SUM_UPPER_BOUND" as const,
++              relaxedUpperBound: comparedMax,
++              fundingComparisonBasis,
+               totalInvestmentAmountKind: "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND" as const,
+               fundingAmount: limit,
+               fundingComparison,
+@@ -3662,9 +4272,15 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+               possibleTotalMax: comparedMax,
+               feasibleMinStatus,
+               feasibleMinProof,
++              feasibleMaximum: feasibleMaximumTotal,
++              feasibleMaximumStatus: effectiveFeasibleMaximumStatus,
++              feasibleMaximumProof,
++              possibleTotalMaxKind: "RELAXED_ROW_SUM_UPPER_BOUND" as const,
++              relaxedUpperBound: comparedMax,
+               totalInvestmentAmountKind: "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND" as const,
+               fundingAmount: limit,
+               fundingComparison,
++              fundingComparisonBasis,
+               denominatorSource: denominator.source,
+               ...denominatorWarningExtras,
+               rowIdentityBasis: comparedIdentityBasis,
+@@ -3672,7 +4288,7 @@ export function assessFinancialConsistency(extracted: unknown, options?: Financi
+               ...ratioFields,
+               components,
+               detail: limit > 0
+-                ? `recipientDetails 합산 투자금액: ${amountRangeText} — 비율: ${ratioSemanticsText}; 조달금액 ${limit.toLocaleString("en-US")}원 대비 ${fundingComparison} 상태입니다`
++                ? `recipientDetails 합산 투자금액: ${amountRangeText} — 비율: ${ratioSemanticsText}; 조달금액 ${limit.toLocaleString("en-US")}원 대비 ${fundingComparison}(${fundingComparisonBasis}) 상태입니다`
+                 : `recipientDetails 합산 투자금액: ${amountRangeText} — 확인된 조달금액 0원(${denominator.source})을 초과합니다 — 0원 분모로 비율은 계산하지 않습니다`,
+             });
+           }
+diff --git a/artifacts/api-server/test/d03-r15a-financial-range-exactness.test.mjs b/artifacts/api-server/test/d03-r15a-financial-range-exactness.test.mjs
+new file mode 100644
+index 0000000..902b74e
+--- /dev/null
++++ b/artifacts/api-server/test/d03-r15a-financial-range-exactness.test.mjs
+@@ -0,0 +1,479 @@
++/**
++ * D-03 P2-R15-A — 원본 금액·최대 합계·배정 불가·예산/정수 안전성 검증 (외부 감사 v8.45 EXT-R14-01~05·M01~M02).
++ *
++ * F14-01~18 (감사 v8.45 §21.1 금융정보 반례 세트):
++ *   · EXT-R14-01: 배정 증거가 원래 물리 행의 주장 금액(rawRowAmount)과 선택한 해석 금액(selectedInterpretationAmount)·
++ *     상충 상태(evidenceState/amountAgreement)를 분리 보존한다.
++ *   · EXT-R14-02: 실현 가능한 최대 합계(feasibleMaximum)에 최소와 같은 공동 소유권 배정 제약을 적용하고
++ *     단순 행 합산 상한(possibleTotalMax = RELAXED_ROW_SUM_UPPER_BOUND)과 분리한다.
++ *   · EXT-R14-03: 실행 가능한 배정 해석이 0건이면 DEFINITE_EXCESS 와 가능한 최대 금액 문구를 차단한다.
++ *   · EXT-R14-04: 전처리·분기 비용과 재귀 깊이를 예산 상한으로 제한하고 소진 시 CONSERVATIVE_ONLY 로 강등한다.
++ *   · EXT-R14-05: 정수 표현 불가(UNSAFE_INTEGER_SUM)를 소유권 불가능(INCONSISTENT_EVIDENCE)과 분리한다.
++ *   · EXT-R14-M01~M02: searchSteps 계수 정의(소진 감지 호출 포함)와 부분 집계 상태를 명시한다.
++ *
++ * `assessFinancialConsistency`·서술기 함수는 routes/admin/shared.ts 의 실제 제품 함수다.
++ * 이 시험은 esbuild 로 그 모듈 하나만 번들해 실제 제품 함수를 직접 호출한다(DB·네트워크 없음).
++ *
++ * 사용: node --experimental-strip-types --test test/d03-r15a-financial-range-exactness.test.mjs
++ */
++import assert from "node:assert/strict";
++import test from "node:test";
++import { build } from "esbuild";
++import { rmSync } from "node:fs";
++import { fileURLToPath } from "node:url";
++
++process.env.NODE_ENV = "test";
++process.env.DATABASE_URL ||= "postgres://r15a:r15a@127.0.0.1:5499/r15a";
++
++const outfile = fileURLToPath(new URL(`./.r15a-shared-${process.pid}.mjs`, import.meta.url));
++await build({
++  entryPoints: [fileURLToPath(new URL("../src/routes/admin/shared.ts", import.meta.url))],
++  bundle: true, platform: "node", format: "esm", target: "node22", outfile, logLevel: "error",
++  external: ["pino", "pino-http", "pino-pretty", "thread-stream", "pino-file"],
++  banner: {
++    js: "import { createRequire as __cr } from \"node:module\"; const require = __cr(import.meta.url);"
++      + " const __filename = new URL(import.meta.url).pathname; const __dirname = __filename.replace(/\\/[^/]+$/, \"\");",
++  },
++});
++const shared = await import(`file://${outfile}`);
++const { assessFinancialConsistency, describeFinancialAmountRange, describeFinancialRatioSemantics } = shared;
++test.after(() => { try { rmSync(outfile, { force: true }); } catch { /* 정리 실패 무시 */ } });
++
++const EOK = 100_000_000;
++const won = (eok) => eok * EOK;
++const row = (over = {}) => ({ name: "그룹 G", allocationRowKey: "ROW-A", ownership: "GROUP_TOTAL", investmentAmount: won(70), ...over });
++const extracted = (recipientDetails, fundingAmount) => ({ fundingAmount, legacyNote: "R15A", recipientDetails });
++const overlapOf = (assessment) => assessment.warnings.find((w) => w.code === "UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP");
++const assessOverlap = (rows, fundingAmount, options) => overlapOf(assessFinancialConsistency(extracted(rows, fundingAmount), options));
++const proofOf = (w) => w?.feasibleMinProof;
++const maxProofOf = (w) => w?.feasibleMaximumProof;
++const sorted = (values) => [...values].sort();
++const fmt = (value) => `${Number(value).toLocaleString("en-US")}원`;
++
++const cellConflict = (cellId, groups, eok, tag = "C") => groups.map((group) => row({
++  allocationRowKey: `ROW-${tag}-${cellId}-${group}`, ownershipRef: group, sourceCellId: cellId, investmentAmount: won(eok),
++}));
++const pairwiseRows = (tag = "P") => [
++  ...cellConflict("C1", ["G1", "G2"], 90, tag),
++  ...cellConflict("C2", ["G2", "G3"], 90, tag),
++  ...cellConflict("C3", ["G1", "G3"], 90, tag),
++];
++const twoBucketRows = (tag = "D") => [
++  ...cellConflict("D90", ["G1", "G2"], 90, tag),
++  ...cellConflict("D110", ["G1", "G2"], 110, tag),
++];
++const threeBucketRows = (tag = "B") => [
++  ...cellConflict("B70", ["G1", "G2"], 70, tag),
++  ...cellConflict("B90", ["G1", "G2"], 90, tag),
++  ...cellConflict("B110", ["G1", "G2"], 110, tag),
++];
++const legacyRows = () => [
++  row({ allocationRowKey: "ROW-L1", ownershipRef: "G-L", investmentAmount: won(70) }),
++  row({ allocationRowKey: "ROW-L2", ownershipRef: "G-L", investmentAmount: won(90) }),
++  row({ allocationRowKey: "ROW-LU", ownershipRef: undefined, investmentAmount: won(90) }),
++];
++const conflictGH = () => [
++  row({ allocationRowKey: "ROW-T7-G70", ownershipRef: "G", sourceCellId: "CG70", investmentAmount: won(70) }),
++  row({ allocationRowKey: "ROW-T7-G90", ownershipRef: "G", sourceCellId: "CG90", investmentAmount: won(90) }),
++  row({ allocationRowKey: "ROW-T7-H70", ownershipRef: "H", sourceCellId: "CH70", investmentAmount: won(70) }),
++  row({ allocationRowKey: "ROW-T7-H90", ownershipRef: "H", sourceCellId: "CH90", investmentAmount: won(90) }),
++  ...cellConflict("C3", ["G", "H"], 90, "T7"),
++];
++
++test("F14-01: G70·G90 상충 최소 해석 — 원래 금액 주장과 선택 해석 금액을 분리 보존", () => {
++  const w = assessOverlap(conflictGH(), won(120));
++  assert.ok(w);
++  const proof = proofOf(w);
++  assert.equal(proof.feasibleMinStatus, "EXACT");
++  assert.equal(w.possibleTotalMin, won(160));
++  const claims = new Map(proof.unitAmountClaims.map((unit) => [unit.unitKey, unit]));
++  assert.deepEqual(claims.get("group:G").observedAmounts, [won(70), won(90)], "G 의 원래 주장 금액 70·90억 모두 보존");
++  assert.deepEqual(claims.get("group:H").observedAmounts, [won(70), won(90)]);
++  assert.ok([won(70), won(90)].includes(claims.get("group:G").selectedAmount));
++  assert.ok([won(70), won(90)].includes(claims.get("group:H").selectedAmount));
++  const byRef = new Map(proof.assignmentByRow.map((entry) => [entry.rowRef, entry]));
++  const g70 = byRef.get("key:ROW-T7-G70");
++  const g90 = byRef.get("key:ROW-T7-G90");
++  assert.ok(g70 && g90);
++  assert.equal(g70.rawRowAmount, won(70), "원본 물리 행 G70 의 주장 금액");
++  assert.equal(g90.rawRowAmount, won(90), "원본 물리 행 G90 의 주장 금액 — 선택 금액으로 덮어쓰지 않는다");
++  assert.equal(g70.selectedInterpretationAmount, claims.get("group:G").selectedAmount);
++  assert.equal(g90.selectedInterpretationAmount, claims.get("group:G").selectedAmount);
++  assert.equal(g70.bucketAmount, g70.selectedInterpretationAmount, "legacy 별칭은 선택 해석 금액");
++  const selectedG = claims.get("group:G").selectedAmount;
++  for (const entry of [g70, g90]) {
++    if (entry.rawRowAmount === selectedG) {
++      assert.equal(entry.amountAgreement, "MATCH");
++      assert.equal(entry.evidenceState, "OBSERVED_AND_SELECTED");
++    } else {
++      assert.equal(entry.amountAgreement, "DIFFERENT");
++      assert.equal(entry.evidenceState, "CONFLICTING_ALTERNATIVE");
++    }
++  }
++  const candidate = byRef.get("key:ROW-T7-C3-G");
++  assert.ok(candidate);
++  assert.equal(candidate.rawRowAmount, won(90));
++  assert.equal(candidate.selectedInterpretationAmount, won(90));
++  assert.equal(candidate.amountAgreement, "MATCH");
++  assert.equal(candidate.evidenceState, "CANDIDATE_ASSIGNMENT");
++});
++
++test("F14-02: G70·G90 선택 순서 반전 — 최소·원본 증거·최대 증거 불변", () => {
++  const forwardRows = conflictGH();
++  const backwardRows = [...forwardRows].reverse();
++  const forward = assessOverlap(forwardRows, won(120));
++  const backward = assessOverlap(backwardRows, won(120));
++  assert.ok(forward && backward);
++  assert.equal(forward.possibleTotalMin, won(160));
++  assert.equal(backward.possibleTotalMin, forward.possibleTotalMin);
++  assert.equal(backward.feasibleMaximum, forward.feasibleMaximum);
++  assert.equal(forward.feasibleMaximumStatus, "EXACT");
++  assert.deepEqual(backward.feasibleMinProof, forward.feasibleMinProof, "행 순서가 바뀌어도 원본 증거·배정 증거가 동일");
++  assert.deepEqual(backward.feasibleMaximumProof, forward.feasibleMaximumProof);
++  assert.equal(backward.identity, forward.identity);
++  assert.equal(backward.detail, forward.detail);
++  const byRef = new Map(backward.feasibleMinProof.assignmentByRow.map((entry) => [entry.rowRef, entry]));
++  assert.equal(byRef.get("key:ROW-T7-G70").rawRowAmount, won(70));
++  assert.equal(byRef.get("key:ROW-T7-G90").rawRowAmount, won(90));
++});
++
++test("F14-03: 서로 다른 행이 같은 표시 이름 사용 — 행 신원 독립 유지, 원본 금액 각각 보존", () => {
++  const rows = [
++    row({ name: "동일 표시명", allocationRowKey: "ROW-N1", ownershipRef: "G-N", sourceCellId: "CN1", investmentAmount: won(70) }),
++    row({ name: "동일 표시명", allocationRowKey: "ROW-N2", ownershipRef: "G-N", sourceCellId: "CN2", investmentAmount: won(90) }),
++  ];
++  const w = assessOverlap(rows, won(80));
++  assert.ok(w);
++  const proof = proofOf(w);
++  assert.equal(proof.feasibleMinStatus, "EXACT");
++  assert.equal(w.possibleTotalMin, won(70));
++  assert.equal(proof.assignmentByRow.length, 2);
++  const refs = proof.assignmentByRow.map((entry) => entry.rowRef);
++  assert.deepEqual(sorted(refs), ["key:ROW-N1", "key:ROW-N2"], "같은 표시 이름이어도 물리 행 키로 독립 유지");
++  const byRef = new Map(proof.assignmentByRow.map((entry) => [entry.rowRef, entry]));
++  assert.equal(byRef.get("key:ROW-N1").rawRowAmount, won(70));
++  assert.equal(byRef.get("key:ROW-N2").rawRowAmount, won(90));
++  assert.equal(byRef.get("key:ROW-N2").selectedInterpretationAmount, won(70));
++  assert.equal(byRef.get("key:ROW-N2").evidenceState, "CONFLICTING_ALTERNATIVE");
++  assert.ok(proof.assignmentByRow.every((entry) => entry.rowIdentityBasis === "ROW_KEY"));
++});
++
++test("F14-04: 물리 키 누락·이름 중복 — 불명확한 배정의 확정 증거(EXACT) 금지", () => {
++  const rows = [
++    { name: "중복이름", ownership: "GROUP_TOTAL", investmentAmount: won(90) },
++    { name: "중복이름", ownership: "GROUP_TOTAL", investmentAmount: won(90) },
++  ];
++  const w = assessOverlap(rows, won(50));
++  assert.ok(w);
++  const proof = proofOf(w);
++  assert.equal(proof.feasibleMinStatus, "CONSERVATIVE_ONLY", "확정 배정 증거 금지");
++  assert.equal(proof.exactnessProven, false);
++  assert.equal(proof.feasibilityVerified, false);
++  assert.equal(proof.reason, "AMBIGUOUS_ROW_IDENTITY");
++  assert.equal(proof.interpretationCountsState, "NOT_RUN");
++  assert.deepEqual(proof.assignmentByRow, []);
++  assert.deepEqual(proof.selectedUnitKeys, []);
++  assert.equal(proof.acceptedInterpretations, 0);
++  assert.equal(w.feasibleMinRatioPercent, null);
++  assert.ok(w.ownershipAmbiguityCodes.includes("OWNERSHIP_ASSIGNMENT_AMBIGUOUS_ROW_IDENTITY"));
++  assert.ok(w.detail.includes("실현 가능한 최소 합계 미확정(보수적 하한값만 제공)"));
++});
++
++test("F14-05: FIN-H06 최대 합계 검증 — 실현 최대 270억과 행 합산 상한 540억 분리", () => {
++  const w = assessOverlap(pairwiseRows(), won(120));
++  assert.ok(w);
++  assert.equal(w.possibleTotalMin, won(180));
++  assert.equal(w.feasibleMaximum, won(270), "같은 소유권 제약의 실현 가능한 최대 = 3단위×90억");
++  assert.equal(w.feasibleMaximumStatus, "EXACT");
++  assert.equal(w.possibleTotalMax, won(540), "legacy 호환 필드는 완화 상한 유지");
++  assert.equal(w.possibleTotalMaxKind, "RELAXED_ROW_SUM_UPPER_BOUND");
++  assert.equal(w.relaxedUpperBound, won(540));
++  const maxProof = maxProofOf(w);
++  assert.equal(maxProof.feasibleMaximum, won(270));
++  assert.equal(maxProof.feasibleMaximumStatus, "EXACT");
++  assert.equal(maxProof.relaxedUpperBound, won(540));
++  assert.equal(maxProof.selectedUnitAmounts.length, 3);
++  assert.ok(maxProof.selectedUnitAmounts.every((unit) => unit.amount === won(90)));
++  assert.equal(new Set(maxProof.selectedUnitAmounts.map((unit) => unit.unitKey)).size, 3);
++  assert.equal(maxProof.assignmentByRow.length, 6);
++  assert.ok(w.detail.includes(`실현 가능한 최대 합계 ${fmt(won(270))}`));
++  assert.ok(w.detail.includes(`행 합산 상한(완화) ${fmt(won(540))}`));
++});
++
++test("F14-06: FIN-H08 자금조달액 300억 — 행 합산 상한만으로 POSSIBLE_EXCESS 확정 금지(WITHIN)", () => {
++  const w = assessOverlap(twoBucketRows(), won(300));
++  assert.ok(w);
++  assert.equal(w.possibleTotalMin, won(200));
++  assert.equal(w.feasibleMaximum, won(200));
++  assert.equal(w.feasibleMaximumStatus, "EXACT");
++  assert.equal(w.possibleTotalMax, won(400));
++  assert.equal(w.fundingComparison, "WITHIN");
++  assert.equal(w.fundingComparisonBasis, "FEASIBLE_MAXIMUM_WITHIN_FUNDING");
++  assert.equal(w.detail.includes("POSSIBLE_EXCESS"), false);
++  assert.ok(w.detail.includes(`조달금액 ${fmt(won(300))} 대비 WITHIN`));
++});
++
++test("F14-07: FIN-H08 자금조달액 200억 — 경계값(실현 최대=조달액) 정확히 WITHIN", () => {
++  const w = assessOverlap(twoBucketRows(), won(200));
++  assert.ok(w);
++  assert.equal(w.possibleTotalMin, won(200));
++  assert.equal(w.feasibleMaximum, won(200));
++  assert.equal(w.fundingComparison, "WITHIN");
++  assert.equal(w.fundingComparisonBasis, "FEASIBLE_MAXIMUM_WITHIN_FUNDING");
++  assert.equal(w.feasibleMinRatioPercent, 100);
++});
++
++test("F14-08: FIN-H08 자금조달액 199억 — 실현 최소가 조달액을 초과해 실제 초과 검출", () => {
++  const w = assessOverlap(twoBucketRows(), won(199));
++  assert.ok(w);
++  assert.equal(w.possibleTotalMin, won(200));
++  assert.equal(w.feasibleMaximum, won(200));
++  assert.equal(w.fundingComparison, "DEFINITE_EXCESS");
++  assert.equal(w.fundingComparisonBasis, "FEASIBLE_MINIMUM_EXCEEDS_FUNDING");
++  assert.equal(w.feasibleMinRatioPercent, 100.5);
++});
++
++test("F14-09: 실행 가능한 소유권 배정 0건 — 상충 근거와 초과 판정 근거 분리, DEFINITE_EXCESS·최대 표현 차단", () => {
++  const w = assessOverlap(threeBucketRows(), won(200));
++  assert.ok(w);
++  const proof = proofOf(w);
++  assert.equal(proof.feasibleMinStatus, "CONSERVATIVE_ONLY");
++  assert.equal(proof.reason, "INCONSISTENT_EVIDENCE");
++  assert.equal(proof.feasibilityVerified, false);
++  assert.equal(proof.acceptedInterpretations, 0);
++  assert.ok(proof.infeasibleInterpretations >= 1);
++  assert.equal(w.feasibleMaximum, null);
++  assert.equal(w.feasibleMaximumStatus, "UNCONFIRMED");
++  assert.equal(maxProofOf(w).feasibleMaximum, null);
++  assert.equal(maxProofOf(w).reason, "INCONSISTENT_EVIDENCE");
++  assert.equal(w.fundingComparison, "UNKNOWN", "실행 가능 해석 0건에서 DEFINITE_EXCESS 금지");
++  assert.equal(w.fundingComparisonBasis, "INCONSISTENT_OWNERSHIP_EVIDENCE");
++  assert.equal(w.possibleMaxRatioPercent, null);
++  assert.equal(w.possibleTotalMaxKind, "RELAXED_ROW_SUM_UPPER_BOUND");
++  assert.ok(w.ownershipAmbiguityCodes.includes("OWNERSHIP_UNIT_CAPACITY_CONFLICT"));
++  assert.ok(w.detail.includes("실현 가능한 최대 합계 미확정"));
++  assert.equal(w.detail.includes(`가능한 최대 합계 ${fmt(won(540))}`), false, "가능한 최대 금액 숫자 표현 차단");
++  assert.equal(w.detail.includes(fmt(won(540))), false);
++  assert.equal(w.detail.includes("DEFINITE_EXCESS"), false);
++  assert.ok(w.detail.includes("INCONSISTENT_OWNERSHIP_EVIDENCE"));
++});
++
++test("F14-10: 일부 해석만 실행 가능 — 실행 불가능 해석 제외 근거 유지(accepted 3 · infeasible 1)", () => {
++  const w = assessOverlap(conflictGH(), won(120));
++  assert.ok(w);
++  const proof = proofOf(w);
++  assert.equal(proof.feasibleMinStatus, "EXACT");
++  assert.equal(proof.acceptedInterpretations, 3);
++  assert.equal(proof.infeasibleInterpretations, 1);
++  assert.equal(proof.arithmeticUnrepresentableInterpretations, 0);
++  assert.equal(proof.interpretationCountsState, "COMPLETE");
++  assert.equal(proof.searchStepsDefinition, "CONSUME_CALLS_INCLUDING_PREPROCESSING_BRANCHING_SEARCH_AND_EXHAUSTION_DETECTION");
++  const selectedAmounts = proof.selectedUnitAmounts.map((unit) => unit.amount);
++  assert.equal(selectedAmounts.includes(won(70)) && selectedAmounts.includes(won(90)), true);
++  assert.equal(selectedAmounts.filter((amount) => amount === won(70)).length, 1, "실행 불가능 (G=70,H=70) 해석은 제외");
++});
++
++test("F14-11: 예산 소진 전 유효 후보 발견 — 최적성 미입증 상태의 EXACT 금지·부분 집계 명시", () => {
++  const w = assessOverlap(legacyRows(), won(200), { ownershipCoverSearchBudget: 4 });
++  assert.ok(w);
++  const proof = proofOf(w);
++  assert.equal(proof.feasibleMinStatus, "CONSERVATIVE_ONLY");
++  assert.equal(proof.exactnessProven, false);
++  assert.equal(proof.feasibilityVerified, false);
++  assert.equal(proof.searchComplete, false);
++  assert.equal(proof.reason, "SEARCH_BUDGET_EXCEEDED");
++  assert.ok(proof.acceptedInterpretations >= 1, "소진 전 유효 후보는 발견됐지만 부분 집계");
++  assert.equal(proof.interpretationCountsState, "PARTIAL_BUDGET_ABORTED");
++  assert.deepEqual(proof.selectedUnitKeys, []);
++  assert.equal(w.feasibleMinRatioPercent, null);
++  assert.equal(w.possibleTotalMin, w.conservativeLowerBound);
++  assert.equal(proof.searchBudget, 4);
++  assert.equal(proof.searchSteps, 5, "소진을 감지한 호출까지 계수(예산+1)");
++  assert.equal(proof.searchStepsDefinition, "CONSUME_CALLS_INCLUDING_PREPROCESSING_BRANCHING_SEARCH_AND_EXHAUSTION_DETECTION");
++  assert.ok(w.ownershipAmbiguityCodes.includes("OWNERSHIP_COVER_SEARCH_BUDGET_EXCEEDED"));
++});
++
++test("F14-12: 예산 변경 후 정상 재계산 — 과거 소진 상태의 잔류 금지", () => {
++  const rows = legacyRows();
++  const limited = assessOverlap(rows, won(200), { ownershipCoverSearchBudget: 4 });
++  assert.equal(proofOf(limited).feasibleMinStatus, "CONSERVATIVE_ONLY");
++  assert.equal(proofOf(limited).reason, "SEARCH_BUDGET_EXCEEDED");
++  const recovered = assessOverlap(rows, won(200));
++  assert.equal(recovered.feasibleMinStatus, "EXACT");
++  assert.equal(recovered.possibleTotalMin, won(90));
++  assert.equal(proofOf(recovered).searchBudget, 400000);
++  assert.equal(proofOf(recovered).interpretationCountsState, "COMPLETE");
++  assert.equal(proofOf(recovered).acceptedInterpretations, 2);
++  const limitedAgain = assessOverlap(rows, won(200), { ownershipCoverSearchBudget: 4 });
++  assert.equal(proofOf(limitedAgain).feasibleMinStatus, "CONSERVATIVE_ONLY");
++  assert.equal(proofOf(limitedAgain).reason, "SEARCH_BUDGET_EXCEEDED");
++});
++
++test("F14-13: 기본 상한보다 큰 예산 설정 — 정책 상한 400,000 절감 검증", () => {
++  const capped = assessOverlap(pairwiseRows(), won(120), { ownershipCoverSearchBudget: 1_000_000 });
++  assert.ok(capped);
++  const proof = proofOf(capped);
++  assert.equal(capped.feasibleMinStatus, "EXACT");
++  assert.equal(proof.searchBudget, 400000);
++  assert.equal(proof.searchBudgetCap, 400000);
++  assert.equal(proof.searchBudgetRequested, 1_000_000);
++  assert.equal(proof.searchBudgetWasCapped, true);
++  const small = assessOverlap(pairwiseRows("S"), won(120), { ownershipCoverSearchBudget: 5000 });
++  assert.equal(proofOf(small).searchBudget, 5000);
++  assert.equal(proofOf(small).searchBudgetWasCapped, false);
++  const key = "DART_OWNERSHIP_COVER_SEARCH_BUDGET";
++  const previous = process.env[key];
++  try {
++    process.env[key] = "2000000";
++    const envCapped = assessOverlap(pairwiseRows("E"), won(120));
++    assert.equal(proofOf(envCapped).searchBudget, 400000);
++    assert.equal(proofOf(envCapped).searchBudgetRequested, 2000000);
++    assert.equal(proofOf(envCapped).searchBudgetWasCapped, true);
++  } finally {
++    if (previous === undefined) delete process.env[key];
++    else process.env[key] = previous;
++  }
++});
++
++test("F14-14: 고유 제약 다수·허용 최대 입력 — 서버 오류 없이 재귀 깊이 상한으로 통제 강등", () => {
++  const rows = [];
++  for (let index = 0; index < 200; index += 1) {
++    rows.push(...cellConflict(`C${index}`, [`X${index}`, `Y${index}`], 90, "L"));
++  }
++  const started = Date.now();
++  const w = assessOverlap(rows, won(100000));
++  const elapsedMs = Date.now() - started;
++  assert.ok(w, "예외 없이 경고 응답");
++  const proof = proofOf(w);
++  assert.equal(proof.feasibleMinStatus, "CONSERVATIVE_ONLY");
++  assert.equal(proof.reason, "RECURSION_DEPTH_EXCEEDED");
++  assert.equal(proof.exactnessProven, false);
++  assert.equal(proof.feasibilityVerified, false);
++  assert.equal(proof.searchComplete, false);
++  assert.equal(proof.recursionDepthLimit, 128);
++  assert.ok(proof.maxRecursionDepthObserved > proof.recursionDepthLimit, "깊이 상한 도달 기록");
++  assert.ok(proof.searchSteps <= proof.searchBudget + 1);
++  assert.equal(w.feasibleMaximum, null);
++  assert.equal(w.feasibleMaximumStatus, "RELAXED_UPPER_BOUND");
++  assert.ok(w.ownershipAmbiguityCodes.includes("OWNERSHIP_COVER_RECURSION_DEPTH_EXCEEDED"));
++  assert.ok(elapsedMs < 10000, `통제된 응답 시간(${elapsedMs}ms)`);
++});
++
++test("F14-15: 금액 합산 안전 정수 경계 — 정수 문제와 소유권 충돌 분리", () => {
++  const rows = [
++    row({ allocationRowKey: "ROW-HUGE-G1", ownershipRef: "G-HUGE", sourceCellId: "CHG1", investmentAmount: 4_500_000_000_000_000 }),
++    row({ allocationRowKey: "ROW-HUGE-G2", ownershipRef: "G-HUGE", sourceCellId: "CHG2", investmentAmount: 5_000_000_000_000_000 }),
++    ...cellConflict("C4-HUGE", ["X-HUGE", "Y-HUGE"], 50_000_000_000_000, "H"),
++  ];
++  // cellConflict uses eok units; build the 5e15 rows explicitly below instead.
++  rows.splice(2);
++  rows.push(
++    row({ allocationRowKey: "ROW-HUGE-X", ownershipRef: "X-HUGE", sourceCellId: "C4-HUGE", investmentAmount: 5_000_000_000_000_000 }),
++    row({ allocationRowKey: "ROW-HUGE-Y", ownershipRef: "Y-HUGE", sourceCellId: "C4-HUGE", investmentAmount: 5_000_000_000_000_000 }),
++  );
++  const assessment = assessFinancialConsistency(extracted(rows, 1_000_000_000_000_000));
++  const unsafe = assessment.warnings.find((warning) => warning.code === "UNVERIFIED_SCOPE_UNSAFE_INTEGER_AMOUNT");
++  assert.ok(unsafe);
++  const proof = proofOf(unsafe);
++  assert.ok(proof, "안전 정수 보류 경고에도 배정 증거 결박");
++  assert.equal(proof.reason, "UNSAFE_INTEGER_SUM");
++  assert.equal(proof.acceptedInterpretations, 0);
++  assert.equal(proof.arithmeticUnrepresentableInterpretations, 2);
++  assert.equal(proof.infeasibleInterpretations, 0, "정수 표현 불가를 소유권 불가능으로 분류하지 않는다");
++  assert.ok(unsafe.ownershipAmbiguityCodes.includes("OWNERSHIP_ARITHMETIC_UNREPRESENTABLE"));
++  assert.equal(unsafe.ownershipAmbiguityCodes.includes("OWNERSHIP_UNIT_CAPACITY_CONFLICT"), false);
++  assert.equal(unsafe.fundingComparison, "UNKNOWN");
++  assert.equal(unsafe.feasibleMaximum, null);
++  assert.equal(unsafe.feasibleMaximumStatus, "UNCONFIRMED");
++  assert.ok(unsafe.detail.includes("정확한 합계·비율을 기록하지 않습니다"));
++});
++
++test("F14-16: 개별 확정 행과 공동 배정 혼재 — 전체 합계와 배정 증거 대응", () => {
++  const rows = [
++    { name: "개별 투자자", allocationRowKey: "ROW-I1", investmentAmount: won(50) },
++    ...pairwiseRows("X16"),
++  ];
++  const w = assessOverlap(rows, won(300));
++  assert.ok(w);
++  const proof = proofOf(w);
++  const maxProof = maxProofOf(w);
++  assert.equal(w.feasibleMinStatus, "EXACT");
++  assert.equal(proof.assignmentByRow.length, 6, "공동 배정 증거는 공동 행 6개와 대응");
++  const jointMinSum = proof.selectedUnitAmounts.reduce((sum, unit) => sum + unit.amount, 0);
++  assert.equal(jointMinSum, won(180));
++  assert.equal(w.possibleTotalMin, won(230), "개별 50억 + 공동 배정 180억");
++  assert.equal(w.possibleTotalMin, won(50) + jointMinSum);
++  const jointMaxSum = maxProof.selectedUnitAmounts.reduce((sum, unit) => sum + unit.amount, 0);
++  assert.equal(jointMaxSum, won(270));
++  assert.equal(w.feasibleMaximum, won(320), "개별 50억 + 실현 최대 270억");
++  assert.equal(w.feasibleMaximum, won(50) + jointMaxSum);
++  assert.equal(w.possibleTotalMax, won(590), "개별 50억 + 완화 행 합산 상한 540억");
++  assert.equal(w.relaxedUpperBound, w.possibleTotalMax);
++  assert.equal(w.fundingComparison, "POSSIBLE_EXCESS", "실현 범위 230~320억이 조달 300억을 걸친다");
++  assert.equal(w.fundingComparisonBasis, "FEASIBLE_RANGE_EXCEEDS_FUNDING");
++  const individual = proof.assignmentByRow.find((entry) => entry.rowRef === "key:ROW-I1");
++  assert.equal(individual, undefined, "공동 배정 증거는 개별 확정 행을 공동 단위로 위장하지 않는다");
++  // 근거 없는 행이 같은 금액 선택 단위에 흡수되는 경우에도 원문 금액을 보존한다.
++  const mixedLegacy = assessOverlap([
++    { name: "개별 투자자", allocationRowKey: "ROW-I2", investmentAmount: won(50) },
++    ...legacyRows().map((entry, index) => ({ ...entry, allocationRowKey: `ROW-LM${index + 1}` })),
++  ], won(200));
++  assert.ok(mixedLegacy);
++  const freeEntry = mixedLegacy.feasibleMinProof.assignmentByRow.find((entry) => entry.rowRef === "key:ROW-LM3");
++  assert.ok(freeEntry, "근거 없는 행 배정 증거 존재");
++  assert.equal(freeEntry.rawRowAmount, won(90), "근거 없는 행 원문 금액 보존");
++  assert.equal(freeEntry.selectedInterpretationAmount, won(90));
++  assert.equal(freeEntry.amountAgreement, "MATCH");
++  assert.equal(freeEntry.evidenceState, "UNCONSTRAINED_ASSIGNMENT");
++});
++
++test("F14-17: HTTP·관리자 동일 사례 — 하한·최소·실현 최대·완화 상한 문구 일치", () => {
++  const w = assessOverlap(pairwiseRows("W17"), won(120));
++  assert.ok(w);
++  const rangeText = describeFinancialAmountRange({
++    conservativeLowerBound: w.conservativeLowerBound,
++    possibleTotalMin: w.possibleTotalMin,
++    possibleTotalMax: w.possibleTotalMax,
++    feasibleMinStatus: w.feasibleMinStatus,
++    feasibleMaximum: w.feasibleMaximum,
++    feasibleMaximumStatus: w.feasibleMaximumStatus,
++    relaxedUpperBound: w.relaxedUpperBound,
++  });
++  const ratioText = describeFinancialRatioSemantics({
++    denominatorAmount: w.fundingAmount,
++    derivedRatioPercent: w.derivedRatioPercent,
++    feasibleMinStatus: w.feasibleMinStatus,
++    feasibleMinRatioPercent: w.feasibleMinRatioPercent,
++    possibleMaxRatioPercent: w.possibleMaxRatioPercent,
++    feasibleMaximumStatus: w.feasibleMaximumStatus,
++  });
++  assert.equal(rangeText, `보수적 하한 ${fmt(won(90))} · 실현 가능한 최소 합계 ${fmt(won(180))} · 실현 가능한 최대 합계 ${fmt(won(270))} · 행 합산 상한(완화) ${fmt(won(540))}`);
++  assert.ok(ratioText.includes("실현 가능한 최소 비율 150.0%"));
++  assert.ok(w.detail.startsWith(`소유권 범위 미확인: ${rangeText} — 비율: ${ratioText};`));
++  assert.ok(w.detail.includes(`조달금액 ${fmt(won(120))} 대비 DEFINITE_EXCESS(FEASIBLE_MINIMUM_EXCEEDS_FUNDING)`));
++  assert.ok(w.detail.includes(`실현 가능한 최대 합계 ${fmt(won(270))}`));
++  assert.ok(w.detail.includes(`행 합산 상한(완화) ${fmt(won(540))}`));
++});
++
++test("F14-18: 관리자 정정 저장 후 재조회 대비 — 읽기 전용 평가, 해석 선택값의 원본 금액 역덮어쓰기 금지", () => {
++  const rows = conflictGH();
++  const before = JSON.parse(JSON.stringify(rows));
++  const assessment = assessFinancialConsistency(extracted(rows, won(120)));
++  assert.deepEqual(rows, before, "평가는 입력 원본 금액을 변경하지 않는다");
++  const w = overlapOf(assessment);
++  assert.ok(w);
++  const proof = proofOf(w);
++  const rawByRef = new Map(proof.assignmentByRow.map((entry) => [entry.rowRef, entry.rawRowAmount]));
++  assert.equal(rawByRef.get("key:ROW-T7-G70"), won(70));
++  assert.equal(rawByRef.get("key:ROW-T7-G90"), won(90));
++  assert.equal(rawByRef.get("key:ROW-T7-H70"), won(70));
++  assert.equal(rawByRef.get("key:ROW-T7-H90"), won(90));
++  const selectedByUnit = new Map(proof.unitAmountClaims.map((unit) => [unit.unitKey, unit.selectedAmount]));
++  assert.notEqual(selectedByUnit.get("group:G"), null);
++  const gClaim = proof.unitAmountClaims.find((unit) => unit.unitKey === "group:G");
++  assert.ok(gClaim.observedAmounts.includes(won(70)) && gClaim.observedAmounts.includes(won(90)));
++  // 선택 금액이 원본 행 금액을 역덮어쓰지 않았는지: 선택되지 않은 반대 주장 금액이 여전히 원본으로 존재한다.
++  const selectedG = gClaim.selectedAmount;
++  const otherG = selectedG === won(70) ? won(90) : won(70);
++  assert.ok(rawByRef.get(selectedG === won(70) ? "key:ROW-T7-G90" : "key:ROW-T7-G70") === otherG);
++});

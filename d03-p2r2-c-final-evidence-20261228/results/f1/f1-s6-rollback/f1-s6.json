@@ -1,0 +1,176 @@
+{
+  "scenario": "F1-S6",
+  "title": "정정 트랜잭션 실패 시 공시·backfill·이력 원복",
+  "startedAt": "2026-12-28T13:23:10.889Z",
+  "checks": [
+    {
+      "name": "S6a tx failure → HTTP 500",
+      "pass": true,
+      "detail": 500
+    },
+    {
+      "name": "S6a correction history rolled back (count 0)",
+      "pass": true,
+      "detail": 0
+    },
+    {
+      "name": "S6a disclosure row fully restored (byte-identical JSONB)",
+      "pass": true,
+      "detail": {
+        "hashBefore": "e9cef5664dc39b9a7639c7c2173fed8201835a6f2247a29c34e6a878568b662e",
+        "hashAfter": "e9cef5664dc39b9a7639c7c2173fed8201835a6f2247a29c34e6a878568b662e"
+      }
+    },
+    {
+      "name": "S6a backfill row fully restored",
+      "pass": true,
+      "detail": {
+        "hashBefore": "9bea07f49a4e85be2cb9c9b351b5310e8393fea70c36e70fda1a592858880cae",
+        "hashAfter": "9bea07f49a4e85be2cb9c9b351b5310e8393fea70c36e70fda1a592858880cae"
+      }
+    },
+    {
+      "name": "S6a edges/events/ledger unchanged",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "S6b tx failure → HTTP 500",
+      "pass": true,
+      "detail": 500
+    },
+    {
+      "name": "S6b correction history rolled back (count 0)",
+      "pass": true,
+      "detail": 0
+    },
+    {
+      "name": "S6b disclosure row fully restored",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "S6b backfill row fully restored",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "S6b edges/events/ledger unchanged",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "PG log records simulated tx failure twice (once per case)",
+      "pass": true,
+      "detail": 2
+    },
+    {
+      "name": "after trigger removed: same correction commits (200, history 1, DB v2)",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "durationMs": 25,
+        "history": 1
+      }
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "S6a",
+      "title": "reports 경로 — backfill UPDATE 실패로 트랜잭션 중단",
+      "status": 500,
+      "durationMs": 42,
+      "bodySnippet": "{\"error\":\"서버에서 요청을 처리하지 못했습니다.\"}",
+      "before": {
+        "normalRow": "e9cef5664dc39b9a7639c7c2173fed8201835a6f2247a29c34e6a878568b662e",
+        "backfillRow": "9bea07f49a4e85be2cb9c9b351b5310e8393fea70c36e70fda1a592858880cae",
+        "corrections": 0,
+        "edges": {
+          "c": 0,
+          "h": ""
+        },
+        "events": 0,
+        "ledger": {
+          "bond_tranches": 0,
+          "capital_events": 0,
+          "capital_supplements": 0,
+          "equity_baselines": 0,
+          "graph_snapshots": 0
+        }
+      },
+      "after": {
+        "normalRow": "e9cef5664dc39b9a7639c7c2173fed8201835a6f2247a29c34e6a878568b662e",
+        "backfillRow": "9bea07f49a4e85be2cb9c9b351b5310e8393fea70c36e70fda1a592858880cae",
+        "corrections": 0,
+        "edges": {
+          "c": 0,
+          "h": ""
+        },
+        "events": 0,
+        "ledger": {
+          "bond_tranches": 0,
+          "capital_events": 0,
+          "capital_supplements": 0,
+          "equity_baselines": 0,
+          "graph_snapshots": 0
+        }
+      },
+      "recovered": null
+    },
+    {
+      "caseId": "S6b",
+      "title": "power-map(disclosure) 경로 — backfill UPDATE 실패로 트랜잭션 중단",
+      "status": 500,
+      "durationMs": 11,
+      "bodySnippet": "{\"error\":\"서버에서 요청을 처리하지 못했습니다.\"}",
+      "before": {
+        "normalRow": "0285d051c863815a510ccdfe911585cd53a0fd660ff72392a43b4e54f37e90af",
+        "backfillRow": "ec60a2a0ee2dd19486b7f60c19dc5ddf5c4f8be5708a34b0a12d007c2a59323f",
+        "corrections": 0,
+        "edges": {
+          "c": 0,
+          "h": ""
+        },
+        "events": 0,
+        "ledger": {
+          "bond_tranches": 0,
+          "capital_events": 0,
+          "capital_supplements": 0,
+          "equity_baselines": 0,
+          "graph_snapshots": 0
+        }
+      },
+      "after": {
+        "normalRow": "0285d051c863815a510ccdfe911585cd53a0fd660ff72392a43b4e54f37e90af",
+        "backfillRow": "ec60a2a0ee2dd19486b7f60c19dc5ddf5c4f8be5708a34b0a12d007c2a59323f",
+        "corrections": 0,
+        "edges": {
+          "c": 0,
+          "h": ""
+        },
+        "events": 0,
+        "ledger": {
+          "bond_tranches": 0,
+          "capital_events": 0,
+          "capital_supplements": 0,
+          "equity_baselines": 0,
+          "graph_snapshots": 0
+        }
+      }
+    }
+  ],
+  "pgErrors": [
+    "2026-12-28 22:23:11.264 KST [237] r2c_test@r2c_test ERROR:  P0001: e2e simulated tx failure in backfill update",
+    "2026-12-28 22:23:11.280 KST [237] r2c_test@r2c_test ERROR:  P0001: e2e simulated tx failure in backfill update"
+  ],
+  "recovery": {
+    "status": 200,
+    "durationMs": 25,
+    "history": 1
+  },
+  "summary": {
+    "pass": 12,
+    "total": 12,
+    "allPass": true
+  }
+}

@@ -1,0 +1,476 @@
+TAP version 13
+# [test-db-shim] pg.Client → postgres://p0c_test:***@127.0.0.1:55432/p0c_test
+# (node:811) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# [test-db-shim] pg.Client → postgres://p0c_test:***@127.0.0.1:55432/p0c_test
+# Subtest: 이벤트 확인 응답은 생성된 Event 계약을 따르고 없는 이벤트는 404를 반환한다
+ok 1 - 이벤트 확인 응답은 생성된 Event 계약을 따르고 없는 이벤트는 404를 반환한다
+  ---
+  duration_ms: 58.174366
+  ...
+# Subtest: 공시 상세는 오래된 동일 접수번호 이력을 제한하면서 최신 실패 원인과 응답 계약을 유지한다
+ok 2 - 공시 상세는 오래된 동일 접수번호 이력을 제한하면서 최신 실패 원인과 응답 계약을 유지한다
+  ---
+  duration_ms: 31.641498
+  ...
+# [02:04:29.974] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 1,
+#       "method": "GET",
+#       "url": "/api/admin/auth/session"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 17
+# [02:04:29.984] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 2,
+#       "method": "POST",
+#       "url": "/api/admin/events/10041/resolve"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 6
+# [02:04:29.989] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 3,
+#       "method": "POST",
+#       "url": "/api/admin/events/0/resolve"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 404
+#     }
+#     [35mresponseTime[39m: 2
+# [02:04:30.009] [33mWARN[39m (811): [36mcapital ledger skipped: corporation not identified[39m
+#     [35marea[39m: "capital_ledger"
+#     [35mreason[39m: "corp_identify_failed"
+#     [35mstockCode[39m: null
+#     [35mcorpName[39m: "오래된 공시 이력 조회 법인"
+# [02:04:30.020] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 4,
+#       "method": "GET",
+#       "url": "/api/admin/reports/6185"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 16
+# [02:04:30.039] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 5,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 6
+# Subtest: 재처리 전용 이벤트 필터는 원래 실패·제외 이벤트를 제외하고 최신 실패 원인을 유지한다
+not ok 3 - 재처리 전용 이벤트 필터는 원래 실패·제외 이벤트를 제외하고 최신 실패 원인을 유지한다
+  ---
+  duration_ms: 16.663149
+  location: '/workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:242:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+        10172,
+        10171,
+        10170,
+        10169,
+    +   27
+    -   10168
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 10172
+    1: 10171
+    2: 10170
+    3: 10169
+    4: 10168
+  actual:
+    0: 10172
+    1: 10171
+    2: 10170
+    3: 10169
+    4: 27
+  operator: 'deepStrictEqual'
+  stack: |-
+    file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:305:16
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async withHttpServer (file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:43:12)
+    async file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:298:7
+    async withDatabase (file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:31:12)
+    async TestContext.<anonymous> (file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:243:3)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: 재처리 전용 필터가 일치하지 않으면 빈 배열을 반환한다
+ok 4 - 재처리 전용 필터가 일치하지 않으면 빈 배열을 반환한다
+  ---
+  duration_ms: 9.26701
+  ...
+# [02:04:30.050] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 6,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 2
+# Subtest: 이벤트 목록 offset은 다음 페이지에서 이전 이벤트를 반복하지 않는다
+ok 5 - 이벤트 목록 offset은 다음 페이지에서 이전 이벤트를 반복하지 않는다
+  ---
+  duration_ms: 10.464889
+  ...
+# [02:04:30.061] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 7,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 3
+# Subtest: fixture 재발송 이벤트는 테스트 기록으로 표시하고 운영 실패 집계에서 제외한다
+ok 6 - fixture 재발송 이벤트는 테스트 기록으로 표시하고 운영 실패 집계에서 제외한다
+  ---
+  duration_ms: 12.238809
+  ...
+# [02:04:30.073] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 8,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 5
+# [02:04:30.086] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 9,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 6
+# Subtest: 명시적인 재처리 유형은 사유 문구가 바뀌어도 재처리 이력으로 필터링한다
+ok 7 - 명시적인 재처리 유형은 사유 문구가 바뀌어도 재처리 이력으로 필터링한다
+  ---
+  duration_ms: 14.329339
+  ...
+# [02:04:30.100] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 10,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 3
+# [02:04:30.104] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 11,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 3
+# [02:04:30.109] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 12,
+#       "method": "GET",
+#       "url": "/api/admin/events.csv"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 4
+# Subtest: Gemini 사용량 기록 장애 전용 필터는 재처리 이력과 구분해 JSON·CSV에서 같은 이벤트만 반환한다
+not ok 8 - Gemini 사용량 기록 장애 전용 필터는 재처리 이력과 구분해 JSON·CSV에서 같은 이벤트만 반환한다
+  ---
+  duration_ms: 22.675069
+  location: '/workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:456:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /Gemini 사용량 기록 저장 실패/. Input:
+    
+    '"이벤트시각(KST)","상태","회사명","공시 제목","접수번호","법인코드","종목코드","공시일","접수일","제출인","원천 법인명","원천 제목","사유","최근 실패 사유","반복 횟수","재처리 횟수","재처리 실패 횟수","최근 재처리 시각","최근 실패 시각","해결 시각","DART 링크"\r\n' +
+      '"2036-09-15 00:00:00","실패","Task 29 관리자 이벤트 테스트 법인","Gemini 사용량 기록","task67-gemini-usage-failure","","","","","","","","인공지능 사용량 기록 저장 실패 (분석 결과 success): fixture storage failure","","1","0","0","","","","https://dart.fss.or.kr/dsaf001/main.do?rcpNo=task67-gemini-usage-failure"\r\n'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    "이벤트시각(KST)","상태","회사명","공시 제목","접수번호","법인코드","종목코드","공시일","접수일","제출인","원천 법인명","원천 제목","사유","최근 실패 사유","반복 횟수","재처리 횟수","재처리 실패 횟수","최근 재처리 시각","최근 실패 시각","해결 시각","DART 링크"
+    "2036-09-15 00:00:00","실패","Task 29 관리자 이벤트 테스트 법인","Gemini 사용량 기록","task67-gemini-usage-failure","","","","","","","","인공지능 사용량 기록 저장 실패 (분석 결과 success): fixture storage failure","","1","0","0","","","","https://dart.fss.or.kr/dsaf001/main.do?rcpNo=task67-gemini-usage-failure"
+    
+  operator: 'match'
+  stack: |-
+    file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:517:16
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async withHttpServer (file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:43:12)
+    async file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:486:7
+    async withDatabase (file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:31:12)
+    async TestContext.<anonymous> (file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:457:3)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# [02:04:30.120] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 13,
+#       "method": "GET",
+#       "url": "/api/admin/auth/session"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 2
+# [02:04:30.127] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 14,
+#       "method": "POST",
+#       "url": "/api/admin/events/10183/retry-gemini-usage"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 6
+# Subtest: Gemini 사용량 기록 장애 재시도 API는 저장 후 이벤트를 해결됨으로 반환한다
+ok 9 - Gemini 사용량 기록 장애 재시도 API는 저장 후 이벤트를 해결됨으로 반환한다
+  ---
+  duration_ms: 18.446449
+  ...
+# Subtest: 접수번호 없는 재처리 실패도 원천 식별정보로 묶어 실패 횟수와 마지막 실패 시각을 집계한다
+ok 10 - 접수번호 없는 재처리 실패도 원천 식별정보로 묶어 실패 횟수와 마지막 실패 시각을 집계한다
+  ---
+  duration_ms: 11.611729
+  ...
+# [02:04:30.140] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 15,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 4
+# Subtest: 목록에 표시되지 않는 오래된 재처리 이력은 통계 조회에 섞이지 않는다
+ok 11 - 목록에 표시되지 않는 오래된 재처리 이력은 통계 조회에 섞이지 않는다
+  ---
+  duration_ms: 45.449528
+  ...
+# Subtest: 재처리 이력은 현재 실패 집계로 정렬하고 접수번호 유무가 달라도 같은 공시로 묶는다
+ok 12 - 재처리 이력은 현재 실패 집계로 정렬하고 접수번호 유무가 달라도 같은 공시로 묶는다
+  ---
+  duration_ms: 17.313679
+  ...
+# [02:04:30.184] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 16,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 10
+# [02:04:30.198] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 17,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 4
+# [02:04:30.203] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 18,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 4
+# [02:04:35.708] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 19,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 5442
+# [02:04:41.151] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 20,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 5442
+# [02:04:41.174] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 21,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 21
+# Subtest: 대량 재처리 이력도 정확한 집계·최신 실패 정렬과 페이지네이션을 유지한다
+ok 13 - 대량 재처리 이력도 정확한 집계·최신 실패 정렬과 페이지네이션을 유지한다
+  ---
+  duration_ms: 16270.58778
+  ...
+# Subtest: 재처리 이력 CSV는 현재 필터·집계와 접수번호 없는 원천 식별정보를 함께 내보낸다
+not ok 14 - 재처리 이력 CSV는 현재 필터·집계와 접수번호 없는 원천 식별정보를 함께 내보낸다
+  ---
+  duration_ms: 17.604129
+  location: '/workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:956:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'attachment; filename="admin-events-2026-12-28.csv"'
+    - 'attachment; filename="admin-events.csv"'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'attachment; filename="admin-events.csv"'
+  actual: 'attachment; filename="admin-events-2026-12-28.csv"'
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:999:16
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async withHttpServer (file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:43:12)
+    async file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:992:7
+    async withDatabase (file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:31:12)
+    async TestContext.<anonymous> (file:///workspace/.tmp/p1c-work/dart/artifacts/api-server/test/admin-events-api.test.mjs:957:3)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: 중복·시장필터 제외 일괄 확인은 현재 페이지 밖의 미확인 이벤트까지 처리한다
+ok 15 - 중복·시장필터 제외 일괄 확인은 현재 페이지 밖의 미확인 이벤트까지 처리한다
+  ---
+  duration_ms: 23.894658
+  ...
+# Subtest: 확인 필요 집계는 목록과 같은 기준이다 — 채팅 미연결 스킵 제외·혼재 그룹 일치
+ok 16 - 확인 필요 집계는 목록과 같은 기준이다 — 채팅 미연결 스킵 제외·혼재 그룹 일치
+  ---
+  duration_ms: 18.324679
+  ...
+# [02:04:46.470] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 22,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 5295
+# [02:04:46.490] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 23,
+#       "method": "GET",
+#       "url": "/api/admin/events.csv"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 5
+# [02:04:46.503] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 24,
+#       "method": "GET",
+#       "url": "/api/admin/auth/session"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 1
+# [02:04:46.511] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 25,
+#       "method": "POST",
+#       "url": "/api/admin/events/resolve-bulk"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 4
+# [02:04:46.513] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 26,
+#       "method": "POST",
+#       "url": "/api/admin/events/resolve-bulk"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 1
+# [02:04:46.529] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 27,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 5
+# [02:04:46.531] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 28,
+#       "method": "GET",
+#       "url": "/api/admin/events/counts"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 1
+# [02:04:46.533] [32mINFO[39m (811): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 29,
+#       "method": "GET",
+#       "url": "/api/admin/events"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 1
+1..16
+# tests 16
+# suites 0
+# pass 13
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 17713.414864

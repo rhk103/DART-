@@ -1,0 +1,967 @@
+{
+ "fixture_id": "FIX-PRE-FINAL-ACCEPTANCE-R2-3",
+ "finding": [
+  "C1R22-N03"
+ ],
+ "counterexamples": [
+  "R5-CE-07",
+  "R5-CE-08",
+  "R5-CE-09"
+ ],
+ "description_ko": "R2.3 정정 양성 PRE_FINAL_ACCEPTANCE A2: 기존 발급 앵커 4개(A0, A1, A2 FIRST_DISPATCH_FIXED, A2 CANDIDATE_PROGRESS)를 개별 열거, next_seq=4, anchor_seq=4, plan_state=COMPLETED, 종결 후보 1~4와 영수증 1~4 집합 일치.",
+ "anchor_chain_state": {
+  "ledger_instance_id": "L1",
+  "existing_anchor_kinds": [
+   "A0_GENESIS",
+   "A1_CONSUMPTION_OWNERSHIP",
+   "A2_EXECUTION_PROGRESS:FIRST_DISPATCH_FIXED",
+   "A2_EXECUTION_PROGRESS:CANDIDATE_PROGRESS"
+  ],
+  "a1_present_at_issuance": true,
+  "next_seq": 4
+ },
+ "anchor_payload": {
+  "anchor_kind": "A2_EXECUTION_PROGRESS",
+  "anchor_seq": 4,
+  "checkpoint_reason": "PRE_FINAL_ACCEPTANCE",
+  "execution_id": "EXEC-001",
+  "ledger_instance_id": "L1",
+  "previous_checkpoint_ref": "anchors/A2-candidate-progress",
+  "previous_anchor_commit": "c000a3",
+  "previous_receipt_sha256": "rc3",
+  "last_trusted_head_oid": "L_c4_receipt",
+  "last_trusted_event_seq": 50,
+  "recovery_status": "NORMAL",
+  "issued_by_actor": "HK_OPERATOR_INTERACTIVE",
+  "issued_at_utc": "2026-12-31T20:00:00Z",
+  "genesis_commit_oid": "g0genesis",
+  "ledger_epoch": 1,
+  "evidence_repo_ref_snapshot": {
+   "ledger_v1_head_oid": "L1",
+   "consumption_requests_v1_head_oid": "Q1",
+   "execution_ownership_v1_head_oid": null,
+   "captured_at_utc": "2026-12-31T19:10:00Z",
+   "ref_count": 2
+  },
+  "hash_chain_from_a1_head_ok": true,
+  "latest_candidate_receipts": [
+   {
+    "order": 1,
+    "candidate_id": "cand-01",
+    "receipt_sha256": "rc1"
+   },
+   {
+    "order": 2,
+    "candidate_id": "cand-02",
+    "receipt_sha256": "rc2"
+   },
+   {
+    "order": 3,
+    "candidate_id": "cand-03",
+    "receipt_sha256": "rc3"
+   },
+   {
+    "order": 4,
+    "candidate_id": "cand-04",
+    "receipt_sha256": "rc4"
+   }
+  ],
+  "completed_candidates": 4,
+  "execution_state_snapshot": {
+   "plan_state": "COMPLETED",
+   "candidates_verified": 4,
+   "termination_mode": "ALL_COMPLETE",
+   "terminal_candidates": [
+    {
+     "order": 1,
+     "candidate_id": "cand-01"
+    },
+    {
+     "order": 2,
+     "candidate_id": "cand-02"
+    },
+    {
+     "order": 3,
+     "candidate_id": "cand-03"
+    },
+    {
+     "order": 4,
+     "candidate_id": "cand-04"
+    }
+   ]
+  }
+ },
+ "expected": {
+  "seq_check": "VALID",
+  "payload_check": "VALID",
+  "overall": "VALID"
+ },
+ "positive_variants": [
+  {
+   "variant_id": "STOP_ON_FIRST_FAILURE_SCOPE_BLOCKED",
+   "description_ko": "STOP_ON_FIRST_FAILURE 종결 후보 1~2, 영수증 1~2, plan_state=BLOCKED -> 종결 범위 기준 비교 VALID",
+   "anchor_payload": {
+    "anchor_kind": "A2_EXECUTION_PROGRESS",
+    "anchor_seq": 4,
+    "checkpoint_reason": "PRE_FINAL_ACCEPTANCE",
+    "execution_id": "EXEC-001",
+    "ledger_instance_id": "L1",
+    "previous_checkpoint_ref": "anchors/A2-candidate-progress",
+    "previous_anchor_commit": "c000a3",
+    "previous_receipt_sha256": "rc3",
+    "last_trusted_head_oid": "L_c4_receipt",
+    "last_trusted_event_seq": 50,
+    "recovery_status": "NORMAL",
+    "issued_by_actor": "HK_OPERATOR_INTERACTIVE",
+    "issued_at_utc": "2026-12-31T20:00:00Z",
+    "genesis_commit_oid": "g0genesis",
+    "ledger_epoch": 1,
+    "evidence_repo_ref_snapshot": {
+     "ledger_v1_head_oid": "L1",
+     "consumption_requests_v1_head_oid": "Q1",
+     "execution_ownership_v1_head_oid": null,
+     "captured_at_utc": "2026-12-31T19:10:00Z",
+     "ref_count": 2
+    },
+    "hash_chain_from_a1_head_ok": true,
+    "latest_candidate_receipts": [
+     {
+      "order": 1,
+      "candidate_id": "cand-01",
+      "receipt_sha256": "rc1"
+     },
+     {
+      "order": 2,
+      "candidate_id": "cand-02",
+      "receipt_sha256": "rc2"
+     }
+    ],
+    "completed_candidates": 2,
+    "execution_state_snapshot": {
+     "plan_state": "BLOCKED",
+     "candidates_verified": 2,
+     "termination_mode": "STOP_ON_FIRST_FAILURE",
+     "terminal_candidates": [
+      {
+       "order": 1,
+       "candidate_id": "cand-01"
+      },
+      {
+       "order": 2,
+       "candidate_id": "cand-02"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "seq_check": "VALID",
+    "payload_check": "VALID",
+    "overall": "VALID"
+   }
+  },
+  {
+   "variant_id": "PLAN_STATE_VERIFIED",
+   "description_ko": "plan_state=VERIFIED 허용",
+   "anchor_payload": {
+    "anchor_kind": "A2_EXECUTION_PROGRESS",
+    "anchor_seq": 4,
+    "checkpoint_reason": "PRE_FINAL_ACCEPTANCE",
+    "execution_id": "EXEC-001",
+    "ledger_instance_id": "L1",
+    "previous_checkpoint_ref": "anchors/A2-candidate-progress",
+    "previous_anchor_commit": "c000a3",
+    "previous_receipt_sha256": "rc3",
+    "last_trusted_head_oid": "L_c4_receipt",
+    "last_trusted_event_seq": 50,
+    "recovery_status": "NORMAL",
+    "issued_by_actor": "HK_OPERATOR_INTERACTIVE",
+    "issued_at_utc": "2026-12-31T20:00:00Z",
+    "genesis_commit_oid": "g0genesis",
+    "ledger_epoch": 1,
+    "evidence_repo_ref_snapshot": {
+     "ledger_v1_head_oid": "L1",
+     "consumption_requests_v1_head_oid": "Q1",
+     "execution_ownership_v1_head_oid": null,
+     "captured_at_utc": "2026-12-31T19:10:00Z",
+     "ref_count": 2
+    },
+    "hash_chain_from_a1_head_ok": true,
+    "latest_candidate_receipts": [
+     {
+      "order": 1,
+      "candidate_id": "cand-01",
+      "receipt_sha256": "rc1"
+     },
+     {
+      "order": 2,
+      "candidate_id": "cand-02",
+      "receipt_sha256": "rc2"
+     },
+     {
+      "order": 3,
+      "candidate_id": "cand-03",
+      "receipt_sha256": "rc3"
+     },
+     {
+      "order": 4,
+      "candidate_id": "cand-04",
+      "receipt_sha256": "rc4"
+     }
+    ],
+    "completed_candidates": 4,
+    "execution_state_snapshot": {
+     "plan_state": "VERIFIED",
+     "candidates_verified": 4,
+     "termination_mode": "ALL_COMPLETE",
+     "terminal_candidates": [
+      {
+       "order": 1,
+       "candidate_id": "cand-01"
+      },
+      {
+       "order": 2,
+       "candidate_id": "cand-02"
+      },
+      {
+       "order": 3,
+       "candidate_id": "cand-03"
+      },
+      {
+       "order": 4,
+       "candidate_id": "cand-04"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "seq_check": "VALID",
+    "payload_check": "VALID",
+    "overall": "VALID"
+   }
+  },
+  {
+   "variant_id": "PLAN_STATE_EXECUTION_UNCERTAIN",
+   "description_ko": "plan_state=EXECUTION_UNCERTAIN 허용",
+   "anchor_payload": {
+    "anchor_kind": "A2_EXECUTION_PROGRESS",
+    "anchor_seq": 4,
+    "checkpoint_reason": "PRE_FINAL_ACCEPTANCE",
+    "execution_id": "EXEC-001",
+    "ledger_instance_id": "L1",
+    "previous_checkpoint_ref": "anchors/A2-candidate-progress",
+    "previous_anchor_commit": "c000a3",
+    "previous_receipt_sha256": "rc3",
+    "last_trusted_head_oid": "L_c4_receipt",
+    "last_trusted_event_seq": 50,
+    "recovery_status": "NORMAL",
+    "issued_by_actor": "HK_OPERATOR_INTERACTIVE",
+    "issued_at_utc": "2026-12-31T20:00:00Z",
+    "genesis_commit_oid": "g0genesis",
+    "ledger_epoch": 1,
+    "evidence_repo_ref_snapshot": {
+     "ledger_v1_head_oid": "L1",
+     "consumption_requests_v1_head_oid": "Q1",
+     "execution_ownership_v1_head_oid": null,
+     "captured_at_utc": "2026-12-31T19:10:00Z",
+     "ref_count": 2
+    },
+    "hash_chain_from_a1_head_ok": true,
+    "latest_candidate_receipts": [
+     {
+      "order": 1,
+      "candidate_id": "cand-01",
+      "receipt_sha256": "rc1"
+     },
+     {
+      "order": 2,
+      "candidate_id": "cand-02",
+      "receipt_sha256": "rc2"
+     },
+     {
+      "order": 3,
+      "candidate_id": "cand-03",
+      "receipt_sha256": "rc3"
+     },
+     {
+      "order": 4,
+      "candidate_id": "cand-04",
+      "receipt_sha256": "rc4"
+     }
+    ],
+    "completed_candidates": 4,
+    "execution_state_snapshot": {
+     "plan_state": "EXECUTION_UNCERTAIN",
+     "candidates_verified": 4,
+     "termination_mode": "ALL_COMPLETE",
+     "terminal_candidates": [
+      {
+       "order": 1,
+       "candidate_id": "cand-01"
+      },
+      {
+       "order": 2,
+       "candidate_id": "cand-02"
+      },
+      {
+       "order": 3,
+       "candidate_id": "cand-03"
+      },
+      {
+       "order": 4,
+       "candidate_id": "cand-04"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "seq_check": "VALID",
+    "payload_check": "VALID",
+    "overall": "VALID"
+   }
+  }
+ ],
+ "defect_variants": [
+  {
+   "variant_id": "R5-CE-07_LEGACY_SEQ",
+   "description_ko": "R2.2 게시 PRE_FINAL과 같은 순번 모순: existing_anchor_kinds 3개(세 번째가 두 의미를 합친 문자열), next_seq=4, anchor_seq=4 -> seq_check INVALID, overall INVALID, gate FAIL",
+   "anchor_chain_state": {
+    "ledger_instance_id": "L1",
+    "existing_anchor_kinds": [
+     "A0_GENESIS",
+     "A1_CONSUMPTION_OWNERSHIP",
+     "A2_EXECUTION_PROGRESS(FIRST_DISPATCH_FIXED/CANDIDATE_PROGRESS)"
+    ],
+    "a1_present_at_issuance": true,
+    "next_seq": 4
+   },
+   "anchor_payload": {
+    "anchor_kind": "A2_EXECUTION_PROGRESS",
+    "anchor_seq": 4,
+    "checkpoint_reason": "PRE_FINAL_ACCEPTANCE",
+    "execution_id": "EXEC-001",
+    "ledger_instance_id": "L1",
+    "previous_checkpoint_ref": "anchors/A2-candidate-progress",
+    "previous_anchor_commit": "c000a3",
+    "previous_receipt_sha256": "rc3",
+    "last_trusted_head_oid": "L_c4_receipt",
+    "last_trusted_event_seq": 50,
+    "recovery_status": "NORMAL",
+    "issued_by_actor": "HK_OPERATOR_INTERACTIVE",
+    "issued_at_utc": "2026-12-31T20:00:00Z",
+    "genesis_commit_oid": "g0genesis",
+    "ledger_epoch": 1,
+    "evidence_repo_ref_snapshot": {
+     "ledger_v1_head_oid": "L1",
+     "consumption_requests_v1_head_oid": "Q1",
+     "execution_ownership_v1_head_oid": null,
+     "captured_at_utc": "2026-12-31T19:10:00Z",
+     "ref_count": 2
+    },
+    "hash_chain_from_a1_head_ok": true,
+    "latest_candidate_receipts": [
+     {
+      "order": 1,
+      "candidate_id": "cand-01",
+      "receipt_sha256": "rc1"
+     },
+     {
+      "order": 2,
+      "candidate_id": "cand-02",
+      "receipt_sha256": "rc2"
+     },
+     {
+      "order": 3,
+      "candidate_id": "cand-03",
+      "receipt_sha256": "rc3"
+     },
+     {
+      "order": 4,
+      "candidate_id": "cand-04",
+      "receipt_sha256": "rc4"
+     }
+    ],
+    "completed_candidates": 4,
+    "execution_state_snapshot": {
+     "plan_state": "COMPLETED",
+     "candidates_verified": 4,
+     "termination_mode": "ALL_COMPLETE",
+     "terminal_candidates": [
+      {
+       "order": 1,
+       "candidate_id": "cand-01"
+      },
+      {
+       "order": 2,
+       "candidate_id": "cand-02"
+      },
+      {
+       "order": 3,
+       "candidate_id": "cand-03"
+      },
+      {
+       "order": 4,
+       "candidate_id": "cand-04"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "seq_check": "INVALID",
+    "overall": "INVALID",
+    "payload_check": "VALID",
+    "gate": "FAIL"
+   }
+  },
+  {
+   "variant_id": "R5-CE-08_PLAN_STATE_NOT_ALLOWED",
+   "description_ko": "plan_state=RESULT_CAPTURED (계약 허용 목록에 없음) -> payload INVALID",
+   "anchor_payload": {
+    "anchor_kind": "A2_EXECUTION_PROGRESS",
+    "anchor_seq": 4,
+    "checkpoint_reason": "PRE_FINAL_ACCEPTANCE",
+    "execution_id": "EXEC-001",
+    "ledger_instance_id": "L1",
+    "previous_checkpoint_ref": "anchors/A2-candidate-progress",
+    "previous_anchor_commit": "c000a3",
+    "previous_receipt_sha256": "rc3",
+    "last_trusted_head_oid": "L_c4_receipt",
+    "last_trusted_event_seq": 50,
+    "recovery_status": "NORMAL",
+    "issued_by_actor": "HK_OPERATOR_INTERACTIVE",
+    "issued_at_utc": "2026-12-31T20:00:00Z",
+    "genesis_commit_oid": "g0genesis",
+    "ledger_epoch": 1,
+    "evidence_repo_ref_snapshot": {
+     "ledger_v1_head_oid": "L1",
+     "consumption_requests_v1_head_oid": "Q1",
+     "execution_ownership_v1_head_oid": null,
+     "captured_at_utc": "2026-12-31T19:10:00Z",
+     "ref_count": 2
+    },
+    "hash_chain_from_a1_head_ok": true,
+    "latest_candidate_receipts": [
+     {
+      "order": 1,
+      "candidate_id": "cand-01",
+      "receipt_sha256": "rc1"
+     },
+     {
+      "order": 2,
+      "candidate_id": "cand-02",
+      "receipt_sha256": "rc2"
+     },
+     {
+      "order": 3,
+      "candidate_id": "cand-03",
+      "receipt_sha256": "rc3"
+     },
+     {
+      "order": 4,
+      "candidate_id": "cand-04",
+      "receipt_sha256": "rc4"
+     }
+    ],
+    "completed_candidates": 4,
+    "execution_state_snapshot": {
+     "plan_state": "RESULT_CAPTURED",
+     "candidates_verified": 4,
+     "termination_mode": "ALL_COMPLETE",
+     "terminal_candidates": [
+      {
+       "order": 1,
+       "candidate_id": "cand-01"
+      },
+      {
+       "order": 2,
+       "candidate_id": "cand-02"
+      },
+      {
+       "order": 3,
+       "candidate_id": "cand-03"
+      },
+      {
+       "order": 4,
+       "candidate_id": "cand-04"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "seq_check": "VALID",
+    "payload_check": "INVALID",
+    "code": "PRE_FINAL_PLAN_STATE_NOT_ALLOWED",
+    "overall": "INVALID"
+   }
+  },
+  {
+   "variant_id": "R5-CE-09_RECEIPT_MISSING",
+   "description_ko": "종결 후보 4개 중 영수증 order 4 누락 -> PRE_FINAL_RECEIPTS_INCOMPLETE",
+   "anchor_payload": {
+    "anchor_kind": "A2_EXECUTION_PROGRESS",
+    "anchor_seq": 4,
+    "checkpoint_reason": "PRE_FINAL_ACCEPTANCE",
+    "execution_id": "EXEC-001",
+    "ledger_instance_id": "L1",
+    "previous_checkpoint_ref": "anchors/A2-candidate-progress",
+    "previous_anchor_commit": "c000a3",
+    "previous_receipt_sha256": "rc3",
+    "last_trusted_head_oid": "L_c4_receipt",
+    "last_trusted_event_seq": 50,
+    "recovery_status": "NORMAL",
+    "issued_by_actor": "HK_OPERATOR_INTERACTIVE",
+    "issued_at_utc": "2026-12-31T20:00:00Z",
+    "genesis_commit_oid": "g0genesis",
+    "ledger_epoch": 1,
+    "evidence_repo_ref_snapshot": {
+     "ledger_v1_head_oid": "L1",
+     "consumption_requests_v1_head_oid": "Q1",
+     "execution_ownership_v1_head_oid": null,
+     "captured_at_utc": "2026-12-31T19:10:00Z",
+     "ref_count": 2
+    },
+    "hash_chain_from_a1_head_ok": true,
+    "latest_candidate_receipts": [
+     {
+      "order": 1,
+      "candidate_id": "cand-01",
+      "receipt_sha256": "rc1"
+     },
+     {
+      "order": 2,
+      "candidate_id": "cand-02",
+      "receipt_sha256": "rc2"
+     },
+     {
+      "order": 3,
+      "candidate_id": "cand-03",
+      "receipt_sha256": "rc3"
+     }
+    ],
+    "completed_candidates": 4,
+    "execution_state_snapshot": {
+     "plan_state": "COMPLETED",
+     "candidates_verified": 4,
+     "termination_mode": "ALL_COMPLETE",
+     "terminal_candidates": [
+      {
+       "order": 1,
+       "candidate_id": "cand-01"
+      },
+      {
+       "order": 2,
+       "candidate_id": "cand-02"
+      },
+      {
+       "order": 3,
+       "candidate_id": "cand-03"
+      },
+      {
+       "order": 4,
+       "candidate_id": "cand-04"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "seq_check": "VALID",
+    "payload_check": "INVALID",
+    "code": "PRE_FINAL_RECEIPTS_INCOMPLETE",
+    "overall": "INVALID"
+   }
+  },
+  {
+   "variant_id": "R5-CE-09_RECEIPT_DUPLICATE",
+   "description_ko": "영수증 order 4 중복 -> PRE_FINAL_RECEIPT_DUPLICATE",
+   "anchor_payload": {
+    "anchor_kind": "A2_EXECUTION_PROGRESS",
+    "anchor_seq": 4,
+    "checkpoint_reason": "PRE_FINAL_ACCEPTANCE",
+    "execution_id": "EXEC-001",
+    "ledger_instance_id": "L1",
+    "previous_checkpoint_ref": "anchors/A2-candidate-progress",
+    "previous_anchor_commit": "c000a3",
+    "previous_receipt_sha256": "rc3",
+    "last_trusted_head_oid": "L_c4_receipt",
+    "last_trusted_event_seq": 50,
+    "recovery_status": "NORMAL",
+    "issued_by_actor": "HK_OPERATOR_INTERACTIVE",
+    "issued_at_utc": "2026-12-31T20:00:00Z",
+    "genesis_commit_oid": "g0genesis",
+    "ledger_epoch": 1,
+    "evidence_repo_ref_snapshot": {
+     "ledger_v1_head_oid": "L1",
+     "consumption_requests_v1_head_oid": "Q1",
+     "execution_ownership_v1_head_oid": null,
+     "captured_at_utc": "2026-12-31T19:10:00Z",
+     "ref_count": 2
+    },
+    "hash_chain_from_a1_head_ok": true,
+    "latest_candidate_receipts": [
+     {
+      "order": 1,
+      "candidate_id": "cand-01",
+      "receipt_sha256": "rc1"
+     },
+     {
+      "order": 2,
+      "candidate_id": "cand-02",
+      "receipt_sha256": "rc2"
+     },
+     {
+      "order": 3,
+      "candidate_id": "cand-03",
+      "receipt_sha256": "rc3"
+     },
+     {
+      "order": 4,
+      "candidate_id": "cand-04",
+      "receipt_sha256": "rc4"
+     },
+     {
+      "order": 4,
+      "candidate_id": "cand-04",
+      "receipt_sha256": "rc4"
+     }
+    ],
+    "completed_candidates": 4,
+    "execution_state_snapshot": {
+     "plan_state": "COMPLETED",
+     "candidates_verified": 4,
+     "termination_mode": "ALL_COMPLETE",
+     "terminal_candidates": [
+      {
+       "order": 1,
+       "candidate_id": "cand-01"
+      },
+      {
+       "order": 2,
+       "candidate_id": "cand-02"
+      },
+      {
+       "order": 3,
+       "candidate_id": "cand-03"
+      },
+      {
+       "order": 4,
+       "candidate_id": "cand-04"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "seq_check": "VALID",
+    "payload_check": "INVALID",
+    "code": "PRE_FINAL_RECEIPT_DUPLICATE",
+    "overall": "INVALID"
+   }
+  },
+  {
+   "variant_id": "R5-CE-09_RECEIPT_WRONG_CANDIDATE",
+   "description_ko": "영수증 order 4의 candidate_id가 종결 범위 후보와 다름(cand-99) -> PRE_FINAL_RECEIPT_CANDIDATE_MISMATCH",
+   "anchor_payload": {
+    "anchor_kind": "A2_EXECUTION_PROGRESS",
+    "anchor_seq": 4,
+    "checkpoint_reason": "PRE_FINAL_ACCEPTANCE",
+    "execution_id": "EXEC-001",
+    "ledger_instance_id": "L1",
+    "previous_checkpoint_ref": "anchors/A2-candidate-progress",
+    "previous_anchor_commit": "c000a3",
+    "previous_receipt_sha256": "rc3",
+    "last_trusted_head_oid": "L_c4_receipt",
+    "last_trusted_event_seq": 50,
+    "recovery_status": "NORMAL",
+    "issued_by_actor": "HK_OPERATOR_INTERACTIVE",
+    "issued_at_utc": "2026-12-31T20:00:00Z",
+    "genesis_commit_oid": "g0genesis",
+    "ledger_epoch": 1,
+    "evidence_repo_ref_snapshot": {
+     "ledger_v1_head_oid": "L1",
+     "consumption_requests_v1_head_oid": "Q1",
+     "execution_ownership_v1_head_oid": null,
+     "captured_at_utc": "2026-12-31T19:10:00Z",
+     "ref_count": 2
+    },
+    "hash_chain_from_a1_head_ok": true,
+    "latest_candidate_receipts": [
+     {
+      "order": 1,
+      "candidate_id": "cand-01",
+      "receipt_sha256": "rc1"
+     },
+     {
+      "order": 2,
+      "candidate_id": "cand-02",
+      "receipt_sha256": "rc2"
+     },
+     {
+      "order": 3,
+      "candidate_id": "cand-03",
+      "receipt_sha256": "rc3"
+     },
+     {
+      "order": 4,
+      "candidate_id": "cand-99",
+      "receipt_sha256": "rc4"
+     }
+    ],
+    "completed_candidates": 4,
+    "execution_state_snapshot": {
+     "plan_state": "COMPLETED",
+     "candidates_verified": 4,
+     "termination_mode": "ALL_COMPLETE",
+     "terminal_candidates": [
+      {
+       "order": 1,
+       "candidate_id": "cand-01"
+      },
+      {
+       "order": 2,
+       "candidate_id": "cand-02"
+      },
+      {
+       "order": 3,
+       "candidate_id": "cand-03"
+      },
+      {
+       "order": 4,
+       "candidate_id": "cand-04"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "seq_check": "VALID",
+    "payload_check": "INVALID",
+    "code": "PRE_FINAL_RECEIPT_CANDIDATE_MISMATCH",
+    "overall": "INVALID"
+   }
+  },
+  {
+   "variant_id": "R5-CE-09_RECEIPT_OUT_OF_SCOPE",
+   "description_ko": "STOP_ON_FIRST_FAILURE 종결 범위 1~2인데 영수증 order 3 포함 -> PRE_FINAL_RECEIPT_OUT_OF_SCOPE",
+   "anchor_payload": {
+    "anchor_kind": "A2_EXECUTION_PROGRESS",
+    "anchor_seq": 4,
+    "checkpoint_reason": "PRE_FINAL_ACCEPTANCE",
+    "execution_id": "EXEC-001",
+    "ledger_instance_id": "L1",
+    "previous_checkpoint_ref": "anchors/A2-candidate-progress",
+    "previous_anchor_commit": "c000a3",
+    "previous_receipt_sha256": "rc3",
+    "last_trusted_head_oid": "L_c4_receipt",
+    "last_trusted_event_seq": 50,
+    "recovery_status": "NORMAL",
+    "issued_by_actor": "HK_OPERATOR_INTERACTIVE",
+    "issued_at_utc": "2026-12-31T20:00:00Z",
+    "genesis_commit_oid": "g0genesis",
+    "ledger_epoch": 1,
+    "evidence_repo_ref_snapshot": {
+     "ledger_v1_head_oid": "L1",
+     "consumption_requests_v1_head_oid": "Q1",
+     "execution_ownership_v1_head_oid": null,
+     "captured_at_utc": "2026-12-31T19:10:00Z",
+     "ref_count": 2
+    },
+    "hash_chain_from_a1_head_ok": true,
+    "latest_candidate_receipts": [
+     {
+      "order": 1,
+      "candidate_id": "cand-01",
+      "receipt_sha256": "rc1"
+     },
+     {
+      "order": 2,
+      "candidate_id": "cand-02",
+      "receipt_sha256": "rc2"
+     },
+     {
+      "order": 3,
+      "candidate_id": "cand-03",
+      "receipt_sha256": "rc3"
+     }
+    ],
+    "completed_candidates": 2,
+    "execution_state_snapshot": {
+     "plan_state": "COMPLETED",
+     "candidates_verified": 2,
+     "termination_mode": "STOP_ON_FIRST_FAILURE",
+     "terminal_candidates": [
+      {
+       "order": 1,
+       "candidate_id": "cand-01"
+      },
+      {
+       "order": 2,
+       "candidate_id": "cand-02"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "seq_check": "VALID",
+    "payload_check": "INVALID",
+    "code": "PRE_FINAL_RECEIPT_OUT_OF_SCOPE",
+    "overall": "INVALID"
+   }
+  },
+  {
+   "variant_id": "PRE_FINAL_SCOPE_INCONSISTENT",
+   "description_ko": "종결 후보 목록 3개인데 completed_candidates=4 -> PRE_FINAL_SCOPE_INCONSISTENT",
+   "anchor_payload": {
+    "anchor_kind": "A2_EXECUTION_PROGRESS",
+    "anchor_seq": 4,
+    "checkpoint_reason": "PRE_FINAL_ACCEPTANCE",
+    "execution_id": "EXEC-001",
+    "ledger_instance_id": "L1",
+    "previous_checkpoint_ref": "anchors/A2-candidate-progress",
+    "previous_anchor_commit": "c000a3",
+    "previous_receipt_sha256": "rc3",
+    "last_trusted_head_oid": "L_c4_receipt",
+    "last_trusted_event_seq": 50,
+    "recovery_status": "NORMAL",
+    "issued_by_actor": "HK_OPERATOR_INTERACTIVE",
+    "issued_at_utc": "2026-12-31T20:00:00Z",
+    "genesis_commit_oid": "g0genesis",
+    "ledger_epoch": 1,
+    "evidence_repo_ref_snapshot": {
+     "ledger_v1_head_oid": "L1",
+     "consumption_requests_v1_head_oid": "Q1",
+     "execution_ownership_v1_head_oid": null,
+     "captured_at_utc": "2026-12-31T19:10:00Z",
+     "ref_count": 2
+    },
+    "hash_chain_from_a1_head_ok": true,
+    "latest_candidate_receipts": [
+     {
+      "order": 1,
+      "candidate_id": "cand-01",
+      "receipt_sha256": "rc1"
+     },
+     {
+      "order": 2,
+      "candidate_id": "cand-02",
+      "receipt_sha256": "rc2"
+     },
+     {
+      "order": 3,
+      "candidate_id": "cand-03",
+      "receipt_sha256": "rc3"
+     },
+     {
+      "order": 4,
+      "candidate_id": "cand-04",
+      "receipt_sha256": "rc4"
+     }
+    ],
+    "completed_candidates": 4,
+    "execution_state_snapshot": {
+     "plan_state": "COMPLETED",
+     "candidates_verified": 4,
+     "termination_mode": "ALL_COMPLETE",
+     "terminal_candidates": [
+      {
+       "order": 1,
+       "candidate_id": "cand-01"
+      },
+      {
+       "order": 2,
+       "candidate_id": "cand-02"
+      },
+      {
+       "order": 3,
+       "candidate_id": "cand-03"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "seq_check": "VALID",
+    "payload_check": "INVALID",
+    "code": "PRE_FINAL_SCOPE_INCONSISTENT",
+    "overall": "INVALID"
+   }
+  },
+  {
+   "variant_id": "RECEIPT_FIELD_MISSING",
+   "description_ko": "영수증 receipt_sha256 빈 문자열 -> PRE_FINAL_RECEIPT_FIELD_MISSING",
+   "anchor_payload": {
+    "anchor_kind": "A2_EXECUTION_PROGRESS",
+    "anchor_seq": 4,
+    "checkpoint_reason": "PRE_FINAL_ACCEPTANCE",
+    "execution_id": "EXEC-001",
+    "ledger_instance_id": "L1",
+    "previous_checkpoint_ref": "anchors/A2-candidate-progress",
+    "previous_anchor_commit": "c000a3",
+    "previous_receipt_sha256": "rc3",
+    "last_trusted_head_oid": "L_c4_receipt",
+    "last_trusted_event_seq": 50,
+    "recovery_status": "NORMAL",
+    "issued_by_actor": "HK_OPERATOR_INTERACTIVE",
+    "issued_at_utc": "2026-12-31T20:00:00Z",
+    "genesis_commit_oid": "g0genesis",
+    "ledger_epoch": 1,
+    "evidence_repo_ref_snapshot": {
+     "ledger_v1_head_oid": "L1",
+     "consumption_requests_v1_head_oid": "Q1",
+     "execution_ownership_v1_head_oid": null,
+     "captured_at_utc": "2026-12-31T19:10:00Z",
+     "ref_count": 2
+    },
+    "hash_chain_from_a1_head_ok": true,
+    "latest_candidate_receipts": [
+     {
+      "order": 1,
+      "candidate_id": "cand-01",
+      "receipt_sha256": "rc1"
+     },
+     {
+      "order": 2,
+      "candidate_id": "cand-02",
+      "receipt_sha256": ""
+     },
+     {
+      "order": 3,
+      "candidate_id": "cand-03",
+      "receipt_sha256": "rc3"
+     },
+     {
+      "order": 4,
+      "candidate_id": "cand-04",
+      "receipt_sha256": "rc4"
+     }
+    ],
+    "completed_candidates": 4,
+    "execution_state_snapshot": {
+     "plan_state": "COMPLETED",
+     "candidates_verified": 4,
+     "termination_mode": "ALL_COMPLETE",
+     "terminal_candidates": [
+      {
+       "order": 1,
+       "candidate_id": "cand-01"
+      },
+      {
+       "order": 2,
+       "candidate_id": "cand-02"
+      },
+      {
+       "order": 3,
+       "candidate_id": "cand-03"
+      },
+      {
+       "order": 4,
+       "candidate_id": "cand-04"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "seq_check": "VALID",
+    "payload_check": "INVALID",
+    "code": "PRE_FINAL_RECEIPT_FIELD_MISSING",
+    "overall": "INVALID"
+   }
+  }
+ ],
+ "legacy_negative_control_ref": "downloads/iaas-c1-r2-2-entry-evidence-correction-20261231/fixtures/fixture-pre-final-acceptance.json"
+}

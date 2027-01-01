@@ -1,0 +1,177 @@
+{
+ "record_type": "IAAS_C1_R2A_ELIGIBILITY_SEPARATION_CONTRACT",
+ "schema": "iaas-c1-r2a.eligibility-separation.1",
+ "generated_at_kst": "2026-12-31T15:45:00+09:00",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2/R2-A",
+ "subunit": "R2-A",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-021",
+ "status": "R2A_DESIGN_ONLY_NOT_IMPLEMENTED",
+ "approval_issued": false,
+ "addressed_findings": [
+  "C1R1-N01",
+  "C1R1-N03",
+  "C1R1-N07"
+ ],
+ "boundary": {
+  "approval_issued": false,
+  "PRE_A": "NOT_RUN",
+  "PRE_A_SATISFIED": 0,
+  "HK_D7": "NOT_ISSUED",
+  "HK_D7_ISSUANCE_AUTHORIZED": false,
+  "REAL_663_EXECUTION_AUTHORIZED": false,
+  "REAL_EXECUTION_LAYER_READY": false,
+  "EXECUTION": "BLOCKED",
+  "REAL_663": "NOT_RUN",
+  "C1_IMPLEMENTATION": "NOT_IMPLEMENTED",
+  "ADDITIONAL_CHARGE_CEILING_MICROUSD": 0,
+  "ACTUAL_BILLING_MICROUSD": null,
+  "D03_ISOLATED": true,
+  "D03_MIXED": false
+ },
+ "title_ko": "소비 자격(CONSUMPTION_ELIGIBLE) · 실행 자격(DISPATCH_ELIGIBLE) · 제품 시작 자격(PRODUCT_START_ALLOWED) 3자격 분리 계약",
+ "sequence_id": "C1-R2A-SEQ-1",
+ "three_gates": {
+  "CONSUMPTION_ELIGIBLE": {
+   "evaluated_at_stage": "S04",
+   "evaluated_in": "VM-1 (Phase-1 consume job)",
+   "evaluated_when": "S05(CRR 기록)·S06(소비 커밋) 이전, 읽기 전용",
+   "meaning": "승인을 원장에서 1회 소비해도 되는가 — 소비 이전 모든 전제(승인·측정·원장·창·철회·Phase-1 자체 환경)의 논리곱",
+   "if_false": "exit 78. CRR 미기록, 소비 0, 승인 미소비 유지. 같은 run 재시도 0."
+  },
+  "DISPATCH_ELIGIBLE": {
+   "evaluated_at_stage": "S08",
+   "evaluated_in": "VM-2 (Phase-2 execute job, 실제 실행 VM)",
+   "evaluated_when": "VM-2 생성·RV-30 재검증·A1 검증·소비 정합성·승인 최신성 확인 이후, lease 취득(S09) 이전",
+   "meaning": "이미 소비된 계획을 실제 이 VM에서 시작해도 되는가 — 실제 실행 VM 환경 계약과 A1·실행자·소유권·최신성의 논리곱",
+   "if_false": "제품 미시작. approval_consumed=true 보존. 계획 BLOCKED(만료·철회는 ABORTED). 자동 재시도 0, 승인 재사용 0."
+  },
+  "PRODUCT_START_ALLOWED": {
+   "evaluated_at_stage": "S09-S10",
+   "evaluated_in": "VM-2 (supervisor, 후보별 GO 직전)",
+   "evaluated_when": "후보 k의 Candidate Eligibility → Candidate Dispatch(dispatch 영속) → Candidate Running(child spawn 직전) 시점마다 재평가",
+   "meaning": "특정 후보 프로세스를 지금 spawn·GO 해도 되는가 — DISPATCH_ELIGIBLE 유지 + 소비·소유권·GO 조건·후보별 조건의 논리곱",
+   "if_false": "해당 후보 미시작(또는 GO 미송신). 후보 BLOCKED · 남은 후보 NOT_RUN_BLOCKED_BY_PRIOR_CANDIDATE."
+  }
+ },
+ "separation_rules": [
+  "SEP-01: 세 자격은 서로 다른 시점·다른 VM에서 독립적으로 평가되는 별개 불리언이며, 어느 하나에서 다른 하나를 추론하지 않는다.",
+  "SEP-02: CONSUMPTION_ELIGIBLE의 모든 원소는 OFFLINE_PRE 또는 VM_1에서 평가 가능해야 한다. VM_2 측정 원소(재검증 30항목·보호·자원·격리 실측)는 포함하지 않는다.",
+  "SEP-03: CONSUMPTION_ELIGIBLE=true는 DISPATCH_ELIGIBLE이나 PRODUCT_START_ALLOWED를 함의하지 않는다. 소비 성공≠실행 성공 원칙 유지.",
+  "SEP-04: DISPATCH_ELIGIBLE은 VM-1에서 평가하지 않는다. VM-1의 환경 측정은 VM-2 재검증을 대신하지 않는다(SR-03).",
+  "SEP-05: 소비(S06) 이후 CONSUMPTION_ELIGIBLE은 영구히 재사용 불가(false 취급)다 — 1회 승인·1회 소비. 제품 시작은 DISPATCH_ELIGIBLE ∧ PRODUCT_START_ALLOWED로만 판단한다.",
+  "SEP-06: 각 자격의 평가 결과는 사유 코드와 함께 기록하고, unknown 원소는 null/UNKNOWN으로 두며 0/false로 채우지 않는다.",
+  "SEP-07: 자격 평가 자체는 상태를 바꾸지 않는다(읽기 전용). 상태 변경은 S05(CRR)·S06(소비)·S09(DISPATCH_MARKED)·S10(후보 단계)에서만 일어난다."
+ ],
+ "atoms": {
+  "PRE_A_28_SATISFIED": {"evaluated_in": "OFFLINE_PRE", "defined_in": "01-PRE-A-28-CHECKLIST-R1", "note": "28항목 전부 SATISFIED·독립 검증 완료"},
+  "HK_D7_AUTHENTIC_AND_VALID": {"evaluated_in": "OFFLINE_PRE", "defined_in": "approval authenticity (R1 §2.6, R2-B 개정)", "note": "승인 진본성·유효"},
+  "PRE_A_APPROVAL_LINK_VERIFIED": {"evaluated_in": "OFFLINE_PRE", "defined_in": "PRE_A_APPROVAL_LINK", "note": "PRE-A digest와 승인 연결 검증"},
+  "REAL_MEASUREMENT_INDEPENDENTLY_VERIFIED": {"evaluated_in": "OFFLINE_PRE", "defined_in": "IAAS_C1_REAL_MEASUREMENT_INDEPENDENT_VERIFICATION", "note": "독립 검증자 레코드 존재"},
+  "LEDGER_DURABILITY_VERIFIED": {"evaluated_in": "OFFLINE_PRE", "defined_in": "R1 ledger contract", "note": "원장 저장·앵커 구조 승인·검증"},
+  "COST_CEILING_CONFIRMED": {"evaluated_in": "OFFLINE_PRE", "defined_in": "R1 C1D-N17 비용표", "note": "상한 확인, 추가 비용 0"},
+  "ACTUAL_EXECUTION_EXPLICITLY_AUTHORIZED": {"evaluated_in": "OFFLINE_PRE", "defined_in": "REAL_663_EXECUTION_AUTHORIZED", "note": "HK 별도 명시 승인(true 기록) 전에는 false"},
+  "INV_D03": {"evaluated_in": "ALL_STAGES", "defined_in": "D-03 완전 분리 불변식", "note": "D03_ISOLATED=true, D03_MIXED=false"},
+  "NO_OTHER_DISPATCH_BLOCKERS": {"evaluated_in": "VM_1_OR_VM_2", "defined_in": "호출 시점 판정", "note": "미해결 차단 사유 부재"},
+  "PRE_B_2_VERIFIED": {"evaluated_in": "VM_1", "defined_in": "PRE-B 2항목", "note": "Phase-1에서 승인·측정 진본성 검증"},
+  "LEDGER_ANCHOR_PRE_CONSUME_CHECKS_PASS": {"evaluated_in": "VM_1", "defined_in": "contracts/c1-r2a-anchor-cadence-contract.json", "checks": ["P1-R1", "P1-R2", "P1-R3", "P1-R4", "P1-R5", "P1-R6"]},
+  "CONSUMPTION_REQUEST_STATE_CLEAR": {"evaluated_in": "VM_1", "defined_in": "contracts/c1-r2a-in-doubt-request-and-recovery-contract.json", "checks": ["P1-R7", "P1-R9"]},
+  "EXECUTION_ID_UNIQUE": {"evaluated_in": "VM_1", "defined_in": "contracts/c1-r2a-execution-ownership-lease-contract.json", "checks": ["P1-R8"]},
+  "PHASE1_ENVIRONMENT_CONTRACT_VERIFIED": {"evaluated_in": "VM_1", "defined_in": "contracts/c1-r2a-phase-verification-scope-matrix.json", "checks": ["P1-E1", "P1-E2", "P1-E3", "P1-E4"]},
+  "APPROVAL_WINDOW_OPEN_AT_CONSUME": {"evaluated_in": "VM_1", "defined_in": "contracts/c1-r2a-expiry-revocation-contract.json", "checks": ["CHK-EX-01"]},
+  "NO_REVOCATION_AT_CONSUME": {"evaluated_in": "VM_1", "defined_in": "contracts/c1-r2a-expiry-revocation-contract.json", "checks": ["CHK-EX-04"]},
+  "CONSUMPTION_ANCHOR_CONFIRMED": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-anchor-cadence-contract.json", "checks": ["P2-A1-R1", "P2-A1-R2", "P2-A1-R3", "P2-A1-R4", "P2-A1-R5", "P2-A1-R10"]},
+  "CONSUMPTION_BINDING_MATCHES_ANCHOR": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-anchor-cadence-contract.json", "checks": ["P2-A1-R6", "P2-A1-R7", "P2-A1-R8", "P2-CR-1"]},
+  "CURRENT_EXECUTION_ENVIRONMENT_REVALIDATED": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-phase-verification-scope-matrix.json", "checks": ["P2-RV-01", "RV-01", "RV-02", "RV-03", "RV-04", "RV-05", "RV-06", "RV-07", "RV-08", "RV-09", "RV-10", "RV-11", "RV-12", "RV-13", "RV-14", "RV-15", "RV-16", "RV-17", "RV-18", "RV-19", "RV-20", "RV-21", "RV-22", "RV-23", "RV-24", "RV-25", "RV-26", "RV-27", "RV-28", "RV-29", "RV-30"]},
+  "PROTECTION_READY": {"evaluated_in": "VM_2", "defined_in": "RV 매트릭스", "checks": ["RV-11", "RV-18", "RV-23"]},
+  "NETWORK_BOUNDARY_READY": {"evaluated_in": "VM_2", "defined_in": "RV 매트릭스", "checks": ["RV-12"]},
+  "RESOURCE_ENFORCEMENT_READY": {"evaluated_in": "VM_2", "defined_in": "RV 매트릭스", "checks": ["RV-21"]},
+  "EXECUTOR_INDEPENDENCE_VERIFIED": {"evaluated_in": "VM_2", "defined_in": "RV 매트릭스", "checks": ["RV-19", "RV-20"]},
+  "DESIGNATED_PHASE2_EXECUTOR_MATCHES": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-anchor-cadence-contract.json", "checks": ["P2-A1-R9"]},
+  "EXECUTION_OWNERSHIP_FREE_OR_HELD_BY_THIS_RUN": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-execution-ownership-lease-contract.json", "checks": ["LS-01", "LS-02", "LS-06"]},
+  "NO_REVOCATION_OR_EXPIRY_AT_DISPATCH": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-expiry-revocation-contract.json", "checks": ["CHK-EX-02", "CHK-EX-04"]},
+  "EXECUTION_PLAN_BINDING_MATCHES_A1": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-anchor-cadence-contract.json", "checks": ["P2-A1-R8"]},
+  "APPROVAL_CONSUMPTION_DURABLE": {"evaluated_in": "VM_2", "defined_in": "anchor A1", "checks": ["P2-A1-R6", "P2-A1-R7", "P2-CR-1"]},
+  "DISPATCH_MARK_DURABLE": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-candidate-go-and-parent-invariants-contract.json", "checks": ["CHK-CG-02"]},
+  "GO_INVARIANTS_VERIFIED": {"evaluated_in": "VM_2", "defined_in": "R8.1 bridge_supervisor _verify_persistent_go_record (동결 무수정 참조)", "note": "8개 불변조건은 GO_SENT 이후 영속 기록 재조회로만 검증한다 — 후보 Candidate Running 단계 전용(C1R1-N03 해소).", "checks": ["CHK-CG-03"]},
+  "EXECUTION_OWNERSHIP_HELD_BY_THIS_RUN": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-execution-ownership-lease-contract.json", "checks": ["LS-02", "LS-04"]},
+  "NO_REVOCATION_OR_EXPIRY": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-expiry-revocation-contract.json", "checks": ["CHK-EX-03", "CHK-EX-04"]},
+  "CANDIDATE_ELIGIBILITY_PASSED": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-candidate-go-and-parent-invariants-contract.json", "checks": ["CHK-CG-01"]},
+  "CANDIDATE_DISPATCH_PERSISTED": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-candidate-go-and-parent-invariants-contract.json", "checks": ["CHK-CG-02"]},
+  "PRIOR_CANDIDATES_TERMINAL_SUCCESS": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-candidate-go-and-parent-invariants-contract.json", "checks": ["CHK-CG-04"]},
+  "CANDIDATE_NEVER_STARTED_BEFORE": {"evaluated_in": "VM_2", "defined_in": "contracts/c1-r2a-candidate-go-and-parent-invariants-contract.json", "checks": ["CHK-CG-05"]}
+ },
+ "CONSUMPTION_ELIGIBLE": {
+  "all_of": [
+   "PRE_A_28_SATISFIED",
+   "HK_D7_AUTHENTIC_AND_VALID",
+   "PRE_A_APPROVAL_LINK_VERIFIED",
+   "PRE_B_2_VERIFIED",
+   "REAL_MEASUREMENT_INDEPENDENTLY_VERIFIED",
+   "LEDGER_DURABILITY_VERIFIED",
+   "COST_CEILING_CONFIRMED",
+   "ACTUAL_EXECUTION_EXPLICITLY_AUTHORIZED",
+   "INV_D03",
+   "NO_OTHER_DISPATCH_BLOCKERS",
+   "LEDGER_ANCHOR_PRE_CONSUME_CHECKS_PASS",
+   "CONSUMPTION_REQUEST_STATE_CLEAR",
+   "EXECUTION_ID_UNIQUE",
+   "PHASE1_ENVIRONMENT_CONTRACT_VERIFIED",
+   "APPROVAL_WINDOW_OPEN_AT_CONSUME",
+   "NO_REVOCATION_AT_CONSUME"
+  ]
+ },
+ "DISPATCH_ELIGIBLE": {
+  "all_of": [
+   "CONSUMPTION_ANCHOR_CONFIRMED",
+   "CONSUMPTION_BINDING_MATCHES_ANCHOR",
+   "CURRENT_EXECUTION_ENVIRONMENT_REVALIDATED",
+   "PROTECTION_READY",
+   "NETWORK_BOUNDARY_READY",
+   "RESOURCE_ENFORCEMENT_READY",
+   "EXECUTOR_INDEPENDENCE_VERIFIED",
+   "DESIGNATED_PHASE2_EXECUTOR_MATCHES",
+   "EXECUTION_OWNERSHIP_FREE_OR_HELD_BY_THIS_RUN",
+   "NO_REVOCATION_OR_EXPIRY_AT_DISPATCH",
+   "EXECUTION_PLAN_BINDING_MATCHES_A1",
+   "NO_OTHER_DISPATCH_BLOCKERS",
+   "INV_D03"
+  ]
+ },
+ "PRODUCT_START_ALLOWED": {
+  "evaluated_per_candidate": true,
+  "all_of": [
+   "DISPATCH_ELIGIBLE",
+   "APPROVAL_CONSUMPTION_DURABLE",
+   "DISPATCH_MARK_DURABLE",
+   "EXECUTION_OWNERSHIP_HELD_BY_THIS_RUN",
+   "NO_REVOCATION_OR_EXPIRY",
+   "CONSUMPTION_ANCHOR_CONFIRMED",
+   "CANDIDATE_ELIGIBILITY_PASSED",
+   "CANDIDATE_DISPATCH_PERSISTED",
+   "CANDIDATE_NEVER_STARTED_BEFORE",
+   "GO_INVARIANTS_VERIFIED"
+  ],
+  "candidate_k_gt_1_additional": [
+   "PRIOR_CANDIDATES_TERMINAL_SUCCESS"
+  ],
+  "stage_order_note": "GO_INVARIANTS_VERIFIED는 GO_SENT 이후 Candidate Running 단계에서 검증되는 영속 기록 불변조건이다(먼저 spawn·RUNNING·GO_SENT가 영속된 뒤 8개 불변조건을 재조회로 확인). 따라서 같은 시점의 plan_state에 'AUTHORIZED/DISPATCH_MARKED'와 'RUNNING'을 동시에 요구하지 않는다(C1R1-N03)."
+ },
+ "phase_consistency_invariants": [
+  "PCI-01: CONSUMPTION_ELIGIBLE의 모든 원소 evaluated_in ∈ {OFFLINE_PRE, VM_1, ALL_STAGES, VM_1_OR_VM_2}.",
+  "PCI-02: DISPATCH_ELIGIBLE·PRODUCT_START_ALLOWED의 모든 원소 evaluated_in ∈ {VM_2, ALL_STAGES, VM_1_OR_VM_2}.",
+  "PCI-03: VM_2 전용 원소는 CONSUMPTION_ELIGIBLE에 나타나지 않는다.",
+  "PCI-04: 세 논리곱의 교집합 원소는 공통 기반 원소(INV_D03, NO_OTHER_DISPATCH_BLOCKERS, CONSUMPTION_ANCHOR_CONFIRMED 등)뿐이며, 서로 다른 자격을 함의하지 않는다."
+ ],
+ "verification_checks": {
+  "CHK-SEP-01": {"rule": "CONSUMPTION_ELIGIBLE의 모든 원소는 OFFLINE_PRE·VM_1·ALL_STAGES·VM_1_OR_VM_2 중 하나이며 VM_2 전용 원소가 없다.", "checked_by": "tools/selfcheck_r2a.py"},
+  "CHK-SEP-02": {"rule": "DISPATCH_ELIGIBLE·PRODUCT_START_ALLOWED의 모든 원소는 VM_2·ALL_STAGES·VM_1_OR_VM_2 중 하나이며, 세 자격은 서로 함의하지 않는다.", "checked_by": "tools/selfcheck_r2a.py"}
+ },
+ "r1_mapping": {
+  "r1_DISPATCH_ELIGIBLE_split": {
+   "to_CONSUMPTION_ELIGIBLE": ["PRE_A_28_SATISFIED", "HK_D7_AUTHENTIC_AND_VALID", "PRE_A_APPROVAL_LINK_VERIFIED", "PRE_B_2_VERIFIED", "REAL_MEASUREMENT_INDEPENDENTLY_VERIFIED", "EXECUTOR_INDEPENDENCE_VERIFIED(오프라인 증빙 부분)", "LEDGER_DURABILITY_VERIFIED", "COST_CEILING_CONFIRMED", "ACTUAL_EXECUTION_EXPLICITLY_AUTHORIZED", "INV_D03", "NO_OTHER_DISPATCH_BLOCKERS"],
+   "to_DISPATCH_ELIGIBLE": ["CURRENT_EXECUTION_ENVIRONMENT_REVALIDATED", "PROTECTION_READY", "NETWORK_BOUNDARY_READY", "RESOURCE_ENFORCEMENT_READY", "EXECUTOR_INDEPENDENCE_VERIFIED(VM-2 실측 부분)", "CONSUMPTION_ANCHOR_CONFIRMED", "EXECUTION_OWNERSHIP_FREE_OR_HELD_BY_THIS_RUN", "NO_REVOCATION_OR_EXPIRY_AT_DISPATCH"],
+   "new_in_r2a": ["LEDGER_ANCHOR_PRE_CONSUME_CHECKS_PASS", "CONSUMPTION_REQUEST_STATE_CLEAR", "EXECUTION_ID_UNIQUE", "PHASE1_ENVIRONMENT_CONTRACT_VERIFIED", "APPROVAL_WINDOW_OPEN_AT_CONSUME", "NO_REVOCATION_AT_CONSUME", "CONSUMPTION_BINDING_MATCHES_ANCHOR", "DESIGNATED_PHASE2_EXECUTOR_MATCHES", "EXECUTION_PLAN_BINDING_MATCHES_A1"]
+  },
+  "r1_PRODUCT_START_ALLOWED": "R1 7원소(DISPATCH_ELIGIBLE, APPROVAL_CONSUMPTION_DURABLE, DISPATCH_MARK_DURABLE, GO_INVARIANTS_VERIFIED, EXECUTION_OWNERSHIP_VERIFIED→EXECUTION_OWNERSHIP_HELD_BY_THIS_RUN, NO_REVOCATION_OR_EXPIRY, CONSUMPTION_ANCHOR_CONFIRMED) 전부 유지하고 후보별 조건(CANDIDATE_ELIGIBILITY_PASSED, CANDIDATE_DISPATCH_PERSISTED, CANDIDATE_NEVER_STARTED_BEFORE, PRIOR_CANDIDATES_TERMINAL_SUCCESS)을 추가한다."
+ }
+}

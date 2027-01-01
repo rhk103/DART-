@@ -1,0 +1,593 @@
+diff --git a/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts b/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts
+index 0490178..fc5a5bf 100644
+--- a/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts
++++ b/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts
+@@ -2,6 +2,8 @@
+  * D-03 P2-R6-A(EXT-R5-02·EXT-R5-03·EXT-R5-05) + P2-R7-A(EXT-R6-04~08) — **금융 업무 신원과 사실 단위 집계**.
+  * D-03 P2-R9-A(EXT-R8-02·EXT-R8-03·EXT-R8-03B) — 상위 합계의 **범위 인식**(연결 요소별 기여액 1회, 교차검증 전건 보존),
+  * 복합 종류 번호 라벨의 **부분 겹침**(OVERLAP) 경계, 단가(발행가액)의 **비가산** 역할 분리.
++ * D-03 P2-R10-A(EXT-R9-03·EXT-R9-04) — 범위 라벨만 있는 연결 요소에서 서로 다른 범위의 **같은 수량**을 동일 증권 반복으로
++ * 축약하지 않는다(보류). 단가는 같은 값이라도 **독립 세부 증권이 둘 이상이면 각각 보존**(COMPONENT), 범위 라벨은 UNKNOWN.
+  *
+  * 왜 —
+  *   R5-A의 `FinancialCellEvidence`는 물리 셀 근거(정정 전후·단위·통화·비고 제외)를 만들었지만,
+@@ -337,10 +339,58 @@ type ShareComponentResolution =
+   | { readonly kind: "resolved"; readonly total: number; readonly assignment: ShareComponentAssignment }
+   | { readonly kind: "held"; readonly status: FinancialFactAggregationStatus; readonly reason: string };
+ 
++/**
++ * 부분 교집합을 가진 복합 범위 두 개(제1종·제2종 / 제2종·제3종)의 합집합 전체 수량을 포함배제로 계산한다(EXT-R9-03).
++ *   합집합 = A + B − (A ∩ B). 교집합의 모든 종류 번호에 세부 증권 값이 있을 때에만 그 값을 (A ∩ B) 의 실제 수량으로 쓴다.
++ *   값이 같다는 사실만으로는 합집합을 확정하지 않는다 — 교집합 근거가 빠졌거나 세부 합이 라벨 값과 모순되면 null(보류).
++ */
++function deriveCompositeUnionTotal(
++  generalA: ShareComponentNode,
++  generalB: ShareComponentNode,
++  details: readonly ShareComponentNode[],
++): number | null {
++  const aNumbers = shareClassNumbersOf(generalA.identity);
++  const bNumbers = shareClassNumbersOf(generalB.identity);
++  const aSet = new Set(aNumbers);
++  const bSet = new Set(bNumbers);
++  const intersection = aNumbers.filter((number) => bSet.has(number));
++  if (intersection.length === 0) return null;
++  const byNumber = new Map<number, number>();
++  for (const detail of details) {
++    const numbers = shareClassNumbersOf(detail.identity);
++    if (numbers.length !== 1) return null;
++    const number = numbers[0]!;
++    if (!aSet.has(number) && !bSet.has(number)) return null;
++    byNumber.set(number, detail.value);
++  }
++  const intersectionValues: number[] = [];
++  for (const number of intersection) {
++    const value = byNumber.get(number);
++    if (value === undefined) return null;
++    intersectionValues.push(value);
++  }
++  const intersectionSum = checkedSafeIntegerSum(intersectionValues);
++  if (!intersectionSum.ok) return null;
++  // 세부 근거와 복합 라벨 값의 정합성 — 포함된 세부 합 ≤ 라벨 값, 라벨의 모든 종류가 세부로 덮이면 합 == 라벨 값.
++  for (const [labelNumbers, labelValue] of [[aNumbers, generalA.value], [bNumbers, generalB.value]] as const) {
++    const detailValues = labelNumbers.filter((number) => byNumber.has(number)).map((number) => byNumber.get(number)!);
++    const detailSum = checkedSafeIntegerSum(detailValues);
++    if (!detailSum.ok) return null;
++    if (detailSum.value > labelValue) return null;
++    if (detailValues.length === labelNumbers.length && detailSum.value !== labelValue) return null;
++  }
++  if (intersectionSum.value > generalA.value || intersectionSum.value > generalB.value) return null;
++  const total = checkedSafeIntegerSum([generalA.value, generalB.value, -intersectionSum.value]);
++  if (!total.ok || total.value < 0) return null;
++  return total.value;
++}
++
+ /**
+  * 증권 신원 노드(신원별 단일 값)를 구성요소로 해석한다(EXT-R7-02·EXT-R7-03).
+  *   · OVERLAP 은 동등 관계가 아니므로 전이 병합하지 않는다 — 연결 요소 안에서 일반/포괄 라벨과 세부 증권을 구분해
+  *     상위 합계(세부 합 = 상위 값)이면 교차검증으로 인정하고, 불일치·귀속 모호성은 보류한다.
++ *   · 범위 라벨만 있는 연결 요소(복합 라벨 부분 겹침 등)는 서로 다른 범위다 — 값이 같아도 대표값 1회 기여로 축약하지 않고
++ *     보류한다(EXT-R9-03). 연결 요소의 존재는 동일 금융 사실의 입증이 아니다.
+  *   · UNKNOWN 쌍(동일/독립 모두 미입증)은 독립 합산 근거가 없어 보류한다.
+  *   · 세부 증권끼리 명시적으로 DISTINCT 인 경우에만 각각 독립 구성요소로 합산한다.
+  */
+@@ -393,6 +443,7 @@ function resolveShareComponents(nodes: readonly ShareComponentNode[]): ShareComp
+   for (const group of orderedGroups) {
+     const generals = group.filter((node) => isGeneral(node.identity));
+     const details = group.filter((node) => !isGeneral(node.identity));
++    const compositeGenerals = generals.filter((node) => isCompositeShareClassLabel(node.identity));
+     if (generals.length === 0) {
+       if (details.length !== 1) {
+         // 세부 증권끼리만 OVERLAP 으로 이어진 요소 — 어느 쪽이 상위인지, 같은 증권인지 입증되지 않았다.
+@@ -406,15 +457,37 @@ function resolveShareComponents(nodes: readonly ShareComponentNode[]): ShareComp
+       continue;
+     }
+     if (details.length === 0) {
+-      // 일반·포괄·복합 라벨끼리의 겹침 — 값이 같으면 한 번, 다르면 보류.
+-      if (new Set(generals.map((node) => node.value)).size > 1) return held("share-granularity-overlap-unproven");
++      // 범위 라벨만 있는 연결 요소(EXT-R9-03) — 서로 다른 범위 라벨(일반·포괄·복합)이 OVERLAP 으로 이어졌다는 사실은
++      // 동일 증권 범위의 증거가 아니다. 값이 우연히 같다는 사실만으로 대표값 1회 기여로 축약하지 않는다
++      // (예: 제1종·제2종 30만 ↔ 제2종·제3종 30만 — 실제 전체는 40만일 수 있다).
++      // 범위 라벨이 하나뿐인 요소만 그 라벨의 값 1회를 기여액으로 쓴다.
++      if (generals.length > 1) return held("share-granularity-overlap-unproven");
+       const key = generals[0]!.identity;
+-      for (const node of generals) componentKeyOfIdentity.set(node.identity, key);
+       baseRoleOfComponent.set(key, "COMPONENT");
+       componentValue.set(key, generals[0]!.value);
+       contributions.push(generals[0]!.value);
+       continue;
+     }
++    if (compositeGenerals.length >= 2) {
++      // 부분 교집합 복합 범위 두 개 — 교집합 세부 근거까지 포함배제로 검증될 때에만 합집합 전체를 확정한다(EXT-R9-03 · ZI-02).
++      // 복합 라벨이 셋 이상이거나 다른 범위 라벨과 섞인 경우 같은 수량만으로는 전체 합집합을 확정하지 않는다.
++      if (generals.length !== 2) return held("share-granularity-overlap-unproven");
++      const [generalA, generalB] = compositeGenerals as [ShareComponentNode, ShareComponentNode];
++      const unionTotal = deriveCompositeUnionTotal(generalA, generalB, details);
++      if (unionTotal === null) return held("share-granularity-overlap-unproven");
++      for (const node of details) {
++        componentKeyOfIdentity.set(node.identity, node.identity);
++        baseRoleOfComponent.set(node.identity, "COMPONENT");
++        componentValue.set(node.identity, node.value);
++      }
++      for (const node of compositeGenerals) {
++        componentKeyOfIdentity.set(node.identity, node.identity);
++        baseRoleOfComponent.set(node.identity, "TOTAL");
++        componentValue.set(node.identity, node.value);
++      }
++      contributions.push(unionTotal);
++      continue;
++    }
+     if (details.length === 1) {
+       // 입도 겹침 쌍(기타주식 ↔ 전환우선주, 복합 라벨 ↔ 부분 종류 등) — 같은 값이면 같은 증권 반복(1회), 다르면 보류(ZF-11).
+       const detail = details[0]!;
+@@ -859,6 +932,8 @@ type PriceRoleResolution =
+  *   · 단가는 주당 가액이라 세부 증권 단가의 합이 상위 라벨 단가와 같아도 "상위 합계"가 아니다 —
+  *     가산 교차검증(detailSum === generalValue)을 하지 않고 TOTAL 역할을 만들지 않는다.
+  *   · 같은 신원의 같은 값은 반복 1회(첫 셀 COMPONENT, 뒤 REPEATED_EVIDENCE), 같은 신원의 다른 값은 충돌(UNKNOWN).
++ *   · 같은 값이라도 독립 세부 증권이 둘 이상이면 각 증권의 단가 근거를 각각 보존한다(COMPONENT, EXT-R9-04).
++ *     범위 라벨이 둘 이상이거나 세부 증권이 둘 이상인 겹침에서 범위 라벨은 UNKNOWN(어느 증권의 단가인지 미입증).
+  *   · 일반·포괄·복합 라벨(범위 라벨)이 세부 증권과 값이 다르면 그 범위 라벨은 UNKNOWN(어느 증권의 단가인지 미입증),
+  *     명시적으로 독립(DISTINCT)인 세부 증권의 단가는 각각 COMPONENT 로 보존한다.
+  *   · 동일/독립 어느 쪽도 입증되지 않은 신원 쌍(UNKNOWN 관계)이 있으면 전부 UNKNOWN.
+@@ -906,8 +981,14 @@ function resolvePriceComponents(nodes: readonly ShareComponentNode[]): PriceRole
+     .map((indexes) => indexes.map((index) => sorted[index]!).sort((a, b) => a.identity.localeCompare(b.identity)));
+   for (const group of orderedGroups) {
+     const sameValue = new Set(group.map((node) => node.value)).size === 1;
+-    if (sameValue) {
+-      // 입도만 다른 같은 단가 — 같은 사실의 반복 1회(합산·TOTAL 아님).
++    const generals = group.filter((node) => isGeneral(node.identity));
++    const details = group.filter((node) => !isGeneral(node.identity));
++    // 같은 값의 축약은 "같은 사실의 반복"이 입증되는 경우로 한정한다(EXT-R9-04) —
++    // 단일 세부 증권과 그를 덮는 범위 라벨 하나(또는 단일 라벨 혼자)만 1회로 축약한다.
++    //  · 독립 세부 증권이 둘 이상이면 값이 같아도 각 증권의 단가 근거를 각각 보존한다(COMPONENT).
++    //  · 범위 라벨이 둘 이상이면 서로 다른 범위를 같은 사실로 축약하지 않는다 — 전부 UNKNOWN.
++    //  · 범위 라벨(일반·포괄·복합)은 어느 세부 증권의 단가인지도, 상위 합계인지도 입증되지 않았으므로 UNKNOWN.
++    if (sameValue && generals.length <= 1 && details.length <= 1) {
+       const key = group[0]!.identity;
+       for (const node of group) {
+         componentKeyOfIdentity.set(node.identity, key);
+@@ -915,7 +996,7 @@ function resolvePriceComponents(nodes: readonly ShareComponentNode[]): PriceRole
+       }
+       continue;
+     }
+-    // 값이 다르다 — 합산으로 상위 단가를 입증할 수 없다. 범위 라벨은 UNKNOWN, 독립 세부 증권은 각각 보존.
++    // 값이 다르거나 독립 세부 증권이 둘 이상 — 합산으로 상위 단가를 입증할 수 없다. 범위 라벨은 UNKNOWN, 독립 세부 증권은 각각 보존.
+     for (const node of group) {
+       if (isGeneral(node.identity)) {
+         baseRoleOfIdentity.set(node.identity, "UNKNOWN");
+@@ -1026,6 +1107,8 @@ export function annotateAggregationRoles(records: readonly TableEventAttribution
+     }
+     list.forEach((entry, index) => assign(entry, index === 0 ? entry.base : "REPEATED_EVIDENCE"));
+   }
++  //    같은 값의 축약은 단일 세부 증권과 그를 덮는 범위 라벨 하나(또는 단일 라벨 혼자)인 경우로 한정한다 —
++  //    입력 순서가 아니라 대표 신원(component == identity) 셀에 기본 역할을 준다.
+   const shareIdentityOfEntry = (entry: RoleEntry): string => shareSecurityIdentityOf(entry.label) ?? "UNKNOWN_SHARE_CLASS";
+   for (const list of shareGroups.values()) {
+     if (list.some((entry) => !Number.isFinite(entry.value) || !Number.isSafeInteger(entry.value))) {
+@@ -1049,11 +1132,12 @@ export function annotateAggregationRoles(records: readonly TableEventAttribution
+       for (const entry of list) assign(entry, "UNKNOWN");
+       continue;
+     }
++    // 대표 셀은 입력 순서가 아니라 구성요소 대표 신원(component == identity)인 첫 셀이다 — 순서 반전에도 역할이 같다(EXT-R9-03).
+     const seen = new Set<string>();
+     for (const entry of list) {
+       const identity = shareIdentityOfEntry(entry);
+       const component = resolution.assignment.componentKeyOfIdentity.get(identity) ?? identity;
+-      if (seen.has(component)) {
++      if (identity !== component || seen.has(component)) {
+         assign(entry, "REPEATED_EVIDENCE");
+         continue;
+       }
+@@ -1083,6 +1167,7 @@ export function annotateAggregationRoles(records: readonly TableEventAttribution
+       for (const entry of list) assign(entry, "UNKNOWN");
+       continue;
+     }
++    // 대표 셀은 입력 순서가 아니라 구성요소 대표 신원(component == identity)인 첫 셀이다 — 순서 반전에도 역할이 같다(EXT-R9-04).
+     const seen = new Set<string>();
+     for (const entry of list) {
+       const identity = shareIdentityOfEntry(entry);
+@@ -1092,7 +1177,7 @@ export function annotateAggregationRoles(records: readonly TableEventAttribution
+         continue;
+       }
+       const component = resolution.assignment.componentKeyOfIdentity.get(identity) ?? identity;
+-      if (seen.has(component)) {
++      if (identity !== component || seen.has(component)) {
+         assign(entry, "REPEATED_EVIDENCE");
+         continue;
+       }
+diff --git a/artifacts/api-server/test/d03-r10a-finance-overlap-zi.test.mjs b/artifacts/api-server/test/d03-r10a-finance-overlap-zi.test.mjs
+new file mode 100644
+index 0000000..4181f5c
+--- /dev/null
++++ b/artifacts/api-server/test/d03-r10a-finance-overlap-zi.test.mjs
+@@ -0,0 +1,391 @@
++/**
++ * D-03 P2-R10-A — 부분 겹침 복합 증권·동일 단가 증권 신원 반례 ZI-01~10 (외부 감사 v8.40 §8.3~8.7).
++ *
++ * EXT-R9-03 (BLOCKER): 범위 라벨만 있는 OVERLAP 연결 요소에서 서로 다른 복합 범위(제1종·제2종 ↔ 제2종·제3종)의
++ *                      수량이 우연히 같다는 사실만으로 동일 증권 반복 1회로 축약하지 않는다 — 보류(held-conflict).
++ *                      교집합의 모든 세부 증권 값이 있을 때에만 포함배제(A∪B = A+B−A∩B)로 합집합 전체를 검증한다.
++ * EXT-R9-04 (MAJOR)  : 단가(발행가)는 비가산 유지 — 값이 같아도 독립 세부 증권이 둘 이상이면 각각 COMPONENT 로 보존하고,
++ *                      범위 라벨(일반·포괄·복합)은 UNKNOWN 으로 둔다. 반복 축약은 같은 신원 안에서만.
++ * 순서 무관성(ZI-10): 입력 순서를 반전해도 값·귀속·역할·보류 사유가 같다(대표 셀은 입력 순서가 아니라 구성요소 대표 신원).
++ *
++ * 실제 제품 판독기(`parseReportDocumentHtml`·`analyzeDocumentSemantics`)와 순수 집계 모듈
++ * (`src/.../financial-fact-identity.ts` — Node 타입 스트리핑으로 직접 import)을 쓴다.
++ * 경계: 운영 DB·외부 네트워크 없음. 공개 `structured` 계약·기존 시험 기대값 무변경.
++ *
++ * 사용: node --experimental-strip-types --test test/d03-r10a-finance-overlap-zi.test.mjs (node ./build.mjs 이후)
++ */
++import assert from "node:assert/strict";
++import test from "node:test";
++
++process.env.NODE_ENV = "test";
++process.env.DATABASE_URL ||= "postgres://r10a:r10a@127.0.0.1:5499/r10a";
++
++const DIST = new URL("../dist/", import.meta.url).href;
++const { parseReportDocumentHtml, analyzeDocumentSemantics } = await import(`${DIST}dart-bot/dart-client.mjs`);
++const identity = await import("../src/dart-bot/parse/financial-fact-identity.ts");
++
++const RC = "20260916000351";
++const T = (rows) => `<TABLE>${rows.map((row) => `<TR>${row.map((cell) => (/^<T[DH]/i.test(cell) ? cell : `<TD>${cell}</TD>`)).join("")}</TR>`).join("")}</TABLE>`;
++const mk = (body) => `<DOCUMENT><BODY>${body}</BODY></DOCUMENT>`;
++const PAD = `<P>${"가".repeat(450)}</P>`;
++const TITLE = `<P>(2026.09.16) 주요사항보고서(유상증자결정)</P>`;
++const parse = (xml) => parseReportDocumentHtml(xml, RC).structured;
++const attributionOf = (xml) => analyzeDocumentSemantics(xml).attribution;
++const recordsOf = (attr) => attr.tableAttributions ?? [];
++
++let cellSeq = 0;
++const cell = (over = {}) => {
++  cellSeq += 1;
++  return {
++    documentRef: "doc", eventRef: "et0", tableRef: "et0", rowRef: `r${cellSeq}`,
++    cellRef: `r${cellSeq}c1`, anchorRow: cellSeq, anchorColumn: 1,
++    eventGroupRef: "c2:share#0", shareClass: null, componentRef: null, aggregationRole: "UNKNOWN",
++    revisionSide: "AFTER", fieldRole: "NEW_SHARES", label: "보통주식", unit: "주", currency: null,
++    rawValue: "300000", numericValue: 300_000, authority: "CONFIRMED",
++    ...over,
++  };
++};
++const share = (label, numericValue, over = {}) => cell({
++  fieldRole: "NEW_SHARES", label, unit: "주", currency: null, numericValue, rawValue: String(numericValue), ...over,
++});
++const price = (label, numericValue, over = {}) => cell({
++  fieldRole: "ISSUE_PRICE", label, unit: "원", currency: "KRW", numericValue, rawValue: String(numericValue), ...over,
++});
++const annotate = (cells) => identity.annotateAggregationRoles([
++  { financialCells: cells.map((c) => ({ ...c, authority: "CONFIRMED" })) },
++])[0].financialCells;
++const rolesOf = (cells, role) => Object.fromEntries(identity.annotateAggregationRoles([
++  { financialCells: cells.map((c) => ({ ...c, authority: "CONFIRMED" })) },
++])[0].financialCells
++  .filter((c) => c.fieldRole === role && c.authority === "CONFIRMED" && c.revisionSide === "AFTER" && c.aggregationRole !== "UNKNOWN")
++  .map((c) => [c.label, c.aggregationRole]));
++const roleMapByLabel = (cells) => {
++  const seen = new Map();
++  return Object.fromEntries(cells.map((c) => {
++    const n = (seen.get(c.label) ?? 0) + 1;
++    seen.set(c.label, n);
++    return [`${c.label}#${n}`, c.aggregationRole];
++  }));
++};
++
++/* ═══════════════ EXT-R9-03 — 부분 겹침 복합 범위의 동일 수량 축약 금지 (ZI-01~06) ═══════════════ */
++
++test("ZI-01: 부분 겹침 두 복합 범위가 같은 수량이어도 30만으로 확정하지 않는다", () => {
++  // 교정 전: 같은 값 300,000 을 동일 증권 반복으로 축약해 resolved 300,000 (실제 전체는 40만일 수 있음).
++  assert.equal(identity.shareSecurityRelationOf("제1종·제2종 우선주식", "제2종·제3종 우선주식"), "OVERLAP");
++  const cells = [
++    share("제1종·제2종 우선주식", 300_000),
++    share("제2종·제3종 우선주식", 300_000),
++  ];
++  const agg = identity.aggregateNewShares(cells);
++  assert.equal(agg.status, "held-conflict", "서로 다른 증권 범위의 동일 숫자는 동일 금융 사실의 증거가 아니다");
++  assert.equal(agg.value, null, "실제 전체 40만(10+20+10만)일 수 있다 — 30만 확정 금지");
++  assert.equal(agg.reason, "share-granularity-overlap-unproven");
++  assert.ok(agg.conflicts.includes("share-granularity-overlap-unproven"));
++  assert.equal(agg.evidence.length, 2, "두 범위 근거 모두 보존");
++  assert.equal(agg.repeatedEvidence.length, 0, "동일 증권 반복으로 축약 금지");
++  assert.equal(identity.financialFieldAuthorityOf(cells).newShares, "HELD");
++  assert.deepEqual(rolesOf(cells, "NEW_SHARES"), {}, "보류 사례는 확정 역할을 표시하지 않는다");
++
++  // 종단: 전체 판독기에서도 30만 확정 금지(null 보류), 두 셀 모두 UNKNOWN.
++  const xml = mk(`${TITLE}${PAD}${T([
++    ["1. 신주의 종류와 수", "정정 전", "정정 후"],
++    ["제1종·제2종 우선주식 (주)", "270,000", "제1종·제2종 우선주식 (주)", "300,000"],
++    ["제2종·제3종 우선주식 (주)", "270,000", "제2종·제3종 우선주식 (주)", "300,000"],
++  ])}`);
++  assert.equal(parse(xml).newShares, null, "전체 판독기 종단에서도 30만 축약 확정 금지");
++  const after = recordsOf(attributionOf(xml)).flatMap((record) => (record.financialCells ?? [])
++    .filter((c) => c.authority === "CONFIRMED" && c.fieldRole === "NEW_SHARES" && c.revisionSide === "AFTER"));
++  assert.equal(after.length, 2);
++  assert.equal(after.every((c) => c.aggregationRole === "UNKNOWN"), true);
++});
++
++test("ZI-02: 부분 겹침 복합 두 범위와 교집합 세부 값 — 근거 범위로 유일 합계를 검증한다", () => {
++  // {1,2}=30만, {2,3}=30만, 제2종=20만 → |{1,2} ∪ {2,3}| = 30 + 30 − 20 = 40만.
++  const cells = [
++    share("제1종·제2종 우선주식", 300_000),
++    share("제2종·제3종 우선주식", 300_000),
++    share("제2종우선주식", 200_000),
++  ];
++  const agg = identity.aggregateNewShares(cells);
++  assert.equal(agg.status, "resolved");
++  assert.equal(agg.value, 400_000, "포함배제 유일 합계 40만 — 30만 축소·50만 이중 합산 금지");
++  assert.equal(agg.evidence.length, 3, "세 근거 모두 보존");
++  assert.equal(agg.repeatedEvidence.length, 0);
++  assert.deepEqual(rolesOf(cells, "NEW_SHARES"), {
++    "제1종·제2종 우선주식": "TOTAL",
++    "제2종·제3종 우선주식": "TOTAL",
++    "제2종우선주식": "COMPONENT",
++  });
++
++  // 교집합 세부 값이 범위 값과 모순되면(제2종 40만 > 복합 30만) 합집합을 확정하지 않는다.
++  const contradictory = identity.aggregateNewShares([
++    share("제1종·제2종 우선주식", 300_000),
++    share("제2종·제3종 우선주식", 300_000),
++    share("제2종우선주식", 400_000),
++  ]);
++  assert.equal(contradictory.status, "held-conflict");
++  assert.equal(contradictory.value, null);
++  assert.equal(contradictory.reason, "share-granularity-overlap-unproven");
++
++  // 교집합 밖 세부 근거만 있어 교집합 값이 빠지면 합집합을 확정하지 않는다(같은 값 300,000 이어도).
++  const missingIntersection = identity.aggregateNewShares([
++    share("제1종·제2종 우선주식", 300_000),
++    share("제2종·제3종 우선주식", 300_000),
++    share("제1종우선주식", 300_000),
++  ]);
++  assert.equal(missingIntersection.status, "held-conflict");
++  assert.equal(missingIntersection.value, null, "제1종 30만 + 제3종 30만(제2종 0) = 60만일 수 있다 — 30만 확정 금지");
++  assert.equal(missingIntersection.reason, "share-granularity-overlap-unproven");
++
++  // 한 범위에 포함된 세부 근거 합이 라벨 값을 넘거나, 모든 종류가 세부로 덩였는데 합이 라벨 값과 다르면 모순 — 보류.
++  const overDetail = identity.aggregateNewShares([
++    share("제1종·제2종 우선주식", 300_000),
++    share("제2종·제3종 우선주식", 300_000),
++    share("제2종우선주식", 200_000),
++    share("제1종우선주식", 500_000),
++  ]);
++  assert.equal(overDetail.status, "held-conflict", "제1종 50만 + 제2종 20만 = 70만 > 제1·2종 라벨 30만 — 모순");
++  assert.equal(overDetail.value, null);
++  assert.equal(overDetail.reason, "share-granularity-overlap-unproven");
++  const incompleteSum = identity.aggregateNewShares([
++    share("제1종·제2종 우선주식", 300_000),
++    share("제2종·제3종 우선주식", 300_000),
++    share("제2종우선주식", 100_000),
++    share("제1종우선주식", 150_000),
++  ]);
++  assert.equal(incompleteSum.status, "held-conflict", "제1·2종 세부 완전 합 25만 ≠ 라벨 30만 — 모순");
++  assert.equal(incompleteSum.value, null);
++  assert.equal(incompleteSum.reason, "share-granularity-overlap-unproven");
++  // 일부 종류만 세부로 덮였는데 그 세부 합이 라벨 값을 넘어도 모순 — 보류.
++  const partialOverDetail = identity.aggregateNewShares([
++    share("제1종·제2종·제3종 우선주식", 300_000),
++    share("제3종·제4종 우선주식", 300_000),
++    share("제3종우선주식", 200_000),
++    share("제1종우선주식", 500_000),
++  ]);
++  assert.equal(partialOverDetail.status, "held-conflict", "제1종 50만 > 제1·2·3종 라벨 30만 — 모순");
++  assert.equal(partialOverDetail.value, null);
++  assert.equal(partialOverDetail.reason, "share-granularity-overlap-unproven");
++
++  // 종단: 전체 판독기에서도 40만.
++  const xml = mk(`${TITLE}${PAD}${T([
++    ["1. 신주의 종류와 수", "정정 전", "정정 후"],
++    ["제1종·제2종 우선주식 (주)", "270,000", "제1종·제2종 우선주식 (주)", "300,000"],
++    ["제2종·제3종 우선주식 (주)", "270,000", "제2종·제3종 우선주식 (주)", "300,000"],
++    ["제2종우선주식 (주)", "180,000", "제2종우선주식 (주)", "200,000"],
++  ])}`);
++  assert.equal(parse(xml).newShares, 400_000);
++});
++
++test("ZI-03: 부분 겹침 3연쇄 연결 요소 — 전이적 동일성 승격 금지", () => {
++  // {1,2}, {2,3}, {3,4} 는 하나의 연결 요소지만 {1,2} 와 {3,4} 는 서로소다.
++  const cells = [
++    share("제1종·제2종 우선주식", 300_000),
++    share("제2종·제3종 우선주식", 300_000),
++    share("제3종·제4종 우선주식", 300_000),
++  ];
++  const agg = identity.aggregateNewShares(cells);
++  assert.equal(agg.status, "held-conflict");
++  assert.equal(agg.value, null, "연결 요소 존재를 동일성으로 승격하지 않는다");
++  assert.equal(agg.reason, "share-granularity-overlap-unproven");
++  assert.equal(agg.evidence.length, 3);
++  assert.equal(agg.repeatedEvidence.length, 0);
++  assert.deepEqual(rolesOf(cells, "NEW_SHARES"), {});
++  assert.equal(identity.shareSecurityRelationOf("제1종·제2종 우선주식", "제3종·제4종 우선주식"), "DISTINCT", "양끝 범위는 서로소");
++});
++
++test("ZI-04: 부분 겹침 두 범위와 독립 보통주 — 보통주 근거를 보존한다", () => {
++  const cells = [
++    share("보통주식", 100_000),
++    share("제1종·제2종 우선주식", 300_000),
++    share("제2종·제3종 우선주식", 300_000),
++  ];
++  const agg = identity.aggregateNewShares(cells);
++  assert.equal(agg.status, "held-conflict", "우선주 합집합 미확정 — 전체 확정 금지");
++  assert.equal(agg.value, null);
++  assert.equal(agg.reason, "share-granularity-overlap-unproven");
++  assert.equal(agg.evidence.length, 3, "보통주·복합 범위 두 개 근거 전건 보존");
++  assert.equal(agg.evidence.filter((c) => c.label === "보통주식").length, 1, "독립 보통주 근거 보존");
++  assert.ok(agg.evidence.some((c) => c.label === "제1종·제2종 우선주식"));
++  assert.ok(agg.evidence.some((c) => c.label === "제2종·제3종 우선주식"));
++  assert.equal(identity.financialFieldAuthorityOf(cells).newShares, "HELD");
++});
++
++test("ZI-05: 정상 상위 합계와 세부 전체 범위 — 중복 없이 정확한 합계", () => {
++  const cells = [
++    share("보통주식", 100_000),
++    share("제1종우선주식", 300_000),
++    share("제2종우선주식", 200_000),
++    share("제1종·제2종 우선주식", 500_000),
++  ];
++  const agg = identity.aggregateNewShares(cells);
++  assert.equal(agg.status, "resolved");
++  assert.equal(agg.value, 600_000, "보통주 10만 + 우선주 합계 50만 — 세부 합과 복합 라벨 이중 합산 금지");
++  assert.equal(agg.crossChecks.length, 1);
++  assert.equal(agg.crossCheck?.kind, "security-parent-vs-components");
++  assert.equal(agg.crossCheck?.parentIdentity, "제1종·제2종우선주식");
++  assert.equal(agg.crossCheck?.total, 500_000);
++  assert.equal(agg.crossCheck?.componentSum, 500_000);
++  assert.equal(agg.crossCheck?.matched, true);
++  assert.deepEqual(rolesOf(cells, "NEW_SHARES"), {
++    보통주식: "COMPONENT",
++    제1종우선주식: "COMPONENT",
++    제2종우선주식: "COMPONENT",
++    "제1종·제2종 우선주식": "TOTAL",
++  });
++});
++
++test("ZI-06: 상위 합계 금액이 같아도 구성 증권이 다르면 병합하지 않는다", () => {
++  const cells = [
++    share("제1종우선주식", 100_000),
++    share("제2종우선주식", 200_000),
++    share("제1종·제2종 우선주식", 300_000),
++    share("제3종우선주식", 100_000),
++    share("제4종우선주식", 200_000),
++    share("제3종·제4종 우선주식", 300_000),
++  ];
++  const agg = identity.aggregateNewShares(cells);
++  assert.equal(agg.status, "resolved");
++  assert.equal(agg.value, 600_000, "금액이 같은 두 상위 합계(각 30만)는 독립 요소 — 30만으로 병합 금지");
++  assert.equal(agg.crossChecks.length, 2, "두 상위 합계 교차검증 각각 보존");
++  assert.deepEqual(
++    agg.crossChecks.map((check) => `${check.parentIdentity}:${check.total}:${check.componentSum}:${check.matched}`).sort(),
++    ["제1종·제2종우선주식:300000:300000:true", "제3종·제4종우선주식:300000:300000:true"].sort(),
++  );
++  assert.deepEqual(rolesOf(cells, "NEW_SHARES"), {
++    제1종우선주식: "COMPONENT", 제2종우선주식: "COMPONENT", "제1종·제2종 우선주식": "TOTAL",
++    제3종우선주식: "COMPONENT", 제4종우선주식: "COMPONENT", "제3종·제4종 우선주식": "TOTAL",
++  });
++
++  // 대조: 범위 라벨 둘만 있고 구성 세부가 없으면 같은 값(30만)이라도 합계 동일성만으로 병합하지 않는다.
++  const generalOnly = identity.aggregateNewShares([share("기타주식", 300_000), share("종류주식", 300_000)]);
++  assert.equal(generalOnly.status, "held-conflict");
++  assert.equal(generalOnly.value, null);
++  assert.equal(generalOnly.reason, "share-granularity-overlap-unproven");
++});
++
++/* ═══════════════ EXT-R9-04 — 동일 단가의 서로 다른 증권 신원 축약 금지 (ZI-07~09) ═══════════════ */
++
++test("ZI-07: 독립 증권 두 개의 동일 단가 — 각각 정상 가격 근거로 보존한다", () => {
++  const distinct = annotate([price("제1종우선주식", 5_000), price("제2종우선주식", 5_000)]);
++  assert.deepEqual(distinct.map((c) => c.aggregationRole), ["COMPONENT", "COMPONENT"]);
++  assert.equal(distinct.some((c) => c.aggregationRole === "TOTAL"), false, "단가에 합계 역할 금지");
++
++  // 교정 전 반례: 범위 라벨(우선주식 5,000)이 두 세부 증권을 연결하면 세 셀 전체가 한 가격 사실로 축약됐다.
++  const withRange = annotate([price("제1종우선주식", 5_000), price("제2종우선주식", 5_000), price("우선주식", 5_000)]);
++  const roles = Object.fromEntries(withRange.map((c) => [c.label, c.aggregationRole]));
++  assert.equal(roles["제1종우선주식"], "COMPONENT", "독립 증권 제1종의 단가 근거 유지");
++  assert.equal(roles["제2종우선주식"], "COMPONENT", "독립 증권 제2종의 단가 근거 유지 — REPEATED 축약 금지");
++  assert.equal(roles["우선주식"], "UNKNOWN", "범위 라벨은 어느 증권의 단가인지 미입증 — 개별 증권과 축약하지 않는다");
++  assert.equal(withRange.some((c) => c.aggregationRole === "TOTAL"), false);
++  assert.equal(withRange.some((c) => c.aggregationRole === "REPEATED_EVIDENCE"), false, "서로 다른 증권을 반복 근거로 축약 금지");
++
++  // 종단: 전체 판독기에서도 제1종·제2종 각각 COMPONENT, 우선주식 UNKNOWN, 최종 발행가 5,000(비가산 유지).
++  const xml = mk(`${TITLE}${PAD}${T([
++    ["1. 신주의 종류와 수", "정정 전", "정정 후"],
++    ["제1종우선주식 (원)", "4,000", "제1종우선주식 (원)", "5,000"],
++    ["제2종우선주식 (원)", "4,000", "제2종우선주식 (원)", "5,000"],
++    ["우선주식 (원)", "4,000", "우선주식 (원)", "5,000"],
++  ])}`);
++  assert.equal(parse(xml).issuePrice, 5_000, "단가는 합산하지 않는다");
++  const priceCells = recordsOf(attributionOf(xml)).flatMap((record) => (record.financialCells ?? [])
++    .filter((c) => c.authority === "CONFIRMED" && c.fieldRole === "ISSUE_PRICE" && c.revisionSide === "AFTER"));
++  const byLabel = Object.fromEntries(priceCells.map((c) => [c.label, c.aggregationRole]));
++  assert.equal(byLabel["제1종우선주식"], "COMPONENT");
++  assert.equal(byLabel["제2종우선주식"], "COMPONENT");
++  assert.equal(byLabel["우선주식"], "UNKNOWN");
++});
++
++test("ZI-08: 같은 증권·같은 단가의 반복 근거만 축약한다", () => {
++  const repeated = annotate([price("제1종우선주식", 5_000), price("제1종우선주식", 5_000)]);
++  assert.deepEqual(repeated.map((c) => c.aggregationRole), ["COMPONENT", "REPEATED_EVIDENCE"]);
++
++  const mixed = annotate([
++    price("제1종우선주식", 5_000),
++    price("제1종우선주식", 5_000),
++    price("제2종우선주식", 5_000),
++  ]);
++  assert.deepEqual(mixed.map((c) => c.aggregationRole), ["COMPONENT", "REPEATED_EVIDENCE", "COMPONENT"],
++    "반복 축약은 같은 신원 안에서만 — 다른 증권은 같은 값이어도 COMPONENT");
++});
++
++test("ZI-09: 복합 가격 범위의 부분 교집합 — 독립 증권 근거를 잃지 않는다", () => {
++  // 복합 범위 두 개가 같은 단가 5,000 — 서로 다른 범위를 한 사실로 축약하지 않는다.
++  const composites = annotate([price("제1종·제2종 우선주식", 5_000), price("제2종·제3종 우선주식", 5_000)]);
++  assert.deepEqual(composites.map((c) => c.aggregationRole), ["UNKNOWN", "UNKNOWN"],
++    "교정 전: 두 번째 복합 범위가 REPEATED_EVIDENCE 로 축약됐다");
++
++  // 복합 범위 부분 교집합 + 교집합의 독립 세부 증권 — 세부 증권 근거는 COMPONENT 로 보존.
++  const withDetail = annotate([
++    price("제1종·제2종 우선주식", 5_000),
++    price("제2종·제3종 우선주식", 5_000),
++    price("제2종우선주식", 5_000),
++  ]);
++  const roles = Object.fromEntries(withDetail.map((c) => [c.label, c.aggregationRole]));
++  assert.equal(roles["제2종우선주식"], "COMPONENT", "독립 증권 근거 유실 금지");
++  assert.equal(roles["제1종·제2종 우선주식"], "UNKNOWN");
++  assert.equal(roles["제2종·제3종 우선주식"], "UNKNOWN");
++  assert.equal(withDetail.some((c) => c.aggregationRole === "TOTAL"), false, "단가에 TOTAL 역할 금지");
++  assert.equal(withDetail.some((c) => c.aggregationRole === "REPEATED_EVIDENCE"), false, "독립 증권을 반복 근거로 축약 금지");
++
++  // 양성 대조: 복합 범위 + 전체 세부 증권(단가 동일) — 세부 증권 각각 COMPONENT, 복합 라벨은 UNKNOWN.
++  const full = annotate([
++    price("제1종우선주식", 5_000),
++    price("제2종우선주식", 5_000),
++    price("제1종·제2종 우선주식", 5_000),
++  ]);
++  const fullRoles = Object.fromEntries(full.map((c) => [c.label, c.aggregationRole]));
++  assert.equal(fullRoles["제1종우선주식"], "COMPONENT");
++  assert.equal(fullRoles["제2종우선주식"], "COMPONENT");
++  assert.equal(fullRoles["제1종·제2종 우선주식"], "UNKNOWN");
++  assert.equal(full.some((c) => c.aggregationRole === "TOTAL"), false);
++});
++
++/* ═══════════════ ZI-10 — 입력 순서 반전 무관성 ═══════════════ */
++
++test("ZI-10: 위 입력의 전체 순서 반전 — 값·귀속·역할·보류 사유가 같다", () => {
++  const shareInputs = [
++    [share("제1종·제2종 우선주식", 300_000), share("제2종·제3종 우선주식", 300_000)],
++    [share("제1종·제2종 우선주식", 300_000), share("제2종·제3종 우선주식", 300_000), share("제2종우선주식", 200_000)],
++    [share("제1종·제2종 우선주식", 300_000), share("제2종·제3종 우선주식", 300_000), share("제3종·제4종 우선주식", 300_000)],
++    [share("보통주식", 100_000), share("제1종·제2종 우선주식", 300_000), share("제2종·제3종 우선주식", 300_000)],
++    [share("보통주식", 100_000), share("제1종우선주식", 300_000), share("제2종우선주식", 200_000), share("제1종·제2종 우선주식", 500_000)],
++    [
++      share("제1종우선주식", 100_000), share("제2종우선주식", 200_000), share("제1종·제2종 우선주식", 300_000),
++      share("제3종우선주식", 100_000), share("제4종우선주식", 200_000), share("제3종·제4종 우선주식", 300_000),
++    ],
++    [share("기타주식", 300_000), share("종류주식", 300_000)],
++    [share("기타주식", 300_000), share("전환우선주", 300_000)],
++    [share("제1종·제2종 우선주식", 200_000), share("제2종우선주식", 200_000)],
++  ];
++  const describeShares = (list) => {
++    const agg = identity.aggregateNewShares(list);
++    return {
++      status: agg.status,
++      value: agg.value,
++      reason: agg.reason,
++      conflicts: [...agg.conflicts].sort(),
++      evidence: agg.evidence.length,
++      repeated: agg.repeatedEvidence.length,
++      cross: agg.crossChecks.map((check) => `${check.parentIdentity}:${check.total}:${check.componentSum}:${check.matched}`).sort(),
++      roles: rolesOf(list, "NEW_SHARES"),
++    };
++  };
++  for (const cells of shareInputs) {
++    assert.deepEqual(describeShares([...cells].reverse()), describeShares(cells), "신주 수 순서 반전 무관성");
++  }
++
++  const priceInputs = [
++    [price("제1종우선주식", 5_000), price("제2종우선주식", 5_000)],
++    [price("제1종우선주식", 5_000), price("제2종우선주식", 5_000), price("우선주식", 5_000)],
++    [price("제1종우선주식", 5_000), price("제1종우선주식", 5_000), price("제2종우선주식", 5_000)],
++    [price("제1종·제2종 우선주식", 5_000), price("제2종·제3종 우선주식", 5_000)],
++    [price("제1종·제2종 우선주식", 5_000), price("제2종·제3종 우선주식", 5_000), price("제2종우선주식", 5_000)],
++    [price("제1종우선주식", 5_000), price("제2종우선주식", 5_000), price("제1종·제2종 우선주식", 5_000)],
++    [price("우선주식", 5_000), price("제1종우선주식", 5_000)],
++  ];
++  for (const cells of priceInputs) {
++    assert.deepEqual(roleMapByLabel(annotate([...cells].reverse())), roleMapByLabel(annotate(cells)), "단가 역할 순서 반전 무관성");
++  }
++});

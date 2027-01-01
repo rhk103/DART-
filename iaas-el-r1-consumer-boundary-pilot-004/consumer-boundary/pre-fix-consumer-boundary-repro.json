@@ -1,0 +1,111 @@
+{
+  "record_type": "IAAS_EXECUTION_LAYER_CONSUMER_BOUNDARY_PRE_FIX_REPRO",
+  "generated_at_utc": "2026-12-28T16:23:21.812283Z",
+  "layer": "IAAS-EXECUTION-LAYER-CONSUMER-BOUNDARY",
+  "layer_version": "1.3.0-consumer-boundary",
+  "target_baseline": "downloads/iaas-execution-layer-trust-closure-01 (v1.2.1-trust-closure, 41 files, byte copy)",
+  "fixture_only": true,
+  "independent_execution": false,
+  "real_candidate_executed": false,
+  "copy_preparation": {
+    "copied_files": 41,
+    "path_constants_patched": true,
+    "patched_files": [
+      "iaas_exec_common.py",
+      "fixture_synthetic_child.py"
+    ]
+  },
+  "copy_source_unchanged_during_repro": true,
+  "trust_closure_41_originals_unchanged": true,
+  "trust_closure_41_original_file_count": 41,
+  "reproduced_count": 3,
+  "all_reproduced": true,
+  "results": {
+    "TCLOS-F01": {
+      "id": "TCLOS-F01",
+      "defect": "consume_audit_verdict() with only the result-embedded ledger_audit_binding treats the snapshot as an independent audit PASS: audit_pass=True, ledger_source=RESULT_EMBEDDED_LEDGER_SNAPSHOT, and no snapshot_consistent / ledger_independently_verified distinction.  It still returns audit_pass=True after the real ledger row is changed to disagree with the delivered snapshot (the DB is never read).",
+      "completed_run_status": "COMPLETED",
+      "completed_run_final_verdict": "PASS",
+      "embedded_only_audit_pass": true,
+      "embedded_only_ledger_source": "RESULT_EMBEDDED_LEDGER_SNAPSHOT",
+      "embedded_only_valid_audit_pass_control": true,
+      "missing_new_separation_fields": [
+        "snapshot_consistent",
+        "ledger_independently_verified"
+      ],
+      "db_changed_evidence_sha256": {
+        "original": "69cdcc506f46030fbdc1fc9a5af0d0dbb527e763a689008b7a0f89d2fc32b221",
+        "changed_to": "69cdcc506f46030fbdc1fc9a5af0d0dbb527e763a689008b7a0f89d2fc32b220"
+      },
+      "embedded_only_audit_pass_after_real_ledger_changed": true,
+      "ledger_db_read_audit_pass_after_change": false,
+      "expected_if_fixed": "embedded snapshot only => snapshot_consistent=True, ledger_independently_verified=False, audit_pass=False; independent LEDGER_DB_READ + all bindings => audit_pass=True",
+      "reproduced": true
+    },
+    "TCLOS-F02": {
+      "id": "TCLOS-F02",
+      "defect": "read_ledger_audit_binding(), declared read-only, calls the writable ExecutionLedger constructor: it auto-recreates missing triggers and re-inserts missing ledger_meta metadata (INSERT OR IGNORE) on the audited ledger, and fails on a normal ledger in a 0444-file / 0555-directory read-only store.",
+      "read_ledger_audit_binding_source_uses_ExecutionLedger_constructor": true,
+      "completed_run_status": "COMPLETED",
+      "missing_trigger_auto_repaired": true,
+      "missing_trigger": {
+        "triggers_before": [
+          "ledger_events_no_update",
+          "state_transitions_no_delete",
+          "state_transitions_no_update"
+        ],
+        "triggers_after": [
+          "ledger_events_no_delete",
+          "ledger_events_no_update",
+          "state_transitions_no_delete",
+          "state_transitions_no_update"
+        ],
+        "file_sha_before": "d403033595d7463d0830d4e082a924ed1977ca88cc12cfcbf99c10e0a1378144",
+        "file_sha_after": "d02b04f0176ea3f836beaed6e49da56273a494a01c3bc154d0cd912d13a14df5",
+        "file_changed": true,
+        "read_found": true,
+        "read_error": null
+      },
+      "missing_metadata_auto_reinserted": true,
+      "missing_metadata": {
+        "ledger_meta_before": [],
+        "ledger_meta_after": [
+          [
+            "schema_version",
+            "2"
+          ]
+        ],
+        "read_found": true,
+        "read_error": null
+      },
+      "readonly_store_normal_ledger": {
+        "file_mode": "0444",
+        "dir_mode": "0555",
+        "read_found": false,
+        "read_error": "LedgerFailClosedError:LEDGER_CORRUPT_OR_UNAVAILABLE:OperationalError:attempt to write a readonly database",
+        "files_after": [
+          "ledger_ro.db"
+        ]
+      },
+      "expected_if_fixed": "pure read-only SQLite (mode=ro [+ immutable=1 when no -wal]); missing structure returned as explicit blocking reason with NO auto-repair; 0444/0555 store read succeeds and files stay unchanged",
+      "reproduced": true
+    },
+    "TCLOS-F03": {
+      "id": "TCLOS-F03",
+      "defect": "consume_audit_verdict() read_bytes() on the evidence / result file has no structured OSError handling: a read permission failure raises an uncaught PermissionError to the caller instead of returning audit_pass=False with an explicit blocking reason.",
+      "completed_run_status": "COMPLETED",
+      "evidence_read_permission_denied": {
+        "raised": true,
+        "exception_type": "PermissionError",
+        "exception": "[Errno 13] Permission denied: '/workspace/.tmp/iaas_consumer_boundary_01/prefix_tmp/f03_main/evidence.json'"
+      },
+      "result_read_permission_denied": {
+        "raised": true,
+        "exception_type": "PermissionError",
+        "exception": "[Errno 13] Permission denied: '/workspace/.tmp/iaas_consumer_boundary_01/prefix_tmp/f03_main/result.json'"
+      },
+      "expected_if_fixed": "no exception escapes; audit_pass=False, ledger_independently_verified=False, blocking_reasons includes EVIDENCE_READ_ERROR:... / RESULT_READ_ERROR:...",
+      "reproduced": true
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.d03/isolated-harness/expectation-schema.json",
+  "title": "D-03 isolated harness expectation (3-state: approved_contract / conditional / undetermined)",
+  "description": "미확정(undetermined)은 관측값이 같아도 절대 PASS 로 처리하지 않는다. conditional 은 승인 대기 기대이며 PASS 로 세지 않는다.",
+  "type": "object",
+  "required": ["schemaVersion", "caseId", "suite", "state", "expectationVersion", "inputSha256"],
+  "additionalProperties": true,
+  "properties": {
+    "schemaVersion": { "const": "d03-isolated-expectation-v1" },
+    "caseId": { "type": "string", "minLength": 1 },
+    "suite": { "type": "string", "enum": ["adv34", "indrev28", "ce01-15", "cev2-01-14", "x06-regression", "manual-reference"] },
+    "state": { "type": "string", "enum": ["approved_contract", "conditional", "undetermined"] },
+    "expectationVersion": { "type": "string", "minLength": 1 },
+    "inputSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "basis": { "type": "string" },
+    "strengthened": { "type": "boolean" },
+    "assert": {
+      "type": "object",
+      "description": "관측 필드에 대한 완전 일치(deep equal) 단언. 예: {\"state\":\"confirmed\",\"value\":-10,\"rejectedZones\":[\"Z90-2\"]}",
+      "additionalProperties": true
+    },
+    "not": {
+      "type": "array",
+      "description": "금지값 단언. {field, value} 또는 {field, values:[...]}",
+      "items": {
+        "type": "object",
+        "required": ["field"],
+        "properties": {
+          "field": { "type": "string" },
+          "value": {},
+          "values": { "type": "array" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "params": { "type": "object" }
+        }
+      }
+    },
+    "note": { "type": "string" }
+  }
+}

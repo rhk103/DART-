@@ -1,0 +1,146 @@
+{
+ "patch_id": "PATCH-R2-2-03",
+ "schema": "iaas-c1-r2-2.patch.1",
+ "generated_at_kst": "2026-12-31T21:00:00+09:00",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.2",
+ "base_view": {
+  "layer": "R2.1_INTEGRATED_CORRECTION",
+  "r2_1_patch_id": "PATCH-06",
+  "r2_1_patch_sha256": "205cc7eac55e64c91d3cba1f4875c62ec9e4d7f5993ec9fa8280103b9d630cb2",
+  "r2_1_applied_view_sha256": "ef6017b7fe54e242a3c130dceb3741a7c1e91f2020779fa4454c17f0ab700260",
+  "r2_1_applied_view_bytes": 30042,
+  "target_original": "downloads/iaas-c1-r2-a-sequence-ledger-20261231/contracts/c1-r2a-single-execution-sequence.json",
+  "target_original_sha256": "058130817395c73a53671c916aa3a215c04bf04a9912914f7af18ce02d3d31fb"
+ },
+ "application_order": "PILOT-022 R2 원본 -> PILOT-023 R2.1 PATCH-06 적용 뷰 -> 본 패치(누적 적용; 완전 교체 아님)",
+ "cumulative": true,
+ "findings": [
+  "C1R21-N01",
+  "C1R21-N03",
+  "C1R21-N04"
+ ],
+ "summary_ko": "single execution sequence: S04에 최초 진입 확인 + S04-G1a/G1b 선행 순서(소비 자격 평가 이전), S08 entry gate에 HSA-P2·공통 최신성·PHASE2 최초 진입 확인 추가, SR-11~13 추가",
+ "operations": [
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/single_sequence_rules",
+   "expected_old_canonical_sha256": "d73fd25f9b56b2f5208e217db56b97fd8c44348a96f5462177aa2fbcd66ea2d5",
+   "value": [
+    "SR-01: 모든 R2 문서·JSON·반례는 본 시퀀스 C1-R2A-SEQ-1의 stage_order만 사용한다. 별도 순서 표기를 병기하지 않는다.",
+    "SR-02: 실제 실행 VM 재검증(C1_EXECUTION_ENVIRONMENT_REVALIDATION 30항목)은 Phase-2(VM-2)에서 원장 소비와 A1 이후, 제품 시작 이전에 수행한다. 소비 전에 VM-2 측정을 요구하는 문장은 존재하지 않는다.",
+    "SR-03: VM-1은 VM-2에서만 관측 가능한 원소를 평가하거나 '통과로 간주'하지 않는다. VM-1에서 한 환경 측정은 VM-2 재검증을 대신하지 않는다.",
+    "SR-04: 승인 소비(approvals/<approval_record_id>.json 생성)는 S06 한 곳에서만, 단일 CAS 커밋으로, 최대 1회 발생한다. 다른 어떤 단계도 소비 레코드를 만들지 않는다.",
+    "SR-05: 제품 후보 시작(child spawn)은 S10의 Candidate Running 단계에서만 발생한다. S09는 dispatch/GO 영속 표식만 기록하고 child를 만들지 않는다.",
+    "SR-06: 어떤 단계도 실패·불확실·재개 시 이전 단계로 되돌아가지 않는다. 자동 재시도 0·자동 재개 0.",
+    "SR-07: 승인 소비 성공은 제품 실행 성공과 동등하지 않다(consumption_success_never_equals_execution_success=true 유지).",
+    "SR-08: A1이 존재하기 전에는 Phase-2의 어떤 제품 시작도 허용되지 않는다(PRODUCT_START_ALLOWED=false). A1이 존재한 뒤에는 과거 A0/A1과 현재 HEAD의 정합성만으로 재개하지 않는다(실행 소유권 lease 별도 확인, §6).",
+    "SR-09: 후보 k의 dispatch 전이(create-only CAS dispatch record)는 후보당 정확히 1회다. 후보 1은 S09, 후보 2~4는 S10의 해당 블록에서만 발생한다(C1R2-N02).",
+    "SR-10: 사전 시작 자격(PRODUCT_START_ALLOWED=CANDIDATE_PRESTART_ALLOWED)은 child fork 이전에만 평가하고 GO_INVARIANTS_VERIFIED를 포함하지 않는다. GO 전달 자격은 GO_RELEASE_ALLOWED, GO 사후 검증은 GO_RECORD_ACCEPTED다(C1R2-N02).",
+    "SR-11: HSA-P1/P2(시작 승인 기록)의 존재와 실제 시작 이력(CRR·CRO·A1 / EOL lease·dispatch)의 존재를 분리한다. S04·S08 진입의 최초 진입 확인(FEP-01~06)이 독립 증거로 성립할 때만 소비·최초 lease를 진행한다. 최초성 미증명·과거 시도 후 소실·다른 attempt는 차단한다(C1R21-N01).",
+    "SR-12: S04 적용 순서는 실제 자격 발급 -> 실행 신원 확인 -> ES04-01~05 검증 -> POST_ISSUANCE_EFFECTIVE_PERMISSION_VERIFIED 생산(S04-G1b) -> CONSUMPTION_ELIGIBLE 평가 -> S05 CRR 생성이다. 순서 역전은 적용 뷰 FAIL이다(C1R21-N03).",
+    "SR-13: S08 entry gate는 HSA-P2 일치·공통 저장소 독립 최신성·PHASE2 최초 진입 확인을 진입 전에 검증하고, S08 종료 시 DISPATCH_ELIGIBLE로 재확인한다. 두 단계 모두 이 단일 시퀀스에 고정한다(C1R21-N01/N04)."
+   ]
+  },
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/stages/3",
+   "expected_old_canonical_sha256": "4dd8395bec23fc0aae3a50dc3a6a5d732a0e25c5c5dfd4327ab2cc20963a5683",
+   "value": {
+    "stage_id": "S04",
+    "stage_order": 40,
+    "name_ko": "Phase-1 소비 자격 검증 (CONSUMPTION_ELIGIBLE) — R2.2 최초 진입 확인 + S04-G1 선행 순서",
+    "actor": "EXECUTOR_PHASE1 (Phase-1 consume job, root supervisor)",
+    "vm": "VM-1 (ephemeral)",
+    "approval_consumption_state": "NOT_REQUESTED",
+    "product_execution_state": "NOT_EXECUTED",
+    "independent_anchor_or_record": "없음 (읽기 전용 검증)",
+    "entry_gate": [
+     "HK workflow_dispatch 1회 (event=workflow_dispatch, actor=HK)",
+     "PRE-B 2항목 검증",
+     "HK_PHASE1_START_AUTHORIZATION_MATCHES (HSA-P1, iaas-approvals) — bound_run_identity (run_id, run_attempt) 쌍 일치 포함",
+     "COMMON_REPO_INDEPENDENT_FRESHNESS_CONFIRMED (HK_RSC, N01)",
+     "FIRST_ENTRY_GATE_P1 (FEP-01~06: 정상 최초 진입만 통과; 미증명·과거 시도 후 소실·다른 attempt는 차단, N01)"
+    ],
+    "actions": [
+     "PRE-A 28 충족·HK-D7 진본성·PRE_A_APPROVAL_LINK·PRE-B 검증",
+     "원장 소비 전 검사 P1-R1~P1-R10 (앙커 ancestry/seq/체인, CRR 상태, execution_id 유일성, 승인 창·철회)",
+     "Phase-1 자체 환경 계약 P1-E1 (코드 커밋=승인 workflow_sha, python, OIDC claim)",
+     "FIRST_ENTRY_GATE_P1 평가 (FEP-01~06 상태 판정; ENTRY_OR_EFFECT_UNCERTAIN 포함 차단, N01)",
+     "실행 신원 확인: OIDC (run_id, run_attempt) == HSA-P1.bound_run_identity",
+     "S04-G1a: 실제 자격 발급 확인 및 ES04-01~05 증거 검증 (실제 발급 자격의 실효 권한; VM-1 구조 검증이며 VM-2 후보 격리 관측과 구분)",
+     "S04-G1b: POST_ISSUANCE_EFFECTIVE_PERMISSION_VERIFIED 생산 (ES04-01~05 완전 검증 후에만 true; 미생산이면 소비 자격 미충족)",
+     "CONSUMPTION_ELIGIBLE 평가 (S04-G1b 생산 이후에만 평가; 평가 순서 역전 금지)",
+     "CRR_CREATED는 S05에서만 수행"
+    ],
+    "exit_evidence": [
+     "FIRST_ENTRY_GATE_P1 판정·사유 코드",
+     "ES04-01~05 검증 결과 + POST_ISSUANCE_EFFECTIVE_PERMISSION_VERIFIED",
+     "CONSUMPTION_ELIGIBLE=true/false + 사유 코드"
+    ],
+    "on_failure": "exit 78. CRR 미작성. 승인 미소비 유지. 동일 run 내 자동 재시도 0. 재시도는 새 HK dispatch로만."
+   }
+  },
+  {
+   "op": "json_replace_pointer",
+   "pointer": "/stages/7",
+   "expected_old_canonical_sha256": "baac1e90b93e1f1cba6fd345ac46b61514e7b57bef3ddb412f3d687cdfff4df9",
+   "value": {
+    "stage_id": "S08",
+    "stage_order": 80,
+    "name_ko": "Phase-2 실제 실행 VM 재검증 + A1·실행자·정합성 확인 + 최초 Phase-2 진입 확인 (DISPATCH_ELIGIBLE)",
+    "actor": "EXECUTOR_PHASE2 (Phase-2 execute job, root supervisor)",
+    "vm": "VM-2 (ephemeral, 별도 VM)",
+    "approval_consumption_state": "CONSUMED_CONFIRMED",
+    "product_execution_state": "NOT_STARTED",
+    "independent_anchor_or_record": "RV-30 재검증 레코드 (VM-2)",
+    "entry_gate": [
+     "A1 존재",
+     "HK workflow_dispatch 1회 (Phase-2)",
+     "HK_PHASE2_START_AUTHORIZATION_MATCHES (HSA-P2, iaas-approvals) — bound_run_identity (run_id, run_attempt) 쌍 일치 포함",
+     "COMMON_REPO_INDEPENDENT_FRESHNESS_CONFIRMED (HK_RSC, N01)",
+     "PHASE2_FIRST_ENTRY_GATE (FEP-V2: 정상 최초 진입만 통과; EOL 부재가 회귀가 아님을 독립 증명, N01)"
+    ],
+    "actions": [
+     "PHASE2_FIRST_ENTRY_GATE 평가 (FEP-V2 상태 판정; 미증명·과거 실행 후 소실·다른 attempt는 차단, N01)",
+     "C1_EXECUTION_ENVIRONMENT_REVALIDATION 30항목을 VM-2에서 직접 재측정(§3 매트릭스)",
+     "A1 검증 P2-A1-R1~P2-A1-R10 (genesis/epoch, ancestry, seq, 체인, consumption digest, bound plan/execution/request, designated executor, anchor chain)",
+     "소비 정합성 P2-CR-1 (CRO CONSUMED_COMMITTED ↔ 소비 레코드 binding)",
+     "승인 최신성 재확인(창·철회, CHK-EX-02/04), D-03 불변식",
+     "DISPATCH_ELIGIBLE 평가 (S08 종료 시; entry gate 검증 원소를 최종 조건으로 재확인)"
+    ],
+    "exit_evidence": [
+     "RV-30 실측 원자료 + PHASE2_FIRST_ENTRY_GATE 판정 + DISPATCH_ELIGIBLE=true/false"
+    ],
+    "on_failure": "제품 미시작. approval_consumed=true 유지. 계획 상태 AUTHORIZED→BLOCKED(만료·철회는 ABORTED). 자동 재시도 0, 승인 재사용 0, 새 승인 필요."
+   }
+  },
+  {
+   "op": "json_add_pointer",
+   "pointer": "/r2_2_correction",
+   "value": {
+    "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.2",
+    "patch_id": "PATCH-R2-2-03",
+    "addressed_findings": [
+     "C1R21-N01",
+     "C1R21-N03",
+     "C1R21-N04"
+    ],
+    "base_layer": "R2.1_PATCH_06",
+    "cumulative": true,
+    "originals_modified": false
+   }
+  }
+ ],
+ "changed_pointers": [
+  "/single_sequence_rules",
+  "/stages/3",
+  "/stages/7",
+  "/r2_2_correction"
+ ],
+ "cumulative_applied_view": {
+  "note": "R2.2 뷰는 R2 원본과 R2.1 패치 문서를 수정하지 않고, R2.1 적용 뷰 사본에 위 op를 적용한 결과다.",
+  "serialization": "json.dumps(ensure_ascii=False, indent=1) + '\\n'",
+  "bytes": 32675,
+  "sha256": "1ec521216f8461fab057ee6c4ada9e21f998b2744f03e27941d5a3bf9e0d0206"
+ }
+}

@@ -1,0 +1,690 @@
+{
+ "record_type": "IAAS_C1_R2_2_FIRST_ENTRY_AND_LEDGER_ROLLBACK_CONTRACT",
+ "schema": "iaas-c1-r2-2.first-entry-and-ledger-rollback.1",
+ "generated_at_kst": "2026-12-31T21:00:00+09:00",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.2",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-023",
+ "source_round": 4,
+ "title_ko": "R2.2 N01 정정: 시작 승인(START_AUTHORIZED)과 실제 시작 이력(EFFECT)의 분리 — 독립 최초 진입 증명(FEP-01~06) 및 미확인 차단 계약",
+ "addressed_findings": [
+  "C1R21-N01"
+ ],
+ "related_closed": [
+  "C1R2-N01",
+  "C1R1-N01"
+ ],
+ "supersedes": {
+  "r2_1_contract": {
+   "path": "downloads/iaas-c1-r2-1-integrated-correction-20261231/contracts/c1-r2-1-ledger-common-rollback-boundary-contract.json",
+   "sha256": "7d8a4bdc4aafe67496da17a9a80be23630fbefb6ad698cf1a657a983f279c427",
+   "superseded_sections": [
+    "derivation_rules (DER-01, DER-03, DER-04 대체)",
+    "independent_records.HSA_P1.content",
+    "independent_records.HSA_P2.content",
+    "independent_records.HSA_P1.verification_rule",
+    "independent_records.HSA_P2.verification_rule",
+    "eligibility_integration.atom_definitions.COMMON_REPO_INDEPENDENT_FRESHNESS_CONFIRMED"
+   ],
+   "retained_sections": [
+    "trust_boundaries",
+    "protection_levels",
+    "independent_records.HK_RSC",
+    "derivation_rules DER-02, DER-05, DER-06, DER-07 (번호만 R2.2 접미로 계승)",
+    "no_resume_evidence NR-01~05"
+   ]
+  },
+  "originals_modified": false
+ },
+ "boundary": {
+  "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.2",
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-023",
+  "source_round": 4,
+  "source_commit": "dd2727a04ec8ebb019f2fa4669d8a769edbb12c8",
+  "parent_reference_commit": "c90dbcafc27fb422e255cb0178a4c62b76d1ba03",
+  "status": "R2_2_DESIGN_ONLY_NOT_IMPLEMENTED_NOT_APPROVED",
+  "approval_issued": false,
+  "real_execution_layer_ready": false,
+  "pre_a": "NOT_RUN",
+  "hk_d7": "NOT_ISSUED",
+  "real_product_663": "NOT_RUN",
+  "execution": "BLOCKED",
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "iaas_only": true,
+  "c1_implementation": "NOT_IMPLEMENTED"
+ },
+ "r4_refs": {
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-023",
+  "reply_sha256": "f96ebd9a290849abb27b7d9bb8bd48eba59951c6555d9b4104d973f13f998639",
+  "sections": [
+   "§4.2",
+   "§4.3",
+   "§4.4",
+   "§14"
+  ],
+  "counterexamples": [
+   "R4-CE-01",
+   "R4-CE-02",
+   "R4-CE-06",
+   "R4-CE-07",
+   "R4-CE-08",
+   "R4-CE-09"
+  ]
+ },
+ "root_cause_ko": "HSA-P1/P2(시작 승인 기록)는 HK가 해당 시도를 허용했다는 사실만 증명하는데, R2.1의 DER-01/03은 그 존재만으로 '효과 기록(CRR·CRO·소비·A1 / EOL lease·dispatch)이 이미 존재했어야 하는 상태'로 간주해 최초 정상 S04·S08/S09 진입을 공통 저장소 회귀로 오판했다. 또한 HSA의 run 식별자와 DER-04의 run_id, run_attempt 비교 단위가 통일되지 않았다.",
+ "semantic_separation": {
+  "principle_ko": "시작 승인 기록(HSA-P1/HSA-P2)의 존재는 실제 시도 발생의 증명이 아니다. HSA는 HK가 해당 시도를 허용했다는 사실(START_AUTHORIZED)만 증명한다. 최초 진입 여부(FIRST_ENTRY_CONFIRMED)는 HK 통제 저장소(iaas-approvals·iaas-anchors)의 독립 증거로만 계산하는 FEP-01~06이 모두 참일 때에만 성립하며, 최초성이 독립적으로 증명되지 않으면 기존과 동일하게 차단한다.",
+  "states": {
+   "START_AUTHORIZED": "HK가 해당 시도(정확한 run_id, run_attempt 쌍)를 허용했고 HSA 기록이 신원과 일치한다(HSA1-V1_R2_2/HSA2-V1_R2_2). 실제 시도 발생의 증명은 아니다.",
+   "FIRST_ENTRY_CONFIRMED": "독립 최초성 증명 FEP-01~06이 모두 참이다. 아직 효과가 발생해야 하는 경계를 통과하지 않았다(EFFECT_EXPECTED=false). 이 판정만이 최초 소비(S05 CRR) 또는 최초 Phase-2 lease(S09 EOL) 진행을 허용한다.",
+   "EFFECT_EXPECTED": "해당 기록(CRR/CRO/소비/A1 또는 EOL lease/dispatch)이 이미 존재해야 하는 경계를 통과했다. 과거 진행 증거가 있거나 EFFECT_CONFIRMED 상태다.",
+   "EFFECT_CONFIRMED": "해당 기록의 발생이 독립적으로 확인됐다(효과 기록 존재 또는 후속 독립 앵커·해소 기록). 재소비·재진입은 금지된다.",
+   "ENTRY_OR_EFFECT_UNCERTAIN": "최초 진입인지 과거 시도 후 소실인지 독립 증거로 구별할 수 없다(증거 불완전·불일치·미판독 포함). BLOCKED, HK 전용 해소."
+  },
+  "state_table_ko": [
+   {
+    "situation": "최초 시작 직전",
+    "start_authorized": true,
+    "attempt_occurred": false,
+    "effect_observed": false,
+    "r2_2_state": "FIRST_ENTRY_CONFIRMED (EFFECT_EXPECTED=false)",
+    "r2_2_decision": "PROCEED_FIRST_CONSUMPTION / PROCEED_FIRST_PHASE2"
+   },
+   {
+    "situation": "승인 후 시작 전 취소(HSA만 존재)",
+    "start_authorized": true,
+    "attempt_occurred": false,
+    "effect_observed": false,
+    "r2_2_state": "재시도는 새 HK dispatch(새 run identity·start_authorization_seq+1) → FEP-02 불성립 → DER-01_R2_2/DER-03_R2_2 BLOCKED, HK 해소 전까지 차단",
+    "r2_2_decision": "BLOCKED (자동 재개 0)"
+   },
+   {
+    "situation": "실행 도중 중단(효과 기록 일부 존재)",
+    "start_authorized": true,
+    "attempt_occurred": true,
+    "effect_observed": "부분",
+    "r2_2_state": "EFFECT_CONFIRMED 또는 IN_DOUBT 또는 ENTRY_OR_EFFECT_UNCERTAIN",
+    "r2_2_decision": "BLOCKED"
+   },
+   {
+    "situation": "실행 후 공통 저장소 복원(효과 기록 소실)",
+    "start_authorized": true,
+    "attempt_occurred": true,
+    "effect_observed": false,
+    "r2_2_state": "CONSUMPTION_ATTEMPT_AUTHORIZED_BUT_EVIDENCE_ABSENT / PHASE2_START_AUTHORIZED_BUT_OWNERSHIP_ABSENT",
+    "r2_2_decision": "BLOCKED (자동 재소비 0, 자동 재개 0)"
+   },
+   {
+    "situation": "정상 실행 완료",
+    "start_authorized": true,
+    "attempt_occurred": true,
+    "effect_observed": true,
+    "r2_2_state": "ALREADY_CONSUMED_EFFECT_CONFIRMED / EFFECT_CONFIRMED_NOT_FIRST_ENTRY",
+    "r2_2_decision": "BLOCKED_NO_RECONSUME / BLOCKED_NO_REENTRY"
+   }
+  ],
+  "forbidden_shortcuts": [
+   {
+    "id": "FS-01",
+    "rule": "S04에서 DER-01을 무조건 생략하는 것",
+    "allowed": false
+   },
+   {
+    "id": "FS-02",
+    "rule": "S08에서 DER-03을 무조건 생략하는 것",
+    "allowed": false
+   },
+   {
+    "id": "FS-03",
+    "rule": "같은 run_id만으로 최초 진입으로 간주하는 것(run_attempt 무시)",
+    "allowed": false
+   },
+   {
+    "id": "FS-04",
+    "rule": "근거가 없는 경우 최초 실행으로 추정하는 것",
+    "allowed": false
+   },
+   {
+    "id": "FS-05",
+    "rule": "HSA가 있으면 이미 발생한 시도 여부와 무관하게 재진입을 허용하는 것",
+    "allowed": false
+   }
+  ]
+ },
+ "identity_comparison_unit": [
+  "run_id",
+  "run_attempt"
+ ],
+ "hsa_record_r2_2": {
+  "HSA_P1": {
+   "record_kind": "HK_PHASE1_START_AUTHORIZATION",
+   "storage_repo": "iaas-approvals",
+   "storage_domain": "HK_APPROVALS",
+   "writer": "HK_OPERATOR_INTERACTIVE (HK only; no machine credential can write)",
+   "machine_write": false,
+   "path_template": "start_authorizations/phase1/<approval_record_id>/<start_authorization_seq>.json",
+   "created_when": "HK가 Phase-1 consume workflow를 workflow_dispatch하는 시점 — VM-1 job 시작 이전. HK의 같은 수동 동작에 포함된다.",
+   "content": {
+    "approval_record_id": "string",
+    "execution_id": "string",
+    "execution_plan_sha256": "string",
+    "pre_assigned_consumption_request_id": "string (VM-1 CRR.request_id는 반드시 이 값이어야 한다)",
+    "request_seq": "int",
+    "bound_run_identity": {
+     "run_id": "string",
+     "run_attempt": "int"
+    },
+    "start_authorization_seq": "int (해당 approval_record_id에 대한 HK 시작 승인 순번. 1부터 단조 증가; 재dispatch마다 +1)",
+    "single_consumption_attempt": true,
+    "prestart_common_repo_ref_snapshot": {
+     "ledger_v1_head_oid": "string|null (dispatch 시점 ledger/v1 head)",
+     "consumption_requests_v1_head_oid": "string|null",
+     "execution_ownership_v1_head_oid": "string|null",
+     "crr_absent_for_approval": true,
+     "a1_absent_for_execution": true,
+     "captured_at_utc": "string"
+    },
+    "issued_at_utc": "string"
+   },
+   "verification_rule": "HSA1-V1_R2_2: HSA-P1이 존재하고 approval_record_id·execution_id·execution_plan_sha256·request_seq가 일치하며 bound_run_identity의 (run_id, run_attempt) 쌍이 현재 실행 신원과 일치하고 single_consumption_attempt=true여야 한다. CRR.request_id != HSA-P1.pre_assigned_consumption_request_id 이면 BLOCKED. HSA-P1 부재·읽기 실패·형식 오류 → INDEPENDENT_EVIDENCE_UNAVAILABLE → BLOCKED(소비 0). HSA1-V1_R2_2 일치는 START_AUTHORIZED만 성립시키며 최초 진입 확정은 FEP-V1이 한다."
+  },
+  "HSA_P2": {
+   "record_kind": "HK_PHASE2_START_AUTHORIZATION",
+   "storage_repo": "iaas-approvals",
+   "storage_domain": "HK_APPROVALS",
+   "writer": "HK_OPERATOR_INTERACTIVE (HK only; no machine credential can write)",
+   "machine_write": false,
+   "path_template": "start_authorizations/phase2/<execution_id>/<start_authorization_seq>.json",
+   "created_when": "HK가 Phase-2 execute workflow를 workflow_dispatch하는 시점 — VM-2 job 시작 이전.",
+   "content": {
+    "execution_id": "string",
+    "execution_plan_sha256": "string",
+    "bound_a1_ref": "string",
+    "bound_run_identity": {
+     "run_id": "string",
+     "run_attempt": "int"
+    },
+    "ownership_epoch": "int",
+    "start_authorization_seq": "int (해당 execution_id에 대한 HK 시작 승인 순번. 1부터 단조 증가)",
+    "single_start_authorization": true,
+    "prestart_common_repo_ref_snapshot": {
+     "ledger_v1_head_oid": "string|null",
+     "consumption_requests_v1_head_oid": "string|null",
+     "execution_ownership_v1_head_oid": "string|null",
+     "eol_absent_for_execution": true,
+     "dispatch_record_absent_for_execution": true,
+     "captured_at_utc": "string"
+    },
+    "issued_at_utc": "string"
+   },
+   "verification_rule": "HSA2-V1_R2_2: HSA-P2가 존재하고 execution_id·execution_plan_sha256·bound_a1_ref·ownership_epoch가 일치하며 bound_run_identity의 (run_id, run_attempt) 쌍이 현재 실행 신원과 일치하고 single_start_authorization=true여야 한다. 같은 execution_id에 다른 bound_run_identity의 HSA-P2가 존재하면 SECOND_PHASE2_START_AUTHORIZATION_CONFLICT → BLOCKED(HK 전용 해소). HSA-P2 부재·읽기 실패 → INDEPENDENT_EVIDENCE_UNAVAILABLE → BLOCKED(제품 0). HSA2-V1_R2_2 일치는 START_AUTHORIZED만 성립시키며 최초 진입 확정은 FEP-V2가 한다."
+  }
+ },
+ "first_entry_proof": {
+  "predicate_ids": [
+   "FEP-01",
+   "FEP-02",
+   "FEP-03",
+   "FEP-04",
+   "FEP-05",
+   "FEP-06"
+  ],
+  "predicates": {
+   "FEP-01": {
+    "name": "START_AUTHORIZED_MATCH",
+    "phase": "BOTH",
+    "ko": "HSA 존재, approval_record_id·execution_id·execution_plan_sha256(Phase-2는 bound_a1_ref·ownership_epoch 포함) 일치, bound_run_identity == 현재 (run_id, run_attempt) 쌍 일치, 단일 시도 플래그 true."
+   },
+   "FEP-02": {
+    "name": "SOLE_FIRST_AUTHORIZATION",
+    "phase": "BOTH",
+    "ko": "HK 통제 저장소(iaas-approvals) 판독 결과 해당 approval_record_id(Phase-1)/execution_id(Phase-2)에 대한 HK 시작 승인 기록이 정확히 1건이고 그 기록의 start_authorization_seq == 1이며 해소 승인 기록이 없다. 다른 run 또는 이전 seq의 승인 기록이 하나라도 있으면 false."
+   },
+   "FEP-03": {
+    "name": "PRESTART_SNAPSHOT_ANCESTRY",
+    "phase": "BOTH",
+    "ko": "HSA의 prestart_common_repo_ref_snapshot이 존재하고, 기록된 각 ref head(비-null)가 현재 ref의 조상·동일이며(현재 ref 이력에 포함), 스냅샷 시점에 해당 approval의 CRR 부재(crr_absent_for_approval=true, Phase-2는 eol_absent_for_execution=true 및 dispatch_record_absent_for_execution=true)가 기록되어 있다. RSC-PRE-V1."
+   },
+   "FEP-04": {
+    "name": "NO_EFFECT_STATE",
+    "phase": "BOTH",
+    "ko": "현재 공통 저장소에 해당 approval/execution의 효과 기록이 없다(Phase-1: CRR·CRO·소비 레코드·A1 모두 부재. Phase-2: EOL lease·dispatch record 모두 부재)."
+   },
+   "FEP-05": {
+    "name": "NO_PRIOR_INDEPENDENT_EVIDENCE",
+    "phase": "BOTH",
+    "ko": "iaas-anchors 독립 체인이 완전 판독 가능하고, 해당 execution을 참조하는 후속 앵커(Phase-1: A1/A2/A3 어느 것이든, Phase-2: A2/A3 또는 RECOVERY_RESOLUTION)가 없으며 해소 기록이 없다."
+   },
+   "FEP-06": {
+    "name": "IDENTITY_UNIT_PAIR",
+    "phase": "BOTH",
+    "ko": "신원 비교 단위는 (run_id, run_attempt) 쌍이다. 같은 run_id의 다른 run_attempt는 불일치다."
+   }
+  },
+  "composite": {
+   "FIRST_ENTRY_CONFIRMED_P1": {
+    "all_of": [
+     "FEP-01",
+     "FEP-02",
+     "FEP-03",
+     "FEP-04",
+     "FEP-05",
+     "FEP-06"
+    ]
+   },
+   "FIRST_ENTRY_CONFIRMED_P2": {
+    "all_of": [
+     "FEP-01",
+     "FEP-02",
+     "FEP-03",
+     "FEP-04",
+     "FEP-05",
+     "FEP-06"
+    ]
+   }
+  }
+ },
+ "state_evaluation_rules": [
+  {
+   "rule_id": "DER-07_R2_2",
+   "evaluation_point": "BOTH",
+   "priority": 10,
+   "condition": "RECOVERY_STATUS_NOT_NORMAL",
+   "state": "RECOVERY_PENDING_HK_ONLY",
+   "decision": "BLOCKED",
+   "effect": "AC-07 유지 — BLOCKED. 어떤 소비·시작도 0.",
+   "covers": []
+  },
+  {
+   "rule_id": "DER-06_R2_2",
+   "evaluation_point": "BOTH",
+   "priority": 20,
+   "condition": "NOT_EVIDENCE_READABLE",
+   "state": "INDEPENDENT_EVIDENCE_UNAVAILABLE",
+   "decision": "BLOCKED",
+   "effect": "fail-closed BLOCKED. 독립 기록 읽기 실패·형식 오류·필수 필드 부재·HSA 기록 부재·(Phase-2) A1 앵커 부재 포함.",
+   "covers": [
+    "CE-02c",
+    "R4-CE-09"
+   ]
+  },
+  {
+   "rule_id": "DER-10_R2_2",
+   "evaluation_point": "S04_ENTRY",
+   "priority": 30,
+   "condition": {
+    "all": [
+     "HSA_PRESENT",
+     "NOT_RUN_IDENTITY_PAIR_MATCHES"
+    ]
+   },
+   "state": "PHASE1_START_NOT_AUTHORIZED_FOR_THIS_RUN_ATTEMPT",
+   "decision": "BLOCKED",
+   "effect": "BLOCKED. 같은 run_id라도 run_attempt가 다르면 불일치다(HK 전용).",
+   "covers": [
+    "R4-CE-08"
+   ]
+  },
+  {
+   "rule_id": "DER-04_R2_2",
+   "evaluation_point": "S08_ENTRY",
+   "priority": 30,
+   "condition": {
+    "all": [
+     "HSA_PRESENT",
+     "NOT_RUN_IDENTITY_PAIR_MATCHES"
+    ]
+   },
+   "state": "PHASE2_START_NOT_AUTHORIZED_FOR_THIS_RUN_ATTEMPT",
+   "decision": "BLOCKED",
+   "effect": "BLOCKED. 다른 run·re-run(run_attempt 증가)은 새 HSA-P2 없이 시작 불가(HK 전용). 비교 단위는 (run_id, run_attempt) 쌍이다.",
+   "covers": [
+    "R4-CE-08"
+   ]
+  },
+  {
+   "rule_id": "DER-05_R2_2",
+   "evaluation_point": "BOTH",
+   "priority": 40,
+   "condition": "SNAPSHOT_ANCESTRY_VIOLATED",
+   "state": "COMMON_REPO_REGRESSION_DETECTED",
+   "decision": "BLOCKED",
+   "effect": "BLOCKED(소비 0, 실행 0), HK 전용 해소.",
+   "covers": [
+    "CE-01c"
+   ]
+  },
+  {
+   "rule_id": "DER-11_R2_2",
+   "evaluation_point": "S04_ENTRY",
+   "priority": 50,
+   "condition": "EFFECT_ALL_CONFIRMED",
+   "state": "ALREADY_CONSUMED_EFFECT_CONFIRMED",
+   "decision": "BLOCKED_NO_RECONSUME",
+   "effect": "EFFECT_CONFIRMED. 승인 재사용·재소비 금지.",
+   "covers": []
+  },
+  {
+   "rule_id": "DER-12_R2_2",
+   "evaluation_point": "S08_ENTRY",
+   "priority": 50,
+   "condition": {
+    "any": [
+     "EOL_PRESENT",
+     "DISPATCH_PRESENT"
+    ]
+   },
+   "state": "EFFECT_CONFIRMED_NOT_FIRST_ENTRY",
+   "decision": "BLOCKED_NO_REENTRY",
+   "effect": "이미 시작 이력(EOL lease 또는 dispatch record)이 있다. S09 이전 재진입 금지, 자동 재개 0.",
+   "covers": []
+  },
+  {
+   "rule_id": "DER-02_R2_2",
+   "evaluation_point": "S04_ENTRY",
+   "priority": 55,
+   "condition": "IN_DOUBT",
+   "state": "IN_DOUBT",
+   "decision": "BLOCKED",
+   "effect": "기존 CR-IND-1 유지 — BLOCKED, HK 전용.",
+   "covers": [
+    "CE-05"
+   ]
+  },
+  {
+   "rule_id": "DER-01_R2_2",
+   "evaluation_point": "S04_ENTRY",
+   "priority": 60,
+   "condition": {
+    "all": [
+     "HSA_PRESENT",
+     "NOT_FIRST_ENTRY_CONFIRMED",
+     "EFFECT_ABSENT",
+     "PRIOR_ATTEMPT_EVIDENCE"
+    ]
+   },
+   "state": "CONSUMPTION_ATTEMPT_AUTHORIZED_BUT_EVIDENCE_ABSENT",
+   "decision": "BLOCKED",
+   "effect": "COMMON_REPO_LOSS_OR_RESTORE_SUSPECTED → BLOCKED(소비 0, 실행 0), HK 전용 해소. 자동 재소비·자동 재요청 0.",
+   "covers": [
+    "CE-01b",
+    "CE-01d",
+    "R4-CE-06"
+   ]
+  },
+  {
+   "rule_id": "DER-03_R2_2",
+   "evaluation_point": "S08_ENTRY",
+   "priority": 60,
+   "condition": {
+    "all": [
+     "HSA_PRESENT",
+     "NOT_FIRST_ENTRY_CONFIRMED",
+     "EFFECT_ABSENT",
+     "PRIOR_ATTEMPT_EVIDENCE"
+    ]
+   },
+   "state": "PHASE2_START_AUTHORIZED_BUT_OWNERSHIP_ABSENT",
+   "decision": "BLOCKED",
+   "effect": "COMMON_REPO_LOSS_OR_RESTORE_SUSPECTED → BLOCKED(시작 0), HK 전용 해소. 재개 금지.",
+   "secondary_codes": [
+    {
+     "when": "HSA_CONFLICT",
+     "code": "SECOND_PHASE2_START_AUTHORIZATION_CONFLICT"
+    }
+   ],
+   "covers": [
+    "CE-02b",
+    "R4-CE-07"
+   ]
+  },
+  {
+   "rule_id": "DER-08_R2_2",
+   "evaluation_point": "S04_ENTRY",
+   "priority": 70,
+   "condition": {
+    "all": [
+     "FIRST_ENTRY_CONFIRMED",
+     "EFFECT_ABSENT"
+    ]
+   },
+   "state": "FIRST_ENTRY_CONFIRMED",
+   "decision": "PROCEED_FIRST_CONSUMPTION",
+   "effect": "EFFECT_EXPECTED=false. S04의 나머지 소비 자격 검증을 계속 진행(S05 최초 CRR 생성 허용). 자동 소비 아님.",
+   "covers": [
+    "R4-CE-01"
+   ]
+  },
+  {
+   "rule_id": "DER-09_R2_2",
+   "evaluation_point": "S08_ENTRY",
+   "priority": 70,
+   "condition": {
+    "all": [
+     "FIRST_ENTRY_CONFIRMED",
+     "EFFECT_ABSENT"
+    ]
+   },
+   "state": "PHASE2_FIRST_ENTRY_CONFIRMED",
+   "decision": "PROCEED_FIRST_PHASE2",
+   "effect": "EFFECT_EXPECTED=false. S08 재검증 진행 후 S09 최초 EOL lease·최초 dispatch 허용.",
+   "covers": [
+    "R4-CE-02"
+   ]
+  },
+  {
+   "rule_id": "DER-13_R2_2",
+   "evaluation_point": "BOTH",
+   "priority": 80,
+   "condition": "FIRST_ENTRY_INDETERMINATE",
+   "state": "ENTRY_OR_EFFECT_UNCERTAIN",
+   "decision": "BLOCKED",
+   "effect": "최초인지 소실인지 독립 증거로 구별할 수 없다. fail-closed BLOCKED, HK 전용 해소. 추정 없음.",
+   "covers": [
+    "R4-CE-09"
+   ]
+  },
+  {
+   "rule_id": "DER-14_R2_2",
+   "evaluation_point": "BOTH",
+   "priority": 90,
+   "condition": {
+    "always": true
+   },
+   "state": "ENTRY_OR_EFFECT_UNCERTAIN",
+   "decision": "BLOCKED",
+   "effect": "어떤 규칙에도 해당하지 않는 상태의 fail-closed 기본 판정. 상태 변경 0·부작용 0.",
+   "covers": []
+  }
+ ],
+ "evaluation_priority": [
+  "DER-07_R2_2",
+  "DER-06_R2_2",
+  "DER-10_R2_2",
+  "DER-04_R2_2",
+  "DER-05_R2_2",
+  "DER-11_R2_2",
+  "DER-12_R2_2",
+  "DER-02_R2_2",
+  "DER-01_R2_2",
+  "DER-03_R2_2",
+  "DER-08_R2_2",
+  "DER-09_R2_2",
+  "DER-13_R2_2",
+  "DER-14_R2_2"
+ ],
+ "evaluation_procedure": [
+  "1. 입력 상태(evaluation_point·current_run·context·common_repo·recovery_status·hsa_record·hsa_registry·anchors·effects)를 읽는다.",
+  "2. 원자 술어를 계산한다. 하나라도 판독 불능·형식 오류·필수 필드 부재면 NOT_EVIDENCE_READABLE=true.",
+  "3. evaluation_point에 해당하는 규칙을 priority 오름차순으로 평가해 처음 참인 규칙의 state·decision을 채택한다.",
+  "4. 어떤 규칙도 참이 아니면 DER-14_R2_2(fail-closed)가 BLOCKED로 귀결한다.",
+  "5. decision이 PROCEED_FIRST_*인 경우에만 EFFECT_EXPECTED=false이며 다음 단계(S04 나머지 검증→S05 / S08 재검증→S09 최초 lease) 진행이 허용된다. 나머지는 모두 상태 변경 0·부작용 0·자동 재개 0."
+ ],
+ "state_predicates_ko": {
+  "HSA_PRESENT": "hsa_record(phase에 맞는 HSA-P1 또는 HSA-P2)가 존재",
+  "RUN_IDENTITY_PAIR_MATCHES": "HSA.bound_run_identity의 (run_id, run_attempt) 쌍이 current_run과 일치",
+  "NOT_RUN_IDENTITY_PAIR_MATCHES": "위 불일치(run_id만 같고 run_attempt가 달라도 불일치)",
+  "SNAPSHOT_ANCESTRY_VIOLATED": "HSA prestart 스냅샷의 비-null 기록 head가 현재 ref 이력(조상·동일)에 없거나 ref가 사라짐",
+  "EFFECT_ABSENT": "Phase-1: CRR·CRO·소비 레코드·A1 모두 부재. Phase-2: EOL lease·dispatch record 모두 부재",
+  "EFFECT_ALL_CONFIRMED": "Phase-1: CRR·CRO·소비 레코드·A1 모두 존재",
+  "IN_DOUBT": "CRR 존재하나 EFFECT_ALL_CONFIRMED 미성립",
+  "EOL_PRESENT": "EOL lease 존재",
+  "DISPATCH_PRESENT": "dispatch record 존재",
+  "PRIOR_ATTEMPT_EVIDENCE": "HK 승인 레지스트리에 다른 run/이전 seq 시작 승인 또는 해소 승인이 있거나, iaas-anchors에 해당 execution의 후속 앵커가 있거나, dispatch 스냅샷이 해당 approval/execution의 사전 효과 존재를 기록",
+  "FIRST_ENTRY_CONFIRMED": "first_entry_proof.composite의 FEP-01~06 all_of 전부 참",
+  "NOT_FIRST_ENTRY_CONFIRMED": "위 부정",
+  "FIRST_ENTRY_INDETERMINATE": "HSA 존재·신원 일치·스냅샷 ancestry 정상·효과 부재·NOT FIRST_ENTRY_CONFIRMED·PRIOR_ATTEMPT_EVIDENCE 부재 — 즉 증거 불완전으로 최초 여부를 확정할 수 없음",
+  "HSA_CONFLICT": "Phase-2에서 같은 execution_id에 다른 bound_run_identity의 HSA-P2가 존재",
+  "RECOVERY_STATUS_NOT_NORMAL": "최신 앵커의 recovery_status != NORMAL",
+  "NOT_EVIDENCE_READABLE": "common_repo·HSA 레코드·HSA 레지스트리·앵커 체인·RSC 스냅샷 중 하나라도 판독 불능/형식 오류/필수 필드 부재(Phase-2는 A1 앵커 부재 포함)"
+ },
+ "no_resume_evidence": {
+  "statement": "미확인 상태에서 재개 금지 근거",
+  "rules": [
+   "NR-01: HSA-P1·HSA-P2와 시작 승인 레지스트리는 HK 통제 저장소에 남아 iaas-evidence 전체 복원으로 지워지지 않으므로, '소비 시도 승인 사실'과 'Phase-2 시작 승인 사실'이 원장 밖에 독립적으로 보존된다.",
+   "NR-02: 독립 기록이 존재하나 원장·요청·소유권 기록이 없으면 시스템은 '미실행'이 아니라 '미확인(COMMON_REPO_LOSS_OR_RESTORE_SUSPECTED)'으로 판정한다. 미확인은 재개 사유가 아니라 차단 사유다.",
+   "NR-03: 재개는 HK 전용 해소 레코드(iaas-anchors)로만 가능하며, 해소 시 ownership_epoch를 올려 이전 epoch의 어떤 실행자도 STALE_FENCE로 거부한다(A1·EOL 규칙 유지).",
+   "NR-04: A0/A1·현재 HEAD 정합성만으로는 재개하지 않는다(OL-07 유지).",
+   "NR-05: 승인 재사용 금지·자동 재시도 금지(FP-01~10, RE-01~06, automatic_retry=0) 유지.",
+   "NR-06: 최초 진입 확인(FEP-01~06)은 독립 기록 판독으로만 계산하며, 판독 불능·불완전은 ENTRY_OR_EFFECT_UNCERTAIN(차단)이다. 추정·기본 허용·무조건 생략은 없다."
+  ]
+ },
+ "counterexample_coverage": [
+  {
+   "id": "R4-CE-01",
+   "finding": "C1R21-N01",
+   "scenario": "HSA-P1 정상 최초 진입, CRR 없음",
+   "derived_state": "FIRST_ENTRY_CONFIRMED",
+   "result": "PROCEED_FIRST_CONSUMPTION (EFFECT_EXPECTED=false) — 독립 최초성 증명 후 S05 CRR 생성 허용",
+   "covered_by": [
+    "DER-08_R2_2"
+   ]
+  },
+  {
+   "id": "R4-CE-02",
+   "finding": "C1R21-N01",
+   "scenario": "HSA-P2 정상 최초 진입, EOL 없음",
+   "derived_state": "PHASE2_FIRST_ENTRY_CONFIRMED",
+   "result": "PROCEED_FIRST_PHASE2 — 독립 최초성 증명 후 S09 최초 lease 허용",
+   "covered_by": [
+    "DER-09_R2_2"
+   ]
+  },
+  {
+   "id": "R4-CE-06",
+   "finding": "C1R21-N01",
+   "scenario": "과거 소비 시도 이후 공통 회귀",
+   "derived_state": "CONSUMPTION_ATTEMPT_AUTHORIZED_BUT_EVIDENCE_ABSENT",
+   "result": "BLOCKED, 자동 재소비 0, HK 전용 해소",
+   "covered_by": [
+    "DER-01_R2_2"
+   ]
+  },
+  {
+   "id": "R4-CE-07",
+   "finding": "C1R21-N01",
+   "scenario": "과거 실행 후 EOL·dispatch 소실",
+   "derived_state": "PHASE2_START_AUTHORIZED_BUT_OWNERSHIP_ABSENT",
+   "result": "BLOCKED(시작 0), 자동 재개 0, HK 전용 해소",
+   "covered_by": [
+    "DER-03_R2_2"
+   ]
+  },
+  {
+   "id": "R4-CE-08",
+   "finding": "C1R21-N01",
+   "scenario": "동일 run_id, 다른 attempt",
+   "derived_state": "PHASE1_START_NOT_AUTHORIZED_FOR_THIS_RUN_ATTEMPT / PHASE2_START_NOT_AUTHORIZED_FOR_THIS_RUN_ATTEMPT",
+   "result": "BLOCKED — 무단 재진입 거부",
+   "covered_by": [
+    "DER-10_R2_2",
+    "DER-04_R2_2"
+   ]
+  },
+  {
+   "id": "R4-CE-09",
+   "finding": "C1R21-N01",
+   "scenario": "최초성·과거 수행 여부 미확인",
+   "derived_state": "ENTRY_OR_EFFECT_UNCERTAIN (또는 INDEPENDENT_EVIDENCE_UNAVAILABLE)",
+   "result": "BLOCKED — fail-closed",
+   "covered_by": [
+    "DER-13_R2_2",
+    "DER-06_R2_2"
+   ]
+  },
+  {
+   "id": "CE-01b",
+   "finding": "C1R21-N01",
+   "scenario": "소비·소비 요청 기록 동시 미확인(반례 A, 과거 승인 존재)",
+   "derived_state": "CONSUMPTION_ATTEMPT_AUTHORIZED_BUT_EVIDENCE_ABSENT",
+   "result": "BLOCKED, 자동 재소비 0",
+   "covered_by": [
+    "DER-01_R2_2"
+   ]
+  },
+  {
+   "id": "CE-02b",
+   "finding": "C1R21-N01",
+   "scenario": "A1 이후 원장·소유권 공통 미확인(반례 B)",
+   "derived_state": "PHASE2_START_AUTHORIZED_BUT_OWNERSHIP_ABSENT",
+   "result": "BLOCKED(시작 0), HK 전용",
+   "covered_by": [
+    "DER-03_R2_2"
+   ]
+  },
+  {
+   "id": "CE-01c",
+   "finding": "C1R21-N01",
+   "scenario": "최신 앵커 RSC보다 아래로 되감기",
+   "derived_state": "COMMON_REPO_REGRESSION_DETECTED",
+   "result": "BLOCKED",
+   "covered_by": [
+    "DER-05_R2_2"
+   ]
+  },
+  {
+   "id": "CE-02c",
+   "finding": "C1R21-N01",
+   "scenario": "독립 저장소 읽기 실패",
+   "derived_state": "INDEPENDENT_EVIDENCE_UNAVAILABLE",
+   "result": "fail-closed BLOCKED",
+   "covered_by": [
+    "DER-06_R2_2"
+   ]
+  },
+  {
+   "id": "CE-01d",
+   "finding": "C1R21-N01",
+   "scenario": "HSA-P1만 있고 Phase-1 job이 시작 전 취소된 정상 경로",
+   "derived_state": "FIRST_ENTRY_CONFIRMED(최초 시도) 또는 재dispatch 시 DER-01_R2_2",
+   "result": "최초 attempt 본인은 진행 가능, 재dispatch(새 run identity)는 HK 해소 전까지 차단",
+   "covered_by": [
+    "DER-08_R2_2",
+    "DER-01_R2_2"
+   ]
+  }
+ ],
+ "residual_limits": [
+  "조직 전체(iaas-approvals·iaas-anchors·HK 계정) 동시 침해는 범위 밖이며 예방하지 않는다.",
+  "동일 (run_id, run_attempt)의 살아있는 단일 job 내부에서의 단계 역행은 SR-06(단계 역행 금지)이 차단한다. 실행 시작 이후의 모든 재시도는 새 HK dispatch(새 run identity 또는 start_authorization_seq+1)를 요구하며 FEP-02에 의해 차단된다.",
+  "HSA 기록은 HK의 수동 dispatch 동작에 포함되는 절차 통제다 — 누락 시 S04/S08이 fail-closed로 차단한다.",
+  "HK_RSC·FEP는 탐지·차단이며 예방이 아니다(AC-06 유지).",
+  "이 계약은 설계이며 구현·실측·자격 발급·조직 변경을 승인하지 않는다."
+ ],
+ "hk_decision_items": [
+  "DG-1: HSA-P1·HSA-P2에 bound_run_identity(run_id, run_attempt)·start_authorization_seq·prestart_common_repo_ref_snapshot 필드를 추가하고 HK dispatch 수동 동작에 포함하는 절차 변경 채택 여부",
+  "DG-1: 첫 재dispatch부터 HK 해소 레코드 없이는 차단되는 보수적 정책 수용 여부(CE-01d)",
+  "DG-2: iaas-approvals의 시작 승인 레지스트리 전체 판독 가능성 확인(선행 조건)"
+ ],
+ "verifier_checks": {
+  "V-N01-01": "독립 기록의 storage_domain이 HK_APPROVALS 또는 HK_ANCHORS이고 machine_write=false이며 storage_repo가 iaas-evidence가 아니다.",
+  "V-N01-02": "HK_RSC verification_rule에 ref별 조상·동일 판정과 실패 시 차단 상태가 존재한다.",
+  "V-N01-03": "HSA-P1 content에 bound_run_identity·start_authorization_seq·prestart_common_repo_ref_snapshot이 있고 verification_rule이 CRR.request_id == pre_assigned_consumption_request_id를 강제한다.",
+  "V-N01-04": "HSA-P2 content에 bound_run_identity·start_authorization_seq·prestart 스냅샷이 있고 verification_rule이 (run_id, run_attempt) 쌍 일치와 충돌 차단을 명시한다.",
+  "V-N01-05": "DER-01_R2_2·DER-03_R2_2 조건에 NOT_FIRST_ENTRY_CONFIRMED와 PRIOR_ATTEMPT_EVIDENCE가 있고, DER-08/09는 FIRST_ENTRY_CONFIRMED에서만 PROCEED한다. 모든 비-PROCEED 규칙은 BLOCKED 계열이다.",
+  "V-N01-06": "forbidden_shortcuts FS-01~05가 모두 allowed=false로 존재한다.",
+  "V-N01-07": "identity_comparison_unit == ['run_id','run_attempt']이고 FEP-06이 composite에 포함된다.",
+  "V-N01-08": "FIRST_ENTRY_CONFIRMED state에 도달하는 정상 최초 상태(R4-CE-01·02)가 상태 계산으로 도출된다(정상 모델 수락).",
+  "V-N01-09": "과거 시도 후 소실(R4-CE-06·07)·다른 attempt(R4-CE-08)·미확인(R4-CE-09) 상태가 BLOCKED로 계산된다(결함 모델 거부)."
+ }
+}

@@ -1,0 +1,29 @@
+{"conn":"main","connId":1,"sql":"SELECT current_database() AS database, current_schema() AS current_schema_observed, current_setting('search_path') AS search_path_observed, current_user AS role, coalesce(inet_server_addr()::text,'') AS server_addr, coalesce(inet_server_port(),0) AS server_port, current_setting('server_version') AS server_version"}
+{"conn":"main","connId":1,"sql":"SELECT setting AS data_directory FROM pg_settings WHERE name = 'data_directory'"}
+{"conn":"main","connId":1,"sql":"SELECT system_identifier::text AS sid FROM pg_control_system()"}
+{"conn":"main","connId":1,"sql":"SELECT c.oid::text AS oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relname = $2"}
+{"conn":"main","connId":1,"sql":"SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 ORDER BY ordinal_position"}
+{"conn":"main","connId":1,"sql":"BEGIN"}
+{"conn":"main","connId":1,"sql":"SET LOCAL lock_timeout = '5000ms'"}
+{"conn":"main","connId":1,"sql":"SELECT pg_advisory_xact_lock(hashtext('d03_rollback_guard'), hashtext(current_database() || ':' || $1::text))"}
+{"conn":"main","connId":1,"sql":"LOCK TABLE public.dart_disclosure_extraction_corrections IN EXCLUSIVE MODE"}
+{"conn":"main","connId":1,"sql":"SELECT current_database() AS database, current_schema() AS current_schema_observed, current_setting('search_path') AS search_path_observed, current_user AS role, coalesce(inet_server_addr()::text,'') AS server_addr, coalesce(inet_server_port(),0) AS server_port, current_setting('server_version') AS server_version"}
+{"conn":"main","connId":1,"sql":"SELECT setting AS data_directory FROM pg_settings WHERE name = 'data_directory'"}
+{"conn":"main","connId":1,"sql":"SELECT system_identifier::text AS sid FROM pg_control_system()"}
+{"conn":"main","connId":1,"sql":"SELECT c.oid::text AS oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relname = $2"}
+{"conn":"main","connId":1,"sql":"SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 ORDER BY ordinal_position"}
+{"conn":"main","connId":1,"sql":"SELECT id, disclosure_id, receipt_no, previous_extracted, corrected_extracted, reason, created_at FROM public.dart_disclosure_extraction_corrections ORDER BY id ASC"}
+{"conn":"main","connId":1,"sql":"UPDATE public.dart_disclosure_extraction_corrections SET corrected_extracted = $2::jsonb WHERE id = $1 AND receipt_no = $3 AND disclosure_id IS NOT DISTINCT FROM $4 AND corrected_extracted = $5::jsonb"}
+{"conn":"main","connId":1,"sql":"UPDATE public.dart_disclosure_extraction_corrections SET corrected_extracted = $2::jsonb WHERE id = $1 AND receipt_no = $3 AND disclosure_id IS NOT DISTINCT FROM $4 AND corrected_extracted = $5::jsonb"}
+{"conn":"main","connId":1,"sql":"SELECT id, disclosure_id, receipt_no, previous_extracted, corrected_extracted, reason, created_at FROM public.dart_disclosure_extraction_corrections ORDER BY id ASC"}
+{"conn":"main","connId":1,"sql":"COMMIT"}
+{"conn":"ext","connId":2,"sql":"BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"}
+{"conn":"ext","connId":2,"sql":"SELECT current_setting('transaction_isolation') AS isolation, current_setting('transaction_read_only') AS read_only"}
+{"conn":"ext","connId":2,"sql":"SELECT current_database() AS database, current_schema() AS current_schema_observed, current_setting('search_path') AS search_path_observed, current_user AS role, coalesce(inet_server_addr()::text,'') AS server_addr, coalesce(inet_server_port(),0) AS server_port, current_setting('server_version') AS server_version"}
+{"conn":"ext","connId":2,"sql":"SELECT setting AS data_directory FROM pg_settings WHERE name = 'data_directory'"}
+{"conn":"ext","connId":2,"sql":"SELECT system_identifier::text AS sid FROM pg_control_system()"}
+{"conn":"ext","connId":2,"sql":"SELECT c.oid::text AS oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relname = $2"}
+{"conn":"ext","connId":2,"sql":"SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 ORDER BY ordinal_position"}
+{"conn":"ext","connId":2,"sql":"SELECT count(*)::int AS n FROM public.dart_disclosure_extraction_corrections WHERE corrected_extracted ? '__d03CorrectionHistory'"}
+{"conn":"ext","connId":2,"sql":"SELECT id, receipt_no, disclosure_id, corrected_extracted FROM public.dart_disclosure_extraction_corrections WHERE id = ANY($1::int[])"}
+{"conn":"ext","connId":2,"sql":"ROLLBACK"}

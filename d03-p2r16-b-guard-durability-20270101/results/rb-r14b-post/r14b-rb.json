@@ -1,0 +1,1172 @@
+{
+  "phase": "post",
+  "guard": "/workspace/.tmp/d03_r16b/scripts/rollback_guard.mjs",
+  "guardSha256": "f4e4863aef29073c0931b6c3e9dcb4ae72f57865a65e9fce5e7f8b867d097254",
+  "modulePath": "/workspace/.tmp/d03_r16b/dart/artifacts/api-server/dist/lib/correction-history-snapshot.mjs",
+  "startedAt": "2026-12-31T15:34:35.878Z",
+  "checks": [
+    {
+      "id": "RB-120",
+      "name": "EXT-R13-05 동일 행 형상 손상(봉인 훼손)+출처 충돌(originCorrectionId 불일치) 복합 + 대체 초안 + --allow-untrusted → 강제 격리(rc 3·UNTRUSTED_PROVENANCE_QUARANTINED·provenanceStatus=conflict·대체 초안 미보존·DB 무변경)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "chk": 2,
+        "dg": 3,
+        "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+        "nl": {
+          "id": 1,
+          "kind": "block_untrusted",
+          "issue": "ORIGIN_ROW_ID_MISMATCH",
+          "issueClass": "provenance",
+          "exemptibleWithAllowUntrusted": false,
+          "shapeIssue": "ENVELOPE_INTEGRITY_MISMATCH",
+          "provenanceStatus": "conflict",
+          "provenanceIssue": "ORIGIN_ROW_ID_MISMATCH"
+        },
+        "blocking": {
+          "id": 1,
+          "issue": "ORIGIN_ROW_ID_MISMATCH",
+          "issueClass": "provenance",
+          "shapeIssue": "ENVELOPE_INTEGRITY_MISMATCH",
+          "provenanceStatus": "conflict",
+          "provenanceIssue": "ORIGIN_ROW_ID_MISMATCH",
+          "hasFallbackDraft": false,
+          "fallbackDraftWithheld": true,
+          "exemptibleWithAllowUntrusted": false
+        },
+        "forced": [
+          1
+        ],
+        "stateErrors": [],
+        "preNote": null
+      }
+    },
+    {
+      "id": "RB-121",
+      "name": "EXT-R13-05 동일 행 형상 손상+공시 출처 불일치(타 공시) 복합 + 대체 초안 + --allow-untrusted → 강제 격리(rc 3·ORIGIN_PROVENANCE_MISMATCH·DB 무변경)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "chk": 2,
+        "dg": 3,
+        "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+        "nl": {
+          "id": 1,
+          "kind": "block_untrusted",
+          "issue": "ORIGIN_PROVENANCE_MISMATCH",
+          "issueClass": "provenance",
+          "exemptibleWithAllowUntrusted": false,
+          "shapeIssue": "ENVELOPE_INTEGRITY_MISMATCH",
+          "provenanceStatus": "conflict",
+          "provenanceIssue": "ORIGIN_PROVENANCE_MISMATCH"
+        },
+        "blocking": {
+          "id": 1,
+          "issue": "ORIGIN_PROVENANCE_MISMATCH",
+          "issueClass": "provenance",
+          "shapeIssue": "ENVELOPE_INTEGRITY_MISMATCH",
+          "provenanceStatus": "conflict",
+          "provenanceIssue": "ORIGIN_PROVENANCE_MISMATCH",
+          "hasFallbackDraft": false,
+          "fallbackDraftWithheld": true,
+          "exemptibleWithAllowUntrusted": false
+        },
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-122",
+      "name": "EXT-R13-05 출처 필드 자체가 해독되지 않는 경우(출처 누락·형식 오류·originCorrectionId 형식 오류) → 출처 미입증 강제 격리(--allow-untrusted 불가·대체 초안 미보존·DB 무변경)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "originMissing": {
+            "pass": true,
+            "chk": 2,
+            "dg": 3,
+            "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+            "shapeIssue": "INVALID_ENVELOPE_SHAPE",
+            "provenanceStatus": "unproven",
+            "provenanceIssue": "ORIGIN_PROVENANCE_ABSENT"
+          },
+          "originInvalidType": {
+            "pass": true,
+            "chk": 2,
+            "dg": 3,
+            "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+            "shapeIssue": "INVALID_ENVELOPE_SHAPE",
+            "provenanceStatus": "unproven",
+            "provenanceIssue": "ORIGIN_PROVENANCE_ABSENT"
+          },
+          "originCorrectionIdInvalid": {
+            "pass": true,
+            "chk": 2,
+            "dg": 3,
+            "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+            "shapeIssue": "INVALID_ENVELOPE_SHAPE",
+            "provenanceStatus": "unproven",
+            "provenanceIssue": "ORIGIN_PROVENANCE_INVALID"
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-123",
+      "name": "EXT-R13-05 operation/restore 대상 링크 불일치(EDIT+restoreOf·RESTORE restoreOf=null·RESTORE 미래 대상) → 형상+계보 미입증/충돌 강제 격리(--allow-untrusted 불가·DB 무변경)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "editWithRestoreOf": {
+            "pass": true,
+            "dg": 3,
+            "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+            "blocking": {
+              "id": 1,
+              "issue": "OPERATION_TARGET_LINK_MISMATCH",
+              "issueClass": "provenance",
+              "shapeIssue": "OPERATION_TARGET_LINK_MISMATCH",
+              "provenanceStatus": "conflict",
+              "provenanceIssue": "OPERATION_TARGET_LINK_MISMATCH",
+              "hasFallbackDraft": false,
+              "fallbackDraftWithheld": true,
+              "exemptibleWithAllowUntrusted": false
+            }
+          },
+          "restoreWithoutTarget": {
+            "pass": true,
+            "dg": 3,
+            "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+            "blocking": {
+              "id": 2,
+              "issue": "OPERATION_TARGET_LINK_MISMATCH",
+              "issueClass": "provenance",
+              "shapeIssue": "OPERATION_TARGET_LINK_MISMATCH",
+              "provenanceStatus": "unproven",
+              "provenanceIssue": "OPERATION_TARGET_LINK_MISMATCH",
+              "hasFallbackDraft": false,
+              "fallbackDraftWithheld": true,
+              "exemptibleWithAllowUntrusted": false
+            }
+          },
+          "restoreNotPreceding": {
+            "pass": true,
+            "dg": 3,
+            "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+            "blocking": {
+              "id": 1,
+              "issue": "RESTORE_TARGET_NOT_PRECEDING",
+              "issueClass": "provenance",
+              "shapeIssue": "RESTORE_TARGET_NOT_PRECEDING",
+              "provenanceStatus": "conflict",
+              "provenanceIssue": "RESTORE_TARGET_NOT_PRECEDING",
+              "hasFallbackDraft": false,
+              "fallbackDraftWithheld": true,
+              "exemptibleWithAllowUntrusted": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-124",
+      "name": "EXT-R13-05 지원되지 않는 봉투 버전(v4) + 대체 초안 + --allow-untrusted → 출처 미입증 강제 격리(기본·allow 모두 rc 3·UNTRUSTED_PROVENANCE_QUARANTINED·대체 초안 미보존·DB 무변경)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "chk": 2,
+        "dg": 3,
+        "dgAllow": 3,
+        "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+        "nl": {
+          "id": 1,
+          "kind": "block_untrusted",
+          "issue": "UNSUPPORTED_ENVELOPE_VERSION",
+          "issueClass": "provenance",
+          "exemptibleWithAllowUntrusted": false,
+          "shapeIssue": "UNSUPPORTED_ENVELOPE_VERSION",
+          "provenanceStatus": "unproven",
+          "provenanceIssue": "UNSUPPORTED_ENVELOPE_VERSION"
+        },
+        "blocking": {
+          "id": 1,
+          "issue": "UNSUPPORTED_ENVELOPE_VERSION",
+          "issueClass": "provenance",
+          "shapeIssue": "UNSUPPORTED_ENVELOPE_VERSION",
+          "provenanceStatus": "unproven",
+          "provenanceIssue": "UNSUPPORTED_ENVELOPE_VERSION",
+          "hasFallbackDraft": false,
+          "fallbackDraftWithheld": true,
+          "exemptibleWithAllowUntrusted": false
+        },
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-125",
+      "name": "EXT-R13-05 원천 입증 불가 손상 v2 봉투(출처 미결박·대체 초안)는 강제 격리(--allow-untrusted 불가) · 정상 v2 direct·레거시 평문은 기존 호환 계약대로 정상 다운그레이드(구분 유지)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "v2DamagedAllow": {
+            "pass": true,
+            "chk": 2,
+            "dg": 3,
+            "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+            "issue": "V2_ORIGIN_UNBOUND",
+            "provenanceIssue": "V2_ORIGIN_UNBOUND",
+            "id": 1
+          },
+          "v2NormalCompatible": {
+            "pass": true,
+            "chk": 2,
+            "dg": 0,
+            "summary": {
+              "total": 2,
+              "legacyRows": 1,
+              "directEnvelopeRows": 1,
+              "untrustedEnvelopeRows": 0,
+              "envelopeRows": 1,
+              "blockedRowIds": [],
+              "provenanceBlockedRowIds": [],
+              "rollbackSafeWithoutDowngrade": false,
+              "rollbackSafeAfterDowngrade": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-126",
+      "name": "EXT-R13-05 형상 손상 + 출처 독립 입증(RESTORE 계보 일치)만 기존 호환 예외 유지 · 같은 손상이라도 계보 미입증(대상 부재)이면 강제 격리",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "provenRestore": {
+            "pass": true,
+            "chk": 2,
+            "dg": 0,
+            "rowInfo": {
+              "id": 2,
+              "kind": "block_untrusted",
+              "issue": "ENVELOPE_INTEGRITY_MISMATCH",
+              "issueClass": "shape",
+              "exemptibleWithAllowUntrusted": true,
+              "shapeIssue": "ENVELOPE_INTEGRITY_MISMATCH",
+              "provenanceStatus": "proven",
+              "provenanceIssue": null
+            },
+            "code": null,
+            "commit": "COMMITTED"
+          },
+          "unprovenRestoreLineage": {
+            "pass": true,
+            "dg": 3,
+            "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+            "blocking": {
+              "id": 2,
+              "issue": "RESTORE_TARGET_MISSING",
+              "issueClass": "provenance",
+              "shapeIssue": "ENVELOPE_INTEGRITY_MISMATCH",
+              "provenanceStatus": "conflict",
+              "provenanceIssue": "RESTORE_TARGET_MISSING",
+              "hasFallbackDraft": false,
+              "fallbackDraftWithheld": true,
+              "exemptibleWithAllowUntrusted": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-127",
+      "name": "EXT-R13-05 복합 집합(레거시+정상 v3+손상·출처입증+손상·출처충돌+미지원 v4) + --allow-untrusted → 강제 격리 행 존재 시 전체 rc 3 차단·업무 데이터 전체 무변경(부분 다운그레이드 0)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "chk": 2,
+        "dg": 3,
+        "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+        "forced": [
+          4,
+          5
+        ],
+        "expectedForced": [
+          4,
+          5
+        ],
+        "blocking": [
+          {
+            "id": 3,
+            "issue": "ENVELOPE_INTEGRITY_MISMATCH",
+            "cls": "shape",
+            "ps": "proven",
+            "ex": true
+          },
+          {
+            "id": 4,
+            "issue": "ORIGIN_ROW_ID_MISMATCH",
+            "cls": "provenance",
+            "ps": "conflict",
+            "ex": false
+          },
+          {
+            "id": 5,
+            "issue": "UNSUPPORTED_ENVELOPE_VERSION",
+            "cls": "provenance",
+            "ps": "unproven",
+            "ex": false
+          }
+        ],
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-128",
+      "name": "EXT-R13-06 downgrade 트랜잭션 내부 물리 행 신원 변조(receipt_no) → 트랜잭션 내부 재대조에서 검출(POST_UPDATE_IDENTITY_MISMATCH)·전체 원복 rc 1·DB 신원·봉투 무변경",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "dg": 1,
+        "code": "POST_UPDATE_IDENTITY_MISMATCH",
+        "commit": "ROLLED_BACK",
+        "dbReceipts": [
+          "209912310000101",
+          "209912310000101"
+        ],
+        "envelopes": 2,
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-129",
+      "name": "EXT-R13-06 restore-backup 트랜잭션 내부 물리 행 신원 변조(disclosure_id) → 트랜잭션 내부 재대조에서 검출(POST_RESTORE_IDENTITY_MISMATCH)·전체 원복 rc 1·DB 다운그레이드 상태 무변경",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "rs": 1,
+        "code": "POST_RESTORE_IDENTITY_MISMATCH",
+        "commit": "ROLLED_BACK",
+        "dbDisclosures": [
+          101,
+          101
+        ],
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-130",
+      "name": "EXT-R13-07 COMMIT 불명확 + 기존 boolean(dbReconciliationRequired·evidenceRepairRequired)=false 의미 모순 → stateContractValid=false·위반 기록·fail-closed·rc 0 금지(1 강제)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "dg": 1,
+        "valid": false,
+        "violations": [
+          "legacyCodeStartAllowed:without-compatible+evidence",
+          "databaseChanged:must-be-null-when-commit-unknown:false",
+          "databaseOperationSucceeded:must-be-null-when-commit-unknown:false",
+          "operationSucceeded:must-not-be-true-when-commit-unknown",
+          "databaseReconciliationRequired:contradicts-commitOutcome:false:expected:true",
+          "evidenceRepairRequired:contradicts-commitOutcome:false:expected:true",
+          "operatorInterventionRequired:not-equal-derived:false:expected:true",
+          "reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true",
+          "exitCode:0-with-unresolved-reconciliation"
+        ],
+        "enforced": 1,
+        "stateErrors": [
+          "stateContractValid:false",
+          "stateContractViolations:legacyCodeStartAllowed:without-compatible+evidence,databaseChanged:must-be-null-when-commit-unknown:false,databaseOperationSucceeded:must-be-null-when-commit-unknown:false,operationSucceeded:must-not-be-true-when-commit-unknown,databaseReconciliationRequired:contradicts-commitOutcome:false:expected:true,evidenceRepairRequired:contradicts-commitOutcome:false:expected:true,operatorInterventionRequired:not-equal-derived:false:expected:true,reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true,exitCode:0-with-unresolved-reconciliation"
+        ]
+      }
+    },
+    {
+      "id": "RB-131",
+      "name": "EXT-R13-07 상태 계약 의미 모순 반례 5종(split-false·rc 0 미해결 재대조·재확인 실패인데 전체 성공·COMMIT 거부인데 DB 성공·타입 오류) → 전부 stateContractValid=false·fail-closed·rc 0 금지",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "splitFalse": {
+            "pass": true,
+            "dg": 1,
+            "valid": false,
+            "violations": [
+              "legacyCodeStartAllowed:without-compatible+evidence",
+              "operatorInterventionRequired:not-equal-derived:false:expected:true",
+              "reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true",
+              "exitCode:0-with-unresolved-reconciliation"
+            ],
+            "enforced": 1
+          },
+          "rc0UnresolvedReconciliation": {
+            "pass": true,
+            "dg": 1,
+            "valid": false,
+            "violations": [
+              "exitCode:0-with-unresolved-reconciliation"
+            ],
+            "enforced": 1
+          },
+          "recheckFailedWithSuccess": {
+            "pass": true,
+            "dg": 1,
+            "valid": false,
+            "violations": [
+              "operationSucceeded:true-without-recheck+evidence",
+              "restoreSucceeded:true-without-recheck+evidence",
+              "databaseReconciliationRequired:contradicts-commitOutcome:false:expected:true",
+              "operatorInterventionRequired:not-equal-derived:false:expected:true",
+              "reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true",
+              "legacyCodeStartAllowed:with-reconciliation-or-intervention-required",
+              "exitCode:0-with-unresolved-reconciliation"
+            ],
+            "enforced": 1
+          },
+          "rejectedWithDbSuccess": {
+            "pass": true,
+            "dg": 1,
+            "valid": false,
+            "violations": [
+              "databaseOperationSucceeded:must-be-false-when-commit-rejected",
+              "databaseChanged:must-be-false-when-commit-rejected:true",
+              "operationSucceeded:must-be-false-when-commit-rejected"
+            ],
+            "enforced": 1
+          },
+          "typeInvalid": {
+            "pass": true,
+            "dg": 1,
+            "valid": false,
+            "violations": [
+              "reconciliationRequired:type:string",
+              "databaseChanged:type:string",
+              "databaseChanged:must-be-true-when-commit-confirmed:null"
+            ],
+            "enforced": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-132",
+      "name": "EXT-R13-07 정상 분기(check·downgrade·restore·idempotent no-op) 전부 stateContractValid=true·위반 0 · r14b-1 버전·R14-B 문서(rc 7 포함)·신규 축(writeRequired·commitConfirmed·resultDelivery.runId) 존재",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "hasR14BSection": true,
+        "cases": {
+          "check": {
+            "code": 2,
+            "errors": [],
+            "version": "r16b-1"
+          },
+          "downgrade": {
+            "code": 0,
+            "errors": [],
+            "version": "r16b-1"
+          },
+          "restore": {
+            "code": 0,
+            "errors": [],
+            "version": "r16b-1"
+          },
+          "restoreNoop": {
+            "code": 0,
+            "errors": [],
+            "version": "r16b-1"
+          }
+        },
+        "version": "r16b-1"
+      }
+    },
+    {
+      "id": "RB-133",
+      "name": "EXT-R13-08 writeRequired·commitConfirmed 매트릭스 — 조회·정상 무변경(false/null, 기존 databaseOperationSucceeded=true 호환 유지) / 실제 변경(true/true) / COMMIT 불명확(true/null) / 서버 거부(true/false) / COMMIT 확정 후 증거 실패(true/true, 전체 성공 false)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "checkRead": {
+            "pass": true,
+            "code": 0,
+            "wr": false,
+            "cc": null,
+            "dbo": null
+          },
+          "downgradeNoop": {
+            "pass": true,
+            "code": 0,
+            "wr": false,
+            "cc": null,
+            "dbo": true
+          },
+          "restoreIdempotentNoop": {
+            "pass": true,
+            "code": 0,
+            "wr": false,
+            "cc": null,
+            "dbo": true
+          },
+          "downgradeChange": {
+            "pass": true,
+            "code": 0,
+            "wr": true,
+            "cc": true,
+            "dbo": true
+          },
+          "restoreChange": {
+            "pass": true,
+            "code": 0,
+            "wr": true,
+            "cc": true,
+            "dbo": true
+          },
+          "commitUnknown": {
+            "pass": true,
+            "code": 5,
+            "wr": true,
+            "cc": null,
+            "outcome": "COMMIT_OUTCOME_UNKNOWN"
+          },
+          "commitRejected": {
+            "pass": true,
+            "code": 1,
+            "wr": true,
+            "cc": false,
+            "outcome": "ROLLED_BACK"
+          },
+          "commitConfirmedEvidenceFailed": {
+            "pass": true,
+            "code": 6,
+            "wr": true,
+            "cc": true,
+            "outcome": "COMMITTED"
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-134 (OUT-01)",
+      "name": "EXT-R13-09 stdout 정상 — 결과 JSON 에 runId·resultDelivery(runId 대응·primaryChannel=stdout·fallback 미설정·기본 마감 30000ms)·상태 계약 유효",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "runId": "902447f5-5341-4c75-b58e-7018854359d8",
+        "resultDelivery": {
+          "runId": "902447f5-5341-4c75-b58e-7018854359d8",
+          "primaryChannel": "stdout",
+          "fallbackConfigured": false,
+          "fallbackPath": null,
+          "deliveryTimeoutMs": 30000,
+          "deliveryBudgetMs": 30000,
+          "deadlineContract": "COOPERATIVE_SOFT_DEADLINE",
+          "reportGraceMs": 1000,
+          "deliveryStartedAt": "2026-12-31T15:34:31.200Z",
+          "channel": "stdout",
+          "snapshotPhase": "PRIMARY_SNAPSHOT_BEFORE_STDOUT_WRITE",
+          "snapshotAt": "2026-12-31T15:34:31.200Z",
+          "elapsedUntilSnapshotMs": 0,
+          "deliveryDeadlineAt": "2026-12-31T15:35:01.200Z",
+          "stdoutDeadlineMs": 15000,
+          "deliveryElapsedMs": null,
+          "deliveryDeadlineExceeded": null,
+          "completedAt": null,
+          "totalDeliveryElapsedMs": null,
+          "deadlineStatus": "UNKNOWN_AT_STDOUT_SNAPSHOT",
+          "completionObservation": "NOT_OBSERVABLE_BEFORE_STDOUT_WRITE_COMPLETES"
+        },
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-135 (OUT-02)",
+      "name": "EXT-R13-09 부분 쓰기·느린 소비자(256B/3ms) — 1,200행 결과 JSON 전체 도착·파싱 성공·resultDelivery.runId 대응·마감시간 내 완료",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "bytes": 210209,
+        "rows": 1200,
+        "parseError": null,
+        "elapsedMs": 2679,
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-136 (OUT-03)",
+      "name": "EXT-R13-09 stdout 실패(/dev/full)·fallback 정상 — 전용 경로 O_EXCL 생성·재읽기 sha 일치·stderr 병행·resultDelivery(stdoutWritten=false·fallbackWritten=true·delivered/durable=true·runId 대응)·원래 rc 2 유지",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "fbExists": true,
+        "rd": {
+          "runId": "5f7f6cf6-2a4d-4141-acae-32e351b49b9d",
+          "primaryChannel": "stdout",
+          "fallbackConfigured": true,
+          "fallbackPath": "/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-136.fallback.json",
+          "deliveryTimeoutMs": 30000,
+          "deliveryBudgetMs": 30000,
+          "deadlineContract": "COOPERATIVE_SOFT_DEADLINE",
+          "reportGraceMs": 1000,
+          "deliveryStartedAt": "2026-12-31T15:34:34.020Z",
+          "channel": "stderr+fallback",
+          "snapshotPhase": "FINAL_AFTER_DELIVERY",
+          "snapshotAt": "2026-12-31T15:34:34.037Z",
+          "elapsedUntilSnapshotMs": 17,
+          "deliveryDeadlineAt": "2026-12-31T15:35:04.020Z",
+          "stdoutAttempted": true,
+          "stdoutWritten": false,
+          "stdoutError": "ENOSPC",
+          "stdoutDeadlineMs": 15000,
+          "stdoutBytesWritten": null,
+          "stdoutBytesExpected": null,
+          "stdoutWriteCompletedAt": null,
+          "stdoutCompletedAfterDeadline": null,
+          "stdoutWriteStage": null,
+          "stderrAttempted": true,
+          "stderrWritten": true,
+          "stderrError": null,
+          "stderrDelivery": "DELIVERED",
+          "stderrBytesWritten": null,
+          "stderrBytesExpected": null,
+          "stderrCompletedAfterDeadline": null,
+          "stderrWriteStage": null,
+          "stderrDeadlineMs": 15008,
+          "fallbackAttempted": true,
+          "fallbackWritten": true,
+          "fallbackError": null,
+          "fallbackContentWritten": true,
+          "fallbackFileSynced": true,
+          "fallbackDirectorySynced": true,
+          "fallbackReadbackVerified": true,
+          "fallbackDeadlineExceededDuringStage": null,
+          "fallbackStage1Observations": {
+            "contentWrittenAt": "2026-12-31T15:34:34.025Z",
+            "fileSyncedAt": "2026-12-31T15:34:34.037Z",
+            "directorySyncedAt": "2026-12-31T15:34:34.037Z",
+            "readbackVerifiedAt": "2026-12-31T15:34:34.037Z"
+          },
+          "delivered": true,
+          "durable": true,
+          "durableScope": "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+          "exitCode": 2,
+          "deliveryElapsedMs": 17,
+          "deliveryDeadlineExceeded": false,
+          "deadlineStatus": "WITHIN_BUDGET_AT_SNAPSHOT",
+          "completedAt": null,
+          "totalDeliveryElapsedMs": null,
+          "finalizationSelfCertified": false,
+          "finalizationPendingExternalConfirmation": true,
+          "finalizationReceiptPath": "/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-136.fallback.json.5f7f6cf6-2a4d-4141-acae-32e351b49b9d.receipt.json"
+        },
+        "marker": "ROLLBACK_GUARD_STDOUT_WRITE_FAILED:ENOSPC:exitCode=2:fallback=/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-136.fallback.json:runId=5f7f6cf6-2a4d-4141-acae-32e351b49b9d:stderrWritten=true:stderrError=none:fallbackWritten=true:fallbackError=none:delivered=true:durable=true:deliveryFailed=false:exitCodeEnforcedByDelivery=false:directorySynced=true:deliveryElapsedMs=55:deliveryBudgetMs=30000:deliveryDeadlineExceeded=false:finalizeError=none:durableScope=PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE:stdoutCompletedAfterDeadline=none:stdoutWriteStage=none:finalizeAttempted=true:finalizeReplaced=true:finalizeErrorStage=none:finalizeDeadlineExceededDuring=none:finalizeDirectorySyncedAfterReplace=true:finalizePostReplaceReadbackVerified=true:receiptPath=/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-136.fallback.json.5f7f6cf6-2a4d-4141-acae-32e351b49b9d.receipt.json:receiptWritten=true:receiptError=none:completedAt=2026-12-31T15:34:34.064Z:totalDeliveryElapsedMs=44:deadlineStatus=WITHIN_BUDGET:deadlineContract=COOPERATIVE_SOFT_DEADLINE",
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-137 (OUT-04)",
+      "name": "EXT-R13-09 stdout 실패·fallback 미설정 — stderr JSON 으로 전달(delivered=true·durable=false·fallbackConfigured=false)·마커 fallback=none·원래 rc 2 유지",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "rd": {
+          "runId": "093a9ee5-00ce-4fc3-a52c-f1f607fa6867",
+          "primaryChannel": "stdout",
+          "fallbackConfigured": false,
+          "fallbackPath": null,
+          "deliveryTimeoutMs": 30000,
+          "deliveryBudgetMs": 30000,
+          "deadlineContract": "COOPERATIVE_SOFT_DEADLINE",
+          "reportGraceMs": 1000,
+          "deliveryStartedAt": "2026-12-31T15:34:34.139Z",
+          "channel": "stderr",
+          "snapshotPhase": "STDERR_SNAPSHOT_BEFORE_STDERR_WRITE",
+          "snapshotAt": "2026-12-31T15:34:34.142Z",
+          "elapsedUntilSnapshotMs": 3,
+          "deliveryDeadlineAt": "2026-12-31T15:35:04.139Z",
+          "stdoutAttempted": true,
+          "stdoutWritten": false,
+          "stdoutError": "ENOSPC",
+          "stdoutDeadlineMs": 15000,
+          "stdoutBytesWritten": null,
+          "stdoutBytesExpected": null,
+          "stdoutWriteCompletedAt": null,
+          "stdoutCompletedAfterDeadline": null,
+          "stdoutWriteStage": null,
+          "stderrAttempted": true,
+          "stderrWritten": true,
+          "stderrError": null,
+          "stderrDelivery": "DELIVERED",
+          "fallbackAttempted": false,
+          "fallbackWritten": false,
+          "fallbackError": null,
+          "fallbackContentWritten": false,
+          "fallbackFileSynced": false,
+          "fallbackDirectorySynced": false,
+          "fallbackReadbackVerified": false,
+          "delivered": true,
+          "durable": false,
+          "durableScope": "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+          "exitCode": 2,
+          "deliveryElapsedMs": 3,
+          "deliveryDeadlineExceeded": false,
+          "deadlineStatus": "UNKNOWN_AT_STDERR_SNAPSHOT",
+          "stderrDeadlineMs": 15001,
+          "completedAt": null,
+          "totalDeliveryElapsedMs": null
+        },
+        "marker": "ROLLBACK_GUARD_STDOUT_WRITE_FAILED:ENOSPC:exitCode=2:fallback=none:runId=093a9ee5-00ce-4fc3-a52c-f1f607fa6867:stderrWritten=true:stderrError=none:fallbackWritten=false:fallbackError=none:delivered=true:durable=false:deliveryFailed=false:exitCodeEnforcedByDelivery=false:directorySynced=false:deliveryElapsedMs=3:deliveryBudgetMs=30000:deliveryDeadlineExceeded=false:finalizeError=none:durableScope=PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE:stdoutCompletedAfterDeadline=none:stdoutWriteStage=none:finalizeAttempted=false:finalizeReplaced=false:finalizeErrorStage=none:finalizeDeadlineExceededDuring=none:finalizeDirectorySyncedAfterReplace=false:finalizePostReplaceReadbackVerified=false:receiptPath=none:receiptWritten=false:receiptError=none:completedAt=2026-12-31T15:34:34.142Z:totalDeliveryElapsedMs=3:deadlineStatus=WITHIN_BUDGET:deadlineContract=COOPERATIVE_SOFT_DEADLINE",
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-138 (OUT-05)",
+      "name": "EXT-R13-09 stdout·stderr·fallback 동시 실패 — 원래 rc 0 이면 rc 7(RESULT_DELIVERY_FAILED) 강제(증거 미수신을 정상 종료로 오인 금지)·이미 비정상 rc 2 는 유지",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "originalRc0": {
+            "pass": true,
+            "code": 7
+          },
+          "originalRc2": {
+            "pass": true,
+            "code": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-139 (OUT-06)",
+      "name": "EXT-R13-09 fallback 기록 중 저장 공간 부족(ENOSPC) — 부분 쓰기 실패를 fallbackWritten=false·fallbackError=ENOSPC 로 기록·부분 파일 제거(!exists)·stderr 전달로 원래 rc 2 유지",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "fbExists": false,
+        "rd": {
+          "runId": "ffb5b40e-b6e7-4fdc-a995-25a12ce571cd",
+          "primaryChannel": "stdout",
+          "fallbackConfigured": true,
+          "fallbackPath": "/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-139.fallback.json",
+          "deliveryTimeoutMs": 30000,
+          "deliveryBudgetMs": 30000,
+          "deadlineContract": "COOPERATIVE_SOFT_DEADLINE",
+          "reportGraceMs": 1000,
+          "deliveryStartedAt": "2026-12-31T15:34:34.342Z",
+          "channel": "stderr",
+          "snapshotPhase": "STDERR_SNAPSHOT_BEFORE_STDERR_WRITE",
+          "snapshotAt": "2026-12-31T15:34:34.347Z",
+          "elapsedUntilSnapshotMs": 5,
+          "deliveryDeadlineAt": "2026-12-31T15:35:04.342Z",
+          "stdoutAttempted": true,
+          "stdoutWritten": false,
+          "stdoutError": "ENOSPC",
+          "stdoutDeadlineMs": 15000,
+          "stdoutBytesWritten": null,
+          "stdoutBytesExpected": null,
+          "stdoutWriteCompletedAt": null,
+          "stdoutCompletedAfterDeadline": null,
+          "stdoutWriteStage": null,
+          "stderrAttempted": true,
+          "stderrWritten": true,
+          "stderrError": null,
+          "stderrDelivery": "DELIVERED",
+          "fallbackAttempted": true,
+          "fallbackWritten": false,
+          "fallbackError": "ENOSPC",
+          "fallbackContentWritten": false,
+          "fallbackFileSynced": false,
+          "fallbackDirectorySynced": false,
+          "fallbackReadbackVerified": false,
+          "delivered": true,
+          "durable": false,
+          "durableScope": "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+          "exitCode": 2,
+          "deliveryElapsedMs": 5,
+          "deliveryDeadlineExceeded": false,
+          "deadlineStatus": "UNKNOWN_AT_STDERR_SNAPSHOT",
+          "stderrDeadlineMs": 15002,
+          "completedAt": null,
+          "totalDeliveryElapsedMs": null
+        },
+        "marker": "ROLLBACK_GUARD_STDOUT_WRITE_FAILED:ENOSPC:exitCode=2:fallback=/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-139.fallback.json:runId=ffb5b40e-b6e7-4fdc-a995-25a12ce571cd:stderrWritten=true:stderrError=none:fallbackWritten=false:fallbackError=ENOSPC:delivered=true:durable=false:deliveryFailed=false:exitCodeEnforcedByDelivery=false:directorySynced=false:deliveryElapsedMs=5:deliveryBudgetMs=30000:deliveryDeadlineExceeded=false:finalizeError=none:durableScope=PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE:stdoutCompletedAfterDeadline=none:stdoutWriteStage=none:finalizeAttempted=false:finalizeReplaced=false:finalizeErrorStage=none:finalizeDeadlineExceededDuring=none:finalizeDirectorySyncedAfterReplace=false:finalizePostReplaceReadbackVerified=false:receiptPath=/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-139.fallback.json.ffb5b40e-b6e7-4fdc-a995-25a12ce571cd.receipt.json:receiptWritten=false:receiptError=none:completedAt=2026-12-31T15:34:34.347Z:totalDeliveryElapsedMs=5:deadlineStatus=WITHIN_BUDGET:deadlineContract=COOPERATIVE_SOFT_DEADLINE",
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-140 (OUT-07)",
+      "name": "EXT-R13-09 fallback 경로가 백업 파일과 동일 — 덮어쓰기 거부(FALLBACK_PATH_CONFLICTS_BACKUP)·백업 원본 무손상·stderr 전달로 rc 0 유지",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 0,
+        "rd": {
+          "runId": "fb6f7ab9-b6c6-4cdd-87b0-8c6fd773cf27",
+          "primaryChannel": "stdout",
+          "fallbackConfigured": true,
+          "fallbackPath": "/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-140-backup.json",
+          "deliveryTimeoutMs": 30000,
+          "deliveryBudgetMs": 30000,
+          "deadlineContract": "COOPERATIVE_SOFT_DEADLINE",
+          "reportGraceMs": 1000,
+          "deliveryStartedAt": "2026-12-31T15:34:34.477Z",
+          "channel": "stderr",
+          "snapshotPhase": "STDERR_SNAPSHOT_BEFORE_STDERR_WRITE",
+          "snapshotAt": "2026-12-31T15:34:34.478Z",
+          "elapsedUntilSnapshotMs": 1,
+          "deliveryDeadlineAt": "2026-12-31T15:35:04.477Z",
+          "stdoutAttempted": true,
+          "stdoutWritten": false,
+          "stdoutError": "ENOSPC",
+          "stdoutDeadlineMs": 15000,
+          "stdoutBytesWritten": null,
+          "stdoutBytesExpected": null,
+          "stdoutWriteCompletedAt": null,
+          "stdoutCompletedAfterDeadline": null,
+          "stdoutWriteStage": null,
+          "stderrAttempted": true,
+          "stderrWritten": true,
+          "stderrError": null,
+          "stderrDelivery": "DELIVERED",
+          "fallbackAttempted": true,
+          "fallbackWritten": false,
+          "fallbackError": "FALLBACK_PATH_CONFLICTS_BACKUP",
+          "fallbackContentWritten": false,
+          "fallbackFileSynced": false,
+          "fallbackDirectorySynced": false,
+          "fallbackReadbackVerified": false,
+          "delivered": true,
+          "durable": false,
+          "durableScope": "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+          "exitCode": 0,
+          "deliveryElapsedMs": 1,
+          "deliveryDeadlineExceeded": false,
+          "deadlineStatus": "UNKNOWN_AT_STDERR_SNAPSHOT",
+          "stderrDeadlineMs": 15000,
+          "completedAt": null,
+          "totalDeliveryElapsedMs": null
+        },
+        "backupIntact": true,
+        "backupKeys": [
+          "version",
+          "tool",
+          "toolVersion",
+          "generatedAt",
+          "runId",
+          "workId",
+          "environment",
+          "target"
+        ],
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-141 (OUT-07 완료기록)",
+      "name": "EXT-R13-09 fallback 경로가 완료 기록(<backup>.committed.json)과 동일 — 덮어쓰기 거부(FALLBACK_PATH_CONFLICTS_COMMIT_RECORD)·완료 기록 원본 무손상·stderr 전달로 rc 0 유지",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 0,
+        "rd": {
+          "runId": "e6f0b3d6-7cf9-4fc6-9136-8d1ef548fc5f",
+          "primaryChannel": "stdout",
+          "fallbackConfigured": true,
+          "fallbackPath": "/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-141-backup.json.committed.json",
+          "deliveryTimeoutMs": 30000,
+          "deliveryBudgetMs": 30000,
+          "deadlineContract": "COOPERATIVE_SOFT_DEADLINE",
+          "reportGraceMs": 1000,
+          "deliveryStartedAt": "2026-12-31T15:34:34.595Z",
+          "channel": "stderr",
+          "snapshotPhase": "STDERR_SNAPSHOT_BEFORE_STDERR_WRITE",
+          "snapshotAt": "2026-12-31T15:34:34.596Z",
+          "elapsedUntilSnapshotMs": 1,
+          "deliveryDeadlineAt": "2026-12-31T15:35:04.595Z",
+          "stdoutAttempted": true,
+          "stdoutWritten": false,
+          "stdoutError": "ENOSPC",
+          "stdoutDeadlineMs": 15000,
+          "stdoutBytesWritten": null,
+          "stdoutBytesExpected": null,
+          "stdoutWriteCompletedAt": null,
+          "stdoutCompletedAfterDeadline": null,
+          "stdoutWriteStage": null,
+          "stderrAttempted": true,
+          "stderrWritten": true,
+          "stderrError": null,
+          "stderrDelivery": "DELIVERED",
+          "fallbackAttempted": true,
+          "fallbackWritten": false,
+          "fallbackError": "FALLBACK_PATH_CONFLICTS_COMMIT_RECORD",
+          "fallbackContentWritten": false,
+          "fallbackFileSynced": false,
+          "fallbackDirectorySynced": false,
+          "fallbackReadbackVerified": false,
+          "delivered": true,
+          "durable": false,
+          "durableScope": "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+          "exitCode": 0,
+          "deliveryElapsedMs": 1,
+          "deliveryDeadlineExceeded": false,
+          "deadlineStatus": "UNKNOWN_AT_STDERR_SNAPSHOT",
+          "stderrDeadlineMs": 15000,
+          "completedAt": null,
+          "totalDeliveryElapsedMs": null
+        },
+        "recordIntact": true,
+        "recordKeys": [
+          "toolVersion",
+          "runId",
+          "workId",
+          "environment",
+          "backupPath",
+          "backupSha256",
+          "committedAt",
+          "downgradedIds"
+        ],
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-142 (OUT-08)",
+      "name": "EXT-R13-09 COMMIT 확정 이후 전달 실패 — (a) fallback 정상: COMMIT 사실·dbChanged 보존·rc 0 (b) 전 채널 실패: DB COMMIT 유지(롤백 아님)·rc 0 대신 rc 7",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "commitConfirmedFallbackOk": {
+            "pass": true,
+            "code": 0,
+            "commit": "COMMITTED",
+            "dbChanged": 2,
+            "rd": {
+              "runId": "3df55d2c-cb21-4141-b929-b611f2a68473",
+              "primaryChannel": "stdout",
+              "fallbackConfigured": true,
+              "fallbackPath": "/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-142a.fallback.json",
+              "deliveryTimeoutMs": 30000,
+              "deliveryBudgetMs": 30000,
+              "deadlineContract": "COOPERATIVE_SOFT_DEADLINE",
+              "reportGraceMs": 1000,
+              "deliveryStartedAt": "2026-12-31T15:34:34.715Z",
+              "channel": "stderr+fallback",
+              "snapshotPhase": "FINAL_AFTER_DELIVERY",
+              "snapshotAt": "2026-12-31T15:34:34.729Z",
+              "elapsedUntilSnapshotMs": 14,
+              "deliveryDeadlineAt": "2026-12-31T15:35:04.715Z",
+              "stdoutAttempted": true,
+              "stdoutWritten": false,
+              "stdoutError": "ENOSPC",
+              "stdoutDeadlineMs": 15000,
+              "stdoutBytesWritten": null,
+              "stdoutBytesExpected": null,
+              "stdoutWriteCompletedAt": null,
+              "stdoutCompletedAfterDeadline": null,
+              "stdoutWriteStage": null,
+              "stderrAttempted": true,
+              "stderrWritten": true,
+              "stderrError": null,
+              "stderrDelivery": "DELIVERED",
+              "stderrBytesWritten": null,
+              "stderrBytesExpected": null,
+              "stderrCompletedAfterDeadline": null,
+              "stderrWriteStage": null,
+              "stderrDeadlineMs": 15007,
+              "fallbackAttempted": true,
+              "fallbackWritten": true,
+              "fallbackError": null,
+              "fallbackContentWritten": true,
+              "fallbackFileSynced": true,
+              "fallbackDirectorySynced": true,
+              "fallbackReadbackVerified": true,
+              "fallbackDeadlineExceededDuringStage": null,
+              "fallbackStage1Observations": {
+                "contentWrittenAt": "2026-12-31T15:34:34.716Z",
+                "fileSyncedAt": "2026-12-31T15:34:34.729Z",
+                "directorySyncedAt": "2026-12-31T15:34:34.729Z",
+                "readbackVerifiedAt": "2026-12-31T15:34:34.729Z"
+              },
+              "delivered": true,
+              "durable": true,
+              "durableScope": "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+              "exitCode": 0,
+              "deliveryElapsedMs": 14,
+              "deliveryDeadlineExceeded": false,
+              "deadlineStatus": "WITHIN_BUDGET_AT_SNAPSHOT",
+              "completedAt": null,
+              "totalDeliveryElapsedMs": null,
+              "finalizationSelfCertified": false,
+              "finalizationPendingExternalConfirmation": true,
+              "finalizationReceiptPath": "/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-142a.fallback.json.3df55d2c-cb21-4141-b929-b611f2a68473.receipt.json"
+            }
+          },
+          "commitConfirmedDeliveryLost": {
+            "pass": true,
+            "code": 7,
+            "committedInDb": true
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-143 (OUT-09)",
+      "name": "EXT-R13-09 이전 실행의 결과 파일 존재 — O_EXCL 로 덮어쓰기 거부(FALLBACK_EXISTS)·오래된 파일 내용 보존·새 runId 로 구분(마커·JSON 대응)·stderr 전달로 rc 2 유지",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "rd": {
+          "runId": "4b408692-3cea-447c-9ab7-9e3620401416",
+          "primaryChannel": "stdout",
+          "fallbackConfigured": true,
+          "fallbackPath": "/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-143.fallback.json",
+          "deliveryTimeoutMs": 30000,
+          "deliveryBudgetMs": 30000,
+          "deadlineContract": "COOPERATIVE_SOFT_DEADLINE",
+          "reportGraceMs": 1000,
+          "deliveryStartedAt": "2026-12-31T15:34:34.937Z",
+          "channel": "stderr",
+          "snapshotPhase": "STDERR_SNAPSHOT_BEFORE_STDERR_WRITE",
+          "snapshotAt": "2026-12-31T15:34:34.941Z",
+          "elapsedUntilSnapshotMs": 4,
+          "deliveryDeadlineAt": "2026-12-31T15:35:04.937Z",
+          "stdoutAttempted": true,
+          "stdoutWritten": false,
+          "stdoutError": "ENOSPC",
+          "stdoutDeadlineMs": 15000,
+          "stdoutBytesWritten": null,
+          "stdoutBytesExpected": null,
+          "stdoutWriteCompletedAt": null,
+          "stdoutCompletedAfterDeadline": null,
+          "stdoutWriteStage": null,
+          "stderrAttempted": true,
+          "stderrWritten": true,
+          "stderrError": null,
+          "stderrDelivery": "DELIVERED",
+          "fallbackAttempted": true,
+          "fallbackWritten": false,
+          "fallbackError": "FALLBACK_EXISTS",
+          "fallbackContentWritten": false,
+          "fallbackFileSynced": false,
+          "fallbackDirectorySynced": false,
+          "fallbackReadbackVerified": false,
+          "delivered": true,
+          "durable": false,
+          "durableScope": "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+          "exitCode": 2,
+          "deliveryElapsedMs": 4,
+          "deliveryDeadlineExceeded": false,
+          "deadlineStatus": "UNKNOWN_AT_STDERR_SNAPSHOT",
+          "stderrDeadlineMs": 15002,
+          "completedAt": null,
+          "totalDeliveryElapsedMs": null
+        },
+        "staleIntact": true,
+        "runId": "4b408692-3cea-447c-9ab7-9e3620401416",
+        "marker": "ROLLBACK_GUARD_STDOUT_WRITE_FAILED:ENOSPC:exitCode=2:fallback=/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-143.fallback.json:runId=4b408692-3cea-447c-9ab7-9e3620401416:stderrWritten=true:stderrError=none:fallbackWritten=false:fallbackError=FALLBACK_EXISTS:delivered=true:durable=false:deliveryFailed=false:exitCodeEnforcedByDelivery=false:directorySynced=false:deliveryElapsedMs=4:deliveryBudgetMs=30000:deliveryDeadlineExceeded=false:finalizeError=none:durableScope=PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE:stdoutCompletedAfterDeadline=none:stdoutWriteStage=none:finalizeAttempted=false:finalizeReplaced=false:finalizeErrorStage=none:finalizeDeadlineExceededDuring=none:finalizeDirectorySyncedAfterReplace=false:finalizePostReplaceReadbackVerified=false:receiptPath=/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-143.fallback.json.4b408692-3cea-447c-9ab7-9e3620401416.receipt.json:receiptWritten=false:receiptError=none:completedAt=2026-12-31T15:34:34.941Z:totalDeliveryElapsedMs=4:deadlineStatus=WITHIN_BUDGET:deadlineContract=COOPERATIVE_SOFT_DEADLINE",
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-144 (OUT-10)",
+      "name": "EXT-R13-09 읽는 소비자가 중단된 장시간 대기 — stdout 마감시간(700ms) 초과 시 DELIVERY_TIMEOUT 으로 포기·fallback 기록(durable)·stderr 전달로 rc 2·5초 내 종료(무한 대기 금지)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "timedOut": false,
+        "elapsedMs": 572,
+        "fbExists": true,
+        "rd": {
+          "runId": "1ee846e7-0ad2-49dd-b0be-0625ea5ba353",
+          "primaryChannel": "stdout",
+          "fallbackConfigured": true,
+          "fallbackPath": "/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-144.fallback.json",
+          "deliveryTimeoutMs": 700,
+          "deliveryBudgetMs": 700,
+          "deadlineContract": "COOPERATIVE_SOFT_DEADLINE",
+          "reportGraceMs": 1000,
+          "deliveryStartedAt": "2026-12-31T15:34:35.229Z",
+          "channel": "stderr+fallback",
+          "snapshotPhase": "FINAL_AFTER_DELIVERY",
+          "snapshotAt": "2026-12-31T15:34:35.602Z",
+          "elapsedUntilSnapshotMs": 373,
+          "deliveryDeadlineAt": "2026-12-31T15:34:35.929Z",
+          "stdoutAttempted": true,
+          "stdoutWritten": false,
+          "stdoutError": "DELIVERY_TIMEOUT",
+          "stdoutDeadlineMs": 350,
+          "stdoutBytesWritten": 255808,
+          "stdoutBytesExpected": 691873,
+          "stdoutWriteCompletedAt": "2026-12-31T15:34:35.239Z",
+          "stdoutCompletedAfterDeadline": false,
+          "stdoutWriteStage": "PRE_WRITE_ENTRY_BEFORE_DEADLINE_CHECK",
+          "stderrAttempted": true,
+          "stderrWritten": true,
+          "stderrError": null,
+          "stderrDelivery": "DELIVERED",
+          "stderrBytesWritten": null,
+          "stderrBytesExpected": null,
+          "stderrCompletedAfterDeadline": null,
+          "stderrWriteStage": null,
+          "stderrDeadlineMs": 534,
+          "fallbackAttempted": true,
+          "fallbackWritten": true,
+          "fallbackError": null,
+          "fallbackContentWritten": true,
+          "fallbackFileSynced": true,
+          "fallbackDirectorySynced": true,
+          "fallbackReadbackVerified": true,
+          "fallbackDeadlineExceededDuringStage": null,
+          "fallbackStage1Observations": {
+            "contentWrittenAt": "2026-12-31T15:34:35.584Z",
+            "fileSyncedAt": "2026-12-31T15:34:35.595Z",
+            "directorySyncedAt": "2026-12-31T15:34:35.595Z",
+            "readbackVerifiedAt": "2026-12-31T15:34:35.596Z"
+          },
+          "delivered": true,
+          "durable": true,
+          "durableScope": "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+          "exitCode": 2,
+          "deliveryElapsedMs": 373,
+          "deliveryDeadlineExceeded": false,
+          "deadlineStatus": "WITHIN_BUDGET_AT_SNAPSHOT",
+          "completedAt": null,
+          "totalDeliveryElapsedMs": null,
+          "finalizationSelfCertified": false,
+          "finalizationPendingExternalConfirmation": true,
+          "finalizationReceiptPath": "/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-144.fallback.json.1ee846e7-0ad2-49dd-b0be-0625ea5ba353.receipt.json"
+        },
+        "stateErrors": []
+      }
+    },
+    {
+      "id": "RB-145",
+      "name": "EXT-R13-09 실행 ID 고유·대응 — 연속 실행은 서로 다른 runId, 실패 사본 JSON·stderr 마커·fallback 파일이 같은 실행 runId 로 묶이고 sha256 일치",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "run1": "e606cbb8-4fcc-4b5a-ae57-de81954f341b",
+        "run2": "ee23da75-ce4f-4fa2-accb-b7988db71e98",
+        "failRun": "7c12b4ae-0904-4fbf-bcd1-fcf44b1b173a",
+        "marker": "ROLLBACK_GUARD_STDOUT_WRITE_FAILED:ENOSPC:exitCode=2:fallback=/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-145.fallback.json:runId=7c12b4ae-0904-4fbf-bcd1-fcf44b1b173a:stderrWritten=true:stderrError=none:fallbackWritten=true:fallbackError=none:delivered=true:durable=true:deliveryFailed=false:exitCodeEnforcedByDelivery=false:directorySynced=true:deliveryElapsedMs=42:deliveryBudgetMs=30000:deliveryDeadlineExceeded=false:finalizeError=none:durableScope=PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE:stdoutCompletedAfterDeadline=none:stdoutWriteStage=none:finalizeAttempted=true:finalizeReplaced=true:finalizeErrorStage=none:finalizeDeadlineExceededDuring=none:finalizeDirectorySyncedAfterReplace=true:finalizePostReplaceReadbackVerified=true:receiptPath=/workspace/.tmp/d03_r16b/results/rb-r14b-post/rb-tmp/rb-145.fallback.json.7c12b4ae-0904-4fbf-bcd1-fcf44b1b173a.receipt.json:receiptWritten=true:receiptError=none:completedAt=2026-12-31T15:34:35.860Z:totalDeliveryElapsedMs=31:deadlineStatus=WITHIN_BUDGET:deadlineContract=COOPERATIVE_SOFT_DEADLINE"
+      }
+    }
+  ],
+  "summary": {
+    "total": 26,
+    "pass": 26,
+    "fail": 0,
+    "failed": []
+  }
+}

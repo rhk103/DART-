@@ -1,0 +1,558 @@
+#!/usr/bin/env python3
+"""D-03 P2-R11-C — gate-evaluator behavioural self-test GT-01~32 (v8.41 EVIDENCE-ASSURANCE).
+
+- GT-01~16 preserved from R10-G (same tamper scenarios, re-run against gate_evaluator_r11).
+- GT-17~32 new: EXT-R10-02/03/04/05/06/07/21 calibrations.
+- The frozen evidence root is NEVER modified. Every tamper is applied to a fresh copy.
+- All CPU/temp work happens under --tmp-root when given; otherwise the system temp dir.
+- Per-subcase fingerprints of the tampered copy (before/after evaluation) and a recomputed
+  digest of the real evidence root after every case are recorded and bound by G38.
+"""
+from __future__ import annotations
+import sys
+sys.dont_write_bytecode = True
+import argparse, hashlib, json, os, re, shutil, subprocess, tempfile
+from datetime import datetime, timezone, timedelta
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gate_evaluator_r11 as GE
+
+KST = timezone(timedelta(hours=9))
+PACKAGE_ROOT = os.path.dirname(HERE)
+SELFTEST_DIR = os.path.join(PACKAGE_ROOT, "results")
+DEFAULT_ROOT = GE.DEFAULT_ROOT
+
+def sha_file(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for c in iter(lambda: f.read(1 << 20), b""):
+            h.update(c)
+    return h.hexdigest()
+
+def tree_digest(root):
+    items = []
+    for dp, _dn, fns in os.walk(root):
+        for f in fns:
+            p = os.path.join(dp, f)
+            if not os.path.isfile(p):
+                continue
+            rel = os.path.relpath(p, root).replace(os.sep, "/")
+            items.append((rel, sha_file(p)))
+    h = hashlib.sha256()
+    for rel, d in sorted(items):
+        h.update(f"{d}  {rel}\n".encode())
+    return h.hexdigest(), len(items)
+
+def jload(root, rel):
+    return json.load(open(os.path.join(root, rel), encoding="utf-8"))
+
+def jdump(root, rel, obj):
+    p = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    json.dump(obj, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+def fix_manifest(root, rels):
+    """Re-sign SHA256SUMS after a clone-only tamper so G29 does not mask the target gate."""
+    mp = os.path.join(root, "SHA256SUMS.txt")
+    raw = open(mp, "rb").read().decode("utf-8")
+    lines = raw.splitlines()
+    wanted = {r: sha_file(os.path.join(root, r)) for r in rels}
+    seen = set()
+    out = []
+    for ln in lines:
+        m = re.match(r"^([0-9a-f]{64})  (.+)$", ln)
+        if m and m.group(2) in wanted:
+            rel = m.group(2)
+            out.append(f"{wanted[rel]}  {rel}")
+            seen.add(rel)
+        else:
+            out.append(ln)
+    for rel in rels:
+        if rel not in seen:
+            out.append(f"{wanted[rel]}  {rel}")
+    open(mp, "w", encoding="utf-8").write("\n".join(out) + "\n")
+
+def edit_json(root, rel, fn):
+    o = jload(root, rel)
+    fn(o)
+    jdump(root, rel, o)
+    fix_manifest(root, [rel])
+
+def fresh_copy(src, dst_parent, tag):
+    dst = os.path.join(dst_parent, f"copy-{tag}")
+    if os.path.exists(dst):
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst)
+    return dst
+
+# ── GT-01~16 tamper functions (preserved from R10-G) ──
+def t01(r):
+    d = jload(r, "results/tsc-summary.json"); d["rootBuild"]["rc"] = 1; d["allRcZero"] = False; jdump(r, "results/tsc-summary.json", d)
+def t02(r):
+    d = jload(r, "results/build-summary.json"); d["api"]["distFiles"] = 193; jdump(r, "results/build-summary.json", d)
+def t03(r):
+    d = jload(r, "results/db54-final/state.json"); rec = d["files"]["test/dart-template.test.mjs"]
+    rec["tap"]["pass"] = 71; rec["tap"]["fail"] = 1; rec["notOk"] = ["injected template failure"]; rec["exitCode"] = 1
+    jdump(r, "results/db54-final/state.json", d)
+def t04(r):
+    d = jload(r, "results/db54-final/state.json")
+    for f, rec in d["files"].items():
+        tap = rec.get("tap", {})
+        if tap.get("fail") == 0 and tap.get("tests", 0) > 0 and tap.get("pass") == tap.get("tests"):
+            tap["pass"] -= 1; tap["fail"] += 1; rec["notOk"] = ["injected PASS regression"]; rec["exitCode"] = 1; break
+    jdump(r, "results/db54-final/state.json", d)
+def t05(r):
+    d = jload(r, "results/db54-final/state.json")
+    for f, rec in d["files"].items():
+        tap = rec.get("tap", {})
+        if tap.get("skipped") == 0 and tap.get("pass", 0) > 0:
+            tap["pass"] -= 1; tap["skipped"] += 1; break
+    jdump(r, "results/db54-final/state.json", d)
+def t06(r):
+    d = jload(r, "results/f1/f1-s1-startup-first/f1-s1.json"); d["checks"][0]["pass"] = False; jdump(r, "results/f1/f1-s1-startup-first/f1-s1.json", d)
+def t07(r):
+    p = os.path.join(r, "results/f1/unit-admin-postpatch/run_tsx_test.py.log")
+    s = open(p, encoding="utf-8").read()
+    assert "# pass 358" in s and "# fail 0" in s
+    s = s.replace("# pass 358", "# pass 357", 1).replace("# fail 0", "# fail 1", 1)
+    open(p, "w", encoding="utf-8").write(s)
+def t08(r):
+    d = jload(r, "results/final-unit-sanity.json"); d.pop("d03-p1d-structural-fixes", None); jdump(r, "results/final-unit-sanity.json", d)
+def t09(r):
+    d = jload(r, "results/final-sanity-summary.json"); d["r6b-fs"].pop("fail", None); jdump(r, "results/final-sanity-summary.json", d)
+def t10(r):
+    d = jload(r, "results/mutations-r10b.json"); d["summary"]["total"] = 15; d["summary"]["survived"] = 1; d["summary"]["allKilled"] = False
+    d["mutants"].append({"id": "R10B-MUT-15", "verdict": "SURVIVED", "restored": True})
+    jdump(r, "results/mutations-r10b.json", d)
+def t11(r):
+    src = os.path.join(r, "results/ht-final/r8c-ht.json"); dst = os.path.join(r, "results/ht/r8c-ht.json")
+    os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.move(src, dst)
+def t12(r):
+    p = os.path.join(r, "results/execution-timeline.jsonl"); out = []
+    for line in open(p, encoding="utf-8"):
+        if not line.strip(): continue
+        o = json.loads(line)
+        if o.get("event") == "full_node_test_start": o["at"] = "2026-12-30T19:12:00+09:00"
+        out.append(json.dumps(o, ensure_ascii=False))
+    open(p, "w", encoding="utf-8").write("\n".join(out) + "\n")
+def t13(r):
+    d = jload(r, "results/fingerprint-separation.json"); d["combinedSingleFingerprint"]["finalCleanRebuildRaw"] = "0" * 64
+    jdump(r, "results/fingerprint-separation.json", d)
+def t14a(r):
+    p = os.path.join(r, "SHA256SUMS.txt"); lines = open(p, encoding="utf-8").read().splitlines(); open(p, "w", encoding="utf-8").write("\n".join(lines[1:]) + "\n")
+def t14b(r):
+    p = os.path.join(r, "SHA256SUMS.txt"); lines = open(p, encoding="utf-8").read().splitlines(); open(p, "w", encoding="utf-8").write("\n".join(lines + [lines[0]]) + "\n")
+def t14c(r):
+    open(os.path.join(r, "results/extra-unregistered.json"), "w", encoding="utf-8").write("{}\n")
+def t15(r):
+    jdump(r, "results/mutations-r10a.json", {"status": "NOT_EXECUTED", "disclosed": True, "note": "문서 공개만 완료되고 시험 미실행"})
+def t16(r):
+    for rel in ("results/ht-final/r8c-ht.json", "results/ht-fs/r8c-ht.json"):
+        d = jload(r, rel); d["summary"]["knownLimitations"] = []
+        for ch in d.get("checks", []):
+            if ch.get("id") == "HT-17": ch["knownLimitation"] = False; ch["pass"] = True
+        jdump(r, rel, d)
+
+# ── GT-17~32 tamper functions (new; manifest re-signed to isolate target gate) ──
+def t17(r):  # EXT-R10-04 A: tests/pass keys both missing
+    def f(o):
+        e = o["d03-p1d-structural-fixes"]; e.pop("tests", None); e.pop("pass", None)
+    edit_json(r, "results/final-unit-sanity.json", f)
+def t18(r):  # EXT-R10-04 B: empty 0/0 suite
+    def f(o):
+        e = o["d03-p1d-structural-fixes"]
+        e["tests"] = 0; e["pass"] = 0; e["fail"] = 0; e["skipped"] = 0; e["cancelled"] = 0; e["exitCode"] = 0
+    edit_json(r, "results/final-unit-sanity.json", f)
+def t19(r):  # EXT-R10-04 C: failed-ID list missing on transition
+    def f(o): o["route-fs"].pop("failedCases", None)
+    edit_json(r, "results/final-sanity-summary.json", f)
+def t20a(r):  # non-int tests/pass type (string)
+    def f(o): o["d03-p1d-structural-fixes"]["pass"] = "14"
+    edit_json(r, "results/final-unit-sanity.json", f)
+def t20b(r):  # sum invariant: skipped added without adjusting tests/pass/fail
+    def f(o): o["d03-p1d-structural-fixes"]["skipped"] = 1
+    edit_json(r, "results/final-unit-sanity.json", f)
+def t20c(r):  # fullPass entry carrying a non-empty failed list
+    def f(o): o["r8b-fs"]["failedCases"] = ["ghost"]
+    edit_json(r, "results/final-sanity-summary.json", f)
+def t21(r):  # G26 in-package PNG corrupted
+    rel = "results/r6b-browser/d03-r6b-admin-02-consistent-saved.png"
+    p = os.path.join(r, rel); b = bytearray(open(p, "rb").read()); b[-1] ^= 0xFF; open(p, "wb").write(bytes(b)); fix_manifest(r, [rel])
+def t24a(r):  # G29 pinned frozen list: drop one frozen evidence dir
+    def f(o): o["frozenEvidence"].pop("d03-p2r10-c-guard-env-snapshot-20261230", None)
+    edit_json(r, "results/boundary-check.json", f)
+def t24b(r):  # G29 pinned input list: drop one input patch key
+    def f(o): o["inputPatches"].pop("v8.40 audit reply", None)
+    edit_json(r, "results/boundary-check.json", f)
+def t25a(r):  # G06 raw TAP log footer pass count tampered (summary untouched)
+    rel = "logs/full-node-test-group_01.log"
+    p = os.path.join(r, rel); s = open(p, encoding="utf-8").read()
+    assert "# pass 526" in s
+    s = s.replace("# pass 526", "# pass 525", 1); open(p, "w", encoding="utf-8").write(s); fix_manifest(r, [rel])
+def t25b(r):  # G06 group meta file count tampered
+    rel = "logs/full-node-test-group_02.meta.txt"
+    p = os.path.join(r, rel); s = open(p, encoding="utf-8").read()
+    assert "55 files" in s
+    s = s.replace("55 files", "54 files", 1); open(p, "w", encoding="utf-8").write(s); fix_manifest(r, [rel])
+def t26(r):  # G11 raw individual TAP log tampered (state untouched)
+    rel = "results/db54-final/dart-template.test.mjs.log"
+    p = os.path.join(r, rel); s = open(p, encoding="utf-8").read()
+    assert "# pass 72" in s and "# fail 0" in s
+    s = s.replace("# pass 72", "# pass 71", 1).replace("# fail 0", "# fail 1", 1)
+    open(p, "w", encoding="utf-8").write(s); fix_manifest(r, [rel])
+def t27(r):  # G07 raw golden doc removed (compare summary untouched)
+    def f(o):
+        k = next(iter(o["result"])); o["result"].pop(k, None)
+    edit_json(r, "results/golden63-r10g.json", f)
+def t28(r):  # G17 one F6 detailed check false (summary untouched)
+    def f(o): o["results"][0]["checks"][0]["pass"] = False
+    edit_json(r, "results/f6-final/f6.json", f)
+def t29(r):  # G25 one per-case allowed flag disagrees with newAllMatch summary
+    def f(o): o["newConstraint"][1]["allowed"] = True
+    edit_json(r, "results/ext-r7-15-check-truth.json", f)
+def t30(r):  # G27 duplicate mutant ID (counts/status untouched)
+    def f(o): o["results"][1]["id"] = "MUT-R10A-01"
+    edit_json(r, "results/mutations-r10a.json", f)
+def t31a(r):  # G36 one of the other 13 R10-B cases marked fail (summary untouched)
+    def f(o):
+        for c in o["cases"]:
+            if c.get("caseId") == "R10B-05": c["pass"] = False
+    edit_json(r, "results/r10b-post/r10b-verify.json", f)
+def t31b(r):  # G36 a check inside an unchecked case fails while case summary stays true
+    def f(o):
+        for c in o["cases"]:
+            if c.get("caseId") == "R10B-06": c["checks"][0]["pass"] = False
+    edit_json(r, "results/r10b-fs/r10b-verify.json", f)
+def t32a(r):  # G02 delta apply log tree hash altered but still ends with True
+    rel = "logs/delta-diff.txt"; p = os.path.join(r, rel); s = open(p, encoding="utf-8").read()
+    s2 = re.sub(r"^delta applied tree [0-9a-f]{40}", "delta applied tree " + "1" * 40, s, count=1, flags=re.M)
+    assert s2 != s
+    open(p, "w", encoding="utf-8").write(s2); fix_manifest(r, [rel])
+def t32b(r):  # G02 cumulative apply log tree hash altered
+    rel = "logs/cum-diff.txt"; p = os.path.join(r, rel); s = open(p, encoding="utf-8").read()
+    s2 = re.sub(r"^cumulative applied tree [0-9a-f]{40}", "cumulative applied tree " + "2" * 40, s, count=1, flags=re.M)
+    assert s2 != s
+    open(p, "w", encoding="utf-8").write(s2); fix_manifest(r, [rel])
+
+# Package-level tamper functions for G38 binding (operate on a copied package dir)
+def _bundle_paths(pkg):
+    return (os.path.join(pkg, "results", "gt-01-16-selftest.json"),
+            os.path.join(pkg, "results", "gt-17-32-selftest.json"))
+
+def _mut_bundle(pkg, which, fn):
+    p1, p2 = _bundle_paths(pkg)
+    path = p1 if which == 1 else p2
+    o = json.load(open(path, encoding="utf-8"))
+    fn(o)
+    json.dump(o, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+def p22a(pkg): _mut_bundle(pkg, 2, lambda o: o["evaluator"].__setitem__("sha256", "0" * 64))
+def p22b(pkg): _mut_bundle(pkg, 1, lambda o: o["selftestRunner"].__setitem__("sha256", "0" * 64))
+def p22c(pkg): _mut_bundle(pkg, 2, lambda o: o["contract"].__setitem__("sha256", "0" * 64))
+def p23a(pkg):
+    def f(o):
+        for r in o["results"]:
+            if r.get("id") == "GT-05": r["tamperedDetected"] = False
+    _mut_bundle(pkg, 1, f)
+def p23b(pkg):
+    def f(o):
+        for r in o["results"]:
+            if r.get("id") == "GT-25": r["targetGates"] = ["G27"]
+    _mut_bundle(pkg, 2, f)
+def p23c(pkg):
+    def f(o):
+        for r in o["results"]:
+            if r.get("id") == "GT-17": r["subcases"][0].pop("tamperedCopyDigest", None)
+    _mut_bundle(pkg, 2, f)
+def p23d(pkg): _mut_bundle(pkg, 1, lambda o: o["behaviorAssurance"].__setitem__("fullModeExclusionRejected", False))
+def p23e(pkg):
+    def f(o): o["results"][0]["realEvidenceDigestAfter"] = "0" * 64
+    _mut_bundle(pkg, 1, f)
+
+CASES = [
+    ("GT-01", "TypeScript 종료 코드 비정상", ["G03"], "preserved", "evidence", [t01]),
+    ("GT-02", "빌드 로그 또는 산출물 누락", ["G04"], "preserved", "evidence", [t02]),
+    ("GT-03", "DB54 파일 51개 유지, dart-template 71/72", ["G11"], "preserved", "evidence", [t03]),
+    ("GT-04", "DB54 파일 51개 유지, PASS 감소", ["G11"], "preserved", "evidence", [t04]),
+    ("GT-05", "DB54 예상 외 SKIP 증가", ["G11"], "preserved", "evidence", [t05]),
+    ("GT-06", "F1 배열 76개 유지, 단언 1개 false", ["G18"], "preserved", "evidence", [t06]),
+    ("GT-07", "관리자 단위시험 357/358", ["G18"], "preserved", "evidence", [t07]),
+    ("GT-08", "최종 단위 회귀 ID 1종 누락", ["G28"], "preserved", "evidence", [t08]),
+    ("GT-09", "최종 회귀 결과에서 fail 필드 누락", ["G28"], "preserved", "evidence", [t09]),
+    ("GT-10", "신규 변이 44건 검출과 추가 SURVIVED 공존", ["G27"], "preserved", "evidence", [t10]),
+    ("GT-11", "G21 참조 파일 경로 오류", ["G21"], "preserved", "evidence", [t11]),
+    ("GT-12", "선동결보다 앞선 시험 시작 시각", ["G34"], "preserved", "evidence", [t12]),
+    ("GT-13", "최종 매니페스트와 실제 실행 후보 불일치", ["G05"], "preserved", "evidence", [t13]),
+    ("GT-14", "체크섬 누락·중복·미등재 파일", ["G29"], "preserved", "evidence", [t14a, t14b, t14c]),
+    ("GT-15", "문서 공개만 완료되고 시험 미실행", ["G27"], "preserved", "evidence", [t15]),
+    ("GT-16", "HT-17 한계 재현을 정상 복원 안전성으로 오인", ["G21"], "preserved", "evidence", [t16]),
+    ("GT-17", "G28 final-unit tests+pass 키 동시 누락(정적 반례 A)", ["G28"], "EXT-R10-04", "evidence", [t17]),
+    ("GT-18", "G28 final-unit 0/0 빈 시험군(정적 반례 B)", ["G28"], "EXT-R10-04", "evidence", [t18]),
+    ("GT-19", "G28 전환 시험 failedCases 목록 누락(정적 반례 C)", ["G28"], "EXT-R10-04", "evidence", [t19]),
+    ("GT-20", "G28 비정수 타입·합 불변식·fullPass 잔여 실패목록", ["G28"], "EXT-R10-04", "evidence", [t20a, t20b, t20c]),
+    ("GT-21", "G26 패키지 내 대표 PNG 손상(외부 절대경로 비의존)", ["G26"], "EXT-R10-07", "evidence", [t21]),
+    ("GT-22", "G38 evaluator/runner/contract SHA 결박 위반", ["G38"], "EXT-R10-06", "package", [p22a, p22b, p22c]),
+    ("GT-23", "G38 selftest 검출·표적·사후지문·behavior 변조", ["G38"], "EXT-R10-06", "package", [p23a, p23b, p23c, p23d, p23e]),
+    ("GT-24", "G29 고정 동결 목록·입력 패치 집합 누락", ["G29"], "EXT-R10-05", "evidence", [t24a, t24b]),
+    ("GT-25", "G06 원본 TAP 로그·메타 개수 변조(요약 유지)", ["G06"], "EXT-R10-05", "evidence", [t25a, t25b]),
+    ("GT-26", "G11 개별 원본 TAP 로그 변조(state 유지)", ["G11"], "EXT-R10-05", "evidence", [t26]),
+    ("GT-27", "G07 골든 원본 문서 1건 삭제(비교 요약 유지)", ["G07"], "EXT-R10-05", "evidence", [t27]),
+    ("GT-28", "G17 F6 세부 단언 1건 false(요약 유지)", ["G17"], "EXT-R10-05", "evidence", [t28]),
+    ("GT-29", "G25 개별 케이스 allowed 변조(요약 유지)", ["G25"], "EXT-R10-05", "evidence", [t29]),
+    ("GT-30", "G27 변이 ID 중복(건수·상태 유지)", ["G27"], "EXT-R10-05", "evidence", [t30]),
+    ("GT-31", "G36 나머지 13개 d10b 케이스·검사 변조(요약 유지)", ["G36"], "EXT-R10-05", "evidence", [t31a, t31b]),
+    ("GT-32", "G02 적용 로그 트리 해시 구조 변조('True' 유지)", ["G02"], "EXT-R10-05", "evidence", [t32a, t32b]),
+]
+
+def _run_eval_selftest(croot):
+    return GE.evaluate(croot, ignore_gates=["G38"], mode="SELF_TEST", delivery_screenshot=None)
+
+def _run_full_subprocess(root, pkg_dir, tmp_parent, tag):
+    out_json = os.path.join(tmp_parent, f"full-{tag}.json")
+    env = dict(os.environ); env["PYTHONDONTWRITEBYTECODE"] = "1"
+    proc = subprocess.run(
+        [sys.executable, "-B", os.path.join(pkg_dir, "scripts", "gate_evaluator_r11.py"),
+         "--root", root, "--mode", "FULL", "--out", out_json],
+        capture_output=True, text=True, env=env, cwd=pkg_dir)
+    res = json.load(open(out_json, encoding="utf-8")) if os.path.isfile(out_json) else {}
+    return proc.returncode, res, proc.stdout + proc.stderr
+
+def _seed_package(pkg_dir, bundle1, bundle2):
+    os.makedirs(os.path.join(pkg_dir, "scripts"), exist_ok=True)
+    os.makedirs(os.path.join(pkg_dir, "results"), exist_ok=True)
+    for fn in ("gate_evaluator_r11.py", "gt_self_test_r11.py"):
+        shutil.copy2(os.path.join(HERE, fn), os.path.join(pkg_dir, "scripts", fn))
+    json.dump(bundle1, open(os.path.join(pkg_dir, "results", "gt-01-16-selftest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump(bundle2, open(os.path.join(pkg_dir, "results", "gt-17-32-selftest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=DEFAULT_ROOT)
+    ap.add_argument("--out-dir", default=SELFTEST_DIR)
+    ap.add_argument("--tmp-root", default=None)
+    a = ap.parse_args()
+    root = os.path.abspath(a.root)
+    out_dir = os.path.abspath(a.out_dir)
+    os.makedirs(out_dir, exist_ok=True)
+    ev_path = os.path.join(HERE, "gate_evaluator_r11.py")
+    runner_path = os.path.join(HERE, "gt_self_test_r11.py")
+    contract_path = os.path.join(root, "results", "gate-contract.json")
+    ev_sha = sha_file(ev_path); runner_sha = sha_file(runner_path); contract_sha = sha_file(contract_path)
+
+    before_digest, before_files = tree_digest(root)
+    tmp_parent = tempfile.mkdtemp(prefix="d03_r11c_gt_", dir=a.tmp_root if a.tmp_root else None)
+    results = {}
+    try:
+        # 1) registry + coverage contract truth table
+        reg = GE.registry_check(GE.GATES)
+        cov_missing = GE.coverage_check(["G01", "G02"], allowed_ids=GE.REQUIRED_GATE_IDS)
+        dup_ids = list(GE.REQUIRED_GATE_IDS)[:-1] + [GE.REQUIRED_GATE_IDS[0]]
+        cov_dup = GE.coverage_check(dup_ids, allowed_ids=GE.REQUIRED_GATE_IDS)
+        coverage_guard_missing = (cov_missing["coverageComplete"] is False and len(cov_missing["missingGateIds"]) > 0)
+        coverage_guard_dup = (cov_dup["coverageComplete"] is False and cov_dup["duplicateGateIds"] != [] and cov_dup["missingGateIds"] != [])
+
+        # 2) clean control in SELF_TEST (exclude G38) + FULL exclusion rejection
+        croot = fresh_copy(root, tmp_parent, "clean")
+        cres = _run_eval_selftest(croot)
+        full_reject = GE.evaluate(croot, ignore_gates=["G38"], mode="FULL", delivery_screenshot=None)
+        clean_control = {
+            "evaluationMode": cres.get("evaluationMode"),
+            "requiredGateCount": cres.get("requiredGateCount"),
+            "evaluatedGateCount": cres.get("evaluatedGateCount"),
+            "excludedGateIds": cres.get("excludedGateIds"),
+            "subsetChecksPassed": cres.get("subsetChecksPassed"),
+            "fullEvaluationComplete": cres.get("fullEvaluationComplete"),
+            "coverageComplete": cres.get("coverageComplete"),
+            "evaluationComplete": cres.get("evaluationComplete"),
+            "evaluationSucceeded": cres.get("evaluationSucceeded"),
+            "failedGates": cres.get("failedGates"),
+            "stateCounts": cres.get("stateCounts"),
+            "externalScreenshotUsed": False,
+            "relocatedCopy": True,
+        }
+        shutil.rmtree(croot, ignore_errors=True)
+        axis_keys = ("evaluationComplete", "evidenceConsistent", "verifiedGateCount", "baselineExceptions",
+                     "contractTransitions", "knownLimitations", "disclosures", "unresolvedRisks",
+                     "technicalReadiness", "approvalIssued", "businessSafetyStatus")
+        axes_separated = all(k in cres for k in axis_keys) and isinstance(cres.get("verifiedGateCount"), int) and isinstance(cres.get("unresolvedRisks"), dict)
+        no_single_allpass = ("allPass" not in cres) and ("allPass" not in full_reject)
+        full_reject_ok = (full_reject.get("evaluationSucceeded") is False and full_reject.get("evaluationComplete") is False
+                          and full_reject.get("coverageComplete") is False and full_reject.get("excludedGateIds") == ["G38"]
+                          and full_reject.get("missingGateIds") == ["G38"] and full_reject.get("subsetChecksPassed") is None
+                          and "allPass" not in full_reject)
+        selftest_separated = (cres.get("evaluationMode") == "SELF_TEST" and cres.get("subsetChecksPassed") is True
+                              and cres.get("fullEvaluationComplete") is False and cres.get("evaluationComplete") is False
+                              and cres.get("evaluationSucceeded") is False and cres.get("evaluatedGateCount") == 38
+                              and cres.get("requiredGateCount") == 39 and cres.get("excludedGateIds") == ["G38"])
+        ev_src = open(ev_path, encoding="utf-8").read()
+        external_independent = ("/workspace/.tmp" not in ev_src and "d03-r10g-admin-final.png" not in ev_src
+                                and "/workspace/downloads" not in ev_src and cres.get("subsetChecksPassed") is True)
+        lit = GE._literal_pattern_count(ev_path)
+        behavior = {
+            "registryComplete": reg["registryComplete"] is True,
+            "registryUnique": reg["registryUnique"] is True,
+            "coverageGuardMissingGate": bool(coverage_guard_missing),
+            "coverageGuardDuplicateGate": bool(coverage_guard_dup),
+            "fullModeExclusionRejected": bool(full_reject_ok),
+            "selfTestModeSeparated": bool(selftest_separated),
+            "axesSeparated": bool(axes_separated),
+            "noSingleAllPass": bool(no_single_allpass),
+            "approvalNotIssued": cres.get("approvalIssued") is False and full_reject.get("approvalIssued") is False,
+            "technicalReadinessSeparated": (cres.get("technicalReadiness") == "NOT_ASSESSED_BY_EVIDENCE_EVALUATOR"
+                                            and cres.get("businessSafetyStatus") == "NOT_ASSESSED_BY_EVIDENCE_EVALUATOR"),
+            "literalPassPatternMatches": int(lit),
+            "literalPassPatternMeaning": "Static regex literal-pass pattern match count only; NOT proof that every gate validates evidence (EXT-R10-03). Gate validity is backed by behavioural GT-01~32 self-tests and raw-evidence reconstruction.",
+            "externalPathIndependence": bool(external_independent),
+        }
+
+        # 3) evidence-copy cases (GT-01..21, GT-24..32)
+        def run_evidence_case(gid, desc, targets, ref, fns):
+            subcases = []
+            for idx, fn in enumerate(fns):
+                croot = fresh_copy(root, tmp_parent, f"{gid}-{idx}")
+                try:
+                    fn(croot)
+                    td = tree_digest(croot)[0]
+                    res = _run_eval_selftest(croot)
+                    pd = tree_digest(croot)[0]
+                    observed = res.get("failedGates", [])
+                    target_states = {g["id"]: g.get("state") for g in res.get("gates", []) if g["id"] in targets}
+                    detected = all(t in observed for t in targets)
+                    subcases.append({"subcase": idx + 1, "tamper": fn.__name__, "targetGates": targets,
+                                     "observedFailedGates": observed, "targetStates": target_states,
+                                     "detected": detected, "tamperedCopyDigest": td,
+                                     "postEvaluationCopyDigest": pd, "copyUnchangedByEvaluate": td == pd})
+                finally:
+                    shutil.rmtree(croot, ignore_errors=True)
+            ra, rf = tree_digest(root)
+            rec = {"id": gid, "description": desc, "auditRef": ref, "kind": "evidence", "targetGates": targets,
+                   "tamperedDetected": all(sc["detected"] for sc in subcases), "subcases": subcases,
+                   "observedFailedGates": sorted(set(x for sc in subcases for x in sc["observedFailedGates"])),
+                   "realEvidenceDigestAfter": ra, "realEvidenceFilesAfter": rf}
+            results[gid] = rec
+            print(f"{gid} {'DETECTED' if rec['tamperedDetected'] else 'MISSED'} targets={targets} observed={rec['observedFailedGates'][:8]}", flush=True)
+            return rec
+
+        for gid, desc, targets, ref, kind, fns in CASES:
+            if kind == "evidence":
+                run_evidence_case(gid, desc, targets, ref, fns)
+
+        # 4) package-binding cases (GT-22, GT-23): seed a temp package with a baseline bundle
+        # whose GT-22/GT-23 entries are placeholders valid for G38 validation; tamper copies.
+        now = datetime.now(KST).isoformat(timespec="seconds")
+        last_digest, last_files = tree_digest(root)
+
+        def make_bundle(suite_label, ids):
+            cases = []
+            for gid in ids:
+                if gid in results:
+                    cases.append(results[gid])
+                else:
+                    tg = GE.GT_EXPECTED_TARGETS[gid]
+                    cases.append({
+                        "id": gid, "description": "placeholder for seeding package-copy tamper checks",
+                        "auditRef": "EXT-R10-06", "kind": "package", "targetGates": tg,
+                        "tamperedDetected": True,
+                        "subcases": [{"subcase": 1, "tamper": "placeholder", "targetGates": tg,
+                                      "observedFailedGates": list(tg), "targetStates": {tg[0]: "FAILED"},
+                                      "detected": True, "tamperedCopyDigest": "0" * 64,
+                                      "postEvaluationCopyDigest": "0" * 64, "copyUnchangedByEvaluate": True}],
+                        "observedFailedGates": list(tg),
+                        "realEvidenceDigestAfter": last_digest, "realEvidenceFilesAfter": last_files,
+                    })
+            return {
+                "schema": "d03-r11c-gt-selftest-v2", "suite": suite_label, "generatedAt": now, "root": root,
+                "evaluator": {"path": "scripts/gate_evaluator_r11.py", "sha256": ev_sha},
+                "selftestRunner": {"path": "scripts/gt_self_test_r11.py", "sha256": runner_sha},
+                "contract": {"path": "results/gate-contract.json", "sha256": contract_sha},
+                "cleanControl": clean_control, "behaviorAssurance": behavior,
+                "casesTotal": len(ids), "casesDetected": len(ids), "allDetected": True,
+                "realEvidenceDigestBefore": before_digest, "realEvidenceDigestAfter": last_digest,
+                "realEvidenceFilesBefore": before_files, "realEvidenceFilesAfter": last_files,
+                "realEvidenceUnchanged": before_digest == last_digest,
+                "results": cases,
+            }
+
+        b1 = make_bundle("GT-01~16", [f"GT-{i:02d}" for i in range(1, 17)])
+        b2 = make_bundle("GT-17~32", [f"GT-{i:02d}" for i in range(17, 33)])
+
+        # pristine seeded package sanity: G38 must pass on the un-tampered seed
+        seed_pkg = os.path.join(tmp_parent, "pkg-pristine")
+        _seed_package(seed_pkg, b1, b2)
+        rc0, res0, _ = _run_full_subprocess(root, seed_pkg, tmp_parent, "pristine")
+        print(f"seed-pristine rc={rc0} failed={res0.get('failedGates')} succeeded={res0.get('evaluationSucceeded')}", flush=True)
+
+        def run_package_case(gid, desc, ref, fns):
+            subcases = []
+            for idx, fn in enumerate(fns):
+                pkg = os.path.join(tmp_parent, f"pkg-{gid}-{idx}")
+                if os.path.exists(pkg): shutil.rmtree(pkg)
+                _seed_package(pkg, b1, b2)
+                fn(pkg)
+                td = tree_digest(pkg)[0]
+                rc, res, out = _run_full_subprocess(root, pkg, tmp_parent, f"{gid}-{idx}")
+                pd = tree_digest(pkg)[0]
+                observed = res.get("failedGates", [])
+                target_states = {g["id"]: g.get("state") for g in res.get("gates", []) if g["id"] in ["G38"]}
+                detected = "G38" in observed
+                subcases.append({"subcase": idx + 1, "tamper": fn.__name__, "targetGates": ["G38"],
+                                 "observedFailedGates": observed, "targetStates": target_states,
+                                 "detected": detected, "tamperedCopyDigest": td,
+                                 "postEvaluationCopyDigest": pd, "copyUnchangedByEvaluate": td == pd})
+                shutil.rmtree(pkg, ignore_errors=True)
+            ra, rf = tree_digest(root)
+            rec = {"id": gid, "description": desc, "auditRef": ref, "kind": "package", "targetGates": ["G38"],
+                   "tamperedDetected": all(sc["detected"] for sc in subcases), "subcases": subcases,
+                   "observedFailedGates": sorted(set(x for sc in subcases for x in sc["observedFailedGates"])),
+                   "realEvidenceDigestAfter": ra, "realEvidenceFilesAfter": rf,
+                   "pristineSeedG38Passed": ("G38" not in res0.get("failedGates", []))}
+            results[gid] = rec
+            print(f"{gid} {'DETECTED' if rec['tamperedDetected'] else 'MISSED'} targets=['G38'] observed={rec['observedFailedGates'][:8]}", flush=True)
+            return rec
+
+        for gid, desc, targets, ref, kind, fns in CASES:
+            if kind == "package":
+                run_package_case(gid, desc, ref, fns)
+
+        after_digest, after_files = tree_digest(root)
+    finally:
+        shutil.rmtree(tmp_parent, ignore_errors=True)
+
+    def bundle_for(suite_label, ids):
+        res = [results[g] for g in ids]
+        detected = sum(1 for r in res if r["tamperedDetected"])
+        behavior_ok = all(v is True for k, v in behavior.items() if isinstance(v, bool))
+        return {
+            "schema": "d03-r11c-gt-selftest-v2", "suite": suite_label,
+            "generatedAt": datetime.now(KST).isoformat(timespec="seconds"), "root": root,
+            "evaluator": {"path": "scripts/gate_evaluator_r11.py", "sha256": ev_sha},
+            "selftestRunner": {"path": "scripts/gt_self_test_r11.py", "sha256": runner_sha},
+            "contract": {"path": "results/gate-contract.json", "sha256": contract_sha},
+            "tmpRootMode": "configured" if a.tmp_root else "system_temp",
+            "cleanControl": clean_control, "behaviorAssurance": behavior,
+            "casesTotal": len(ids), "casesDetected": detected,
+            "allDetected": detected == len(ids) and clean_control.get("subsetChecksPassed") is True and behavior_ok,
+            "realEvidenceDigestBefore": before_digest, "realEvidenceDigestAfter": after_digest,
+            "realEvidenceFilesBefore": before_files, "realEvidenceFilesAfter": after_files,
+            "realEvidenceUnchanged": before_digest == after_digest and before_files == after_files,
+            "results": res,
+        }
+
+    out1 = bundle_for("GT-01~16", [f"GT-{i:02d}" for i in range(1, 17)])
+    out2 = bundle_for("GT-17~32", [f"GT-{i:02d}" for i in range(17, 33)])
+    json.dump(out1, open(os.path.join(out_dir, "gt-01-16-selftest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump(out2, open(os.path.join(out_dir, "gt-17-32-selftest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(json.dumps({
+        "GT01-16": f"{out1['casesDetected']}/{out1['casesTotal']} allDetected={out1['allDetected']}",
+        "GT17-32": f"{out2['casesDetected']}/{out2['casesTotal']} allDetected={out2['allDetected']}",
+        "cleanControl": clean_control.get("subsetChecksPassed"),
+        "behaviorAssurance": {k: v for k, v in behavior.items() if isinstance(v, bool)},
+        "literalPassPatternMatches": behavior["literalPassPatternMatches"],
+        "realEvidenceUnchanged": out2["realEvidenceUnchanged"],
+    }, ensure_ascii=False))
+    ok = out1["allDetected"] and out2["allDetected"] and out2["realEvidenceUnchanged"] and behavior["literalPassPatternMatches"] == 0 and "G38" not in res0.get("failedGates", [])
+    return 0 if ok else 1
+
+if __name__ == "__main__":
+    raise SystemExit(main())

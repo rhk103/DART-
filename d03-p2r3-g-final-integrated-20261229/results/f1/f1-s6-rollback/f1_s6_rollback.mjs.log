@@ -1,0 +1,148 @@
+PASS S6a tx failure → HTTP 500
+PASS S6a correction history rolled back (count 0)
+PASS S6a disclosure row fully restored (byte-identical JSONB)
+PASS S6a backfill row fully restored
+PASS S6a edges/events/ledger unchanged
+PASS S6b tx failure → HTTP 500
+PASS S6b correction history rolled back (count 0)
+PASS S6b disclosure row fully restored
+PASS S6b backfill row fully restored
+PASS S6b edges/events/ledger unchanged
+PASS PG log records simulated tx failure twice (once per case)
+PASS after trigger removed: same correction commits (200, history 1, DB v2)
+SUMMARY {"pass":12,"total":12,"allPass":true}
+[16:45:45.636] [32mINFO[39m (394): [36mrequest completed[39m
+    [35mreq[39m: {
+      "id": 1,
+      "method": "GET",
+      "url": "/api/admin/auth/session"
+    }
+    [35mres[39m: {
+      "statusCode": 200
+    }
+    [35mresponseTime[39m: 20
+[16:45:45.682] [33mWARN[39m (394): [36mcapital ledger skipped: corporation not identified[39m
+    [35marea[39m: "capital_ledger"
+    [35mreason[39m: "corp_identify_failed"
+    [35mstockCode[39m: "654321"
+    [35mcorpName[39m: "알디 검증 법인"
+[16:45:45.695] [31mERROR[39m (394): [36mGlobal unhandled error[39m
+    err: {
+      "type": "_DrizzleQueryError",
+      "message": "Failed query: update \"dart_power_map_disclosures\" set \"extracted\" = $1 where \"dart_power_map_disclosures\".\"id\" = $2\nparams: {\"fundingAmount\":2000000000,\"recipientDetails\":[{\"name\":\"원복검증 투자조합\",\"investmentRatio\":100,\"investmentAmount\":2000000000}],\"siblingOnlyField\":\"keep-sibling\"},1: e2e simulated tx failure in backfill update",
+      "stack":
+          Error: Failed query: update "dart_power_map_disclosures" set "extracted" = $1 where "dart_power_map_disclosures"."id" = $2
+          params: {"fundingAmount":2000000000,"recipientDetails":[{"name":"원복검증 투자조합","investmentRatio":100,"investmentAmount":2000000000}],"siblingOnlyField":"keep-sibling"},1
+              at NodePgPreparedQuery.queryWithCache (file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:51810:19)
+              at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+              at async file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:118464:7
+              at async _NodePgSession.transaction (file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:52166:26)
+              at async file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:118406:18
+          caused by: error: e2e simulated tx failure in backfill update
+              at file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:46671:21
+              at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+              at async file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:52093:24
+              at async NodePgPreparedQuery.queryWithCache (file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:51808:20)
+              at async file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:118464:7
+              at async _NodePgSession.transaction (file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:52166:26)
+              at async file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:118406:18
+      "query": "update \"dart_power_map_disclosures\" set \"extracted\" = $1 where \"dart_power_map_disclosures\".\"id\" = $2",
+      "params": [
+        "{\"fundingAmount\":2000000000,\"recipientDetails\":[{\"name\":\"원복검증 투자조합\",\"investmentRatio\":100,\"investmentAmount\":2000000000}],\"siblingOnlyField\":\"keep-sibling\"}",
+        1
+      ]
+    }
+[16:45:45.696] [32mINFO[39m (394): [36mrequest errored[39m
+    [35mreq[39m: {
+      "id": 2,
+      "method": "POST",
+      "url": "/api/admin/reports/1/extraction-corrections"
+    }
+    [35mres[39m: {
+      "statusCode": 500
+    }
+    [35mresponseTime[39m: 34
+    err: {
+      "type": "Error",
+      "message": "failed with status code 500",
+      "stack":
+          Error: failed with status code 500
+              at onResFinished (file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:29800:45)
+              at ServerResponse.onResponseComplete (file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:29850:18)
+              at ServerResponse.emit (node:events:530:35)
+              at onFinish (node:_http_outgoing:1081:10)
+              at callback (node:internal/streams/writable:766:21)
+              at afterWrite (node:internal/streams/writable:710:5)
+              at afterWriteTick (node:internal/streams/writable:696:10)
+              at process.processTicksAndRejections (node:internal/process/task_queues:89:21)
+    }
+[16:45:45.708] [33mWARN[39m (394): [36mcapital ledger skipped: corporation not identified[39m
+    [35marea[39m: "capital_ledger"
+    [35mreason[39m: "corp_identify_failed"
+    [35mstockCode[39m: "654321"
+    [35mcorpName[39m: "알디 검증 법인"
+[16:45:45.710] [31mERROR[39m (394): [36mGlobal unhandled error[39m
+    err: {
+      "type": "_DrizzleQueryError",
+      "message": "Failed query: update \"dart_power_map_disclosures\" set \"extracted\" = $1 where \"dart_power_map_disclosures\".\"id\" = $2\nparams: {\"fundingAmount\":2000000000,\"recipientDetails\":[{\"name\":\"원복검증 투자조합\",\"investmentRatio\":100,\"investmentAmount\":2000000000}],\"siblingOnlyField\":\"keep-sibling\"},2: e2e simulated tx failure in backfill update",
+      "stack":
+          Error: Failed query: update "dart_power_map_disclosures" set "extracted" = $1 where "dart_power_map_disclosures"."id" = $2
+          params: {"fundingAmount":2000000000,"recipientDetails":[{"name":"원복검증 투자조합","investmentRatio":100,"investmentAmount":2000000000}],"siblingOnlyField":"keep-sibling"},2
+              at NodePgPreparedQuery.queryWithCache (file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:51810:19)
+              at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+              at async file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:124890:9
+              at async _NodePgSession.transaction (file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:52166:26)
+              at async file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:124832:18
+          caused by: error: e2e simulated tx failure in backfill update
+              at file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:46671:21
+              at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+              at async file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:52093:24
+              at async NodePgPreparedQuery.queryWithCache (file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:51808:20)
+              at async file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:124890:9
+              at async _NodePgSession.transaction (file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:52166:26)
+              at async file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:124832:18
+      "query": "update \"dart_power_map_disclosures\" set \"extracted\" = $1 where \"dart_power_map_disclosures\".\"id\" = $2",
+      "params": [
+        "{\"fundingAmount\":2000000000,\"recipientDetails\":[{\"name\":\"원복검증 투자조합\",\"investmentRatio\":100,\"investmentAmount\":2000000000}],\"siblingOnlyField\":\"keep-sibling\"}",
+        2
+      ]
+    }
+[16:45:45.710] [32mINFO[39m (394): [36mrequest errored[39m
+    [35mreq[39m: {
+      "id": 3,
+      "method": "POST",
+      "url": "/api/admin/power-map/disclosures/2099122906002/extraction-corrections"
+    }
+    [35mres[39m: {
+      "statusCode": 500
+    }
+    [35mresponseTime[39m: 7
+    err: {
+      "type": "Error",
+      "message": "failed with status code 500",
+      "stack":
+          Error: failed with status code 500
+              at onResFinished (file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:29800:45)
+              at ServerResponse.onResponseComplete (file:///workspace/.tmp/d03_r3g/dart/artifacts/api-server/dist/app.mjs:29850:18)
+              at ServerResponse.emit (node:events:530:35)
+              at onFinish (node:_http_outgoing:1081:10)
+              at callback (node:internal/streams/writable:766:21)
+              at afterWrite (node:internal/streams/writable:710:5)
+              at afterWriteTick (node:internal/streams/writable:696:10)
+              at process.processTicksAndRejections (node:internal/process/task_queues:89:21)
+    }
+[16:45:45.727] [33mWARN[39m (394): [36mcapital ledger skipped: corporation not identified[39m
+    [35marea[39m: "capital_ledger"
+    [35mreason[39m: "corp_identify_failed"
+    [35mstockCode[39m: "654321"
+    [35mcorpName[39m: "알디 검증 법인"
+[16:45:45.744] [32mINFO[39m (394): [36mrequest completed[39m
+    [35mreq[39m: {
+      "id": 4,
+      "method": "POST",
+      "url": "/api/admin/reports/1/extraction-corrections"
+    }
+    [35mres[39m: {
+      "statusCode": 200
+    }
+    [35mresponseTime[39m: 20

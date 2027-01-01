@@ -1,0 +1,251 @@
+=== BUILD ===
+빌드 스탬프: version=20261229-2251 commit=43facb3 buildTime=2026-12-29T22:51:54+09:00
+
+  dist/index.mjs                                           6.2mb ⚠️
+  dist/app.mjs                                             5.9mb ⚠️
+  dist/dart-bot/service.mjs                                3.0mb ⚠️
+  dist/dart-bot/cli-collector.mjs                          2.7mb ⚠️
+  dist/dart-bot/disclosure-reparse.mjs                     2.5mb ⚠️
+  dist/dart-bot/cli-disclosure-repair.mjs                  2.5mb ⚠️
+  dist/dart-bot/cli-ledger-enrich-missing.mjs              2.4mb ⚠️
+  dist/dart-bot/capital-ledger-enrich-run.mjs              2.4mb ⚠️
+  dist/dart-bot/cli-ledger-backfill.mjs                    2.3mb ⚠️
+  dist/dart-bot/power-map-corporate-refresh.mjs            2.2mb ⚠️
+  dist/dart-bot/capital-ledger-enrich.mjs                  2.2mb ⚠️
+  dist/dart-bot/capital-ledger-seed.mjs                    1.8mb ⚠️
+  dist/dart-bot/power-map-backfill.mjs                     1.8mb ⚠️
+  dist/dart-bot/source-gone.mjs                            1.7mb ⚠️
+  dist/routes/health.mjs                                   1.6mb ⚠️
+  dist/dart-bot/power-map-graph.mjs                        1.2mb ⚠️
+  dist/dart-bot/power-map-ownership-chain-backfill.mjs     1.1mb ⚠️
+  dist/dart-bot/cli-company-name-history.mjs               1.0mb ⚠️
+  dist/dart-bot/company-name-history.mjs                   1.0mb ⚠️
+  dist/dart-bot/power-map-merge-store.mjs               1016.9kb
+  ...and 172 more output files...
+
+⚡ Done in 973ms
+
+=== TEST ===
+TAP version 13
+# Subtest: H-10/봉투: encode→decode 라운드트립은 DIRECT_SNAPSHOT 이고 제출 초안·직후 스냅샷·원천을 분리 보존한다
+ok 1 - H-10/봉투: encode→decode 라운드트립은 DIRECT_SNAPSHOT 이고 제출 초안·직후 스냅샷·원천을 분리 보존한다
+  ---
+  duration_ms: 4.086067
+  ...
+# Subtest: H-12/레거시: 봉투 없는 이력은 legacy 로만 해독하며 afterStored 를 만들지 않는다
+ok 2 - H-12/레거시: 봉투 없는 이력은 legacy 로만 해독하며 afterStored 를 만들지 않는다
+  ---
+  duration_ms: 0.081079
+  ...
+# Subtest: H-12/깨진 봉투: 버전 불일치·afterStored 비객체·원천 불명·연산 불명은 malformed(UNVERIFIED)
+not ok 3 - H-12/깨진 봉투: 버전 불일치·afterStored 비객체·원천 불명·연산 불명은 malformed(UNVERIFIED)
+  ---
+  duration_ms: 0.56102
+  location: '/workspace/.tmp/d03_r6g/dart/artifacts/api-server/test/d03-r5c-history-restore.test.mjs:66:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"__d03CorrectionHistory":1,"submittedDraft":{"legacyNote":"제출 초안","marketCapRatio":10},"afterStored":{"legacyNote":"실제 
+    + actual - expected
+    
+    + 'legacy'
+    - 'malformed'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'malformed'
+  actual: 'legacy'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6g/dart/artifacts/api-server/test/d03-r5c-history-restore.test.mjs:77:12)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: H-13/질의: DIRECT 봉투 행만 afterStored 를 노출하고 restorable=true·추정 참조 null
+ok 4 - H-13/질의: DIRECT 봉투 행만 afterStored 를 노출하고 restorable=true·추정 참조 null
+  ---
+  duration_ms: 0.2598
+  ...
+# Subtest: H-12/질의: 레거시 목록은 최신=CURRENT_INFERRED, 나머지=NEXT_BEFORE_INFERRED + 다음 행 참조 id
+ok 5 - H-12/질의: 레거시 목록은 최신=CURRENT_INFERRED, 나머지=NEXT_BEFORE_INFERRED + 다음 행 참조 id
+  ---
+  duration_ms: 0.15678
+  ...
+# Subtest: H-08/질의: 같은 createdAt 동률에서도 목록 순서(최신순)를 그대로 기준으로 삼는다
+ok 6 - H-08/질의: 같은 createdAt 동률에서도 목록 순서(최신순)를 그대로 기준으로 삼는다
+  ---
+  duration_ms: 0.08062
+  ...
+# Subtest: H-03/질의: 원천 불일치(backfill 이력 → disclosure 기대)는 DIRECT 여도 restorable=false·SOURCE_MISMATCH
+ok 7 - H-03/질의: 원천 불일치(backfill 이력 → disclosure 기대)는 DIRECT 여도 restorable=false·SOURCE_MISMATCH
+  ---
+  duration_ms: 0.17197
+  ...
+# Subtest: H-13/판정: DIRECT + 원천 일치만 direct 결정(스냅샷·연산·복원 대상 id 반환)
+ok 8 - H-13/판정: DIRECT + 원천 일치만 direct 결정(스냅샷·연산·복원 대상 id 반환)
+  ---
+  duration_ms: 0.61677
+  ...
+# Subtest: H-03/판정: DIRECT + 원천 불일치는 source_mismatch
+ok 9 - H-03/판정: DIRECT + 원천 불일치는 source_mismatch
+  ---
+  duration_ms: 0.24438
+  ...
+# Subtest: H-12/판정: 레거시·깨진 봉투는 unverified(다음 행 존재 여부로 추정 근거만 표기), 복원 스냅샷 없음
+ok 10 - H-12/판정: 레거시·깨진 봉투는 unverified(다음 행 존재 여부로 추정 근거만 표기), 복원 스냅샷 없음
+  ---
+  duration_ms: 0.315989
+  ...
+# Subtest: H-11/ID 파싱: 속성 미제공만 absent, 양의 안전 정수만 valid, 나머지 제공값은 전부 invalid
+ok 11 - H-11/ID 파싱: 속성 미제공만 absent, 양의 안전 정수만 valid, 나머지 제공값은 전부 invalid
+  ---
+  duration_ms: 0.3534
+  ...
+# Subtest: 봉투 v2: encode 는 정규화 SHA-256 씰을 붙이고 JSON 왕복·키 순서 무관하게 direct 로 해독한다
+ok 12 - 봉투 v2: encode 는 정규화 SHA-256 씰을 붙이고 JSON 왕복·키 순서 무관하게 direct 로 해독한다
+  ---
+  duration_ms: 4.134546
+  ...
+# Subtest: EXT-R5-11/인코딩: EDIT+대상ID·RESTORE+대상없음/형식오류는 encode 자체를 거부한다
+ok 13 - EXT-R5-11/인코딩: EDIT+대상ID·RESTORE+대상없음/형식오류는 encode 자체를 거부한다
+  ---
+  duration_ms: 0.30287
+  ...
+# Subtest: EXT-R5-11/디코딩: 연산과 대상 ID 가 모순인 봉투 7종은 malformed(OPERATION_TARGET_LINK_MISMATCH) 로 격리된다
+ok 14 - EXT-R5-11/디코딩: 연산과 대상 ID 가 모순인 봉투 7종은 malformed(OPERATION_TARGET_LINK_MISMATCH) 로 격리된다
+  ---
+  duration_ms: 0.43932
+  ...
+# Subtest: EXT-R5-11/선행성: RESTORE 대상 ID 가 자기 자신이거나 미래 행이면 RESTORE_TARGET_NOT_PRECEDING 으로 격리한다
+ok 15 - EXT-R5-11/선행성: RESTORE 대상 ID 가 자기 자신이거나 미래 행이면 RESTORE_TARGET_NOT_PRECEDING 으로 격리한다
+  ---
+  duration_ms: 0.769299
+  ...
+# Subtest: EXT-R5-11/정상 RESTORE: 선행 이력을 가리키는 씰 있는 RESTORE 봉투는 direct 로 유지된다
+ok 16 - EXT-R5-11/정상 RESTORE: 선행 이력을 가리키는 씰 있는 RESTORE 봉투는 direct 로 유지된다
+  ---
+  duration_ms: 0.24662
+  ...
+# Subtest: EXT-R5-12/레거시 형상 충돌: 씰 없는 동형 초안은 직접 스냅샷으로 승격되지 않고 격리된다
+ok 17 - EXT-R5-12/레거시 형상 충돌: 씰 없는 동형 초안은 직접 스냅샷으로 승격되지 않고 격리된다
+  ---
+  duration_ms: 0.0892
+  ...
+# Subtest: EXT-R5-12/위조 씰: 임의의 잘못된 integrity 는 ENVELOPE_INTEGRITY_MISMATCH 로 격리된다
+ok 18 - EXT-R5-12/위조 씰: 임의의 잘못된 integrity 는 ENVELOPE_INTEGRITY_MISMATCH 로 격리된다
+  ---
+  duration_ms: 0.12233
+  ...
+# Subtest: EXT-R5-12/변조 탐지: 씰 있는 봉투의 초안·직후값·원천·연산을 바꾸면 모두 거부된다
+not ok 19 - EXT-R5-12/변조 탐지: 씰 있는 봉투의 초안·직후값·원천·연산을 바꾸면 모두 거부된다
+  ---
+  duration_ms: 0.650509
+  location: '/workspace/.tmp/d03_r6g/dart/artifacts/api-server/test/d03-r6c-history-trust.test.mjs:204:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    marker
+    + actual - expected
+    
+    + 'legacy'
+    - 'malformed'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'malformed'
+  actual: 'legacy'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6g/dart/artifacts/api-server/test/d03-r6c-history-trust.test.mjs:216:12)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: EXT-R5-12/형상: 허용 외 키·필수 키 누락·버전 불일치는 코드별로 격리된다
+not ok 20 - EXT-R5-12/형상: 허용 외 키·필수 키 누락·버전 불일치는 코드별로 격리된다
+  ---
+  duration_ms: 0.32999
+  location: '/workspace/.tmp/d03_r6g/dart/artifacts/api-server/test/d03-r6c-history-trust.test.mjs:224:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    version=1
+    + actual - expected
+    
+    + null
+    - 'UNSUPPORTED_ENVELOPE_VERSION'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'UNSUPPORTED_ENVELOPE_VERSION'
+  actual: ~
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6g/dart/artifacts/api-server/test/d03-r6c-history-trust.test.mjs:231:12)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: EXT-R5-12/예약 키: __d03CorrectionHistory 가 있는 자유 형식 객체는 레거시 초안으로 되돌려 읽지 않는다
+not ok 21 - EXT-R5-12/예약 키: __d03CorrectionHistory 가 있는 자유 형식 객체는 레거시 초안으로 되돌려 읽지 않는다
+  ---
+  duration_ms: 0.290099
+  location: '/workspace/.tmp/d03_r6g/dart/artifacts/api-server/test/d03-r6c-history-trust.test.mjs:242:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'legacy'
+    - 'malformed'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'malformed'
+  actual: 'legacy'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r6g/dart/artifacts/api-server/test/d03-r6c-history-trust.test.mjs:245:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: EXT-R5-13/원천 신뢰: 씰로 보호된 source 가 기대 원천과 다르면 조회 restorable=false·복원 source_mismatch
+ok 22 - EXT-R5-13/원천 신뢰: 씰로 보호된 source 가 기대 원천과 다르면 조회 restorable=false·복원 source_mismatch
+  ---
+  duration_ms: 0.21817
+  ...
+# Subtest: EXT-R5-13/분리 보존: afterStored 는 대상 원천 저장 스냅샷만, submittedDraft 는 제출 초안만 담는다
+ok 23 - EXT-R5-13/분리 보존: afterStored 는 대상 원천 저장 스냅샷만, submittedDraft 는 제출 초안만 담는다
+  ---
+  duration_ms: 0.11177
+  ...
+# Subtest: 롤백 분류: 레거시=유지, 정상 봉투=초안 다운그레이드, 비신뢰 봉투=차단(대체 초안 유무 포함)
+ok 24 - 롤백 분류: 레거시=유지, 정상 봉투=초안 다운그레이드, 비신뢰 봉투=차단(대체 초안 유무 포함)
+  ---
+  duration_ms: 0.21061
+  ...
+# Subtest: 롤백 요약: 봉투가 하나라도 남으면 무다운그레이드 롤백 불가, 비신뢰 봉투가 있으면 다운그레이드 후에도 불가
+ok 25 - 롤백 요약: 봉투가 하나라도 남으면 무다운그레이드 롤백 불가, 비신뢰 봉투가 있으면 다운그레이드 후에도 불가
+  ---
+  duration_ms: 0.16289
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 21
+# fail 4
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 126.950814

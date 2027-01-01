@@ -1,0 +1,305 @@
+diff --git a/artifacts/api-server/src/routes/admin/shared.ts b/artifacts/api-server/src/routes/admin/shared.ts
+index f5933fb..79b8d0d 100644
+--- a/artifacts/api-server/src/routes/admin/shared.ts
++++ b/artifacts/api-server/src/routes/admin/shared.ts
+@@ -1257,6 +1257,14 @@ export function resolveCorrectionDisplayBaseline(input: {
+  * 저장 원본·편집 기준선·초안을 연결한다. 신원을 확정할 수 없는 객체 배열은 모호한 상속 대신 명시적 오류(400)로
+  * 되돌린다 — 위치 병합으로 다른 대상자의 금융정보가 섞이는 것을 막는다.
+  */
++/* ── D-03 P2-R5-B(EXT-R4-09): 관리자 legacy 이름 병합 400 업무 호환성 계약 ──────
++ * 편집 기준선에 없던 대상자가 저장 원본(정본·세력지도 사본)에 같은 이름(물리 키 없음)으로 이미 있으면
++ * 이름만으로 자동 병합하지 않고 HTTP 400 AMBIGUOUS_EXISTING_ITEM 으로 거부한다(다른 대상자 근거·금액 혼합 차단).
++ * 정상 복구 경로 — 3개 HTTP 진입점(reports·power-map disclosure·backfill)이 같은 계약을 쓴다.
++ *   · 기존 대상자를 수정하려면 그 행이 편집 기준선에 있는 세력지도 원천에서 편집한다.
++ *   · 별도 신규 대상자로 추가하려면 기존 행과 다른 allocationRowKey(물리 행 키)를 초안 행에 지정한다.
++ * 400 응답에는 위 해결 경로를 안내 문구로 함께 돌려준다.
++ */
+ export class CorrectionIdentityError extends Error {
+   readonly code: string;
+   readonly path: string;
+@@ -1363,9 +1371,10 @@ function buildIdentityIndex(
+   const order: string[] = [];
+   items.forEach((item, index) => {
+     if (!isPlainJsonObject(item)) {
++      // D-03 P2-R5-B(EXT-R4-08): 업무 객체 배열 경로에 비객체 원소가 섞이면 초안으로 통째 대체하지 않고 명시적으로 거절한다.
+       throw new CorrectionIdentityError(
+-        "UNRESOLVED_ARRAY_IDENTITY", pathLabel,
+-        `${pathLabel}: ${role}[${index}]가 객체가 아니어서 업무 신원을 확정할 수 없습니다`,
++        "MIXED_ARRAY_ELEMENT", pathLabel,
++        `${pathLabel}: ${role}[${index}]가 객체가 아닌 값(${item === null ? "null" : Array.isArray(item) ? "배열" : typeof item})이어서 객체 배열 업무 신원을 확정할 수 없습니다 — 비객체 원소가 섞인 배열은 초안으로 대체하지 않습니다`,
+       );
+     }
+     const id = resolver(item);
+@@ -1387,14 +1396,29 @@ function buildIdentityIndex(
+   return { byId, order };
+ }
+ 
++type ResolvedIdentityBinding = {
++  baselineId: string;
++  storedId: string;
++  basis: "EXACT" | "LEGACY_UNIQUE_NAME";
++};
++
+ /**
+- * 객체 배열 업무 신원 병합 (D-03 P2-R4-B, EXT-R3-06) — `mergeIdentifiedArray`.
++ * 객체 배열 업무 신원 병합 (D-03 P2-R4-B, EXT-R3-06 → P2-R5-B, EXT-R4-07) — `mergeIdentifiedArray`.
++ *   · 초안을 처리하기 전에 **기준선 ↔ 저장 원본의 1:1 신원 대응표(bindings)** 를 먼저 확정한다(삭제 항목 포함).
++ *     - EXACT: 기준선 신원과 저장 원본 신원이 같다.
++ *     - LEGACY_UNIQUE_NAME: recipientDetails의 키 없는 기준선 행이 저장 원본의 키 있는 행과 이름이 **유일하게** 일치한다.
++ *   · 이름 fallback으로 연결·소비한 사본 행도 대응표에 기록되므로, 뒤의 저장 원본 잔여 처리에서 다시 숨김 행으로
++ *     추가되거나(중복) 삭제가 미반영되는 경로가 없다 — 대응표에 있는 저장 행은 정확히 한 번만 소비된다.
+  *   · 초안의 각 항목을 신원으로 기준선·저장 원본에 연결한다(순서 교환 시에도 소유자 교환 0건).
+- *   · 기준선에 있는 신원은 반드시 저장 원본에서 찾아 재귀 변경분 병합한다( missing → 명시적 오류).
+- *   · 기준선에 없는 신원은 신규 항목이다 — 저장 원본의 값을 상속하지 않고 초안 그대로 저장한다(삭제+추가 시 상속 0건).
+- *     다만 같은 신원이 저장 원본에 이미 있으면 신규인지 변경인지 모호하므로 명시적 오류(AMBIGUOUS_EXISTING_ITEM).
+- *   · 기준선·초안에 없는 저장 원본 항목은 표시에서 숨겨진 원본이므로 지우지 않고 원래 순서대로 보존한다.
+- *   · 레거시 호환: recipientDetails의 키 없는 기준선 행은 저장 원본의 키 있는 행과 이름이 **유일하게** 일치할 때만 잇는다.
++ *     - 기준선에 있는 신원은 반드시 대응표의 저장 원본에서 찾아 재귀 변경분 병합한다.
++ *     - 기준선에 없는 신원은 신규 항목이다 — 저장 원본의 값을 상속하지 않고 초안 그대로 저장한다(삭제+추가 시 상속 0건).
++ *       다만 같은 신원(또는 같은 이름의 키 있는 저장 행)이 저장 원본에 이미 있으면 신규인지 변경인지 모호하므로
++ *       명시적 오류(AMBIGUOUS_EXISTING_ITEM)로 거부한다.
++ *     - LEGACY_UNIQUE_NAME 대응표의 기준선 행이 초안에서 사라지고 그 저장 원본의 물리 키(key:…)가 초안에 나타나면
++ *       물리 키를 채택한 같은 항목으로 보고 같은 대응(변경분 병합)을 적용한다.
++ *   · 둘 이상의 기준선 행이 같은 저장 원본을 참조하거나(MULTIPLE_BASELINES_FOR_STORED_ITEM), 이름이 같은 키 있는
++ *     저장 행이 여러 개여서 어느 사본인지 고를 수 없으면(AMBIGUOUS_LEGACY_NAME) 임의 선택하지 않고 명시적 오류로 거부한다.
++ *   · 대응표에 없는 저장 원본 항목은 표시에서 숨겨진 원본이므로 지우지 않고 원래 순서대로 정확히 한 번 보존한다.
+  */
+ function mergeIdentifiedArray(
+   stored: readonly unknown[],
+@@ -1419,34 +1443,92 @@ function mergeIdentifiedArray(
+       storedKeyIdsByName.set(name, list);
+     }
+   }
+-  const merged: unknown[] = draft.map((item, draftIndexPosition) => {
+-    const id = draftIndex.order[draftIndexPosition]!;
+-    const draftRow = item as Record<string, unknown>;
+-    const baselineRow = baselineIndex.byId.get(id);
+-    if (baselineRow !== undefined) {
+-      let storedRow = storedIndex.byId.get(id);
+-      if (storedRow === undefined && resolver === RECIPIENT_IDENTITY && id.startsWith("name:")) {
+-        const candidates = storedKeyIdsByName.get(id.slice(5)) ?? [];
+-        if (candidates.length === 1) storedRow = storedIndex.byId.get(candidates[0]!);
++  // ① 기준선 ↔ 저장 원본 1:1 신원 대응표 — 초안을 처리하기 전에 전체 기준선을 먼저 확정한다(EXT-R4-07).
++  const bindings = new Map<string, ResolvedIdentityBinding>();
++  const bindingByStoredId = new Map<string, ResolvedIdentityBinding>();
++  for (const baselineId of baselineIndex.order) {
++    let storedId: string;
++    let basis: ResolvedIdentityBinding["basis"];
++    if (storedIndex.byId.has(baselineId)) {
++      storedId = baselineId;
++      basis = "EXACT";
++    } else if (resolver === RECIPIENT_IDENTITY && baselineId.startsWith("name:")) {
++      const candidates = storedKeyIdsByName.get(baselineId.slice(5)) ?? [];
++      if (candidates.length > 1) {
++        throw new CorrectionIdentityError(
++          "AMBIGUOUS_LEGACY_NAME", pathLabel,
++          `${pathLabel}: 편집 기준선의 항목(${baselineId})과 이름이 같은 키 있는 저장 행이 ${candidates.length}개(${candidates.join(", ")})라 어느 사본인지 임의 선택하지 않습니다 — allocationRowKey로 대상을 지정해 주세요`,
++        );
+       }
+-      if (storedRow === undefined) {
++      if (candidates.length === 0) {
+         throw new CorrectionIdentityError(
+           "MISSING_STORED_ITEM", pathLabel,
+-          `${pathLabel}: 편집 기준선의 항목(${id})에 대응하는 저장 원본을 찾을 수 없습니다`,
++          `${pathLabel}: 편집 기준선의 항목(${baselineId})에 대응하는 저장 원본을 찾을 수 없습니다`,
+         );
+       }
++      storedId = candidates[0]!;
++      basis = "LEGACY_UNIQUE_NAME";
++    } else {
++      throw new CorrectionIdentityError(
++        "MISSING_STORED_ITEM", pathLabel,
++        `${pathLabel}: 편집 기준선의 항목(${baselineId})에 대응하는 저장 원본을 찾을 수 없습니다`,
++      );
++    }
++    const claimed = bindingByStoredId.get(storedId);
++    if (claimed !== undefined) {
++      throw new CorrectionIdentityError(
++        "MULTIPLE_BASELINES_FOR_STORED_ITEM", pathLabel,
++        `${pathLabel}: 편집 기준선의 두 항목(${claimed.baselineId}, ${baselineId})이 같은 저장 원본(${storedId})을 참조해 어느 항목의 변경인지 확정할 수 없습니다 — allocationRowKey로 대상을 구분해 주세요`,
++      );
++    }
++    const binding: ResolvedIdentityBinding = { baselineId, storedId, basis };
++    bindings.set(baselineId, binding);
++    bindingByStoredId.set(storedId, binding);
++  }
++  // ② 초안 처리 — 저장 원본은 대응표를 통해서만 소비한다(대응표에 있는 저장 행은 잔여 처리에서 재추가 금지).
++  const merged: unknown[] = draft.map((item, draftIndexPosition) => {
++    const id = draftIndex.order[draftIndexPosition]!;
++    const draftRow = item as Record<string, unknown>;
++    let binding = bindings.get(id);
++    if (binding === undefined) {
++      const byStored = bindingByStoredId.get(id);
++      if (byStored !== undefined) {
++        if (draftIndex.byId.has(byStored.baselineId)) {
++          throw new CorrectionIdentityError(
++            "AMBIGUOUS_EXISTING_ITEM", pathLabel,
++            `${pathLabel}: 초안의 항목(${id})이 이미 다른 초안 항목(${byStored.baselineId})과 연결된 저장 원본(${byStored.storedId})을 다시 참조합니다 — 같은 대상을 두 번 지정하지 마세요`,
++          );
++        }
++        // LEGACY_UNIQUE_NAME 대응의 기준선 행이 초안에서 그 저장 행의 물리 키를 채택한 경우(같은 항목).
++        binding = byStored;
++      }
++    }
++    if (binding !== undefined) {
++      const storedRow = storedIndex.byId.get(binding.storedId)!;
++      const baselineRow = baselineIndex.byId.get(binding.baselineId)!;
+       return applyIntentionalExtractionChanges(storedRow, baselineRow, draftRow, path);
+     }
+     if (storedIndex.byId.has(id)) {
+       throw new CorrectionIdentityError(
+         "AMBIGUOUS_EXISTING_ITEM", pathLabel,
+-        `${pathLabel}: 편집 기준선에 없던 항목(${id})이 저장 원본에 이미 있어 신규 항목인지 변경인지 확정할 수 없습니다`,
++        `${pathLabel}: 편집 기준선에 없던 항목(${id})이 저장 원본에 이미 있어 신규 항목인지 변경인지 확정할 수 없습니다. 기존 대상자와 연결하려면 세력지도 원천에서 그 행을 편집해 주세요. 별도 신규 대상자라면 기존 행과 다른 allocationRowKey(물리 행 키)를 지정해 주세요`,
+       );
+     }
++    if (resolver === RECIPIENT_IDENTITY && id.startsWith("name:")) {
++      const sameNameKeyed = storedKeyIdsByName.get(id.slice(5)) ?? [];
++      if (sameNameKeyed.length > 0) {
++        throw new CorrectionIdentityError(
++          "AMBIGUOUS_EXISTING_ITEM", pathLabel,
++          `${pathLabel}: 편집 기준선에 없던 이름 항목(${id})과 이름이 같은 키 있는 저장 행(${sameNameKeyed.join(", ")})이 이미 있어 신규 항목인지 변경인지 확정할 수 없습니다. 기존 대상자와 연결하려면 세력지도 원천에서 그 행을 편집해 주세요. 별도 신규 대상자라면 기존 행과 다른 allocationRowKey(물리 행 키)를 지정해 주세요`,
++        );
++      }
++    }
+     return draftRow;
+   });
++  // ③ 저장 원본 잔여 처리 — 대응표에 있는 행(수정·삭제로 소비된 행 포함)은 다시 추가하지 않고,
++  //    기준선·초안 어디에도 대응이 없는 진짜 숨김 원본만 원래 순서대로 정확히 한 번 보존한다.
+   for (const id of storedIndex.order) {
+-    if (baselineIndex.byId.has(id) || draftIndex.byId.has(id)) continue;
++    if (bindingByStoredId.has(id) || draftIndex.byId.has(id)) continue;
+     merged.push(storedIndex.byId.get(id));
+   }
+   return merged;
+@@ -1475,6 +1557,34 @@ function mergeProjectedTailValueArray(
+   return [...visible, ...stored.slice(baseline.length)];
+ }
+ 
++/**
++ * 통째로 초안을 저장하는 경로(신규 객체 키·저장 원본 부재)의 하위 트리에도 업무 객체 배열 신원 계약을 적용한다
++ * (D-03 P2-R5-B, EXT-R4-08). 업무 경로(resolver)의 배열이 아니거나 원소가 비객체·미해결·중복 신원이면 명시적 오류.
++ */
++function validateWholesaleDraftContracts(value: unknown, path: readonly string[]): void {
++  if (Array.isArray(value)) {
++    for (const item of value) validateWholesaleDraftContracts(item, path);
++    return;
++  }
++  if (!isPlainJsonObject(value)) return;
++  for (const [key, child] of Object.entries(value)) {
++    const childPath = [...path, key];
++    const childResolver = identityResolverFor(childPath);
++    if (childResolver) {
++      const pathLabel = childPath.join(".");
++      if (!Array.isArray(child)) {
++        throw new CorrectionIdentityError(
++          "ARRAY_CONTRACT_VIOLATION", pathLabel,
++          `${pathLabel}: 초안 값이 객체 배열이 아닙니다 — 업무 경로 계약상 객체 배열이어야 합니다`,
++        );
++      }
++      buildIdentityIndex(child, childResolver, pathLabel, "draft");
++      continue;
++    }
++    validateWholesaleDraftContracts(child, childPath);
++  }
++}
++
+ /**
+  * 저장 원본 + 사용자 변경 의도 병합 (D-03 R3-B, EXT-R2-08) — ① 저장 원본 ② 표시 초안 ③ 변경 의도 분리.
+  *
+@@ -1487,8 +1597,13 @@ function mergeProjectedTailValueArray(
+  *   · 기준선과 초안이 같은 키(하위 트리)는 저장 원본의 원래 값·형상을 그대로 둔다(누락 키를 만들지 않고 훼손하지 않는다).
+  *   · 기준선에서 초안으로 바뀐 키만 원본에 반영하고, 초안에서 빠진 키는 삭제한다.
+  *   · 객체는 재귀적으로 변경분만 반영한다.
+- *   · **객체 배열은 index가 아니라 업무 신원(mergeIdentifiedArray)으로** 연결한다(D-03 P2-R4-B, EXT-R3-06):
+- *     순서 교환·같은 길이 삭제+추가·길이 변경(추가/삭제)에서도 각 객체의 원본을 보존하고, 신원 미해결 배열은 400으로 거절한다.
++ *   · **객체 배열은 index가 아니라 업무 신원(mergeIdentifiedArray)으로** 연결한다(D-03 P2-R4-B, EXT-R3-06 →
++ *     P2-R5-B, EXT-R4-07): 기준선↔저장 원본 1:1 신원 대응표를 먼저 확정해 순서 교환·삭제·추가에서도 각 객체의
++ *     원본을 정확히 한 번만 소비하고, 신원 미해결·중복·모호 배열은 400으로 거절한다.
++ *   · **배열 종류는 값의 형상이 아니라 업무 경로 계약(resolver)으로 먼저 정한다**(D-03 P2-R5-B, EXT-R4-08):
++ *     업무 객체 배열 경로에 비객체 원소가 섞였거나 저장본에 배열이 없거나 신규 키여도 같은 신원 계약을 검사하고,
++ *     위반이면 초안으로 통째 대체하지 않고 명시적 400(MIXED_ARRAY_ELEMENT·UNRESOLVED_ARRAY_IDENTITY·
++ *     DUPLICATE_ARRAY_IDENTITY·ARRAY_CONTRACT_VIOLATION)으로 거절한다. 값 배열은 기존 값 배열 계약을 유지한다.
+  *   · conversionPriceHistory는 표시 정규화가 감춘 저장 꼬리를 보존한다(W-07).
+  */
+ export function applyIntentionalExtractionChanges(
+@@ -1498,23 +1613,26 @@ export function applyIntentionalExtractionChanges(
+   path: readonly string[] = [],
+ ): unknown {
+   if (correctionJsonMatches(displayBaseline, displayDraft)) return storedOriginal;
++  const pathLabel = path.join(".") || "(root)";
+   if (Array.isArray(displayBaseline) && Array.isArray(displayDraft) && Array.isArray(storedOriginal)) {
+     if (path[path.length - 1] === "conversionPriceHistory") {
+       const projected = mergeProjectedTailValueArray(storedOriginal, displayBaseline, displayDraft);
+       if (projected !== null) return projected;
+     }
++    // D-03 P2-R5-B(EXT-R4-08): 업무 경로 계약(resolver)이 객체 배열이면 형상과 무관하게 신원 병합으로 보낸다 —
++    //   비객체 원소가 섞여도 초안으로 통째 대체(우회)하지 않고 buildIdentityIndex 가 명시적 400으로 거절한다.
++    const resolver = identityResolverFor(path);
++    if (resolver) {
++      return mergeIdentifiedArray(storedOriginal, displayBaseline, displayDraft, resolver, path);
++    }
+     const baselineObjects = displayBaseline.every((item) => isPlainJsonObject(item));
+     const draftObjects = displayDraft.every((item) => isPlainJsonObject(item));
+     const storedObjects = storedOriginal.every((item) => isPlainJsonObject(item));
+     if (baselineObjects && draftObjects && storedObjects) {
+-      const resolver = identityResolverFor(path);
+-      if (!resolver) {
+-        throw new CorrectionIdentityError(
+-          "UNRESOLVED_ARRAY_IDENTITY", path.join("."),
+-          `${path.join(".") || "(root)"}: 업무 신원 규칙이 없는 객체 배열은 위치(index)로 병합하지 않습니다`,
+-        );
+-      }
+-      return mergeIdentifiedArray(storedOriginal, displayBaseline, displayDraft, resolver, path);
++      throw new CorrectionIdentityError(
++        "UNRESOLVED_ARRAY_IDENTITY", pathLabel,
++        `${pathLabel}: 업무 신원 규칙이 없는 객체 배열은 위치(index)로 병합하지 않습니다`,
++      );
+     }
+     return displayDraft;
+   }
+@@ -1531,18 +1649,42 @@ export function applyIntentionalExtractionChanges(
+     }
+     const draftValue = displayDraft[key];
+     if (inBaseline && correctionJsonMatches(displayBaseline[key], draftValue)) continue;
++    const childPath = [...path, key];
++    const childResolver = identityResolverFor(childPath);
++    if (childResolver) {
++      // D-03 P2-R5-B(EXT-R4-08): 업무 객체 배열 경로는 저장 원본에 배열이 없거나 키가 신규여도 동일한 신원 계약을 검사한다.
++      if (!Array.isArray(draftValue)) {
++        throw new CorrectionIdentityError(
++          "ARRAY_CONTRACT_VIOLATION", childPath.join("."),
++          `${childPath.join(".")}: 초안 값이 객체 배열이 아닙니다 — 업무 경로 계약상 객체 배열이어야 합니다(${draftValue === null ? "null" : typeof draftValue})`,
++        );
++      }
++      const baseValue = inBaseline ? displayBaseline[key] : [];
++      if (!Array.isArray(baseValue)) {
++        throw new CorrectionIdentityError(
++          "ARRAY_CONTRACT_VIOLATION", childPath.join("."),
++          `${childPath.join(".")}: 편집 기준선 값이 객체 배열이 아닙니다 — 업무 경로 계약상 객체 배열이어야 합니다`,
++        );
++      }
++      const storedValue = next[key];
++      const storedArray = Array.isArray(storedValue) ? storedValue : [];
++      next[key] = applyIntentionalExtractionChanges(storedArray, baseValue, draftValue, childPath);
++      continue;
++    }
+     if (inBaseline) {
+       const baseValue = displayBaseline[key];
+       if (isPlainJsonObject(baseValue) && isPlainJsonObject(draftValue) && isPlainJsonObject(next[key])) {
+-        next[key] = applyIntentionalExtractionChanges(next[key], baseValue, draftValue, [...path, key]);
++        next[key] = applyIntentionalExtractionChanges(next[key], baseValue, draftValue, childPath);
+         continue;
+       }
+       const storedValue = next[key];
+       if (Array.isArray(baseValue) && Array.isArray(draftValue) && Array.isArray(storedValue)) {
+-        next[key] = applyIntentionalExtractionChanges(storedValue, baseValue, draftValue, [...path, key]);
++        next[key] = applyIntentionalExtractionChanges(storedValue, baseValue, draftValue, childPath);
+         continue;
+       }
+     }
++    // 통째로 초안을 쓰는 경로(신규 객체 키·저장 원본 부재)도 하위 트리에 업무 객체 배열 키가 있으면 같은 신원 계약을 검사한다.
++    validateWholesaleDraftContracts(draftValue, childPath);
+     next[key] = draftValue;
+   }
+   return next;

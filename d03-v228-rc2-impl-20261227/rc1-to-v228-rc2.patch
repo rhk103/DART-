@@ -1,0 +1,1018 @@
+diff --git a/artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts b/artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts
+index e836a4c..57bf65b 100644
+--- a/artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts
++++ b/artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts
+@@ -136,6 +136,7 @@ export type SourceRelation =
+   | "SAME_DOCUMENT_SAME_EVENT"
+   | "SAME_DOCUMENT_OTHER_EVENT"
+   | "SAME_EVENT_OTHER_DOCUMENT"
++  | "SAME_EVENT_FAMILY_UNCONFIRMED"
+   | "DIFFERENT_DOCUMENT_DIFFERENT_EVENT"
+   | "UNIDENTIFIED";
+ 
+@@ -144,6 +145,20 @@ export interface SourceIdentity {
+   readonly eventId: string | null;
+   /** 저장 레코드의 접수번호(있으면 문서 식별자 대조에 함께 쓴다). */
+   readonly receiptNo?: string | null;
++  /** v2.2.8-RC2(EXT-RC1-02): 명시적 정정 근거 — 내부 판정(정정 문서 여부)에서 온다. */
++  readonly correction?: boolean | null;
++  readonly correctionReason?: string | null;
++  readonly originalDisclosureDate?: string | null;
++  readonly temporalRole?: string | null;
++}
++
++export interface SourceRelationVerdict {
++  readonly relation: SourceRelation;
++  readonly reason: string;
++  /** 같은 업무 사건임이 **입증**됐는가(문서·사건 식별자 양쪽 확정 + 사건 가족 일치). */
++  readonly sameEventProven: boolean;
++  /** 명시적 정정 근거가 있는가(정정 문서·정정 사유·정정 대상 발행일). */
++  readonly correctionProven: boolean;
+ }
+ 
+ export interface EventIdParts {
+@@ -203,33 +218,149 @@ export function storedDocumentIdOf(input: { extractedDocumentId?: unknown; recei
+ }
+ 
+ /**
+- * 저장 레코드와 새 판독 원문의 관계를 분류한다.
+- *   · 같은 문서: 사건 가족(업무사건·증권·회차)이 다르면 SAME_DOCUMENT_OTHER_EVENT.
+- *   · 다른 문서: 사건 가족이 같으면 SAME_EVENT_OTHER_DOCUMENT(정정·변경 = 같은 사건의 다른 문서).
+- *   · 문서 식별자가 어느 한쪽에 없으면 비교할 수 없다(UNIDENTIFIED) — 미확정 식별자를 같은 사건으로 승격하지 않는다.
++ * 저장 레코드와 새 판독 원문의 관계를 분류한다(v2.2.8-RC2 · EXT-RC1-01/02).
++ *   · 미확정은 동일성의 증거가 아니다 — 문서 식별자가 없거나, 같은 문서라도 양쪽 또는 한쪽 eventId 가
++ *     해석되지 않으면 `UNIDENTIFIED`(sameEventProven false).
++ *   · 같은 문서 + 양쪽 eventId 해석 + 같은 사건 가족 → SAME_DOCUMENT_SAME_EVENT(sameEventProven true).
++ *   · 같은 문서 + 양쪽 eventId 해석 + 다른 사건 가족 → SAME_DOCUMENT_OTHER_EVENT(sameEventProven false).
++ *   · 다른 문서 + 같은 사건 가족:
++ *       - 명시적 정정 근거가 있을 때만 SAME_EVENT_OTHER_DOCUMENT(정정 관계).
++ *       - 정정 근거가 없으면 SAME_EVENT_FAMILY_UNCONFIRMED — 같은 가족이라는 사실만으로 정정 관계를 확정하지 않는다.
++ *         (독립된 신규 발행은 별개 레코드로 가고 기존 레코드를 막지 않는다.)
++ *   · 그 밖의 다른 문서 → DIFFERENT_DOCUMENT_DIFFERENT_EVENT.
+  */
+-export function classifySourceRelation(stored: SourceIdentity, incoming: SourceIdentity): {
+-  relation: SourceRelation;
+-  reason: string;
+-  sameEventProven: boolean;
+-} {
++export function classifySourceRelation(stored: SourceIdentity, incoming: SourceIdentity): SourceRelationVerdict {
+   const storedDoc = storedDocumentIdOf({ extractedDocumentId: stored.documentId, receiptNo: stored.receiptNo ?? null });
+   const incomingDoc = incoming.documentId && incoming.documentId.trim().length > 0 ? incoming.documentId.trim() : null;
++  const correctionProven = hasExplicitCorrectionEvidence(incoming);
+   if (!storedDoc || !incomingDoc) {
+-    return { relation: "UNIDENTIFIED", reason: !incomingDoc ? "source-document-id-missing" : "stored-document-id-missing", sameEventProven: false };
++    return { relation: "UNIDENTIFIED", reason: !incomingDoc ? "source-document-id-missing" : "stored-document-id-missing", sameEventProven: false, correctionProven };
+   }
+   const storedParts = parseEventId(stored.eventId, storedDoc);
+   const incomingParts = parseEventId(incoming.eventId, incomingDoc);
+   if (storedDoc === incomingDoc) {
+-    if (storedParts && incomingParts && storedParts.family !== incomingParts.family) {
+-      return { relation: "SAME_DOCUMENT_OTHER_EVENT", reason: `same-document-other-event:${storedParts.family}!=${incomingParts.family}`, sameEventProven: false };
++    if (!storedParts || !incomingParts) {
++      const reason = !storedParts && !incomingParts
++        ? "same-document-event-id-both-missing"
++        : !incomingParts
++          ? "same-document-incoming-event-id-missing"
++          : "same-document-stored-event-id-missing";
++      return { relation: "UNIDENTIFIED", reason, sameEventProven: false, correctionProven };
++    }
++    if (storedParts.family === incomingParts.family) {
++      return { relation: "SAME_DOCUMENT_SAME_EVENT", reason: "same-document-same-event-family", sameEventProven: true, correctionProven };
+     }
+-    return { relation: "SAME_DOCUMENT_SAME_EVENT", reason: storedParts && incomingParts ? "same-document-same-event-family" : "same-document-event-id-partial", sameEventProven: true };
++    return { relation: "SAME_DOCUMENT_OTHER_EVENT", reason: `same-document-other-event:${storedParts.family}!=${incomingParts.family}`, sameEventProven: false, correctionProven };
+   }
+   if (storedParts && incomingParts && storedParts.family === incomingParts.family) {
+-    return { relation: "SAME_EVENT_OTHER_DOCUMENT", reason: `same-event-family:${incomingParts.family}`, sameEventProven: true };
++    if (correctionProven) {
++      return { relation: "SAME_EVENT_OTHER_DOCUMENT", reason: `same-event-family-correction-proven:${incomingParts.family}`, sameEventProven: false, correctionProven: true };
++    }
++    return { relation: "SAME_EVENT_FAMILY_UNCONFIRMED", reason: `same-event-family-without-correction-evidence:${incomingParts.family}`, sameEventProven: false, correctionProven: false };
++  }
++  return { relation: "DIFFERENT_DOCUMENT_DIFFERENT_EVENT", reason: "different-document-different-event", sameEventProven: false, correctionProven: false };
++}
++
++/** 명시적 정정 근거 — 정정 사유·정정 대상 발행일·정정 문서 시점(AFTER)·내부 정정 판정. */
++export function hasExplicitCorrectionEvidence(incoming: SourceIdentity): boolean {
++  if (incoming.correction === true) return true;
++  if (typeof incoming.correctionReason === "string" && incoming.correctionReason.trim().length > 0) return true;
++  if (typeof incoming.originalDisclosureDate === "string" && incoming.originalDisclosureDate.trim().length > 0) return true;
++  if (incoming.temporalRole === "AFTER") return true;
++  return false;
++}
++
++/* ── 정본 투영 권한 모드 (EXT-RC1-01/03) ─────────────────────────────── */
++
++export type RecordLifecycle = "NEW_RECORD" | "EXISTING_RECORD";
++
++/** 저장 문맥 — 신규 레코드인지 기존 레코드 갱신인지(배열 길이로 추정하지 않는다). */
++export interface ProjectionContext {
++  readonly recordLifecycle: RecordLifecycle;
++  readonly recipientCoverage: RecipientCoverage;
++}
++
++/**
++ * 교체·기록 권한 모드 — 같은 사건 갱신(SAME_EVENT_REFRESH)과 다른 사건으로의 재투영(PRIMARY_EVENT_REPROJECTION)은
++ * 다른 권한이다. 다른 사건의 이전 정보가 잘못됐다는 증거 없이 정상정보를 삭제·교체하지 않는다.
++ */
++export type ProjectionAuthorityMode =
++  | "NEW_RECORD_FILL"
++  | "ANONYMOUS_RECORD_FILL"
++  | "SAME_EVENT_REFRESH"
++  | "PRIMARY_EVENT_REPROJECTION"
++  | "REVISION_HOLD"
++  | "SEPARATE_RECORD"
++  | "UNRESOLVED_HOLD";
++
++export interface ProjectionAuthorityInput {
++  readonly context: ProjectionContext;
++  readonly relation: SourceRelation;
++  /** classifySourceRelation 이 돌려준 사유 — UNIDENTIFIED 의 두 갈래(저장 쪽 정체성 없음 vs 원문 쪽 없음)를 가른다. */
++  readonly relationReason?: string;
++  readonly sameEventProven: boolean;
++  readonly correctionProven?: boolean;
++  /** 저장 레코드에 문서·사건 정체성이 전혀 없는가(extractedDocumentId·receiptNo·extractedEventId 모두 없음). */
++  readonly storedHasNoIdentity?: boolean;
++  /** 판독 원문의 시점 역할(CURRENT/AFTER/…). */
++  readonly incomingTemporalRole?: string | null;
++}
++
++export function deriveProjectionAuthorityMode(input: ProjectionAuthorityInput): { mode: ProjectionAuthorityMode; reason: string } {
++  const { context, relation } = input;
++  if (context.recordLifecycle === "NEW_RECORD") {
++    // 신규 객체 — 확정된 전체 추출(COMPLETE_NONEMPTY) 또는 확정 빈 결과(CONFIRMED_EMPTY)만 기록한다.
++    // PARTIAL·UNRESOLVED·FAILED 는 “지울 데이터가 없다”는 이유로 전체 모집단으로 승격하지 않는다.
++    if (context.recipientCoverage === "COMPLETE_NONEMPTY" || context.recipientCoverage === "CONFIRMED_EMPTY") {
++      return { mode: "NEW_RECORD_FILL", reason: `new-record-coverage:${context.recipientCoverage}` };
++    }
++    return { mode: "UNRESOLVED_HOLD", reason: `new-record-coverage-not-confirmed:${context.recipientCoverage}` };
++  }
++  // 같은 사건 **입증**은 호출부가 아니라 판정 결과(classifySourceRelation.sameEventProven)에서만 온다.
++  //   정상 판정은 SAME_DOCUMENT_SAME_EVENT 에서만 true 를 돌려준다. 그 밖의 관계(OTHER_EVENT·UNIDENTIFIED)에서
++  //   true 가 들어오면 그 자체가 호출부 우회(EXT-RC1-01 회귀)다 — 여기서는 입증값을 그대로 받아 SAME_EVENT_REFRESH 로 간다.
++  if ((relation === "SAME_DOCUMENT_SAME_EVENT" || relation === "SAME_DOCUMENT_OTHER_EVENT" || relation === "UNIDENTIFIED")
++    && input.sameEventProven === true) {
++    return { mode: "SAME_EVENT_REFRESH", reason: "same-event-proven" };
++  }
++  switch (relation) {
++    case "SAME_DOCUMENT_SAME_EVENT":
++      return { mode: "UNRESOLVED_HOLD", reason: "same-event-unproven" };
++    case "SAME_DOCUMENT_OTHER_EVENT": {
++      // 정정 근거가 있는 같은 문서·다른 사건은 정정 보류. 다른 사건으로의 재투영은
++      // “판독 원문이 이 문서의 현재(CURRENT) 사건이고 완전한 비어 있지 않은 추출”일 때만 허용한다.
++      // 빈 결과(CONFIRMED_EMPTY)·부분 추출로 다른 사건의 정상정보를 교체/삭제하지 않는다.
++      if (input.correctionProven === true) {
++        return { mode: "REVISION_HOLD", reason: "same-document-other-event-correction-held" };
++      }
++      if (input.incomingTemporalRole === "AFTER") {
++        return { mode: "UNRESOLVED_HOLD", reason: "same-document-other-event-after-unproven" };
++      }
++      if (input.incomingTemporalRole === "CURRENT" && context.recipientCoverage === "COMPLETE_NONEMPTY") {
++        return { mode: "PRIMARY_EVENT_REPROJECTION", reason: "same-document-other-event-current-complete-reprojection" };
++      }
++      return { mode: "UNRESOLVED_HOLD", reason: `same-document-other-event-no-reprojection-evidence:${context.recipientCoverage}` };
++    }
++    case "SAME_EVENT_OTHER_DOCUMENT":
++      return { mode: "REVISION_HOLD", reason: "same-event-other-document-correction-held" };
++    case "SAME_EVENT_FAMILY_UNCONFIRMED":
++      return { mode: "SEPARATE_RECORD", reason: "same-family-without-correction-evidence-separate-record" };
++    case "DIFFERENT_DOCUMENT_DIFFERENT_EVENT":
++      return { mode: "SEPARATE_RECORD", reason: "different-document-different-event-separate-record" };
++    case "UNIDENTIFIED":
++      // v2.2.8-RC2: 저장 레코드에 문서·사건 정체성이 **전혀 없는** 고아 객체(레거시 모의 객체 등)만,
++      //   판독 원문이 CURRENT + 완전한 비어 있지 않은 추출일 때 첫 정체성으로 기록한다.
++      //   같은 문서인데 사건 ID 만 미확정인 경우(양쪽/한쪽 없음)는 여기 오지 않는다 — UNRESOLVED_HOLD.
++      if (input.relationReason === "stored-document-id-missing"
++        && input.storedHasNoIdentity === true
++        && input.incomingTemporalRole === "CURRENT"
++        && context.recipientCoverage === "COMPLETE_NONEMPTY") {
++        return { mode: "ANONYMOUS_RECORD_FILL", reason: "stored-record-has-no-document-identity-complete-extraction" };
++      }
++      return { mode: "UNRESOLVED_HOLD", reason: "source-relation-unidentified" };
++    default:
++      return { mode: "UNRESOLVED_HOLD", reason: "source-relation-unidentified" };
+   }
+-  return { relation: "DIFFERENT_DOCUMENT_DIFFERENT_EVENT", reason: "different-document-different-event", sameEventProven: false };
+ }
+ 
+ /**
+@@ -265,15 +396,26 @@ export interface LinkableRowDecision {
+   readonly reasonCodes?: readonly string[];
+ }
+ 
+-export type RowDecisionLinkBasis = "row-key" | "index-name" | "none";
++export type RowDecisionLinkBasis =
++  | "physical-key"
++  | "index-name"
++  | "physical-key-mismatch"
++  | "ambiguous-physical-key"
++  | "ambiguous-name"
++  | "decision-keyed-row-unkeyed"
++  | "index-mismatch"
++  | "none";
+ 
+ const compactName = (value: string | null | undefined): string => String(value ?? "").replace(/\s+/g, "").normalize("NFC");
+ 
+ /**
+- * 최종 저장 배열의 한 행을 원래 판정 행 하나에 연결한다(EXT-V228-04).
+- *   1) 물리 셀 신원(`allocationRowKey`)이 같으면 그것이 정본 연결이다 — 배열 위치와 무관하다.
+- *   2) 행 키가 없으면(구버전 판정·직렬화) 위치와 이름이 **함께** 맞을 때만 보조 연결한다.
+- *   3) 어느 것도 없으면 연결 실패(none) — 호출부는 위치만으로 확정하지 말고 미확정 처리해야 한다.
++ * 최종 저장 배열의 한 행을 원래 판정 행 하나에 연결한다(v2.2.8-RC2 · EXT-RC1-05).
++ *   1) 행에 물리 셀 신원(`allocationRowKey`)이 있으면 **물리 키만** 정본 연결 근거다.
++ *      - 일치 결정이 정확히 1개 → `physical-key`.
++ *      - 일치 0개(키 불일치) → `physical-key-mismatch` — 이름·위치 fallback 금지.
++ *      - 일치 2개 이상 → `ambiguous-physical-key` — 첫 결정 자동 채택 금지.
++ *   2) 행에 키가 없으면 구버전 호환 경로(`linkLegacyOnly`)로만 연결한다 — 동명이인·한쪽 키 부재·
++ *      위치 어긋남이면 연결하지 않는다.
+  */
+ export function linkRowDecision<T extends LinkableRowDecision>(
+   finalIndex: number,
+@@ -282,13 +424,34 @@ export function linkRowDecision<T extends LinkableRowDecision>(
+   decisions: readonly T[],
+ ): { decided: T | null; basis: RowDecisionLinkBasis } {
+   if (rowKey) {
+-    const byKey = decisions.find((entry) => typeof entry.allocationRowKey === "string" && entry.allocationRowKey === rowKey);
+-    if (byKey) return { decided: byKey, basis: "row-key" };
++    const matched = decisions.filter((entry) => typeof entry.allocationRowKey === "string" && entry.allocationRowKey === rowKey);
++    if (matched.length === 1) return { decided: matched[0]!, basis: "physical-key" };
++    if (matched.length === 0) return { decided: null, basis: "physical-key-mismatch" };
++    return { decided: null, basis: "ambiguous-physical-key" };
+   }
++  return linkLegacyOnly(finalIndex, rowName, decisions);
++}
++
++/**
++ * 키 없는 구버전 호환 경로 — 같은 이름의 결정이 **정확히 하나**이고, 그 결정에 물리 키가 없고(양쪽 미제공),
++ * 배열 위치도 같을 때만 보조 연결한다. 동명이인 별도 배정·순서 역전·중간 행 제거·한쪽 키 부재는 연결하지 않는다.
++ */
++export function linkLegacyOnly<T extends LinkableRowDecision>(
++  finalIndex: number,
++  rowName: string,
++  decisions: readonly T[],
++): { decided: T | null; basis: RowDecisionLinkBasis } {
+   const target = compactName(rowName);
+-  const byIndexName = decisions.find((entry) => entry.index === finalIndex && compactName(entry.name) === target);
+-  if (byIndexName) return { decided: byIndexName, basis: "index-name" };
+-  return { decided: null, basis: "none" };
++  if (!target) return { decided: null, basis: "none" };
++  const sameName = decisions.filter((entry) => compactName(entry.name) === target);
++  if (sameName.length === 0) return { decided: null, basis: "none" };
++  if (sameName.length > 1) return { decided: null, basis: "ambiguous-name" };
++  const only = sameName[0]!;
++  if (typeof only.allocationRowKey === "string" && only.allocationRowKey.length > 0) {
++    return { decided: null, basis: "decision-keyed-row-unkeyed" };
++  }
++  if (only.index !== finalIndex) return { decided: null, basis: "index-mismatch" };
++  return { decided: only, basis: "index-name" };
+ }
+ 
+ /** 금액 지위가 확정 금액이 아니어서 보류·공개 상태로 투영해야 하는가. */
+diff --git a/artifacts/api-server/src/dart-bot/parse/recipient-row-identity.ts b/artifacts/api-server/src/dart-bot/parse/recipient-row-identity.ts
+index 889f631..1ab6091 100644
+--- a/artifacts/api-server/src/dart-bot/parse/recipient-row-identity.ts
++++ b/artifacts/api-server/src/dart-bot/parse/recipient-row-identity.ts
+@@ -17,6 +17,14 @@
+ 
+ const registry = new WeakMap<object, string>();
+ 
++/**
++ * v2.2.8-RC2(EXT-RC1-05) — 모듈 인스턴스 경계(별도 번들: dart-client.mjs ↔ service.mjs)에서도 같은 행 객체의
++ * 물리 키를 읽을 수 있게 `Symbol.for` 비열거 속성으로도 남긴다.
++ *   · JSON 직렬화·Object.keys·spread(`{...row}`)·열거 심볼 비교에 보이지 않는다(공개 계약 불변).
++ *   · 키가 경계에서 사라지면 구버전 호환 경로(index+name)로 떨어지므로, 키 소실 자체를 막는다.
++ */
++const ROW_KEY_SYMBOL = Symbol.for("pickle.dart-bot.recipientRowKey.v228rc2");
++
+ /** 그리드 물리 좌표로 배정 행의 안정 키를 만든다(표 번호가 아니라 원문 문서·표 시작 오프셋·논리 행). */
+ export function makeAllocationRowKey(input: {
+   readonly documentKey: string;
+@@ -33,9 +41,26 @@ export function makeAllocationRowKey(input: {
+ export function registerRecipientRowIdentity(row: object | null | undefined, allocationRowKey: string | null | undefined): void {
+   if (!row || typeof row !== "object" || !allocationRowKey) return;
+   registry.set(row, allocationRowKey);
++  try {
++    Object.defineProperty(row, ROW_KEY_SYMBOL, {
++      value: allocationRowKey,
++      enumerable: false,
++      configurable: true,
++      writable: true,
++    });
++  } catch {
++    // 동결·비확장 객체에는 붙이지 못한다 — WeakMap 경로만 쓴다.
++  }
+ }
+ 
+ export function recipientRowKeyOf(row: object | null | undefined): string | null {
+   if (!row || typeof row !== "object") return null;
+-  return registry.get(row) ?? null;
++  const direct = registry.get(row);
++  if (direct) return direct;
++  const carried = (row as Record<symbol, unknown>)[ROW_KEY_SYMBOL];
++  if (typeof carried === "string" && carried.length > 0) {
++    registry.set(row, carried);
++    return carried;
++  }
++  return null;
+ }
+diff --git a/artifacts/api-server/src/dart-bot/service.ts b/artifacts/api-server/src/dart-bot/service.ts
+index 6527229..340b156 100644
+--- a/artifacts/api-server/src/dart-bot/service.ts
++++ b/artifacts/api-server/src/dart-bot/service.ts
+@@ -5,13 +5,17 @@ import {
+   classifySourceRelation,
+   decideLegacyRecipientProjection,
+   decideRecipientProjectionDetailed,
++  deriveProjectionAuthorityMode,
+   isDisputedAmountStatus,
+   linkRowDecision,
+   storedDocumentIdOf,
+   toPublicAmountStatus,
++  type ProjectionAuthorityMode,
+   type ProjectionDecision,
+   type RecipientCoverage,
++  type RecordLifecycle,
+   type SourceRelation,
++  type SourceRelationVerdict,
+ } from "./parse/recipient-projection-authority";
+ import { recipientRowKeyOf } from "./parse/recipient-row-identity";
+ import { emptyTreasuryBondAcquisition, emptyTreasuryBondSale } from "./parse/structured-fields/treasury-bond";
+@@ -4735,10 +4739,88 @@ export function renderDisclosureButtons(
+  * 표로 표현할 수 없는 다중 필드 병합(차입 조건 부분 병합·대상자 보강·자기주식 파생·객체별
+  * `?? 기존값` 병합)은 아래 전용 블록이 맡고, 표에서는 `composite`로 표시한다.
+  */
++/** v2.2.8-RC1/RC2 — 배정 판정 행 뷰(내부 판정 WeakMap 에서 온다). */
++type AllocationRowDecisionView = {
++  index: number; name?: string; disposition?: string; amountStatus?: string;
++  ownership?: string; reasonCodes?: readonly string[]; allocationRowKey?: string | null; sourceCellId?: string | null;
++};
++type AllocationDecisionView = {
++  status?: string;
++  reason?: string;
++  keptIndexes?: readonly number[];
++  rowDecisions?: ReadonlyArray<AllocationRowDecisionView>;
++  reconciliation?: string;
++  historicalEvidenceCount?: number;
++  conditionalEvidenceCount?: number;
++  rejected?: boolean;
++};
++type RecipientRowLike = { name: string; investmentAmount?: number | null; [key: string]: unknown };
++type AmountCandidateRecord = {
++  index: number; name: string; candidateAmount: number | null; amountStatus: "HELD" | "CONFLICT";
++  ownership: string | null; sourceCellId: string | null; allocationRowKey: string | null;
++  disposition: string | null; reasonCodes: readonly string[];
++};
++
++/**
++ * v2.2.8-RC2(EXT-RC1-04) — **공통 금액 투영기**.
++ *   판정 행(`rowDecisions`)을 물리 신원 키로 최종 저장 행에 연결해, 보류·충돌 판정만 행에 투영한다.
++ *     · 연결된 행: 공개 상태(HELD|CONFLICT) + investmentAmount=null, 원문 후보금액·소유 범위·근거는 record.amountCandidates 에 보존.
++ *     · 연결되지 않은 보류·충돌 판정이 남아 있으면 위치로 추정하지 않고 HELD + `row-decision-link-unresolved`.
++ *   일반 저장 경로(교체·신규 채움·재투영)와 별개 레코드 생성 경로가 **이 함수 하나**를 통과한다(로직 복제 금지).
++ */
++function projectRecipientAmountStatus(
++  record: Record<string, unknown>,
++  rows: RecipientRowLike[],
++  incomingRowKeys: ReadonlyArray<string | null>,
++  allocationDecision: AllocationDecisionView | null,
++): void {
++  if (!allocationDecision) return;
++  const decisions = allocationDecision.rowDecisions ?? [];
++  const candidates: AmountCandidateRecord[] = [];
++  const linkedDecisionIndexes = new Set<number>();
++  const linkOf: Array<{ decided: AllocationRowDecisionView | null; basis: string }> = [];
++  rows.forEach((row, index) => {
++    const link = linkRowDecision(index, row.name, incomingRowKeys[index] ?? null, decisions);
++    linkOf.push(link);
++    if (link.decided) linkedDecisionIndexes.add(link.decided.index);
++  });
++  // 연결되지 않은 판정 중 보류·충돌이 남아 있으면 어느 행의 판정인지 알 수 없다 — 위치로 추정하지 않고 미확정 처리한다.
++  const hasUnlinkedDisputed = decisions.some((entry) => isDisputedAmountStatus(entry.amountStatus) && !linkedDecisionIndexes.has(entry.index));
++  rows.forEach((row, index) => {
++    const decided = linkOf[index]!.decided;
++    let publicStatus: "HELD" | "CONFLICT" | null = null;
++    let reasonCodes: readonly string[] = decided?.reasonCodes ?? [];
++    const ownership: string | null = decided?.ownership ?? null;
++    const sourceCellId: string | null = decided?.sourceCellId ?? null;
++    const allocationRowKey: string | null = decided?.allocationRowKey ?? incomingRowKeys[index] ?? null;
++    const disposition: string | null = decided?.disposition ?? null;
++    if (decided) {
++      if (isDisputedAmountStatus(decided.amountStatus)) publicStatus = toPublicAmountStatus(decided.amountStatus);
++    } else if (hasUnlinkedDisputed) {
++      publicStatus = "HELD";
++      reasonCodes = ["row-decision-link-unresolved"];
++    }
++    const rowRecord = row as unknown as Record<string, unknown>;
++    if (Object.prototype.hasOwnProperty.call(rowRecord, "amountStatus")) delete rowRecord.amountStatus;
++    if (publicStatus === null) return;
++    if (typeof row.investmentAmount === "number") {
++      candidates.push({ index, name: row.name, candidateAmount: row.investmentAmount, amountStatus: publicStatus, ownership, sourceCellId, allocationRowKey, disposition, reasonCodes });
++      row.investmentAmount = null;
++    } else {
++      candidates.push({ index, name: row.name, candidateAmount: null, amountStatus: publicStatus, ownership, sourceCellId, allocationRowKey, disposition, reasonCodes });
++    }
++    rowRecord.amountStatus = publicStatus;
++  });
++  if (candidates.length > 0) record.amountCandidates = candidates;
++}
++
+ /**
+- * v2.2.8-RC1(EXT-V228-02/03) — 다른 문서·다른 사건 판독 결과를 기존 레코드에 덮어쓰지 않고 **별개 레코드 객체**로 만든다.
++ * v2.2.8-RC1(EXT-V228-02/03) → v2.2.8-RC2(EXT-RC1-03/04) — 다른 문서·다른 사건 판독 결과를 기존 레코드에 덮어쓰지 않고 **별개 레코드 객체**로 만든다.
+  *  · 새 레코드는 emptyExtracted 깊은 복사에서 시작한다 — 이전 사건의 선택적·과거 버전·내부 키가 남지 않는다(REP-08).
+  *  · 식별자는 새 문서의 것으로만 일관되게 채운다(receiptNo·extractedDocumentId·extractedEventId — 혼합 금지 REP-09).
++ *  · 별개 레코드도 신규 레코드 문맥이다 — 확정된 전체 추출(COMPLETE_NONEMPTY)·확정 빈 결과(CONFIRMED_EMPTY)만 기록하고,
++ *    PARTIAL·UNRESOLVED·FAILED 는 보류 표식만 남긴다(`separate-record-incomplete-hold`).
++ *  · 금액 투영은 일반 저장 경로와 **같은 공통 투영기**(`projectRecipientAmountStatus`)를 통과한다.
+  */
+ function buildSeparateRecordFromSource(
+   source: FetchedReportDocument["structured"],
+@@ -4746,10 +4828,17 @@ function buildSeparateRecordFromSource(
+   relation: { relation: string; relationReason: string },
+ ): Record<string, unknown> {
+   const record = JSON.parse(JSON.stringify(emptyExtracted)) as Record<string, unknown>;
+-  const incomingRecipients = Array.isArray(source.recipientDetails) ? source.recipientDetails.map((r) => ({ ...r })) : [];
++  const coverage = (decisions as { recipientCoverage?: string | null } | null)?.recipientCoverage ?? null;
++  const fillConfirmed = coverage === "COMPLETE_NONEMPTY";
++  const confirmedEmpty = coverage === "CONFIRMED_EMPTY";
++  const incomingRecipientSource = Array.isArray(source.recipientDetails) ? source.recipientDetails : [];
++  // 행 객체 물리 신원 키 — 복제({...r}) 전에 원본 객체에서 읽는다.
++  const incomingRowKeys: Array<string | null> = incomingRecipientSource.map((r) => recipientRowKeyOf(r as object));
++  const incomingRecipients = incomingRecipientSource.map((r) => ({ ...r })) as RecipientRowLike[];
+   const incomingSubscribers = Array.isArray(source.subscribers) ? [...source.subscribers] : [];
+-  record.recipientDetails = incomingRecipients;
+-  record.subscribers = incomingSubscribers;
++  const held = !fillConfirmed && !confirmedEmpty;
++  record.recipientDetails = fillConfirmed ? incomingRecipients : [];
++  record.subscribers = (fillConfirmed || confirmedEmpty) ? incomingSubscribers : [];
+   if (typeof source.fundingAmount === "number") record.fundingAmount = source.fundingAmount;
+   const d = decisions as { documentId?: string | null; eventId?: string | null; temporalRole?: string | null } | null;
+   const incomingReceipt = typeof (source as unknown as { receiptNo?: unknown }).receiptNo === "string"
+@@ -4759,10 +4848,15 @@ function buildSeparateRecordFromSource(
+   if (d?.documentId) record.extractedDocumentId = d.documentId;
+   if (d?.eventId) record.extractedEventId = d.eventId;
+   if (d?.temporalRole) record.extractedTemporalRole = d.temporalRole;
++  if (fillConfirmed) {
++    const allocationDecision = (decisions?.recipientAllocation ?? null) as AllocationDecisionView | null;
++    projectRecipientAmountStatus(record, record.recipientDetails as RecipientRowLike[], incomingRowKeys, allocationDecision);
++  }
+   record.recipientProjectionMarker = {
+-    mode: "separate-record",
++    mode: held ? "separate-record-incomplete-hold" : "separate-record",
+     relation: relation.relation,
+-    reason: relation.relationReason,
++    reason: held ? `${relation.relationReason};coverage-not-confirmed:${coverage ?? "absent"}` : relation.relationReason,
++    coverage: coverage ?? null,
+     incomingRowCount: incomingRecipients.length,
+     incomingSubscriberCount: incomingSubscribers.length,
+   };
+@@ -4787,12 +4881,46 @@ export interface RecipientProjectionOutcome {
+   readonly recipientCount: number;
+   /** v2.2.8-RC1(EXT-V228-02/03): 다른 문서·다른 사건이면 기존 레코드를 덮어쓰지 않고 별개 레코드 객체를 내어 준다. */
+   readonly separateRecord?: Record<string, unknown> | null;
++  /** v2.2.8-RC2(EXT-RC1-01/02) 진단: 사건 동일성 입증 여부 — 판정 결과를 호출부가 재해석하지 않고 그대로 노출한다. */
++  readonly sameEventProven?: boolean;
++  /** v2.2.8-RC2(EXT-RC1-01/03) 진단: 정본 투영 권한 모드. */
++  readonly authorityMode?: ProjectionAuthorityMode;
++}
++
++/** v2.2.8-RC2(EXT-RC1-03): 저장 문맥 — 신규 레코드인지 기존 레코드 갱신인지 상위 호출부가 알려 준다. */
++export interface StructuredProjectionContext {
++  readonly recordLifecycle?: RecordLifecycle;
++  /** replace 재파싱처럼 교체 기반 객체가 정체성 키를 물려받지 못할 때, 원래 저장 레코드의 정체성(문서·사건)을 넘긴다. */
++  readonly storedIdentity?: { readonly documentId?: string | null; readonly eventId?: string | null };
++}
++
++/**
++ * v2.2.8-RC2(EXT-RC1-03) — 문맥을 주지 않은 **외부 모의 진입점**(`applyParsedStructuredToExtracted`) 전용 기본값.
++ *   저장 흔적이 전혀 없는 빈 레코드일 때만 NEW_RECORD 로 본다. 대상자 배열 길이가 아니라 레코드 전체
++ *   (대상자·구독자·문서/사건 정체성·금액 근거·투영 표식·접수번호)를 본다 — `자열 길이 0 = 신규` 금지.
++ *   제품 호출부(processReport · refreshStoredDisclosureFromSource)는 문맥을 **항상 명시한다**.
++ */
++function inferRecordLifecycleWhenContextMissing(extracted: ExtractedDisclosure): RecordLifecycle {
++  const record = extracted as unknown as Record<string, unknown>;
++  const nonEmptyString = (v: unknown): boolean => typeof v === "string" && v.trim().length > 0;
++  const hasStoredEvidence =
++    (Array.isArray(extracted.recipientDetails) && extracted.recipientDetails.length > 0)
++    || (Array.isArray(extracted.subscribers) && extracted.subscribers.length > 0)
++    || nonEmptyString(record.extractedDocumentId)
++    || nonEmptyString(record.extractedEventId)
++    || nonEmptyString(extracted.receiptNo)
++    || record.amountCandidates !== undefined
++    || record.recipientProjectionMarker !== undefined
++    || record.gateIssues !== undefined
++    || record.fieldSources !== undefined;
++  return hasStoredEvidence ? "EXISTING_RECORD" : "NEW_RECORD";
+ }
+ 
+ function applyStructuredFields(
+   extracted: ExtractedDisclosure,
+   source: FetchedReportDocument["structured"],
+   documentSource?: DocumentSource,
++  context?: StructuredProjectionContext,
+ ): RecipientProjectionOutcome {
+   // 2026-12-07 P1-1: 값과 함께 **출처**를 남긴다. 병합이 실제로 값을 쓴 필드만 문서 출처로
+   // 태깅한다 — 증분 재파싱에서 저장값을 보존한 필드의 옛 출처를 덮지 않기 위해서다.
+@@ -4806,64 +4934,87 @@ function applyStructuredFields(
+   };
+   // v2.2.6(조건①): 파싱 판정(내부 WeakMap) — null 이 "비적용/경합/미확정/제외"인지 구분해 저장값 복원 여부를 정한다.
+   const decisions = internalDecisionsOf(source);
+-  // v2.2.8-RC1(EXT-V228-01/02/03/04): 저장 병합의 대상자·금액 근거·문서/사건 정체성.
+-  type AllocationRowDecisionView = {
+-    index: number; name?: string; disposition?: string; amountStatus?: string;
+-    ownership?: string; reasonCodes?: readonly string[]; allocationRowKey?: string | null; sourceCellId?: string | null;
+-  };
+-  type AllocationDecisionView = {
+-    status?: string;
+-    reason?: string;
+-    keptIndexes?: readonly number[];
+-    rowDecisions?: ReadonlyArray<AllocationRowDecisionView>;
+-    reconciliation?: string;
+-    historicalEvidenceCount?: number;
+-    conditionalEvidenceCount?: number;
+-    rejected?: boolean;
+-  };
++  // v2.2.8-RC1/RC2(EXT-V228-01/02/03/04 · EXT-RC1-01/02/03): 저장 병합의 대상자·금액 근거·문서/사건 정체성.
+   const allocationDecision = (decisions?.recipientAllocation ?? null) as AllocationDecisionView | null;
+   const incomingDocumentId = (decisions as { documentId?: string | null } | null)?.documentId ?? null;
+   const incomingEventId = (decisions as { eventId?: string | null } | null)?.eventId ?? null;
+   const incomingTemporalRole = (decisions as { temporalRole?: string | null } | null)?.temporalRole ?? null;
++  const incomingCorrection = (decisions as { correction?: boolean | null } | null)?.correction ?? null;
+   const storedRecordView = extracted as unknown as Record<string, unknown>;
+-  const storedDocumentId = storedDocumentIdOf({ extractedDocumentId: storedRecordView.extractedDocumentId, receiptNo: extracted.receiptNo });
+-  const storedEventId = typeof storedRecordView.extractedEventId === "string" ? storedRecordView.extractedEventId : null;
+-  const relationVerdict = decisions !== null
++  // v2.2.8-RC2(EXT-RC1-03): 레코드 문맥은 상위 호출부가 공급한다(배열 길이로 추정하지 않는다).
++  //   문맥이 없는 외부 모의 진입점만 "저장 흔적이 전혀 없는 빈 레코드"인지로 기본값을 정한다.
++  const recordLifecycle: RecordLifecycle = context?.recordLifecycle ?? inferRecordLifecycleWhenContextMissing(extracted);
++
++  const storedDocumentId = context?.storedIdentity
++    ? storedDocumentIdOf({ extractedDocumentId: context.storedIdentity.documentId ?? null, receiptNo: extracted.receiptNo })
++    : storedDocumentIdOf({ extractedDocumentId: storedRecordView.extractedDocumentId, receiptNo: extracted.receiptNo });
++  const storedEventId = context?.storedIdentity
++    ? (context.storedIdentity.eventId ?? null)
++    : (typeof storedRecordView.extractedEventId === "string" ? storedRecordView.extractedEventId : null);
++  const relationVerdict: SourceRelationVerdict = decisions !== null
+     ? classifySourceRelation(
+       { documentId: storedDocumentId, eventId: storedEventId, receiptNo: extracted.receiptNo ?? null },
+-      { documentId: incomingDocumentId, eventId: incomingEventId ?? null },
++      {
++        documentId: incomingDocumentId,
++        eventId: incomingEventId ?? null,
++        // v2.2.8-RC2(EXT-RC1-02): 명시적 정정 근거는 원문(정정 사유·정정 대상 발행일)과 내부 정정 판정에서 온다.
++        correction: incomingCorrection,
++        temporalRole: incomingTemporalRole,
++        correctionReason: source.correctionReason ?? null,
++        originalDisclosureDate: source.originalDisclosureDate ?? null,
++      },
+     )
+-    : { relation: "UNIDENTIFIED" as SourceRelation, reason: "no-internal-decisions", sameEventProven: false };
++    : { relation: "UNIDENTIFIED" as SourceRelation, reason: "no-internal-decisions", sameEventProven: false, correctionProven: false };
+   const sourceRelation = relationVerdict.relation;
+-  // v2.2.8-RC1(EXT-V228-02/03): documentId 와 eventId 를 동일시하지 않는다.
+-  //   · 같은 문서·다른 사건       → 같은 레코드의 다른 사건 스냅샷이다. 기존 사건 행을 섞지 않고 **전체 교체**로
+-  //     사건 격리한다(아래 정본 투영 권한을 그대로 통과해야만 교체된다 — REP-05).
+-  //   · 다른 문서·다른 사건       → 기존 레코드 덮어쓰기 금지. 기존 객체는 그대로 두고, 새 문서의 **별개 레코드 객체**를
+-  //     만들어 돌려준다(overwrite·필드 혼합 금지 — REP-07/08/09).
+-  //   · 다른 문서·같은 사건(정정) → 자동 별개 거래 처리 금지. 정정 관계로 분류하고 명시 처리 전에는 덮어쓰지 않는다(REP-06).
+-  if (sourceRelation === "DIFFERENT_DOCUMENT_DIFFERENT_EVENT") {
++  const coverageValue = (decisions as { recipientCoverage?: string | null } | null)?.recipientCoverage ?? null;
++  // 구버전(v2.2.6/7) 판정 모양 — 커버리지 메타도 문서/사건 정체성도 없다. 이 모양만 레거시 호환 교체 계약을 쓴다.
++  const legacyDecisionShape = decisions !== null && coverageValue === null && !incomingDocumentId && !incomingEventId;
++  // v2.2.8-RC2(EXT-RC1-01): 권한 모드 — 사건 동일성 입증(SAME_EVENT_REFRESH)과 다른 사건으로의 재투영
++  //   (PRIMARY_EVENT_REPROJECTION)을 분리한다. 다른 사건의 이전 정보가 잘못됐다는 증거 없이 정상정보를 교체하지 않는다.
++  const authority = decisions !== null
++    ? deriveProjectionAuthorityMode({
++      context: { recordLifecycle, recipientCoverage: (coverageValue ?? "UNRESOLVED") as RecipientCoverage },
++      relation: relationVerdict.relation,
++      relationReason: relationVerdict.reason,
++      sameEventProven: relationVerdict.sameEventProven === true,
++      correctionProven: relationVerdict.correctionProven === true,
++      storedHasNoIdentity: !storedDocumentId && !storedEventId,
++      incomingTemporalRole,
++    })
++    : null;
++  // v2.2.8-RC1/RC2(EXT-V228-02/03 · EXT-RC1-04):
++  //   · 별개 레코드(SEPARATE_RECORD)  → 기존 레코드 보존 + 새 문서·사건의 별개 레코드 객체(공통 금액 투영기 통과).
++  //   · 정정 보류(REVISION_HOLD)      → 명시적 정정 처리 전에는 덮어쓰지 않는다(REP-06).
++  if (decisions !== null && authority?.mode === "SEPARATE_RECORD") {
+     const separateRecord = buildSeparateRecordFromSource(source, decisions, {
+       relation: sourceRelation,
+       relationReason: relationVerdict.reason,
+     });
++    const sepMarkerMode = (separateRecord.recipientProjectionMarker as { mode?: string } | undefined)?.mode ?? "separate-record";
+     return {
+       relation: sourceRelation,
+       relationReason: relationVerdict.reason,
+       decision: "SEPARATE_RECORD",
+-      reason: "different-document-different-event-separate-record",
++      reason: sepMarkerMode === "separate-record"
++        ? `${authority.reason}`
++        : `${authority.reason};separate-record-incomplete-hold`,
+       replaced: false,
+       recipientCount: Array.isArray(extracted.recipientDetails) ? extracted.recipientDetails.length : 0,
+       separateRecord,
++      sameEventProven: relationVerdict.sameEventProven === true,
++      authorityMode: authority.mode,
+     };
+   }
+-  if (sourceRelation === "SAME_EVENT_OTHER_DOCUMENT") {
++  if (decisions !== null && authority?.mode === "REVISION_HOLD") {
+     return {
+       relation: sourceRelation,
+       relationReason: relationVerdict.reason,
+       decision: "REVISION_HOLD",
+-      reason: "same-event-other-document-correction-held-explicitly",
++      reason: authority.reason,
+       replaced: false,
+       recipientCount: Array.isArray(extracted.recipientDetails) ? extracted.recipientDetails.length : 0,
++      sameEventProven: relationVerdict.sameEventProven === true,
++      authorityMode: authority.mode,
+     };
+   }
+ 
+@@ -4978,10 +5129,11 @@ function applyStructuredFields(
+   }
+   merge("shareholderSubscriptionPeriod", source.shareholderSubscriptionPeriod);
+   merge("publicSubscriptionPeriod", source.publicSubscriptionPeriod);
+-  // v2.2.8-RC1(EXT-V228-01): 정본 교체 권한은 긍정 입증(커버리지·사건 일치·읽기 완료)이 있을 때만 나온다.
+-  //   · 기존 배열이 비어 있으면 교체가 아니라 "신규 객체 채움(CREATE_FILL)"이다 — 지울 정상정보가 없다.
+-  //   · 기존 배열이 비어 있지 않으면 decideRecipientProjection 의 REPLACE / REPLACE_EMPTY 만 허용한다.
+-  //   · 판정은 있으나 커버리지 메타데이터가 없는 구버전(v2.2.6/7) 판정은 비어 있지 않은 추출 결과에 한해 호환 교체한다.
++  // v2.2.8-RC2(EXT-RC1-01/03): 정본 교체·기록 권한은 위 authority(레코드 문맥 + 사건 관계 + 커버리지)로만 정한다.
++  //   · NEW_RECORD_FILL            : 신규 레코드 + 확정된 전체 추출/확정 빈 결과만 기록(PARTIAL·UNRESOLVED·FAILED 는 보류).
++  //   · SAME_EVENT_REFRESH         : 같은 사건 입증 — decideRecipientProjection 의 REPLACE/REPLACE_EMPTY 만 허용.
++  //   · PRIMARY_EVENT_REPROJECTION : 같은 문서의 다른 사건으로의 재투영 — CURRENT + 완전한 비어 있지 않은 추출일 때만.
++  //   · HOLD/UNRESOLVED_HOLD       : 기존 대상자 배열·구독자 보존(정상정보 보존).
+   //   · 판정이 없는 입력(직렬화된 JSON·구버전 경로)은 종전 병합 계약(only-if-empty-array·composite 보강)을 유지한다.
+   const existingRecipientCount = Array.isArray(extracted.recipientDetails) ? extracted.recipientDetails.length : 0;
+   const incomingRecipientSource = Array.isArray(source.recipientDetails) ? source.recipientDetails : [];
+@@ -4989,41 +5141,81 @@ function applyStructuredFields(
+   const incomingRowKeys: Array<string | null> = incomingRecipientSource.map((row) => recipientRowKeyOf(row as object));
+   const incomingRecipients = incomingRecipientSource.map((r) => ({ ...r }));
+   const incomingSubscribers = Array.isArray(source.subscribers) ? [...source.subscribers] : [];
+-  const coverageValue = (decisions as { recipientCoverage?: string | null } | null)?.recipientCoverage;
+   const coverageBasis = (decisions as {
+     recipientCoverageBasis?: { unresolvedRelevantTables?: number } | null;
+   } | null)?.recipientCoverageBasis ?? null;
+   const parseFailureValue = (decisions as { parseFailure?: string | null } | null)?.parseFailure ?? null;
+-  const recipientDecision: { decision: ProjectionDecision; reason: string } = decisions === null
+-    ? { decision: "HOLD" as ProjectionDecision, reason: "no-internal-decisions" }
+-    : existingRecipientCount === 0
+-      ? { decision: "HOLD" as ProjectionDecision, reason: "create-fill" }
+-      : coverageValue !== undefined && coverageValue !== null
+-        ? decideRecipientProjectionDetailed({
+-          sourceReadComplete: decisions.sourceReadComplete === true,
+-          recipientCoverage: coverageValue as RecipientCoverage,
+-          sameEventProven: sourceRelation === "SAME_DOCUMENT_SAME_EVENT" || sourceRelation === "SAME_DOCUMENT_OTHER_EVENT" || sourceRelation === "UNIDENTIFIED",
+-          sourceIdentityProven: Boolean(incomingDocumentId),
+-          recipientCount: incomingRecipients.length,
+-          parseFailure: parseFailureValue,
+-          unresolvedRelevantTables: typeof coverageBasis?.unresolvedRelevantTables === "number" ? coverageBasis.unresolvedRelevantTables : 0,
+-        })
+-        : decideLegacyRecipientProjection({
+-          sourceReadComplete: decisions.sourceReadComplete === true,
+-          incomingCount: incomingRecipients.length,
+-          keptIndexes: allocationDecision?.keptIndexes ?? null,
+-          rejected: allocationDecision?.rejected ?? null,
+-        });
+-  const isCreateFill = decisions !== null && existingRecipientCount === 0;
+-  const replaceRecipients = isCreateFill
+-    || recipientDecision.decision === "REPLACE"
+-    || recipientDecision.decision === "REPLACE_EMPTY";
++  let recipientDecision: { decision: ProjectionDecision | "CREATE_FILL"; reason: string };
++  if (decisions === null || authority === null) {
++    recipientDecision = { decision: "HOLD", reason: "no-internal-decisions" };
++  } else if (legacyDecisionShape) {
++    // v2.2.6/v2.2.7 판정(커버리지·정체성 메타 없음) — RC1 호환 계약 유지: 읽기 완료 + 비어 있지 않은 결과만 교체/채움.
++    if (recordLifecycle === "NEW_RECORD") {
++      recipientDecision = decisions.sourceReadComplete === true && incomingRecipients.length > 0
++        ? { decision: "CREATE_FILL", reason: "new-record-legacy-complete-nonempty" }
++        : { decision: "HOLD", reason: "new-record-legacy-not-confirmed" };
++    } else {
++      recipientDecision = decideLegacyRecipientProjection({
++        sourceReadComplete: decisions.sourceReadComplete === true,
++        incomingCount: incomingRecipients.length,
++        keptIndexes: allocationDecision?.keptIndexes ?? null,
++        rejected: allocationDecision?.rejected ?? null,
++      });
++    }
++  } else if (authority.mode === "NEW_RECORD_FILL") {
++    recipientDecision = coverageValue === "CONFIRMED_EMPTY"
++      ? { decision: "REPLACE_EMPTY", reason: "new-record-coverage-confirmed-empty" }
++      : { decision: "CREATE_FILL", reason: "new-record-coverage-complete-nonempty" };
++  } else if (authority.mode === "SAME_EVENT_REFRESH") {
++    // sameEventProven 은 relationVerdict.sameEventProven === true 그대로 전달한다 — 호출부 재해석 금지(EXT-RC1-01).
++    recipientDecision = coverageValue !== null
++      ? decideRecipientProjectionDetailed({
++        sourceReadComplete: decisions.sourceReadComplete === true,
++        recipientCoverage: coverageValue as RecipientCoverage,
++        // 이 분기는 authority.mode === "SAME_EVENT_REFRESH" 로만 들어온다 — relationVerdict.sameEventProven === true 가
++        // 판정 결과(deriveProjectionAuthorityMode)에서 확인된 입증값이다. 미확정 관계는 이 분기에 오지 못한다.
++        sameEventProven: true,
++        sourceIdentityProven: Boolean(incomingDocumentId),
++        recipientCount: incomingRecipients.length,
++        parseFailure: parseFailureValue,
++        unresolvedRelevantTables: typeof coverageBasis?.unresolvedRelevantTables === "number" ? coverageBasis.unresolvedRelevantTables : 0,
++      })
++      : decideLegacyRecipientProjection({
++        sourceReadComplete: decisions.sourceReadComplete === true,
++        incomingCount: incomingRecipients.length,
++        keptIndexes: allocationDecision?.keptIndexes ?? null,
++        rejected: allocationDecision?.rejected ?? null,
++      });
++  } else if (authority.mode === "ANONYMOUS_RECORD_FILL") {
++    // 저장 레코드에 문서·사건 정체성이 전혀 없는 고아 객체 — CURRENT + 완전한 비어 있지 않은 추출일 때만 정체성과 함께 기록.
++    const canFill = decisions.sourceReadComplete === true
++      && (parseFailureValue === null || String(parseFailureValue).trim().length === 0)
++      && (typeof coverageBasis?.unresolvedRelevantTables !== "number" || coverageBasis.unresolvedRelevantTables === 0)
++      && coverageValue === "COMPLETE_NONEMPTY"
++      && incomingRecipients.length > 0
++      && incomingTemporalRole === "CURRENT";
++    recipientDecision = canFill
++      ? { decision: "REPLACE", reason: "anonymous-record-first-identity-complete-extraction" }
++      : { decision: "HOLD", reason: "anonymous-record-fill-evidence-insufficient" };
++  } else if (authority.mode === "PRIMARY_EVENT_REPROJECTION") {
++    const canReproject = decisions.sourceReadComplete === true
++      && (parseFailureValue === null || String(parseFailureValue).trim().length === 0)
++      && (typeof coverageBasis?.unresolvedRelevantTables !== "number" || coverageBasis.unresolvedRelevantTables === 0)
++      && coverageValue === "COMPLETE_NONEMPTY"
++      && incomingRecipients.length > 0;
++    recipientDecision = canReproject
++      ? { decision: "REPLACE", reason: "primary-event-reprojection-current-complete" }
++      : { decision: "HOLD", reason: "primary-event-reprojection-evidence-insufficient" };
++  } else {
++    recipientDecision = { decision: "HOLD", reason: authority.reason };
++  }
++  const replaceRecipients = recipientDecision.decision === "REPLACE"
++    || recipientDecision.decision === "REPLACE_EMPTY"
++    || recipientDecision.decision === "CREATE_FILL";
+   let effectiveDecision: RecipientProjectionDecisionLabel = decisions === null
+     ? "NO_DECISIONS"
+-    : isCreateFill
+-      ? "CREATE_FILL"
+-      : recipientDecision.decision;
+-  let effectiveReason = isCreateFill ? "no-existing-recipient-array" : recipientDecision.reason;
++    : recipientDecision.decision;
++  let effectiveReason = recipientDecision.reason;
+   let replaced = false;
+   if (replaceRecipients) {
+     replaced = true;
+@@ -5041,6 +5233,7 @@ function applyStructuredFields(
+       decision: effectiveDecision,
+       reason: effectiveReason,
+       relation: sourceRelation,
++      authorityMode: authority?.mode ?? null,
+       previousRowCount: previousRows,
+       previousSubscriberCount: previousSubscribers,
+       incomingRowCount: incomingRecipients.length,
+@@ -5061,53 +5254,13 @@ function applyStructuredFields(
+     if (incomingTemporalRole) record.extractedTemporalRole = incomingTemporalRole;
+     else delete record.extractedTemporalRole;
+     if (record.amountCandidates !== undefined) delete record.amountCandidates;
+-
+-    // v2.2.8-RC1(EXT-V228-04/F): 금액 보류·충돌 투영 — 물리 신원 키로 연결된 판정만 행에 적용한다.
+-    // 공개 상태는 HELD | CONFLICT 최소 계약이고, 소유 범위(GROUP_TOTAL/EVENT_TOTAL)는 내부 amountCandidates 에만 남긴다.
+-    if (allocationDecision) {
+-      const rows = allocationDecision.rowDecisions ?? [];
+-      const candidates: Array<{
+-        index: number; name: string; candidateAmount: number | null; amountStatus: "HELD" | "CONFLICT";
+-        ownership: string | null; sourceCellId: string | null; allocationRowKey: string | null;
+-        disposition: string | null; reasonCodes: readonly string[];
+-      }> = [];
+-      const linkedDecisionIndexes = new Set<number>();
+-      const linkOf: Array<{ decided: AllocationRowDecisionView | null; basis: string }> = [];
+-      extracted.recipientDetails.forEach((row, index) => {
+-        const link = linkRowDecision(index, row.name, incomingRowKeys[index] ?? null, rows as readonly AllocationRowDecisionView[]);
+-        linkOf.push(link);
+-        if (link.decided) linkedDecisionIndexes.add(link.decided.index);
+-      });
+-      // 연결되지 않은 판정 중 보류·충돌이 남아 있으면 어느 행의 판정인지 알 수 없다 — 위치로 추정하지 않고 미확정 처리한다.
+-      const hasUnlinkedDisputed = rows.some((entry) => isDisputedAmountStatus(entry.amountStatus) && !linkedDecisionIndexes.has(entry.index));
+-      extracted.recipientDetails.forEach((row, index) => {
+-        const link = linkOf[index]!;
+-        const decided = link.decided;
+-        let publicStatus: "HELD" | "CONFLICT" | null = null;
+-        let reasonCodes: readonly string[] = decided?.reasonCodes ?? [];
+-        const ownership: string | null = decided?.ownership ?? null;
+-        const sourceCellId: string | null = decided?.sourceCellId ?? null;
+-        const allocationRowKey: string | null = decided?.allocationRowKey ?? incomingRowKeys[index] ?? null;
+-        const disposition: string | null = decided?.disposition ?? null;
+-        if (decided) {
+-          if (isDisputedAmountStatus(decided.amountStatus)) publicStatus = toPublicAmountStatus(decided.amountStatus);
+-        } else if (hasUnlinkedDisputed) {
+-          publicStatus = "HELD";
+-          reasonCodes = ["row-decision-link-unresolved"];
+-        }
+-        const rowRecord = row as unknown as Record<string, unknown>;
+-        if (Object.prototype.hasOwnProperty.call(rowRecord, "amountStatus")) delete rowRecord.amountStatus;
+-        if (publicStatus === null) return;
+-        if (typeof row.investmentAmount === "number") {
+-          candidates.push({ index, name: row.name, candidateAmount: row.investmentAmount, amountStatus: publicStatus, ownership, sourceCellId, allocationRowKey, disposition, reasonCodes });
+-          row.investmentAmount = null;
+-        } else {
+-          candidates.push({ index, name: row.name, candidateAmount: null, amountStatus: publicStatus, ownership, sourceCellId, allocationRowKey, disposition, reasonCodes });
+-        }
+-        rowRecord.amountStatus = publicStatus;
+-      });
+-      if (candidates.length > 0) record.amountCandidates = candidates;
+-    }
++    // v2.2.8-RC2(EXT-RC1-04): 금액 보류·충돌 투영 — 공통 투영기(물리 신원 키 연결) 하나를 통과한다.
++    projectRecipientAmountStatus(
++      record,
++      extracted.recipientDetails as unknown as RecipientRowLike[],
++      incomingRowKeys,
++      allocationDecision,
++    );
+   } else if (decisions === null) {
+     // 판정 없는 입력(직렬화된 JSON·원문 불완전) — 종전 병합 계약 유지(only-if-empty-array·composite 보강).
+     merge("subscribers", source.subscribers);
+@@ -5138,10 +5291,35 @@ function applyStructuredFields(
+       }
+     }
+   } else {
+-    // v2.2.8-RC1(EXT-V228-01): 판정은 있으나 교체 권한 없음(HOLD·SEPARATE·미확정 식별자) —
++    // v2.2.8-RC2(EXT-RC1-01/03): 판정은 있으나 교체·기록 권한 없음(HOLD·UNRESOLVED_HOLD) —
+     // 기존 대상자 배열·구독자를 지우거나 바꾸지 않는다(정상정보 보존). 다른 스칼라 필드 병합은 위에서 계속됐다.
+-    effectiveDecision = recipientDecision.decision;
++    effectiveDecision = "HOLD";
+     effectiveReason = recipientDecision.reason;
++    if (recordLifecycle === "NEW_RECORD") {
++      // 신규 객체라도 미확정 커버리지(PARTIAL·UNRESOLVED·FAILED)는 확정 목록으로 승격하지 않는다.
++      // 상위 호출부가 초안으로 복사해 둔 대상자·구독자를 비우고 보류 표식만 남긴다.
++      const record = extracted as unknown as Record<string, unknown>;
++      if (Array.isArray(extracted.recipientDetails) && extracted.recipientDetails.length > 0) {
++        extracted.recipientDetails = [];
++        tagDocument("recipientDetails");
++      }
++      if (Array.isArray(extracted.subscribers) && extracted.subscribers.length > 0) {
++        extracted.subscribers = [];
++        tagDocument("subscribers");
++      }
++      record.recipientProjectionMarker = {
++        mode: "new-object-incomplete-hold",
++        decision: "HOLD",
++        reason: effectiveReason,
++        relation: sourceRelation,
++        authorityMode: authority?.mode ?? "UNRESOLVED_HOLD",
++        previousRowCount: 0,
++        previousSubscriberCount: 0,
++        incomingRowCount: incomingRecipients.length,
++        incomingSubscriberCount: incomingSubscribers.length,
++        coverage: coverageValue ?? null,
++      };
++    }
+   }
+   if (source.corporateEntities && Object.keys(source.corporateEntities).length > 0) {
+     // 원문에서 읽은 법인·조합 표는 그대로 저장하고, 대상자부터 이은 다단 관계도 함께 남긴다.
+@@ -5305,6 +5483,8 @@ function applyStructuredFields(
+     reason: effectiveReason,
+     replaced,
+     recipientCount: Array.isArray(extracted.recipientDetails) ? extracted.recipientDetails.length : 0,
++    sameEventProven: relationVerdict.sameEventProven === true,
++    authorityMode: authority?.mode,
+   };
+ }
+ 
+@@ -5316,8 +5496,9 @@ export function applyParsedStructuredToExtracted(
+   extracted: ExtractedDisclosure,
+   structured: FetchedReportDocument["structured"],
+   documentSource?: DocumentSource,
++  context?: StructuredProjectionContext,
+ ): RecipientProjectionOutcome {
+-  return applyStructuredFields(extracted, structured, documentSource);
++  return applyStructuredFields(extracted, structured, documentSource, context);
+ }
+ 
+ /**
+@@ -5774,7 +5955,8 @@ export async function processReport(
+ 
+   let summary = "";
+ 
+-  applyStructuredFields(extracted, source, document.documentSource);
++  // v2.2.8-RC2(EXT-RC1-03): 새로 만든 레코드 문맥 — 배열 길이가 아니라 호출부가 레코드 생명주기를 공급한다.
++  applyStructuredFields(extracted, source, document.documentSource, { recordLifecycle: "NEW_RECORD" });
+ 
+   // 자본 변동(합병·주식병합·분할·소각) 수집 연동 — 제목과 원문으로 사건을 해석해 저장한다.
+   // 이 공시들은 자금조달 키워드 밖이지만 주식수·전환가를 바꾸므로 원장 리플레이의 입력이 된다.
+@@ -7156,7 +7338,34 @@ export async function refreshStoredDisclosureFromSource(
+   const extracted: ExtractedDisclosure = options.replace && !documentUnreadable
+     ? buildReplacedExtracted(stored)
+     : mergeStoredExtracted(stored);
+-  applyStructuredFields(extracted, document.structured, document.documentSource);
++  // v2.2.8-RC2(EXT-RC1-03): 저장 레코드 갱신 문맥. replace 재파싱은 교체 기반 객체가 정체성 키를 물려받지 못하므로
++  //   원래 저장 레코드의 문서·사건 정체성을 명시적으로 넘긴다(사건 동일성 판정 근거 — 지어내지 않는다).
++  const storedRecordMeta = (stored ?? null) as unknown as Record<string, unknown> | null;
++  const storedIdentity = {
++    documentId: storedRecordMeta && typeof storedRecordMeta.extractedDocumentId === "string" ? storedRecordMeta.extractedDocumentId : null,
++    eventId: storedRecordMeta && typeof storedRecordMeta.extractedEventId === "string" ? storedRecordMeta.extractedEventId : null,
++  };
++  const storedLifecycle: RecordLifecycle = stored ? "EXISTING_RECORD" : "NEW_RECORD";
++  const storedApplyOutcome = applyStructuredFields(extracted, document.structured, document.documentSource, {
++    recordLifecycle: storedLifecycle,
++    storedIdentity,
++  });
++  if (options.replace && stored && !storedApplyOutcome.replaced
++    && (storedApplyOutcome.decision === "HOLD" || storedApplyOutcome.decision === "REVISION_HOLD"
++      || storedApplyOutcome.decision === "BLOCKED_RELATION" || storedApplyOutcome.decision === "SEPARATE_RECORD")) {
++    // v2.2.8-RC2(EXT-RC1-03): 교체 재파싱에서 정본 교체 권한이 없으면(같은 사건 미입증·부분 추출·파싱 실패)
++    //   교체 기반 객체가 비워 둔 기존 대상자·구독자·금액 근거·정체성을 저장 레코드의 것으로 보존한다(정상정보 보존).
++    const rebuilt = extracted as unknown as Record<string, unknown>;
++    const prev = stored as unknown as Record<string, unknown>;
++    if (Array.isArray(prev.recipientDetails)) extracted.recipientDetails = prev.recipientDetails as ExtractedDisclosure["recipientDetails"];
++    if (Array.isArray(prev.subscribers)) extracted.subscribers = prev.subscribers as ExtractedDisclosure["subscribers"];
++    if (prev.amountCandidates !== undefined) rebuilt.amountCandidates = prev.amountCandidates;
++    for (const key of ["extractedDocumentId", "extractedEventId", "extractedTemporalRole"] as const) {
++      if (typeof prev[key] === "string") rebuilt[key] = prev[key];
++      else delete rebuilt[key];
++    }
++    if (prev.recipientProjectionMarker !== undefined) rebuilt.recipientProjectionMarker = prev.recipientProjectionMarker;
++  }
+   const corporateAction = extractCorporateAction({
+     receiptNo: row.receiptNo,
+     title: row.title,
+@@ -7171,7 +7380,7 @@ export async function refreshStoredDisclosureFromSource(
+     if (extracted.fundingAmount === null || (extracted.conversionPrice === null && /사채|전환|신주인수권|교환/.test(row.title))) {
+       try {
+         const viewerDocument = await fetchReportDocumentFromPublicViewer(row.receiptNo);
+-        applyStructuredFields(extracted, viewerDocument.structured, viewerDocument.documentSource);
++        applyStructuredFields(extracted, viewerDocument.structured, viewerDocument.documentSource, { recordLifecycle: storedLifecycle });
+         if (extracted.outstandingBonds.length === 0 && viewerDocument.structured.outstandingBonds.length > 0) {
+           extracted.outstandingBonds = viewerDocument.structured.outstandingBonds;
+         }
+diff --git a/artifacts/api-server/src/routes/public.ts b/artifacts/api-server/src/routes/public.ts
+index 128fdf3..1009c2b 100644
+--- a/artifacts/api-server/src/routes/public.ts
++++ b/artifacts/api-server/src/routes/public.ts
+@@ -487,18 +487,28 @@ const INTERNAL_EXTRACTED_KEYS = [
+   "gateIssues", "fieldSources", "amountCandidates", "extractedDocumentId", "extractedEventId", "extractedTemporalRole",
+   "recipientProjectionMarker",
+ ] as const;
+-// v2.2.8-RC1(공개 amountStatus 최소 계약): 공개 행의 금액 상태는 HELD | CONFLICT 뿐이다.
++// v2.2.8-RC1(공개 amountStatus 최소 계약) → v2.2.8-RC2(EXT-RC1-07): 공개 행의 금액 상태는 HELD | CONFLICT 뿐이다.
+ // 소유 범위(GROUP_TOTAL/EVENT_TOTAL)·후보금액·내부 근거는 공개 행에 싣지 않는다. 이전 저장 객체의
+-// 4상태 값(GROUP_TOTAL·EVENT_TOTAL)은 HELD 로 호환 투영한다.
+-const PUBLIC_AMOUNT_STATUSES = new Set(["HELD", "CONFLICT"]);
++// 4상태 값(GROUP_TOTAL·EVENT_TOTAL)·미등록 상태는 HELD 로 호환 투영한다.
++// 개별 행에 남아 있을 수 있는 내부 후보금액·근거 키 — 공개 행에서는 제거한다(원문 후보·내부 근거는 저장 객체에만 보존).
++const INTERNAL_RECIPIENT_ROW_KEYS = [
++  "amountCandidates", "candidateAmount", "ownership", "amountOwnership", "sourceCellId", "allocationRowKey",
++  "disposition", "reasonCodes", "extractedDocumentId", "extractedEventId", "extractedTemporalRole",
++  "recipientProjectionMarker", "gateIssues", "fieldSources", "rowEvidence", "identityEvidence",
++  "allocationEvidence", "identityProof", "identityBasis", "ownershipEvidence", "allocationFacts",
++] as const;
+ function toPublicRecipientRow(row: unknown): unknown {
+   if (!row || typeof row !== "object") return row;
+   const entry = row as Record<string, unknown>;
+-  if (!Object.prototype.hasOwnProperty.call(entry, "amountStatus")) return entry;
+-  const status = typeof entry.amountStatus === "string" && PUBLIC_AMOUNT_STATUSES.has(entry.amountStatus)
+-    ? entry.amountStatus
+-    : "HELD";
+-  return { ...entry, amountStatus: status };
++  // 원본(저장 객체)을 변형하지 않는다 — 사본에서만 내부 키를 걷어낸다.
++  const output: Record<string, unknown> = { ...entry };
++  for (const key of INTERNAL_RECIPIENT_ROW_KEYS) delete output[key];
++  if (!Object.prototype.hasOwnProperty.call(entry, "amountStatus")) return output;
++  // v2.2.8-RC2(EXT-RC1-07): HELD/CONFLICT·구 4상태·미등록 상태가 실제 숫자 금액과 함께 들어와도
++  //   공개 investmentAmount 는 null 로 강제 투영한다(상태만 바꾸고 기존 숫자를 남기지 않는다).
++  output.amountStatus = entry.amountStatus === "CONFLICT" ? "CONFLICT" : "HELD";
++  output.investmentAmount = null;
++  return output;
+ }
+ function toPublicExtracted(extracted: Record<string, unknown>): Record<string, unknown> {
+   const copy = { ...extracted };
+diff --git a/artifacts/dart-admin/src/lib/inspector-model.ts b/artifacts/dart-admin/src/lib/inspector-model.ts
+index 9320984..2258df1 100644
+--- a/artifacts/dart-admin/src/lib/inspector-model.ts
++++ b/artifacts/dart-admin/src/lib/inspector-model.ts
+@@ -967,20 +967,23 @@ export function recipientGroupsOf(extracted: Dict): {
+       const representative = textOf(entry.representative);
+       const largest = textOf(entry.largestShareholder);
+       const shares = numOf(entry.shares ?? entry.allocationShares ?? entry.allocatedShares);
+-      // v2.2.8(V228-F) → RC1(공개 amountStatus 최소 계약): 저장된 investmentAmount 가 **명시적 null** 이거나
+-      // 행 상태가 HELD|CONFLICT 면 보류된 금액이다 — shares × issuePrice 폴백으로 확정 금액을 다시 만들지 않는다.
+-      // 키 자체가 없을 때만 폴백을 쓴다. 실제 0원은 `investementAmount: 0` 명시값으로 그대로 0 이다(null·키 부재와 구분).
++      // v2.2.8(V228-F) → RC1(공개 amountStatus 최소 계약) → RC2(EXT-RC1-06): 금액 보류 지위(HELD|CONFLICT — 구 4상태 포함)는
++      // **금액 키의 존재 여부와 무관하게** 우선한다. 보류 행은 shares × issuePrice 폴백으로 확정 금액을 다시 만들지 않는다.
++      // 명시적 null 도 보류다. 실제 0원은 `investmentAmount: 0` 명시값으로 그대로 0 이다(null·키 부재와 구분).
++      // 키 부재 + 보류 상태 없음일 때만 기존 폴백(shares × issuePrice)을 쓴다.
+       const hasAmountKey = Object.prototype.hasOwnProperty.call(entry, "investmentAmount");
+       const rawExplicit = hasAmountKey ? numOf(entry.investmentAmount) : null;
+       const amountStatusValue = textOf(entry.amountStatus);
+-      const amountExplicitlyHeld = hasAmountKey
+-        && (rawExplicit === null || amountStatusValue === "HELD" || amountStatusValue === "CONFLICT");
+-      const derivedAmount = !amountExplicitlyHeld && shares !== null && issuePrice !== null && shares > 0
++      const disputedStatus = amountStatusValue === "HELD" || amountStatusValue === "CONFLICT"
++        || amountStatusValue === "GROUP_TOTAL" || amountStatusValue === "EVENT_TOTAL";
++      const explicitNull = hasAmountKey && rawExplicit === null;
++      const amountExplicitlyHeld = disputedStatus || explicitNull;
++      const derivedAmount = !amountExplicitlyHeld && !hasAmountKey && shares !== null && issuePrice !== null && shares > 0
+         ? Math.round(shares * issuePrice)
+         : null;
+       return {
+         name,
+-        amount: amountExplicitlyHeld ? null : (rawExplicit ?? derivedAmount),
++        amount: amountExplicitlyHeld ? null : (hasAmountKey ? rawExplicit : derivedAmount),
+         ratio: numOf(entry.investmentRatio),
+         // 대표·최다출자자·관계를 라벨 없이 나열하면 발행회사의 최대주주로 오해된다 —
+         // 각각 라벨을 붙인다. 기재생략 사유('규약상 비밀유지의무로 기재생략')도 그대로 표출한다.

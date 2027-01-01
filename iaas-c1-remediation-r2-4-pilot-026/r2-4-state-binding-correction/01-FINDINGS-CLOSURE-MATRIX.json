@@ -1,0 +1,236 @@
+{
+ "record_type": "IAAS_C1_R2_4_FINDINGS_CLOSURE_MATRIX",
+ "schema": "iaas-c1-r2-4.findings-closure-matrix.1",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.4",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-025",
+ "source_round": 6,
+ "astra_reply_sha256": "1cebbb59dfea10802aadd657e1e24be9d0796894d7bcbad0a54164f7255ad558",
+ "baseline_commit": "71a143a0e9fd72f7d28b0a24a12a8162f258fb21",
+ "boundary": {
+  "approval_issued": false,
+  "real_execution_layer_ready": false,
+  "pre_a": "NOT_RUN",
+  "hk_d7": "NOT_ISSUED",
+  "real_product_663": "NOT_RUN",
+  "execution": "BLOCKED",
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "iaas_only": true
+ },
+ "findings": [
+  {
+   "id": "C1R23-N01",
+   "severity": "High",
+   "status": "CLOSED_IN_R2_4_CANDIDATE",
+   "title_ko": "dispatch 자격식의 비-boolean 원소가 bool() 변환으로 참으로 승격",
+   "root_cause_ko": "evaluate_dispatch_eligibility_r2_3() L766이 bool(state_atoms.get(a))로 변환했고 소비 자격식 L699-700도 bool(first_entry_confirmed)를 사용했다.",
+   "correction_ko": "classify_atom_status()로 TRUE/FALSE/MISSING/UNKNOWN/INVALID_TYPE을 분류하고 정확한 boolean true만 TRUE로 인정한다. dispatch 13+4=17원소와 소비 자격식 20원소 및 first_entry_confirmed 주입에 동일 적용.",
+   "changed_files": [
+    "contracts/c1-r2-4-strict-eligibility-atom-contract.json",
+    "patches/PATCH-R2-4-01.json",
+    "verify_r2_4_integrated.py",
+    "fixtures/fixture-r6-ce-inputs.json",
+    "evidence/r6-ce-01-08-state-evaluation.json"
+   ],
+   "verifier_lines": [
+    "L223-233 classify_atom_status",
+    "L246-310 evaluate_dispatch_eligibility_r2_4",
+    "L312-401 evaluate_consumption_eligibility_r2_4"
+   ],
+   "counterexamples": [
+    "R6-CE-01",
+    "R6-CE-05"
+   ],
+   "negative_controls": [
+    "R2.3 evaluate_dispatch_eligibility_r2_3 same state -> bool('false') true (B-02)",
+    "R2.3 evaluate_consumption_eligibility_r2_3 first_entry_confirmed='false' -> eligible true (B-04)"
+   ],
+   "checks": [
+    "B-01",
+    "B-02",
+    "B-03",
+    "B-04",
+    "B-05",
+    "F-01",
+    "F-03",
+    "J-01",
+    "J-04"
+   ],
+   "residual_limits_ko": [
+    "합성 상태 계산 범위. 실제 운영 자격 발급·소비는 미수행."
+   ]
+  },
+  {
+   "id": "C1R23-N02",
+   "severity": "High",
+   "status": "CLOSED_IN_R2_4_CANDIDATE",
+   "title_ko": "실패 경로 준비 함수 consume_to_s07()이 CP-02 ES04·소비 자격 검증을 건너뛰고 소비 상태 생성",
+   "root_cause_ko": "R2.3 L1292-1310 consume_to_s07()은 S04 최초성만 확인하고 CRR·CRO·소비 레코드·A1을 직접 생성했으며 dispatch_atom_false 분기는 blocked=true를 고정 반환했다.",
+   "correction_ko": "run_connected_prefix_cp01_cp05() 공통 전이 함수 하나로 정상·실패 경로 모두 CP-01~05를 실행한다. 실패 전용 소비 생성 함수 제거, blocked는 계산값 파생, 시험 유형 분리.",
+   "changed_files": [
+    "contracts/c1-r2-4-common-transition-request-binding-contract.json",
+    "verify_r2_4_integrated.py",
+    "evidence/connected-path-transition-log-r2-4.json",
+    "evidence/failure-branch-evaluation-r2-4.json"
+   ],
+   "verifier_lines": [
+    "L571-762 run_connected_prefix_cp01_cp05",
+    "L764-883 run_connected_normal_path_r2_4",
+    "L885-954 run_connected_failure_branch",
+    "L956-1006 run_connected_blocked_variant_r2_4"
+   ],
+   "counterexamples": [
+    "R6-CE-02",
+    "R6-CE-06"
+   ],
+   "negative_controls": [
+    "R2.3 consume_to_s07 on ES04 FAIL -> transitions 1/1/1 (C-02, J-02)",
+    "R2.3 has no shared prefix (C-03, C-08)"
+   ],
+   "checks": [
+    "C-01",
+    "C-02",
+    "C-03",
+    "C-04",
+    "C-05",
+    "C-06",
+    "C-07",
+    "C-08",
+    "F-01",
+    "F-03",
+    "G-05",
+    "J-01",
+    "J-02"
+   ],
+   "residual_limits_ko": [
+    "사전 소비 주입 단위시험은 PRECONSUMED_FIXTURE_UNIT_TEST로 분리 표기하며 연결 경로 증거로 사용하지 않는다."
+   ]
+  },
+  {
+   "id": "C1R23-N03",
+   "severity": "Medium",
+   "status": "CLOSED_IN_R2_4_CANDIDATE",
+   "title_ko": "HSA-P1 사전 소비 요청과 후속 CRR·CRO·소비·A1 직접 결합 부족 및 CP-02 입력·출력 상태 핀 null",
+   "root_cause_ko": "R2.3 _binding_match()는 후속 기록끼리만 비교했고 CP-02는 input/output 해시가 null이었으며 C-03은 null 인접 비교를 생략했다.",
+   "correction_ko": "HSA-P1 pre_assigned_consumption_request_id에서 CP-03 CRR을 생성하고 CP-04 소비 결합·CP-05 A1·CP-06 S08 재검증 대상까지 사슬로 검증한다. CP-02는 입력 상태 핀·판정 근거 핀·출력 상태 핀을 모두 비-null 기록하며 누락 시 연결 증거 불완전으로 정상 도달 PASS를 금지한다.",
+   "changed_files": [
+    "contracts/c1-r2-4-common-transition-request-binding-contract.json",
+    "fixtures/fixture-connected-normal-path-r2-4.json",
+    "verify_r2_4_integrated.py",
+    "evidence/connected-path-transition-log-r2-4.json"
+   ],
+   "verifier_lines": [
+    "L515-534 verify_request_identity_chain",
+    "L536-558 cp02_evidence_complete",
+    "L625-662 CP-02 pins",
+    "L664-760 CP-03/04/05 request identity",
+    "L786-807 CP-06 chain recheck"
+   ],
+   "counterexamples": [
+    "R6-CE-03",
+    "R6-CE-07"
+   ],
+   "negative_controls": [
+    "R2.3 run_connected_normal_path on CRQ-002 fixture -> all_pass true (D-02)",
+    "R2.3 published connected-path-transition-log.json CP-02 pins null (D-04)"
+   ],
+   "checks": [
+    "D-01",
+    "D-02",
+    "D-03",
+    "D-04",
+    "D-05",
+    "F-01",
+    "F-03",
+    "J-01"
+   ],
+   "residual_limits_ko": [
+    "합성 요청 식별자(CRQ-001 등)는 실제 소비 요청 저장소 값이 아니다."
+   ]
+  },
+  {
+   "id": "C1R23-N04",
+   "severity": "Medium",
+   "status": "CLOSED_IN_R2_4_CANDIDATE",
+   "title_ko": "Phase-1에서 독립 A1 증거·과거 시도 근거가 있어도 공통 기록 부재만으로 NOT_CONSUMED 출력",
+   "root_cause_ko": "R2.3 derive_consumption_state() L546-583의 Phase-1 분기가 a1_anchor_present와 PRIOR_ATTEMPT_EVIDENCE를 소비 상태 계산에 사용하지 않았다.",
+   "correction_ko": "Phase-1·Phase-2 공통 결정표(R2.4_COMMON_V1)로 통합. NOT_CONSUMED는 A1 증거 부재 확인·과거 시도 근거 없음까지 요구하며, 독립 A1은 CONSUMED_CONFIRMED_BY_ANCHOR+충돌, 과거 시도 충돌은 UNKNOWN+PRIOR_ATTEMPT_EVIDENCE_CONFLICT로 분류하고 재사용·자동재소비·자동재개를 금지한다.",
+   "changed_files": [
+    "contracts/c1-r2-4-consumption-state-common-v1-contract.json",
+    "verify_r2_4_integrated.py",
+    "fixtures/fixture-r6-ce-inputs.json",
+    "evidence/r6-ce-01-08-state-evaluation.json"
+   ],
+   "verifier_lines": [
+    "L403-427 compute_predicates_r2_4",
+    "L429-458 derive_consumption_state_r2_4",
+    "L460-468 evaluate_entry_state_r2_4"
+   ],
+   "counterexamples": [
+    "R6-CE-04",
+    "R6-CE-08"
+   ],
+   "negative_controls": [
+    "R2.3 derive_consumption_state on CE-04 input -> NOT_CONSUMED (E-02)",
+    "R2.3 derive_consumption_state on CE-08 input -> NOT_CONSUMED (E-03)"
+   ],
+   "checks": [
+    "E-01",
+    "E-02",
+    "E-03",
+    "E-04",
+    "E-05",
+    "F-01",
+    "F-03",
+    "G-06",
+    "J-01"
+   ],
+   "residual_limits_ko": [
+    "R4-CE-06 소비 상태는 의도적으로 NOT_CONSUMED에서 UNKNOWN(PRIOR_ATTEMPT_EVIDENCE_CONFLICT)으로 변경됐다(G-06)."
+   ]
+  }
+ ],
+ "r6_counterexample_summary": {
+  "total": 8,
+  "match": 8,
+  "normal_model_accepted": 8,
+  "defect_model_rejected": 8,
+  "all_pass": true
+ },
+ "regression_summary": {
+  "r2_3": "73/73",
+  "r2_2": "53/53",
+  "r2_1": "48/48",
+  "r4_ce": "12/12",
+  "r5_ce": "10/10",
+  "truth_table": "29/29"
+ },
+ "r2_4_mr_mapping": {
+  "R2.4-MR-01": [
+   "contracts/c1-r2-4-strict-eligibility-atom-contract.json",
+   "evidence/r6-ce-01-08-state-evaluation.json#R6-CE-01,05"
+  ],
+  "R2.4-MR-02": [
+   "contracts/c1-r2-4-common-transition-request-binding-contract.json",
+   "verify_r2_4_integrated.py",
+   "evidence/failure-branch-evaluation-r2-4.json",
+   "evidence/r6-ce-01-08-state-evaluation.json#R6-CE-02,06"
+  ],
+  "R2.4-MR-03": [
+   "contracts/c1-r2-4-common-transition-request-binding-contract.json",
+   "fixtures/fixture-connected-normal-path-r2-4.json",
+   "evidence/connected-path-transition-log-r2-4.json",
+   "evidence/r6-ce-01-08-state-evaluation.json#R6-CE-03,07"
+  ],
+  "R2.4-MR-04": [
+   "contracts/c1-r2-4-consumption-state-common-v1-contract.json",
+   "evidence/r6-ce-01-08-state-evaluation.json#R6-CE-04,08",
+   "evidence/r2-3-regression-run.json",
+   "evidence/r2-2-regression-run.json",
+   "evidence/r2-1-regression-run.json",
+   "evidence/preservation-905-recheck.json",
+   "evidence/parent-cache-contact-and-output-path.json",
+   "SHA256SUMS.txt"
+  ]
+ }
+}

@@ -1,0 +1,133 @@
+--- a/artifacts/api-server/src/dart-bot/renderers/index.ts
++++ b/artifacts/api-server/src/dart-bot/renderers/index.ts
+@@ -224,6 +224,42 @@
+     }
+ 
+     const sectionTitle = isConversionExercise ? "당초 투자 주체" : isTreasuryShare ? "처분상대방" : "발행대상";
++    // P2-C 정책 B안(격리 시안 — 제품 반영 전): 상태 라벨(금액 보류/금액 충돌)을 행별로 명시하고,
++    //   부분합은 개별 소유권·동일 사건·중복 없음이 입증될 때만 표시한다.
++    const statusLabelOf = (r: { amountStatus?: unknown }): string | null =>
++      r.amountStatus === "CONFLICT" ? "금액 충돌" : r.amountStatus === "HELD" ? "금액 보류" : null;
++    const partialSumIsProvable = (): boolean => {
++      const rawExtracted = extracted as unknown as { extractedEventId?: unknown; amountCandidates?: unknown; recipientDetails?: Array<{ allocationRowKey?: unknown; name?: unknown }> };
++      const eventId = typeof rawExtracted.extractedEventId === "string" ? rawExtracted.extractedEventId : null;
++      // ① 동일 사건 — 단일 추출의 현재 사건 정체성이 CURRENT 로 확정돼 있어야 한다.
++      if (!eventId || !/:CURRENT:[a-z0-9]+$/.test(eventId)) return false;
++      // ② 중복 없음 — 원천 대상자 이름(정규화)이 중복이면 합산 근거가 흐려진다.
++      const nameKey = (v: unknown) => String(v ?? "").replace(/\s+/g, "").replace(/주식회사|㈜|\(주\)/g, "");
++      const rawNames = recipientDetails.map((r: { name?: unknown }) => nameKey(r.name)).filter(Boolean);
++      if (new Set(rawNames).size !== rawNames.length) return false;
++      const candidates = Array.isArray(rawExtracted.amountCandidates)
++        ? rawExtracted.amountCandidates as Array<Record<string, unknown>> : [];
++      if (candidates.length === 0) return false;
++      // ③ 개별 소유권 — 보류 행의 후보가 개인 소유(INDIVIDUAL)로 입증돼야 하고, 그룹·사건 총액 후보가 섞이면 불가.
++      const disputed = recipients.filter(isDisputedRecipientStatus);
++      if (disputed.length === 0) return false;
++      for (const row of disputed) {
++        const key = nameKey(row.name);
++        const matched = candidates.filter((c) => nameKey(c.name) === key || (typeof c.allocationRowKey === "string" && c.allocationRowKey.length > 0 && Array.isArray(rawExtracted.recipientDetails) && rawExtracted.recipientDetails.some((rr) => nameKey(rr.name) === key && rr.allocationRowKey === c.allocationRowKey)));
++        if (matched.length === 0) return false;
++        if (matched.some((c) => c.ownership !== "INDIVIDUAL")) return false;
++      }
++      // 후보의 원문 셀이 서로 다른 문서에서 오면 동일 사건 입증 불가.
++      const docKeys = new Set<string>();
++      for (const c of candidates) {
++        if (typeof c.sourceCellId === "string") {
++          const m = c.sourceCellId.match(/^doc:([^:]+):/);
++          if (m) docKeys.add(m[1]!);
++        }
++      }
++      if (docKeys.size > 1) return false;
++      return true;
++    };
+     if (recipients.length > 0) {
+       recipientLines.push("", sectionTitle, ...recipients.map((recipient) => {
+       const investmentRatio = (recipient.investmentAmount !== null && totalFundingAmount !== null && totalFundingAmount > 0)
+@@ -268,17 +304,41 @@
+           metaParts.push(`${repLabel}: ${text(repText ?? "")}`);
+         }
+       }
+-      const meta = metaParts.length > 0 ? ` (${metaParts.join(" / ")})` : "";
++      const statusLabel = statusLabelOf(recipient);
++      const metaPartsWithStatus = statusLabel ? [statusLabel, ...metaParts] : metaParts;
++      const meta = metaPartsWithStatus.length > 0
++        ? ` (${metaPartsWithStatus.join(statusLabel ? " · " : " / ")})`
++        : "";
+       const nameStr = text(formatRecipientName(recipient.name));
+       const details = [
+         `${nameStr}${meta}`,
+-        investStr,
++        statusLabel ? null : investStr,
+       ].filter(Boolean).join(" · ");
+ 
+       const paperWarning = formatPaperCompanyWarning((recipient as any).financials, recipient.name);
+       const paperLine = paperWarning ? `\n${paperWarning}` : "";
+       return `• ${details}${paperLine}`;
+       }));
++
++      // P2-C 정책 B안(격리 시안): 보류·충돌 행이 있으면 합계에서 제외함을 명시한다.
++      //   부분합 금액은 개별 소유권·동일 사건·중복 없음이 입증될 때만 숫자로 표시한다.
++      if (hasDisputedRecipient) {
++        const disputedRows = recipients.filter(isDisputedRecipientStatus);
++        const confirmedRows = recipients.filter((r) => !isDisputedRecipientStatus(r)
++          && typeof r.investmentAmount === "number" && Number.isFinite(r.investmentAmount) && r.investmentAmount > 0);
++        const confirmedSum = confirmedRows.reduce((sum, r) => sum + (r.investmentAmount as number), 0);
++        const conflictCount = disputedRows.filter((r) => r.amountStatus === "CONFLICT").length;
++        const excludedText = conflictCount > 0
++          ? `보류 ${disputedRows.length}건(금액 충돌 ${conflictCount}건 포함) 제외`
++          : `보류 ${disputedRows.length}건 제외`;
++        if (confirmedRows.length === 0 || confirmedSum <= 0) {
++          recipientLines.push(`※ ${excludedText} — 금액이 확정된 대상자가 없어 합계를 표시하지 않습니다.`);
++        } else if (partialSumIsProvable()) {
++          recipientLines.push(`확인된 금액 ${formatBillionWon(confirmedSum)} 원 (${excludedText})`);
++        } else {
++          recipientLines.push(`※ ${excludedText} — 부분합 산출 조건(개별 소유권·동일 사건·중복 없음)이 입증되지 않아 확인된 금액 합계를 표시하지 않습니다.`);
++        }
++      }
+     }
+ 
+     const commonRecipientsControllers = detectCommonControllers(
+--- a/artifacts/api-server/src/dart-bot/renderers/shared.ts
++++ b/artifacts/api-server/src/dart-bot/renderers/shared.ts
+@@ -594,13 +594,13 @@
+   const safeSubscribers = Array.isArray(subscribers) ? subscribers : [];
+ 
+   if (safeRecipients.length > 0) {
+-    const grouped = new Map<string, { name: string; totalAmount: number; count: number; largestShareholder?: string | boolean | null; representative?: string | null; held?: boolean }>();
++    const grouped = new Map<string, { name: string; totalAmount: number; count: number; largestShareholder?: string | boolean | null; representative?: string | null; held?: boolean; status?: "HELD" | "CONFLICT" | null }>();
+     for (const r of safeRecipients) {
+       if (!r.name || r.name.trim() === "-" || r.name.trim() === "확인 필요" || /^(?:구\s*분|성\s*명|기관명|대상자명?)$/.test(r.name.trim())) continue;
+       const cleanName = formatRecipientName(r.name);
+       const groupKey = cleanName.replace(/\s+/g, "").replace(/주식회사|㈜|\(주\)/g, "");
+       const rowStatus = normalizeRecipientAmountStatus(r.amountStatus);
+-      const prev = grouped.get(groupKey) ?? { name: cleanName, totalAmount: 0, count: 0, largestShareholder: r.largestShareholder, representative: r.representative, held: false };
++      const prev = grouped.get(groupKey) ?? { name: cleanName, totalAmount: 0, count: 0, largestShareholder: r.largestShareholder, representative: r.representative, held: false, status: null as "HELD" | "CONFLICT" | null };
+       if (!prev.largestShareholder && r.largestShareholder) prev.largestShareholder = r.largestShareholder;
+       if (!prev.representative && r.representative) prev.representative = r.representative;
+       if (/주식회사/.test(cleanName) && !/주식회사/.test(prev.name)) prev.name = cleanName;
+@@ -611,6 +611,7 @@
+         largestShareholder: prev.largestShareholder,
+         representative: prev.representative,
+         held: prev.held === true || rowStatus !== null,
++        status: prev.status === "CONFLICT" || rowStatus === "CONFLICT" ? "CONFLICT" : (prev.status === "HELD" || rowStatus === "HELD" ? "HELD" : null),
+       });
+     }
+ 
+@@ -621,7 +622,7 @@
+     const hasHeld = sorted.some((d) => d.held === true);
+     const totalSum = hasHeld ? 0 : sorted.reduce((sum, d) => sum + d.totalAmount, 0);
+ 
+-    const formatEntry = (name: string, data: { name: string; totalAmount: number; count: number; largestShareholder?: string | boolean | null; representative?: string | null; held?: boolean }) => {
++    const formatEntry = (name: string, data: { name: string; totalAmount: number; count: number; largestShareholder?: string | boolean | null; representative?: string | null; held?: boolean; status?: "HELD" | "CONFLICT" | null }) => {
+       const metaParts: string[] = [];
+       if (typeof data.largestShareholder === "string" && data.largestShareholder.trim() && !/^(true|false)$/i.test(data.largestShareholder.trim())) {
+         const shText = formatShareholderText(data.largestShareholder);
+@@ -642,6 +643,8 @@
+         const ratioStr = totalSum > 0 ? ` (전체 조달규모의 ${((data.totalAmount / totalSum) * 100).toFixed(1)}%)` : "";
+         return `${name}${meta} · 투자 ${formatBillionWon(data.totalAmount)} 원${ratioStr}`;
+       }
++      // P2-C 정책 B안(격리 시안): 요약에서도 보류 행을 빈 금액으로 두지 않고 상태 라벨로 명시한다.
++      if (data.held) return `${name}${meta} · ${data.status === "CONFLICT" ? "금액 충돌" : "금액 보류"}`;
+       return `${name}${meta}`;
+     };
+ 

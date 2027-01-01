@@ -1,0 +1,315 @@
+{
+  "summary": {
+    "phase": "post",
+    "tag": "r16a-post",
+    "tree": "/workspace/.tmp/d03_r17g/dart",
+    "startedAt": "2027-01-01T03:35:23.476Z",
+    "finishedAt": "2027-01-01T03:35:24.565Z",
+    "total": 7,
+    "pass": 7,
+    "fail": 0,
+    "checks": 19,
+    "checksPass": 19,
+    "failedCases": [],
+    "passedCases": [
+      "FIN-H21",
+      "FIN-H22",
+      "FIN-H23",
+      "FIN-H24",
+      "FIN-H25",
+      "FIN-H26",
+      "FIN-H27"
+    ],
+    "expectedCases": 7
+  },
+  "cases": [
+    {
+      "caseId": "FIN-H21",
+      "title": "EXT-R15-01 FIN-X15-01 — 제약 2행(90억 G1/G2)+자유 90억 → 실현 최대 270억·POSSIBLE_EXCESS (교정 전 180억·WITHIN)",
+      "checks": [
+        {
+          "name": "400 · 실현 최소 90억 · 실현 최대 270억 EXACT · POSSIBLE_EXCESS/FEASIBLE_RANGE_EXCEEDS_FUNDING",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "min": 9000000000,
+            "max": 27000000000,
+            "fc": "POSSIBLE_EXCESS"
+          }
+        },
+        {
+          "name": "최대 증거 3단위(제약 G1·G2 90억 + 자유 가상 90억)·3행 배정 · maximumSearchComplete true · 비율 135% EXACT_FEASIBLE_MAXIMUM",
+          "pass": true,
+          "detail": {
+            "maxProof": {
+              "units": [
+                {
+                  "unitKey": "group:G1",
+                  "amount": 9000000000
+                },
+                {
+                  "unitKey": "group:G2",
+                  "amount": 9000000000
+                },
+                {
+                  "unitKey": "unconstrained-max:9000000000#0",
+                  "amount": 9000000000
+                }
+              ],
+              "n": 3
+            },
+            "pmr": 135
+          }
+        },
+        {
+          "name": "detail·error 에 가능한 최대 합계 270억 · POSSIBLE_EXCESS 문구 일치",
+          "pass": true,
+          "detail": {
+            "detail": "소유권 범위 미확인: 보수적 하한 9,000,000,000원 · 실현 가능한 최소 합계 9,000,000,000원 · 가능한 최대 합계 27,000,000,000원 — 비율: 보수적 하한 비율 45.0%(하한 추정치) · 실현 가능한 최소 비율 45.0% · 가능한 최대 비율 135.0%; 조달금액 20,000,000,000원 대비 POSSIBLE_EXCESS(FEASIBLE_RANGE_EXCEEDS_FUNDING) 상태이고, 공동·그룹 총액 소유 표식 또는 같은 이름·금액의 중복 근거 후보 5건은 개별 독립 금액의 단순 합계로 확정할 수 없습니다(소유권 근거 상태: CONFLICT, 모호 사유: SAME_CELL_GROUP_CONFLICT) — 공동 금액의 중복 귀속 여부를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "FIN-H22",
+      "title": "EXT-R15-01 FIN-X15-01 변형 — 자유 40억+50억 → 최소 180억·최대 270억·POSSIBLE_EXCESS",
+      "checks": [
+        {
+          "name": "400 · 최소 180억 · 최대 270억 EXACT · 완화 상한 270억 · POSSIBLE_EXCESS",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "min": 18000000000,
+            "max": 27000000000,
+            "fc": "POSSIBLE_EXCESS"
+          }
+        },
+        {
+          "name": "최대 증거 4단위(G1·G2 90억 + 자유 40·50억)·4행 배정",
+          "pass": true,
+          "detail": {
+            "units": [
+              {
+                "unitKey": "group:G1",
+                "amount": 9000000000
+              },
+              {
+                "unitKey": "group:G2",
+                "amount": 9000000000
+              },
+              {
+                "unitKey": "unconstrained-max:4000000000#0",
+                "amount": 4000000000
+              },
+              {
+                "unitKey": "unconstrained-max:5000000000#1",
+                "amount": 5000000000
+              }
+            ]
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "FIN-H23",
+      "title": "EXT-R15-02·03 — 깊이 상한 중단: 실행 가능성 미입증 → UNKNOWN, 완화 비율 36%를 가능한 최대 비율로 표시 금지",
+      "checks": [
+        {
+          "name": "400 · CONSERVATIVE_ONLY · RECURSION_DEPTH_EXCEEDED · accepted 0 · NOT_ESTABLISHED/NOT_RUN · UNKNOWN(RANGE_UNCONFIRMED)",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "st": "CONSERVATIVE_ONLY",
+            "reason": "RECURSION_DEPTH_EXCEEDED",
+            "fc": "UNKNOWN",
+            "fState": "NOT_ESTABLISHED"
+          }
+        },
+        {
+          "name": "RELAXED_UPPER_BOUND 비율 분리: 실현 최대 비율 null · 완화 비율 36% 별도 라벨 · '· 가능한 최대 비율' 부재",
+          "pass": true,
+          "detail": {
+            "maxSt": "RELAXED_UPPER_BOUND",
+            "fmr": null,
+            "pmr": 36,
+            "kind": "RELAXED_UPPER_BOUND_ESTIMATE",
+            "rur": 36
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "FIN-H24",
+      "title": "EXT-R15-03 EXACT 정상 소규모 보존 — pairwise 180~270억·DEFINITE_EXCESS·실현 비율 225%/완화 450% 필드 분리",
+      "checks": [
+        {
+          "name": "400 · 최소 180억 · 최대 270억 EXACT · 완화 상한 540억 · DEFINITE_EXCESS/FEASIBLE_MINIMUM_EXCEEDS_FUNDING",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "min": 18000000000,
+            "max": 27000000000,
+            "fc": "DEFINITE_EXCESS"
+          }
+        },
+        {
+          "name": "비율 분리: 실현 최대 225% · 완화 450% · possibleMaxRatioPercent 225/EXACT_FEASIBLE_MAXIMUM · 문구 225.0%만 표시(450.0% 부재)",
+          "pass": true,
+          "detail": {
+            "fmr": 225,
+            "rur": 450,
+            "detail": "소유권 범위 미확인: 보수적 하한 9,000,000,000원 · 실현 가능한 최소 합계 18,000,000,000원 · 실현 가능한 최대 합계 27,000,000,000원 · 행 합산 상한(완화) 54,000,000,000원 — 비율: 보수적 하한 비율 75.0%(하한 추정치) · 실현 가능한 최소 비율 150.0% · 가능한 최대 비율 225.0%; 조달금액 12,000,000,000원 대비 DEFINITE_EXCESS(FEASIBLE_MINIMUM_EXCEEDS_FUNDING) 상태이고, 공동·그룹 총액 소유 표식 또는 같은 이름·금액의 중복 근거 후보 12건은 개별 독립 금액의 단순 합계로 확정할 수 없습니다(소유권 근거 상태: CONFLICT, 모호 사유: SAME_CELL_GROUP_CONFLICT"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "FIN-H25",
+      "title": "EXT-R15-04 — 혼합 산술 실패 해석: 최대 UNCONFIRMED·proof 상태 일치(교정 전 외부 null+EXACT+내부 9e15 모순)",
+      "checks": [
+        {
+          "name": "400 · 안전 정수 보류 경고 · 해석 산술 실패 1건 보존(accepted 1 · arithmetic 1)",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "acc": 1,
+            "ar": 1
+          }
+        },
+        {
+          "name": "최대 상태 일치: 외부 feasibleMaximum null/UNCONFIRMED ↔ proof null/UNCONFIRMED/UNSAFE_INTEGER_SUM · maximumSearchComplete false · interpretationArithmeticUnrepresentable 1",
+          "pass": true,
+          "detail": {
+            "maxSt": "UNCONFIRMED",
+            "maxProof": {
+              "st": "UNCONFIRMED",
+              "max": null,
+              "reason": "UNSAFE_INTEGER_SUM",
+              "complete": false,
+              "iar": 1
+            }
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "FIN-H26",
+      "title": "EXT-R15-05 후보 집합 밀집형(100키×100행) — 후보 키 비용 예산 연동·기본 예산에서 CONSERVATIVE_ONLY 안전 강등(500 없음)",
+      "checks": [
+        {
+          "name": "400(500 아님) · CONSERVATIVE_ONLY · SEARCH_BUDGET_EXCEEDED · searchSteps 400001 · accepted 1 · PROVEN_FEASIBLE/PARTIAL",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "st": "CONSERVATIVE_ONLY",
+            "reason": "SEARCH_BUDGET_EXCEEDED",
+            "steps": 400001,
+            "acc": 1
+          }
+        },
+        {
+          "name": "실현 최대 null/RELAXED_UPPER_BOUND · WITHIN(RELAXED_UPPER_BOUND_WITHIN_FUNDING) · 응답 지연 통제(<10s)",
+          "pass": true,
+          "detail": {
+            "maxSt": "RELAXED_UPPER_BOUND",
+            "fc": "WITHIN",
+            "durationMs": 23
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "FIN-H27",
+      "title": "EXT-R15-05 본문 512KB 상한 직전 최대 입력 4종 + 동시 5요청 — 500 없음·지연 측정·정상 소규모 보존",
+      "checks": [
+        {
+          "name": "(a) 행 수 최대형 5200행 507828B(495.9KB) — 500 아님·응답 361ms",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "bytes": 507828,
+            "durationMs": 361
+          }
+        },
+        {
+          "name": "(b) 후보 집합 밀집형 1200키×1200행 507115B(495.2KB) — 500 아님·CONSERVATIVE_ONLY 강등·272ms",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "bytes": 507115,
+            "durationMs": 272,
+            "st": "CONSERVATIVE_ONLY",
+            "reason": "SEARCH_BUDGET_EXCEEDED"
+          }
+        },
+        {
+          "name": "(c) 서로 다른 금액 버킷 600종 507205B(495.3KB) — 500 아님·CONSERVATIVE_ONLY 강등·48ms",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "bytes": 507205,
+            "durationMs": 48,
+            "st": "CONSERVATIVE_ONLY",
+            "reason": "INCONSISTENT_EVIDENCE"
+          }
+        },
+        {
+          "name": "(d) 중복 이름 최대형 1000행 507436B(495.5KB) — 500 아님·업무 신원 중복 400 거부·17ms",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "bytes": 507436,
+            "durationMs": 17,
+            "wcodes": [],
+            "err": "업무 신원 기반 배열 병합 불가(DUPLICATE_ARRAY_IDENTITY): recipientDetails: draft에서 업무 신원(name:같은이름최대)이 중복되어 어느 항목의 원본인지 확정할 수 없습니다"
+          }
+        },
+        {
+          "name": "동시 5요청 전건 400(500 없음) · 최대 지연 74.4ms · 총 75.7ms · 전체≥최대 개별",
+          "pass": true,
+          "detail": {
+            "statuses": [
+              400,
+              400,
+              400,
+              400,
+              400
+            ],
+            "durations": [
+              74.17779499999983,
+              72.007836,
+              74.16406600000005,
+              72.17480599999999,
+              74.44550600000002
+            ],
+            "maxDuration": 74.44550600000002,
+            "wallMs": 75.73227500000007,
+            "prepareDurations": [
+              10.493,
+              11.611,
+              11.987,
+              8.333,
+              10.672
+            ]
+          }
+        },
+        {
+          "name": "정상 소규모 사례 보존(동시 요청 중 pairwise: 최소 180억·실현 최대 270억 EXACT·DEFINITE_EXCESS) — 최대 입력 이후에도 동일",
+          "pass": true,
+          "detail": {
+            "min": 18000000000,
+            "max": 27000000000,
+            "fc": "DEFINITE_EXCESS"
+          }
+        }
+      ],
+      "pass": true
+    }
+  ]
+}

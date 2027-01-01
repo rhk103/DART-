@@ -1,0 +1,270 @@
+{
+  "schema": "d03-r1b-mutation-verification-v1",
+  "generatedAt": "2026-12-28T10:07:37.721Z",
+  "baseline": {
+    "distFileCount": 184,
+    "distNormalizedFingerprint": "ee09a10cc3079c5a8b0870d3d02402e55abe2c912f541c63bb2e19634d1febac",
+    "bundles": {
+      "probe": "d3ae6667b1afd37ee898ae3e86cdadc8ade08c97ce8f0ea875a9905ed02f41ee",
+      "service": "f81d81eb662ea4c8ff68e2eec309cdbb6d12524e5143834339550a0066f3879d",
+      "inspector": "b38652df4d10c09168aa576a987742bb57b149de2fca6f7cce939b97b2a1f64a",
+      "publicProjection": "a281bb863d30192d320bbf30478fa6dfdc3059232329eee4370288da07654d78"
+    },
+    "sourceHashes": {
+      "artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts": "babd1752e870746fab8af804607806cdd4c9648a2bbafa45213bc679af625ceb"
+    },
+    "semantic": {
+      "schema": "d03-r1b-rc2-semantic-result-v1",
+      "phase": "post-px-fix",
+      "total": 6,
+      "pass": 6,
+      "fail": 0,
+      "tests": [
+        {
+          "name": "RC2-SEMANTIC-B01: 실제 rights_issue no-round 사건 ID — 권한 통과 후 PARTIAL 보호(기존 subscribers 보존)",
+          "status": "PASS"
+        },
+        {
+          "name": "RC2-SEMANTIC-C01: 실제 no-round 사건 ID — 물리 키 불일치 행은 index·이름 fallback 없이 HELD+CONFLICT 투영",
+          "status": "PASS"
+        },
+        {
+          "name": "RC2-SEMANTIC-C02: 실제 no-round 사건 ID — 중복 물리 키 결정은 어느 행도 자동 선택하지 않고 HELD(모호성 보류)",
+          "status": "PASS"
+        },
+        {
+          "name": "RC2-AUTH-NEG: 미입증 구체 회차(body fallback) 동일 사건 갱신은 UNRESOLVED_HOLD — 기존 정상 대상자 보존",
+          "status": "PASS"
+        },
+        {
+          "name": "RC2-AUTH-POS: 정본 회차 근거(title 또는 저장본 PROVEN)가 있으면 정상 동일 사건 갱신(SAME_EVENT_REFRESH→REPLACE)",
+          "status": "PASS"
+        },
+        {
+          "name": "RC2-COVERAGE: 권한 통과(SAME_EVENT_REFRESH) 후 PARTIAL·FAILED·UNRESOLVED 보호가 실제 도달한다",
+          "status": "PASS"
+        }
+      ]
+    },
+    "frozen": {
+      "p1d": "16/16 PASS (results/rc2-frozen-p1d.json)",
+      "p2g": "14/16 PASS (C01·C02 FAIL)"
+    }
+  },
+  "mutations": [
+    {
+      "id": "MUT-01",
+      "label": "PARTIAL 보호만 제거",
+      "file": "artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts",
+      "dedicatedTest": "RC2-COVERAGE",
+      "mutationApplied": true,
+      "semanticStatus": 1,
+      "semanticFailures": [
+        {
+          "name": "RC2-SEMANTIC-B01: 실제 rights_issue no-round 사건 ID — 권한 통과 후 PARTIAL 보호(기존 subscribers 보존)",
+          "details": [
+            "error: |-",
+            "expected: 'coverage:PARTIAL'",
+            "actual: 'coverage-partial-allowed'"
+          ]
+        },
+        {
+          "name": "RC2-COVERAGE: 권한 통과(SAME_EVENT_REFRESH) 후 PARTIAL·FAILED·UNRESOLVED 보호가 실제 도달한다",
+          "details": [
+            "error: |-",
+            "expected: 'coverage:PARTIAL'",
+            "actual: 'coverage-partial-allowed'"
+          ]
+        }
+      ],
+      "dedicatedTestFailed": true,
+      "verdict": "KILLED",
+      "frozenUnderMutation": [
+        {
+          "id": "RC1-C01",
+          "failedChecks": [
+            "rowStatuses",
+            "rowAmounts",
+            "row0CandidateReason"
+          ]
+        },
+        {
+          "id": "RC1-C02",
+          "failedChecks": [
+            "rowStatuses",
+            "rowAmounts"
+          ]
+        }
+      ],
+      "frozenStillPassCount": 14,
+      "restored": {
+        "sourceHashMatch": true,
+        "distFingerprintMatch": true,
+        "bundleMatch": true,
+        "restoredSourceHash": "babd1752e870746fab8af804607806cdd4c9648a2bbafa45213bc679af625ceb",
+        "restoredDistFingerprint": "ee09a10cc3079c5a8b0870d3d02402e55abe2c912f541c63bb2e19634d1febac",
+        "restoredBundles": {
+          "probe": "d3ae6667b1afd37ee898ae3e86cdadc8ade08c97ce8f0ea875a9905ed02f41ee",
+          "service": "f81d81eb662ea4c8ff68e2eec309cdbb6d12524e5143834339550a0066f3879d",
+          "inspector": "b38652df4d10c09168aa576a987742bb57b149de2fca6f7cce939b97b2a1f64a",
+          "publicProjection": "a281bb863d30192d320bbf30478fa6dfdc3059232329eee4370288da07654d78"
+        }
+      }
+    },
+    {
+      "id": "MUT-02",
+      "label": "물리 키 불일치 보호만 제거 (index·이름 fallback 연결)",
+      "file": "artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts",
+      "dedicatedTest": "RC2-SEMANTIC-C01",
+      "mutationApplied": true,
+      "semanticStatus": 1,
+      "semanticFailures": [
+        {
+          "name": "RC2-SEMANTIC-C01: 실제 no-round 사건 ID — 물리 키 불일치 행은 index·이름 fallback 없이 HELD+CONFLICT 투영",
+          "details": [
+            "error: |-",
+            "expected: ~",
+            "actual:"
+          ]
+        }
+      ],
+      "dedicatedTestFailed": true,
+      "verdict": "KILLED",
+      "frozenUnderMutation": [
+        {
+          "id": "RC1-B04",
+          "failedChecks": [
+            "rowStatuses:unlinkedEvidence",
+            "candidateOwnerships:unlinkedEvidence",
+            "candidateReason:unlinkedEvidence"
+          ]
+        },
+        {
+          "id": "RC1-C01",
+          "failedChecks": [
+            "linkDecided",
+            "linkBasis",
+            "rowStatuses",
+            "rowAmounts",
+            "row0CandidateReason"
+          ]
+        },
+        {
+          "id": "RC1-C02",
+          "failedChecks": [
+            "rowStatuses",
+            "rowAmounts"
+          ]
+        }
+      ],
+      "frozenStillPassCount": 13,
+      "restored": {
+        "sourceHashMatch": true,
+        "distFingerprintMatch": true,
+        "bundleMatch": true,
+        "restoredSourceHash": "babd1752e870746fab8af804607806cdd4c9648a2bbafa45213bc679af625ceb",
+        "restoredDistFingerprint": "ee09a10cc3079c5a8b0870d3d02402e55abe2c912f541c63bb2e19634d1febac",
+        "restoredBundles": {
+          "probe": "d3ae6667b1afd37ee898ae3e86cdadc8ade08c97ce8f0ea875a9905ed02f41ee",
+          "service": "f81d81eb662ea4c8ff68e2eec309cdbb6d12524e5143834339550a0066f3879d",
+          "inspector": "b38652df4d10c09168aa576a987742bb57b149de2fca6f7cce939b97b2a1f64a",
+          "publicProjection": "a281bb863d30192d320bbf30478fa6dfdc3059232329eee4370288da07654d78"
+        }
+      }
+    },
+    {
+      "id": "MUT-03",
+      "label": "중복 물리 키 보호만 제거 (첫 결정 자동 채택)",
+      "file": "artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts",
+      "dedicatedTest": "RC2-SEMANTIC-C02",
+      "mutationApplied": true,
+      "semanticStatus": 1,
+      "semanticFailures": [
+        {
+          "name": "RC2-SEMANTIC-C02: 실제 no-round 사건 ID — 중복 물리 키 결정은 어느 행도 자동 선택하지 않고 HELD(모호성 보류)",
+          "details": [
+            "error: |-",
+            "expected: ~",
+            "actual:"
+          ]
+        }
+      ],
+      "dedicatedTestFailed": true,
+      "verdict": "KILLED",
+      "frozenUnderMutation": [
+        {
+          "id": "RC1-C01",
+          "failedChecks": [
+            "rowStatuses",
+            "rowAmounts",
+            "row0CandidateReason"
+          ]
+        },
+        {
+          "id": "RC1-C02",
+          "failedChecks": [
+            "linkDecided",
+            "linkBasis",
+            "rowStatuses",
+            "rowAmounts"
+          ]
+        }
+      ],
+      "frozenStillPassCount": 14,
+      "restored": {
+        "sourceHashMatch": true,
+        "distFingerprintMatch": true,
+        "bundleMatch": true,
+        "restoredSourceHash": "babd1752e870746fab8af804607806cdd4c9648a2bbafa45213bc679af625ceb",
+        "restoredDistFingerprint": "ee09a10cc3079c5a8b0870d3d02402e55abe2c912f541c63bb2e19634d1febac",
+        "restoredBundles": {
+          "probe": "d3ae6667b1afd37ee898ae3e86cdadc8ade08c97ce8f0ea875a9905ed02f41ee",
+          "service": "f81d81eb662ea4c8ff68e2eec309cdbb6d12524e5143834339550a0066f3879d",
+          "inspector": "b38652df4d10c09168aa576a987742bb57b149de2fca6f7cce939b97b2a1f64a",
+          "publicProjection": "a281bb863d30192d320bbf30478fa6dfdc3059232329eee4370288da07654d78"
+        }
+      }
+    },
+    {
+      "id": "MUT-04",
+      "label": "미입증 구체 회차 HOLD만 제거",
+      "file": "artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts",
+      "dedicatedTest": "RC2-AUTH-NEG",
+      "mutationApplied": true,
+      "semanticStatus": 1,
+      "semanticFailures": [
+        {
+          "name": "RC2-AUTH-NEG: 미입증 구체 회차(body fallback) 동일 사건 갱신은 UNRESOLVED_HOLD — 기존 정상 대상자 보존",
+          "details": [
+            "error: |-",
+            "expected: 'UNRESOLVED_HOLD'",
+            "actual: 'SAME_EVENT_REFRESH'"
+          ]
+        }
+      ],
+      "dedicatedTestFailed": true,
+      "verdict": "KILLED",
+      "frozenUnderMutation": [],
+      "frozenStillPassCount": 16,
+      "restored": {
+        "sourceHashMatch": true,
+        "distFingerprintMatch": true,
+        "bundleMatch": true,
+        "restoredSourceHash": "babd1752e870746fab8af804607806cdd4c9648a2bbafa45213bc679af625ceb",
+        "restoredDistFingerprint": "ee09a10cc3079c5a8b0870d3d02402e55abe2c912f541c63bb2e19634d1febac",
+        "restoredBundles": {
+          "probe": "d3ae6667b1afd37ee898ae3e86cdadc8ade08c97ce8f0ea875a9905ed02f41ee",
+          "service": "f81d81eb662ea4c8ff68e2eec309cdbb6d12524e5143834339550a0066f3879d",
+          "inspector": "b38652df4d10c09168aa576a987742bb57b149de2fca6f7cce939b97b2a1f64a",
+          "publicProjection": "a281bb863d30192d320bbf30478fa6dfdc3059232329eee4370288da07654d78"
+        }
+      }
+    }
+  ],
+  "postRestoreSemantic": {
+    "status": 0,
+    "failures": [],
+    "summary": "# tests 6 # pass 6 # fail 0"
+  },
+  "allRestored": true
+}

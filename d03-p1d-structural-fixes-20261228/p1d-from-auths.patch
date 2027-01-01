@@ -1,0 +1,1627 @@
+diff --git a/artifacts/api-server/src/dart-bot/attachment-inheritance.ts b/artifacts/api-server/src/dart-bot/attachment-inheritance.ts
+index d125acb..f056f5a 100644
+--- a/artifacts/api-server/src/dart-bot/attachment-inheritance.ts
++++ b/artifacts/api-server/src/dart-bot/attachment-inheritance.ts
+@@ -23,6 +23,13 @@ import {
+ } from "./dart-client";
+ import { logger } from "../lib/logger";
+ import { tagFieldSource } from "./extracted-provenance";
++import { internalDecisionsOf } from "./parse/internal-decisions";
++import { recipientRowKeyOf } from "./parse/recipient-row-identity";
++import {
++  projectRecipientAmountStatus,
++  type AllocationDecisionView,
++  type RecipientRowLike,
++} from "./parse/recipient-projection-authority";
+ import type { ExtractedDisclosure } from "./types";
+ 
+ /** 원문을 읽는 함수 — 단위 테스트에서 갈아끼운다. */
+@@ -211,6 +218,10 @@ export function copyEmptyCoreValues(
+   const overwrite = options.overwrite === true;
+   const targetRecord = target as unknown as Record<string, unknown>;
+   const sourceRecord = source as unknown as Record<string, unknown>;
++  // P1-D(P0D-FIND-03): 원천 행의 물리 신원 키는 복제 전에 원본 객체에서 읽는다(상속 후 금액 상태 투영에 쓴다).
++  const sourceRecipientKeys: Array<string | null> = Array.isArray(sourceRecord.recipientDetails)
++    ? (sourceRecord.recipientDetails as unknown[]).map((row) => (row && typeof row === "object" ? recipientRowKeyOf(row as object) : null))
++    : [];
+ 
+   for (const field of INHERIT_SCALARS) {
+     if (!overwrite && !isEmptyValue(targetRecord[field])) continue;
+@@ -232,6 +243,20 @@ export function copyEmptyCoreValues(
+     tagFieldSource(target, field, "inherited");
+     filled.push(field);
+   }
++  // P1-D(P0D-FIND-03): `[첨부정정]` 상속은 금액 상태 투영 **이후**에 실행됐다 — 빈 recipientDetails 를
++  //   원천 structured 에서 그대로 복사하면 원천의 보류·충돌 판정(HELD/CONFLICT)이 사라지고 숫자 금액이
++  //   확정 금액처럼 들어온다. 상속한 행을 일반 저장 경로와 같은 공통 투영기로 다시 투영한다.
++  if (filled.includes("recipientDetails")) {
++    const allocationDecision = (internalDecisionsOf(source)?.recipientAllocation ?? null) as AllocationDecisionView | null;
++    if (allocationDecision) {
++      projectRecipientAmountStatus(
++        targetRecord,
++        targetRecord.recipientDetails as RecipientRowLike[],
++        sourceRecipientKeys,
++        allocationDecision,
++      );
++    }
++  }
+ 
+   for (const [field, keys] of Object.entries(INHERIT_OBJECT_KEYS)) {
+     const value = sourceRecord[field];
+diff --git a/artifacts/api-server/src/dart-bot/correction-comparison.ts b/artifacts/api-server/src/dart-bot/correction-comparison.ts
+index dd027ce..fb61659 100644
+--- a/artifacts/api-server/src/dart-bot/correction-comparison.ts
++++ b/artifacts/api-server/src/dart-bot/correction-comparison.ts
+@@ -82,7 +82,9 @@ function nonEmptyRecipientValue(value: Record<string, unknown>): unknown {
+   if (source.length === 0 || typeof source[0] !== "object" || source[0] === null) {
+     return source.slice().sort((left, right) => String(left).localeCompare(String(right)));
+   }
+-  const aggregated = new Map<string, number | null>();
++  // P1-D(P0D-FIND-05): 금액만 비교하면 `null + HELD` ↔ `null + CONFLICT` 같은 업무 상태 변경이 사라진다.
++  //   미기재(상태 없음) · 보류(HELD) · 충돌(CONFLICT) 을 구분하는 상태를 정규화 값에 함께 넣는다.
++  const aggregated = new Map<string, { amount: number | null; status: "HELD" | "CONFLICT" | null }>();
+   for (const item of source) {
+     if (!item || typeof item !== "object") continue;
+     const record = item as Record<string, unknown>;
+@@ -94,16 +96,26 @@ function nonEmptyRecipientValue(value: Record<string, unknown>): unknown {
+       : typeof record.investmentAmount === "string" && /^[+-]?\d[\d,]*(?:\.\d+)?$/.test(record.investmentAmount.trim())
+       ? Number(record.investmentAmount.replace(/,/g, ""))
+       : null;
++    const rawStatus = typeof record.amountStatus === "string" ? record.amountStatus : "";
++    const status: "HELD" | "CONFLICT" | null = rawStatus === "CONFLICT"
++      ? "CONFLICT"
++      : (rawStatus === "HELD" || rawStatus === "GROUP_TOTAL" || rawStatus === "EVENT_TOTAL" ? "HELD" : null);
+     const previous = aggregated.get(name);
+-    aggregated.set(
+-      name,
+-      previous === null || amount === null
+-        ? null
+-        : (previous ?? 0) + amount,
+-    );
++    aggregated.set(name, {
++      amount: previous === undefined
++        ? amount
++        : (previous.amount === null || amount === null ? null : previous.amount + amount),
++      status: previous?.status === "CONFLICT" || status === "CONFLICT"
++        ? "CONFLICT"
++        : (previous?.status === "HELD" || status === "HELD" ? "HELD" : null),
++    });
+   }
+   return [...aggregated.entries()]
+-    .map(([name, investmentAmount]) => ({ name, investmentAmount }))
++    .map(([name, entry]) => ({
++      name,
++      investmentAmount: entry.amount,
++      ...(entry.status ? { amountStatus: entry.status } : {}),
++    }))
+     .sort((left, right) => left.name.localeCompare(right.name));
+ }
+ 
+@@ -477,9 +489,12 @@ function formatComparable(value: unknown, unit?: string): string | null {
+     const object = normalized as Record<string, unknown>;
+     if (typeof object.name === "string") {
+       const amount = object.investmentAmount ?? object.saleAmount ?? object.acquisitionAmount;
+-      return amount === undefined
+-        ? object.name
+-        : `${object.name} (${formatComparable(amount, unit) ?? ""})`;
++      const statusLabel = object.amountStatus === "CONFLICT" ? "금액 충돌" : object.amountStatus === "HELD" ? "금액 보류" : null;
++      const amountMissing = amount === undefined || amount === null;
++      if (amountMissing && statusLabel) return `${object.name} (${statusLabel})`;
++      if (amountMissing) return object.name;
++      const amountText = formatComparable(amount, unit) ?? "";
++      return `${object.name} (${amountText}${statusLabel ? ` · ${statusLabel}` : ""})`;
+     }
+     if (typeof object.purpose === "string" && object.amount !== undefined) {
+       return `${object.purpose} (${formatComparable(object.amount, unit) ?? ""})`;
+diff --git a/artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts b/artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts
+index 3c9bcb0..7cadd90 100644
+--- a/artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts
++++ b/artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts
+@@ -312,14 +312,108 @@ export interface ProjectionAuthorityInput {
+    */
+   readonly incomingEventId?: string | null;
+   /**
+-   * v2.2.8-v827-AUTH-S(EXT-AUTH-01 마지막 경계): 유입 사건 회차 토큰의 원문 근거 출처.
+-   *   `title`·`seq_no`·`table`·`previous_cell`·`price_adjustment` 는 문서 정본 근거,
+-   *   `body` 는 본문 서술 fallback(과거 CB 설명·재무주석 등) — 교체 권한의 독립 정본 근거가 아니다.
+-   *   값이 없는 합성·레거시 판정은 종전(eventId 토큰 기반) 계약을 유지한다.
++   * v2.2.8-v827-AUTH-S → P1-D(EXT-P0D-01 · D03-FU-01): 유입 사건 회차 토큰의 원문 근거 출처.
++   *   `title`·`seq_no`·`table`·`previous_cell`·`price_adjustment` 만 문서 정본 근거다.
++   *   `body`(본문 서술 fallback)와 **미표기(undefined/null)·미등록 문자열**은 회차 정체성의 확정 근거가 아니다.
+    */
+   readonly incomingRoundProvenance?: string | null;
+ }
+ 
++/* ── 회차 근거(RoundEvidence) · 회차 권한(RoundAuthority) — P1-D(EXT-P0D-01) ── */
++
++/**
++ * 회차 정체성에 대한 단일 내부 계약(외부 감사 v8.29 §6.1 참조안).
++ *   회차 값이 존재한다 ≠ 현재 사건에 귀속된다 ≠ 저장 가능한 사건 정체성이다 ≠ 기존 사건 교체 권한이 있다.
++ *   이 네 단계를 분리하기 위해 값·출처·사건 범위·신뢰도를 한 구조로 묶는다.
++ */
++export interface RoundEvidence {
++  /** 사건 ID 에서 읽은 회차 토큰(예 `3회`). 회차 개념이 없으면 null. */
++  readonly value: string | null;
++  /** 원문 근거 출처. 미표기·미등록이면 null 또는 원문 문자열. */
++  readonly provenance: string | null;
++  /** 현재 사건 귀속 범위 — 정본 출처가 확인된 경우에만 CURRENT. */
++  readonly eventScope: "CURRENT" | "HISTORICAL" | "UNKNOWN";
++  /** 확정(정본) · 미입증 · 충돌. */
++  readonly confidence: "PROVEN" | "UNPROVEN" | "CONFLICT";
++}
++
++/** 회차가 가질 수 있는 권한을 세 단계로 분리한다. */
++export interface RoundAuthority {
++  /** 신규 레코드의 사건·회차 정체성을 **생성(저장)** 할 권한. */
++  readonly mayEstablishIdentity: boolean;
++  /** 기존 레코드의 사건·회차 정체성을 **교체(재투영)** 할 권한. */
++  readonly mayReplaceIdentity: boolean;
++  /** 회차를 현재 사건의 회차로 **공개·표시**할 권한. */
++  readonly mayPublishAsCurrent: boolean;
++}
++
++/** 문서 정본에서 회차가 결정됐다고 인정하는 출처 집합(다른 출처는 모두 미입증). */
++export const AUTHORITATIVE_ROUND_PROVENANCES: ReadonlySet<string> = new Set([
++  "title",
++  "seq_no",
++  "table",
++  "previous_cell",
++  "price_adjustment",
++]);
++
++/** 회차를 주장하지 않는 토큰 — 회차 개념 없음/미확정/혼합. */
++const NON_CONCRETE_ROUND_TOKENS: ReadonlySet<string> = new Set(["", "no-round", "unknown-round", "mixed-round"]);
++
++/** 유입 사건 ID + 회차 출처 → 회차 근거. */
++export function deriveRoundEvidence(eventId: string | null | undefined, roundProvenance?: string | null): RoundEvidence {
++  const parts = parseEventId(eventId ?? null, null);
++  const roundToken = (parts?.roundToken ?? "").trim();
++  const rawProvenance = typeof roundProvenance === "string" && roundProvenance.trim().length > 0 ? roundProvenance.trim() : null;
++  if (!parts || NON_CONCRETE_ROUND_TOKENS.has(roundToken)) {
++    // 회차 토큰 자체가 없거나(no-round) 미확정(unknown-round·mixed-round)이면 구체 회차를 주장하지 않는다.
++    //   회차 미확정 상태를 저장하는 것은 잘못된 회차를 현재 사건으로 확정하는 것이 아니다.
++    return {
++      value: roundToken.length > 0 && roundToken !== "no-round" ? roundToken : null,
++      provenance: rawProvenance,
++      eventScope: roundToken === "mixed-round" ? "UNKNOWN" : "CURRENT",
++      confidence: roundToken === "mixed-round" ? "CONFLICT" : "PROVEN",
++    };
++  }
++  if (rawProvenance !== null && AUTHORITATIVE_ROUND_PROVENANCES.has(rawProvenance)) {
++    return { value: roundToken, provenance: rawProvenance, eventScope: "CURRENT", confidence: "PROVEN" };
++  }
++  // `body`(본문 서술 fallback) · 미표기(null) · 미등록 문자열 — 정본 근거가 아니다.
++  return {
++    value: roundToken,
++    provenance: rawProvenance,
++    eventScope: "UNKNOWN",
++    confidence: "UNPROVEN",
++  };
++}
++
++/** 회차 근거 → 권한. 정본(PROVEN)만 생성·교체·현재 공개 권한을 가진다. */
++export function deriveRoundAuthority(evidence: RoundEvidence): RoundAuthority {
++  if (evidence.confidence === "PROVEN") {
++    return { mayEstablishIdentity: true, mayReplaceIdentity: true, mayPublishAsCurrent: true };
++  }
++  return { mayEstablishIdentity: false, mayReplaceIdentity: false, mayPublishAsCurrent: false };
++}
++
++/**
++ * 회차 토큰을 `unknown-round` 로 바꾼 사건 ID — 미입증 회차를 사건 정체성에 박지 않고
++ * 「회차 미확정」 상태로 저장해, 다음 재수집에서 같은 미입증 회차가 자기강화(SAME_EVENT)하지 않게 한다.
++ *   · 정본 회차가 뒤에 확인되면 가족이 달라져 PRIMARY_EVENT_REPROJECTION(정상 교정) 경로로 복구된다.
++ *   · 구조가 없는 합성 ID(예 `ev-2`)는 그대로 둔다.
++ */
++export function withholdRoundToken(eventId: string | null | undefined): string | null {
++  if (eventId === null || eventId === undefined) return null;
++  if (typeof eventId !== "string") return null;
++  if (!eventId.startsWith("event:")) return eventId;
++  const parts = eventId.slice("event:".length).split(":");
++  const documentTokens = parts[0] === "sha256" && parts.length > 2 ? 2 : 1;
++  const roundIndex = documentTokens + 2;
++  if (parts.length <= roundIndex + 1) return eventId;
++  if (parts[roundIndex] === "unknown-round") return eventId;
++  const copy = [...parts];
++  copy[roundIndex] = "unknown-round";
++  return `event:${copy.join(":")}`;
++}
++
+ /**
+  * 판독 원문의 사건 정체성(eventId)이 문서의 유일한 주된 사건 선택을 입증하는가.
+  *
+@@ -350,64 +444,82 @@ export function incomingPrimaryEventEvidence(
+   if (roundToken === "unknown-round" || roundToken === "mixed-round") {
+     return { proven: false, reason: `incoming-primary-round-unresolved:${roundToken}` };
+   }
+-  // v2.2.8-v827-AUTH-S(EXT-AUTH-01): 회차 토큰이 숫자로 확정됐다는 사실과 그 회차가 문서 정본에서 결정됐다는
+-  //   사실은 다르다. 본문 서술 fallback(과거 CB 설명·재무주석 등)에서만 얻은 회차는 독립 정본 근거가 아니므로
+-  //   기존 정상 현재 사건을 교체하는 권한 근거로 쓰지 않는다(숫자 회차 전체 금지·본문 회차 전체 금지 아님 —
+-  //   출처가 `body` 인 회차만 차단하고, 제목·SEQ_NO·발행조건 표·표지 등 정본 근거와 출처 미표기 합성 판정은 유지).
+-  if (roundProvenance === "body") {
+-    return { proven: false, reason: `incoming-primary-round-body-fallback-unproven:${roundToken}` };
++  // v2.2.8-v827-AUTH-S → P1-D(EXT-P0D-01 · D03-FU-01): 회차 토큰이 숫자로 확정됐다는 사실과 그 회차가
++  //   문서 정본에서 결정됐다는 사실은 다르다. 정본 출처(title·seq_no·table·previous_cell·price_adjustment)가
++  //   확인된 회차만 재투영 권한 근거로 쓴다. 본문 fallback(`body`)뿐 아니라 출처 미표기·미등록 문자열도
++  //   「출처 미상」이므로 적극적인 사건 정체성 교체 권한을 주지 않는다(v8.29 §6.1).
++  const evidence = deriveRoundEvidence(eventId, roundProvenance ?? null);
++  if (evidence.confidence !== "PROVEN") {
++    if (evidence.provenance === "body") {
++      return { proven: false, reason: `incoming-primary-round-body-fallback-unproven:${roundToken}` };
++    }
++    return { proven: false, reason: `incoming-primary-round-provenance-unproven:${evidence.provenance ?? "missing"}:${roundToken}` };
+   }
+   return { proven: true, reason: `incoming-primary-event-proven:${roundToken}` };
+ }
+ 
+-export function deriveProjectionAuthorityMode(input: ProjectionAuthorityInput): { mode: ProjectionAuthorityMode; reason: string } {
++export interface ProjectionAuthorityVerdict {
++  readonly mode: ProjectionAuthorityMode;
++  readonly reason: string;
++  /** 유입 회차의 원문 근거 — 미입증이면 service 가 신규 레코드 정체성·공개 회차에서 보류한다. */
++  readonly roundEvidence: RoundEvidence;
++  readonly roundAuthority: RoundAuthority;
++}
++
++export function deriveProjectionAuthorityMode(input: ProjectionAuthorityInput): ProjectionAuthorityVerdict {
+   const { context, relation } = input;
++  const roundEvidence = deriveRoundEvidence(input.incomingEventId ?? null, input.incomingRoundProvenance ?? null);
++  const roundAuthority = deriveRoundAuthority(roundEvidence);
+   if (context.recordLifecycle === "NEW_RECORD") {
+     // 신규 객체 — 확정된 전체 추출(COMPLETE_NONEMPTY) 또는 확정 빈 결과(CONFIRMED_EMPTY)만 기록한다.
+     // PARTIAL·UNRESOLVED·FAILED 는 “지울 데이터가 없다”는 이유로 전체 모집단으로 승격하지 않는다.
++    // (v8.29 EXT-P0D-01: 회차 근거가 미입증이면 채움은 하되 사건 정체성·회차는 보류한다 — service 에서 처리.)
+     if (context.recipientCoverage === "COMPLETE_NONEMPTY" || context.recipientCoverage === "CONFIRMED_EMPTY") {
+-      return { mode: "NEW_RECORD_FILL", reason: `new-record-coverage:${context.recipientCoverage}` };
++      return { mode: "NEW_RECORD_FILL", reason: `new-record-coverage:${context.recipientCoverage}`, roundEvidence, roundAuthority };
+     }
+-    return { mode: "UNRESOLVED_HOLD", reason: `new-record-coverage-not-confirmed:${context.recipientCoverage}` };
++    return { mode: "UNRESOLVED_HOLD", reason: `new-record-coverage-not-confirmed:${context.recipientCoverage}`, roundEvidence, roundAuthority };
+   }
+   // 같은 사건 **입증**은 호출부가 아니라 판정 결과(classifySourceRelation.sameEventProven)에서만 온다.
+   //   정상 판정은 SAME_DOCUMENT_SAME_EVENT 에서만 true 를 돌려준다. 그 밖의 관계(OTHER_EVENT·UNIDENTIFIED)에서
+   //   true 가 들어오면 그 자체가 호출부 우회(EXT-RC1-01 회귀)다 — 여기서는 입증값을 그대로 받아 SAME_EVENT_REFRESH 로 간다.
+   if ((relation === "SAME_DOCUMENT_SAME_EVENT" || relation === "SAME_DOCUMENT_OTHER_EVENT" || relation === "UNIDENTIFIED")
+     && input.sameEventProven === true) {
+-    return { mode: "SAME_EVENT_REFRESH", reason: "same-event-proven" };
++    return { mode: "SAME_EVENT_REFRESH", reason: "same-event-proven", roundEvidence, roundAuthority };
+   }
+   switch (relation) {
+     case "SAME_DOCUMENT_SAME_EVENT":
+-      return { mode: "UNRESOLVED_HOLD", reason: "same-event-unproven" };
++      return { mode: "UNRESOLVED_HOLD", reason: "same-event-unproven", roundEvidence, roundAuthority };
+     case "SAME_DOCUMENT_OTHER_EVENT": {
+       // 정정 근거가 있는 같은 문서·다른 사건은 정정 보류. 다른 사건으로의 재투영은
+       // “판독 원문이 이 문서의 현재(CURRENT) 사건이고 완전한 비어 있지 않은 추출”일 때만 허용한다.
+       // 빈 결과(CONFIRMED_EMPTY)·부분 추출로 다른 사건의 정상정보를 교체/삭제하지 않는다.
+       if (input.correctionProven === true) {
+-        return { mode: "REVISION_HOLD", reason: "same-document-other-event-correction-held" };
++        return { mode: "REVISION_HOLD", reason: "same-document-other-event-correction-held", roundEvidence, roundAuthority };
+       }
+       if (input.incomingTemporalRole === "AFTER") {
+-        return { mode: "UNRESOLVED_HOLD", reason: "same-document-other-event-after-unproven" };
++        return { mode: "UNRESOLVED_HOLD", reason: "same-document-other-event-after-unproven", roundEvidence, roundAuthority };
+       }
+       if (input.incomingTemporalRole === "CURRENT" && context.recipientCoverage === "COMPLETE_NONEMPTY") {
+         // v2.2.8-RC2+Δ2(EXT-RC2-01 AUTH-01~04 · v8.26 §8·§14): CURRENT+COMPLETE_NONEMPTY 만으로는 재투영 권한을 주지 않는다.
+         //   신규 입력이 원문 정본으로 유일하게 선택되는 주된 사건임이 입증돼야 기존 정상 현재 사건을 교체한다.
+         //   입증이 없으면(회차 미확정·혼합, 업무 사건·증권 미확정, 해석 불가 사건 ID) 기존 사건을 보존한다.
+         const primaryEvidence = incomingPrimaryEventEvidence(input.incomingEventId, input.incomingRoundProvenance ?? null);
+-        if (primaryEvidence.proven) {
+-          return { mode: "PRIMARY_EVENT_REPROJECTION", reason: "same-document-other-event-current-complete-reprojection" };
++        if (primaryEvidence.proven && roundAuthority.mayReplaceIdentity) {
++          return { mode: "PRIMARY_EVENT_REPROJECTION", reason: "same-document-other-event-current-complete-reprojection", roundEvidence, roundAuthority };
+         }
+-        return { mode: "UNRESOLVED_HOLD", reason: `same-document-other-event-primary-not-proven:${primaryEvidence.reason}` };
++        const reason = primaryEvidence.proven
++          ? `same-document-other-event-primary-not-replaceable:${roundEvidence.provenance ?? "missing"}:${roundEvidence.value ?? ""}`
++          : primaryEvidence.reason;
++        return { mode: "UNRESOLVED_HOLD", reason: `same-document-other-event-primary-not-proven:${reason}`, roundEvidence, roundAuthority };
+       }
+-      return { mode: "UNRESOLVED_HOLD", reason: `same-document-other-event-no-reprojection-evidence:${context.recipientCoverage}` };
++      return { mode: "UNRESOLVED_HOLD", reason: `same-document-other-event-no-reprojection-evidence:${context.recipientCoverage}`, roundEvidence, roundAuthority };
+     }
+     case "SAME_EVENT_OTHER_DOCUMENT":
+-      return { mode: "REVISION_HOLD", reason: "same-event-other-document-correction-held" };
++      return { mode: "REVISION_HOLD", reason: "same-event-other-document-correction-held", roundEvidence, roundAuthority };
+     case "SAME_EVENT_FAMILY_UNCONFIRMED":
+-      return { mode: "SEPARATE_RECORD", reason: "same-family-without-correction-evidence-separate-record" };
++      return { mode: "SEPARATE_RECORD", reason: "same-family-without-correction-evidence-separate-record", roundEvidence, roundAuthority };
+     case "DIFFERENT_DOCUMENT_DIFFERENT_EVENT":
+-      return { mode: "SEPARATE_RECORD", reason: "different-document-different-event-separate-record" };
++      return { mode: "SEPARATE_RECORD", reason: "different-document-different-event-separate-record", roundEvidence, roundAuthority };
+     case "UNIDENTIFIED":
+       // v2.2.8-RC2: 저장 레코드에 문서·사건 정체성이 **전혀 없는** 고아 객체(레거시 모의 객체 등)만,
+       //   판독 원문이 CURRENT + 완전한 비어 있지 않은 추출일 때 첫 정체성으로 기록한다.
+@@ -416,11 +528,11 @@ export function deriveProjectionAuthorityMode(input: ProjectionAuthorityInput):
+         && input.storedHasNoIdentity === true
+         && input.incomingTemporalRole === "CURRENT"
+         && context.recipientCoverage === "COMPLETE_NONEMPTY") {
+-        return { mode: "ANONYMOUS_RECORD_FILL", reason: "stored-record-has-no-document-identity-complete-extraction" };
++        return { mode: "ANONYMOUS_RECORD_FILL", reason: "stored-record-has-no-document-identity-complete-extraction", roundEvidence, roundAuthority };
+       }
+-      return { mode: "UNRESOLVED_HOLD", reason: "source-relation-unidentified" };
++      return { mode: "UNRESOLVED_HOLD", reason: "source-relation-unidentified", roundEvidence, roundAuthority };
+     default:
+-      return { mode: "UNRESOLVED_HOLD", reason: "source-relation-unidentified" };
++      return { mode: "UNRESOLVED_HOLD", reason: "source-relation-unidentified", roundEvidence, roundAuthority };
+   }
+ }
+ 
+@@ -525,6 +637,174 @@ export function toPublicAmountStatus(status: string | null | undefined): "HELD"
+   return status === "CONFLICT" ? "CONFLICT" : "HELD";
+ }
+ 
++/* ── 공통 금액 투영기(P1-D: service → SSOT 이동, 첨부정정 상속도 같은 투영기를 쓴다) ── */
++
++export type AllocationRowDecisionView = {
++  index: number; name?: string; disposition?: string; amountStatus?: string;
++  ownership?: string; reasonCodes?: readonly string[]; allocationRowKey?: string | null; sourceCellId?: string | null;
++};
++export type AllocationDecisionView = {
++  status?: string;
++  reason?: string;
++  keptIndexes?: readonly number[];
++  rowDecisions?: ReadonlyArray<AllocationRowDecisionView>;
++  reconciliation?: string;
++  historicalEvidenceCount?: number;
++  conditionalEvidenceCount?: number;
++  rejected?: boolean;
++};
++export type RecipientRowLike = { name: string; investmentAmount?: number | null; [key: string]: unknown };
++export type AmountCandidateRecord = {
++  index: number; name: string; candidateAmount: number | null; amountStatus: "HELD" | "CONFLICT";
++  ownership: string | null; sourceCellId: string | null; allocationRowKey: string | null;
++  disposition: string | null; reasonCodes: readonly string[];
++};
++
++/**
++ * v2.2.8-RC2(EXT-RC1-04) — **공통 금액 투영기**(P1-D: 단일 SSOT 모듈로 이동).
++ *   판정 행(`rowDecisions`)을 물리 신원 키로 최종 저장 행에 연결해, 보류·충돌 판정만 행에 투영한다.
++ *     · 연결된 행: 공개 상태(HELD|CONFLICT) + investmentAmount=null, 원문 후보금액·소유 범위·근거는 record.amountCandidates 에 보존.
++ *     · 연결되지 않은 보류·충돌 판정이 남아 있으면 위치로 추정하지 않고 HELD + `row-decision-link-unresolved`.
++ *   일반 저장 경로·별개 레코드·첨부정정 상속이 **이 함수 하나**를 통과한다(로직 복제 금지).
++ */
++export function projectRecipientAmountStatus(
++  record: Record<string, unknown>,
++  rows: RecipientRowLike[],
++  incomingRowKeys: ReadonlyArray<string | null>,
++  allocationDecision: AllocationDecisionView | null,
++): void {
++  if (!allocationDecision) return;
++  const decisions = allocationDecision.rowDecisions ?? [];
++  const candidates: AmountCandidateRecord[] = [];
++  const linkedDecisionIndexes = new Set<number>();
++  const linkOf: Array<{ decided: AllocationRowDecisionView | null; basis: string }> = [];
++  rows.forEach((row, index) => {
++    const link = linkRowDecision(index, row.name, incomingRowKeys[index] ?? null, decisions);
++    linkOf.push(link);
++    if (link.decided) linkedDecisionIndexes.add(link.decided.index);
++  });
++  // 연결되지 않은 판정 중 보류·충돌이 남아 있으면 어느 행의 판정인지 알 수 없다 — 위치로 추정하지 않고 미확정 처리한다.
++  const hasUnlinkedDisputed = decisions.some((entry) => isDisputedAmountStatus(entry.amountStatus) && !linkedDecisionIndexes.has(entry.index));
++  rows.forEach((row, index) => {
++    const decided = linkOf[index]!.decided;
++    let publicStatus: "HELD" | "CONFLICT" | null = null;
++    let reasonCodes: readonly string[] = decided?.reasonCodes ?? [];
++    const ownership: string | null = decided?.ownership ?? null;
++    const sourceCellId: string | null = decided?.sourceCellId ?? null;
++    const allocationRowKey: string | null = decided?.allocationRowKey ?? incomingRowKeys[index] ?? null;
++    const disposition: string | null = decided?.disposition ?? null;
++    if (decided) {
++      if (isDisputedAmountStatus(decided.amountStatus)) publicStatus = toPublicAmountStatus(decided.amountStatus);
++    } else if (hasUnlinkedDisputed) {
++      publicStatus = "HELD";
++      reasonCodes = ["row-decision-link-unresolved"];
++    }
++    const rowRecord = row as unknown as Record<string, unknown>;
++    if (Object.prototype.hasOwnProperty.call(rowRecord, "amountStatus")) delete rowRecord.amountStatus;
++    if (publicStatus === null) return;
++    if (typeof row.investmentAmount === "number") {
++      candidates.push({ index, name: row.name, candidateAmount: row.investmentAmount, amountStatus: publicStatus, ownership, sourceCellId, allocationRowKey, disposition, reasonCodes });
++      row.investmentAmount = null;
++    } else {
++      candidates.push({ index, name: row.name, candidateAmount: null, amountStatus: publicStatus, ownership, sourceCellId, allocationRowKey, disposition, reasonCodes });
++    }
++    rowRecord.amountStatus = publicStatus;
++  });
++  if (candidates.length > 0) record.amountCandidates = candidates;
++}
++
++/**
++ * P1-D(P0D-FIND-06) — 관리자 추출 정정 저장 전 금액 상태 일관성 불변식 검사.
++ *   ① `amountStatus` 는 알려진 보류 상태(HELD·CONFLICT·구 GROUP_TOTAL·EVENT_TOTAL)만 허용.
++ *   ② 보류 상태 행의 `investmentAmount` 는 null(또는 키 없음)이어야 한다 — 숫자 금액 동시 존재 금지.
++ *   ③ `amountCandidates` 가 있으면 각 항목의 상태는 HELD|CONFLICT, 대응하는 recipientDetails 행이
++ *      같은 공개 상태를 가져야 하며, 보류 상태 행은 대응 후보 근거를 가져야 한다.
++ *   위반 메시지 배열을 돌려준다(빈 배열 = 통과).
++ */
++export function validateAmountStatusConsistency(extracted: unknown): string[] {
++  const issues: string[] = [];
++  if (!extracted || typeof extracted !== "object" || Array.isArray(extracted)) return issues;
++  const record = extracted as Record<string, unknown>;
++  const validStatuses = new Set(["HELD", "CONFLICT", "GROUP_TOTAL", "EVENT_TOTAL"]);
++  const publicStatuses = new Set(["HELD", "CONFLICT"]);
++  const rows = Array.isArray(record.recipientDetails) ? record.recipientDetails : [];
++  const rowStatusByIndex = new Map<number, string>();
++  rows.forEach((row, index) => {
++    if (!row || typeof row !== "object" || Array.isArray(row)) return;
++    const r = row as Record<string, unknown>;
++    const rowName = typeof r.name === "string" && r.name.trim() ? r.name.trim() : `#${index}`;
++    if (!Object.prototype.hasOwnProperty.call(r, "amountStatus")) return;
++    const status = r.amountStatus;
++    if (typeof status !== "string" || !validStatuses.has(status)) {
++      issues.push(`recipientDetails[${index}](${rowName}): amountStatus 값이 올바르지 않습니다(${String(status)} — HELD|CONFLICT 만 허용)`);
++      return;
++    }
++    rowStatusByIndex.set(index, status);
++    if (r.investmentAmount !== null && r.investmentAmount !== undefined) {
++      issues.push(`recipientDetails[${index}](${rowName}): amountStatus=${status} 행의 investmentAmount는 null이어야 합니다(현재 ${String(r.investmentAmount)})`);
++    }
++  });
++  const candidates = record.amountCandidates;
++  if (candidates === undefined) {
++    for (const index of rowStatusByIndex.keys()) {
++      issues.push(`recipientDetails[${index}]: amountStatus가 있으나 대응하는 amountCandidates 근거가 없습니다`);
++    }
++    return issues;
++  }
++  if (!Array.isArray(candidates)) {
++    issues.push("amountCandidates는 배열이어야 합니다");
++    return issues;
++  }
++  const matchedIndexes = new Set<number>();
++  candidates.forEach((entry, ci) => {
++    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
++      issues.push(`amountCandidates[${ci}]: 형식이 올바르지 않습니다`);
++      return;
++    }
++    const c = entry as Record<string, unknown>;
++    const cName = typeof c.name === "string" ? c.name.trim() : "";
++    if (typeof c.amountStatus !== "string" || !publicStatuses.has(c.amountStatus)) {
++      issues.push(`amountCandidates[${ci}](${cName}): amountStatus는 HELD|CONFLICT여야 합니다(${String(c.amountStatus)})`);
++    }
++    if (c.candidateAmount !== null && c.candidateAmount !== undefined
++      && !(typeof c.candidateAmount === "number" && Number.isFinite(c.candidateAmount))) {
++      issues.push(`amountCandidates[${ci}](${cName}): candidateAmount는 null 또는 숫자여야 합니다`);
++    }
++    let matchIndex: number | null = null;
++    if (typeof c.allocationRowKey === "string" && c.allocationRowKey.length > 0) {
++      const byKey = rows.findIndex((row) => row && typeof row === "object" && !Array.isArray(row)
++        && (row as Record<string, unknown>).allocationRowKey === c.allocationRowKey);
++      if (byKey >= 0) matchIndex = byKey;
++    }
++    if (matchIndex === null && typeof c.index === "number" && Number.isInteger(c.index) && c.index >= 0 && c.index < rows.length) {
++      const row = rows[c.index];
++      if (row && typeof row === "object" && !Array.isArray(row)) {
++        const rowName = typeof (row as Record<string, unknown>).name === "string" ? String((row as Record<string, unknown>).name) : "";
++        if (!cName || !rowName || compactName(cName) === compactName(rowName)) matchIndex = c.index;
++      }
++    }
++    if (matchIndex === null) {
++      issues.push(`amountCandidates[${ci}](${cName}): 대응하는 recipientDetails 행을 찾을 수 없습니다`);
++      return;
++    }
++    matchedIndexes.add(matchIndex);
++    const rowStatus = rowStatusByIndex.get(matchIndex);
++    if (!rowStatus) {
++      issues.push(`amountCandidates[${ci}](${cName}): 대응 행에 amountStatus가 없습니다`);
++    } else if (c.amountStatus === "HELD" || c.amountStatus === "CONFLICT") {
++      if (c.amountStatus !== toPublicAmountStatus(rowStatus)) {
++        issues.push(`amountCandidates[${ci}](${cName}): amountStatus(${c.amountStatus})가 행 상태(${rowStatus})와 다릅니다`);
++      }
++    }
++  });
++  for (const index of rowStatusByIndex.keys()) {
++    if (!matchedIndexes.has(index)) {
++      issues.push(`recipientDetails[${index}]: amountStatus가 있으나 대응하는 amountCandidates 근거가 없습니다`);
++    }
++  }
++  return issues;
++}
++
+ /**
+  * 원문이 "대상자 목록이 부분 기재"임을 명시하는가 — 전체 모집단 추출로 취급하면 안 된다.
+  * (기존 target-allocation 의 판정식과 같은 어휘·같은 의미다 — 두 곳이 한 규칙을 쓰도록 여기서 공유한다.)
+diff --git a/artifacts/api-server/src/dart-bot/parse/structured-context.ts b/artifacts/api-server/src/dart-bot/parse/structured-context.ts
+index 3a7830d..4f22773 100644
+--- a/artifacts/api-server/src/dart-bot/parse/structured-context.ts
++++ b/artifacts/api-server/src/dart-bot/parse/structured-context.ts
+@@ -86,33 +86,47 @@ export function buildStructuredContext(document: string, receiptNo: string | nul
+   const codedRound = roundNumber && /\d+/.test(roundNumber) ? roundNumber.match(/[\d-]+/)?.[0] ?? null : null;
+   // ACODE는 양식 코드라 문서 어디서든 같다 — 본문 절단으로 조건표를 잃지 않게 전문에서도 읽는다.
+   const acodeDocument = document;
+-  if (!currentIsEquityOnly) for (const row of mainDoc.matchAll(/<TR\b[^>]*>([\s\S]*?)<\/TR>/gi)) {
+-    if (!/사채의\s*종류/.test(row[1])) continue;
+-    const cells = [...row[1].matchAll(/<(?:TD|TH|TE|TU)\b[^>]*>([\s\S]*?)<\/(?:TD|TH|TE|TU)>/gi)]
+-      .map((c) => stripMarkup(c[1]).trim());
+-    const roundIdx = cells.findIndex((c) => /^회\s*차$/.test(c));
+-    const rowRound = roundIdx >= 0 && roundIdx + 1 < cells.length ? cells[roundIdx + 1] : null;
+-    const rowRoundDigit = rowRound?.match(/\d+/)?.[0] ?? null;
+-    if (rowRoundDigit && codedRound && rowRoundDigit !== codedRound) continue;
+-    if (rowRound) rawTableRound = rowRound;
+-    const kindIdx = cells.findIndex((c) => /^종\s*류$/.test(c));
+-    if (kindIdx >= 0 && kindIdx + 1 < cells.length) tableKind = cells[kindIdx + 1];
+-    if (rawTableRound || tableKind) break;
++  /** `사채의 종류 … 회차` 표 한 행에서 회차·종류를 읽는다(현재 구역 대조에도 같은 리더를 쓴다 — 로직 복제 금지). */
++  const scanBondTermsTable = (html: string): { rawRound: string | null; kind: string | null } => {
++    let rawRound: string | null = null;
++    let kind: string | null = null;
++    if (currentIsEquityOnly) return { rawRound, kind };
++    for (const row of html.matchAll(/<TR\b[^>]*>([\s\S]*?)<\/TR>/gi)) {
++      if (!/사채의\s*종류/.test(row[1])) continue;
++      const cells = [...row[1].matchAll(/<(?:TD|TH|TE|TU)\b[^>]*>([\s\S]*?)<\/(?:TD|TH|TE|TU)>/gi)]
++        .map((c) => stripMarkup(c[1]).trim());
++      const roundIdx = cells.findIndex((c) => /^회\s*차$/.test(c));
++      const rowRound = roundIdx >= 0 && roundIdx + 1 < cells.length ? cells[roundIdx + 1] : null;
++      const rowRoundDigit = rowRound?.match(/\d+/)?.[0] ?? null;
++      if (rowRoundDigit && codedRound && rowRoundDigit !== codedRound) continue;
++      if (rowRound) rawRound = rowRound;
++      const kindIdx = cells.findIndex((c) => /^종\s*류$/.test(c));
++      if (kindIdx >= 0 && kindIdx + 1 < cells.length) kind = cells[kindIdx + 1];
++      if (rawRound || kind) break;
++    }
++    return { rawRound, kind };
++  };
++  {
++    const scan = scanBondTermsTable(mainDoc);
++    rawTableRound = scan.rawRound;
++    tableKind = scan.kind;
+   }
+   if (!rawTableRound && !currentIsEquityOnly) {
+     rawTableRound = tableValueAfterLabel(mainDoc, /사채의\s*종류[\s\S]*?회차|^\s*회\s*차\s*:?$/);
+   }
+   // 역순 표지(`4 | 회차`) — 라벨 **앞** 칸이 숫자인 표지(APS 교환사채 4회차).
+-  const reversedRoundCell = (() => {
++  /** 역순 표지(`4 | 회차`) 추출기 — 현재 구역 대조에도 같은 리더를 쓴다. */
++  const readReversedRoundCell = (html: string): string | null => {
+     if (currentIsEquityOnly) return null;
+-    const grid = findTable(mainDoc, (table) =>
++    const grid = findTable(html, (table) =>
+       table.rows.some((cells) => cells.some((cell) => /^회\s*차$/.test(cell))
+         || cells.some((cell) => /사채의\s*종류/.test(cell))),
+     );
+     if (!grid) return null;
+     const before = cellBeforeLabel(grid, /^회\s*차$/);
+     return before && /^\d{1,3}$/.test(before.trim()) ? before.trim() : null;
+-  })();
++  };
++  const reversedRoundCell = readReversedRoundCell(mainDoc);
+   const cleanTableRound = (rawTableRound && /\d+/.test(rawTableRound))
+     ? (rawTableRound.match(/\d{4}-\d{1,3}(?:-\d{1,3})?/) ?? rawTableRound.match(/\d{1,3}-\d{1,3}/) ?? rawTableRound.match(/\d+/))?.[0] ?? null
+     : null;
+@@ -192,9 +206,11 @@ export function buildStructuredContext(document: string, receiptNo: string | nul
+    * 제목 출처는 표지 날짜와 **같은 줄**의 제목 부분에서 같은 회차가 확인될 때만 인정한다.
+    */
+   const titleLineRound = (() => {
+-    const paren = documentText.match(/\(\s*20\d{2}\s*\.\s*\d{2}\s*\.\s*\d{2}\s*\)\s*([^|\n]{0,300})/);
++    // P1-D(D03-FU-02): 표지 날짜 뒤 `\s*` 는 줄바꿈까지 삼켜 **다음 줄** 본문의 회차를 제목 회차로 오인할 수 있다.
++    //   제목 줄 경계는 수평 공백([ \t])까지만 허용하고 캡처도 줄바꿈(\r·\n)에서 멈춘다.
++    const paren = documentText.match(/\(\s*20\d{2}\s*\.\s*\d{2}\s*\.\s*\d{2}\s*\)[ \t]*([^|\r\n]{0,300})/);
+     if (paren) return issueRoundLabel(paren[1]);
+-    const bare = documentText.match(/20\d{2}\s*\.\s*\d{2}\s*\.\s*\d{2}\s*[)）]\s*([^|\n]{0,300})/);
++    const bare = documentText.match(/20\d{2}\s*\.\s*\d{2}\s*\.\s*\d{2}\s*[)）][ \t]*([^|\r\n]{0,300})/);
+     return bare ? issueRoundLabel(bare[1]) : null;
+   })();
+   const issueRoundSource: IssueRoundSource = issueRoundEvidence.source === "title"
+@@ -367,6 +383,24 @@ export function buildStructuredContext(document: string, receiptNo: string | nul
+   // 첫 행 회차를 앞세우면 다회차 가액조정 공시에서 다른 회차를 달았다
+   // (루멘스바이오스 20261021000431: SEQ_NO 7회인데 표 첫 행 `4회`로 저장).
+   const resolvedIssueRound = currentIsEquityOnly ? issueRound : (issueRound ?? priceAdjustment.issueRound);
++  // D03-FU-03: `table`·`previous_cell`·`price_adjustment` 출처는 현재 사건 구역 안의 근거일 때만 정본이다.
++  //   과거 인용(Z90-2·U·C) 구역의 발행조건 표·가액조정 표에서 읽은 회차는 현재 사건 정본이 아니므로 body 로 강등한다.
++  const tableRoundInCurrentScope = ((): boolean => {
++    if (currentMainDoc === mainDoc) return true;
++    const currentScan = scanBondTermsTable(currentMainDoc);
++    const digitsOf = (value: string | null | undefined): string | null => value?.match(/\d+/)?.[0] ?? null;
++    const currentDigits = digitsOf(currentScan.rawRound);
++    if (rawTableRound !== null && digitsOf(rawTableRound) !== null) {
++      return currentDigits === digitsOf(rawTableRound);
++    }
++    return currentScan.rawRound !== null;
++  })();
++  const reversedRoundCellInCurrentScope = currentMainDoc === mainDoc
++    || readReversedRoundCell(currentMainDoc) === reversedRoundCell;
++  const priceAdjustmentRoundInCurrentScope = ((): boolean => {
++    if (currentMainDoc === mainDoc) return true;
++    return extractPriceAdjustment(currentMainDoc).issueRound === priceAdjustment.issueRound;
++  })();
+   // v2.2.8-v827-AUTH-S(EXT-AUTH-01): scopeIdentity 회차 토큰에 실제로 쓰인 회차의 원문 근거 출처.
+   //   상세 회차가 우선하고, 상세 회차가 없으면 resolvedIssueRound(제목·SEQ_NO·표·표지·본문 또는 가액조정 표) 순으로 정한다.
+   //   본문 서술 fallback(`body`)은 교체 권한의 독립 정본 근거가 아니다.
+@@ -379,12 +413,17 @@ export function buildStructuredContext(document: string, receiptNo: string | nul
+         return match ? `${Number(match[1])}-${Number(match[2])}` : null;
+       };
+       if (detailedRoundOf(cleanRoundNumber) === detailedRoundKey) return "seq_no";
+-      if (detailedRoundOf(cleanTableRound) === detailedRoundKey || detailedRoundOf(rawTableRound) === detailedRoundKey) return "table";
+-      if (detailedRoundOf(reversedRoundCell) === detailedRoundKey) return "previous_cell";
++      if ((detailedRoundOf(cleanTableRound) === detailedRoundKey || detailedRoundOf(rawTableRound) === detailedRoundKey)
++        && tableRoundInCurrentScope) return "table";
++      if (detailedRoundOf(reversedRoundCell) === detailedRoundKey && reversedRoundCellInCurrentScope) return "previous_cell";
+       return "body";
+     }
+-    if (issueRound) return issueRoundSource;
+-    if (!currentIsEquityOnly && priceAdjustment.issueRound) return "price_adjustment";
++    if (issueRound) {
++      if (issueRoundSource === "table") return tableRoundInCurrentScope ? "table" : "body";
++      if (issueRoundSource === "previous_cell") return reversedRoundCellInCurrentScope ? "previous_cell" : "body";
++      return issueRoundSource;
++    }
++    if (!currentIsEquityOnly && priceAdjustment.issueRound && priceAdjustmentRoundInCurrentScope) return "price_adjustment";
+     return "none";
+   })();
+   // v2.2.6(U-R1d): 실제 사건·증권 스코프 식별자(내부 판정 전용) — 귀속 판정 + 회차 정체성(상세 우선).
+diff --git a/artifacts/api-server/src/dart-bot/power-map-backfill.ts b/artifacts/api-server/src/dart-bot/power-map-backfill.ts
+index 2ead378..115ca52 100644
+--- a/artifacts/api-server/src/dart-bot/power-map-backfill.ts
++++ b/artifacts/api-server/src/dart-bot/power-map-backfill.ts
+@@ -12,6 +12,7 @@ import {
+ import { logger } from "../lib/logger";
+ import { syncPowerMapEdgesForBackfillDisclosure } from "../lib/power-map-edges";
+ import { analyzePowerMapFlows } from "./gemini";
++import { isDisputedAmountStatus } from "./parse/recipient-projection-authority";
+ import {
+   fetchDartCompanyIdentity,
+   fetchReportDocument,
+@@ -558,11 +559,27 @@ function powerMapRecipientsMerge(
+     if (!value || typeof value !== "object") return value;
+     const record = value as Record<string, unknown>;
+     const name = typeof record.name === "string" ? record.name.trim().replace(/\s+/g, "") : "";
+-    return powerMapMetadataMerge(existingByName.get(name) ?? {}, record);
++    const previous = existingByName.get(name) ?? {};
++    const merged = powerMapMetadataMerge(previous, record);
++    // P1-D(P0D-FIND-04): 금액 보류·충돌 상태는 병합에서도 유지한다 — fresh 의 숫자 금액·미보류 상태가
++    //   기존 보류 행을 덮어써 `amountStatus + 숫자 금액` 모순 상태를 만들지 않는다.
++    const previousStatus = previous.amountStatus;
++    const freshStatus = record.amountStatus;
++    if (isDisputedAmountStatus(previousStatus as string | null | undefined)
++      || isDisputedAmountStatus(freshStatus as string | null | undefined)) {
++      merged.amountStatus = isDisputedAmountStatus(previousStatus as string | null | undefined) ? previousStatus : freshStatus;
++      for (const amountKey of ["investmentAmount", "saleAmount", "acquisitionAmount"]) {
++        if (Object.prototype.hasOwnProperty.call(previous, amountKey) || Object.prototype.hasOwnProperty.call(merged, amountKey)) {
++          merged[amountKey] = null;
++        }
++      }
++    }
++    return merged;
+   });
+ }
+ 
+-function powerMapExtractedMerge(existing: unknown, fresh: Record<string, unknown>): Record<string, unknown> {
++/** P1-D(테스트 직접 호출용): 백필 메타데이터 갱신 병합 — 보류 금액 보호 규칙을 포함한다. */
++export function powerMapExtractedMerge(existing: unknown, fresh: Record<string, unknown>): Record<string, unknown> {
+   const previous = existing && typeof existing === "object" && !Array.isArray(existing)
+     ? existing as Record<string, unknown>
+     : {};
+diff --git a/artifacts/api-server/src/dart-bot/power-map-graph.ts b/artifacts/api-server/src/dart-bot/power-map-graph.ts
+index 2816042..ddbd7c2 100644
+--- a/artifacts/api-server/src/dart-bot/power-map-graph.ts
++++ b/artifacts/api-server/src/dart-bot/power-map-graph.ts
+@@ -2237,7 +2237,12 @@ export function powerMapRelations(
+     ) continue;
+     const amount = powerMapNumber(record.investmentAmount);
+     const shareCount = powerMapNumber(record.shareCount);
+-    if (!fundingRelation || (amount === null && shareCount === null)) continue;
++    // P1-D(P0D-FIND-04): 금액이 보류(HELD/CONFLICT)됐다는 이유만으로 정상 이름·관계를 삭제하지 않는다 —
++    //   관계는 유지하고 금액만 null 로 둔다(금액 재산출 금지).
++    const rawAmountStatus = typeof record.amountStatus === "string" ? record.amountStatus : "";
++    const heldAmount = rawAmountStatus === "HELD" || rawAmountStatus === "CONFLICT"
++      || rawAmountStatus === "GROUP_TOTAL" || rawAmountStatus === "EVENT_TOTAL";
++    if (!fundingRelation || (amount === null && shareCount === null && !heldAmount)) continue;
+     if (amount !== null && amount <= 0 && (shareCount === null || shareCount <= 0)) continue;
+     const entityEvidence = powerMapRecordEvidence(row, record, context);
+     const sourceKind = powerMapResolvedEntityKind(sourceName, context, {
+diff --git a/artifacts/api-server/src/dart-bot/renderers/index.ts b/artifacts/api-server/src/dart-bot/renderers/index.ts
+index 86f2eae..a77775d 100644
+--- a/artifacts/api-server/src/dart-bot/renderers/index.ts
++++ b/artifacts/api-server/src/dart-bot/renderers/index.ts
+@@ -180,18 +180,24 @@ function renderDisclosureBody(
+       }));
+ 
+     const rawRecipients = aggregateRecipients(initialRecipients);
++    const isDisputedRecipientStatus = (r: { amountStatus?: unknown }): boolean =>
++      r.amountStatus === "HELD" || r.amountStatus === "CONFLICT";
+     const recipients = rawRecipients.filter((r) => {
+       const norm = r.name.replace(/\s+/g, "");
+       if (/^구분$|^본건\s*펀드|^펀드\d+|^비고$|^주\d+\)?$/.test(norm)) return false;
+       // 표 헤더가 발행대상 이름으로 새어 들어오면 값 없는 bullet이 만들어진다.
+       if (isRecipientLabelName(norm)) return false;
+-      if (rawRecipients.length > 1 && r.investmentAmount === null && r.investmentRatio === null) return false;
++      // P1-D(P0D-FIND-02): 금액 보류(HELD/CONFLICT) 행은 금액이 null 이어도 삭제하지 않는다 — 정상 이름·관계 보존.
++      if (rawRecipients.length > 1 && r.investmentAmount === null && r.investmentRatio === null && !isDisputedRecipientStatus(r)) return false;
+       return true;
+     });
++    // 금액 보류·충돌이 하나라도 있으면 대상자 금액 합은 **부분합**이다 — 전체 조달규모로 표현하지 않는다.
++    const hasDisputedRecipient = recipients.some(isDisputedRecipientStatus)
++      || rawRecipients.some(isDisputedRecipientStatus);
+ 
+     const totalFundingAmount = (rawTotalFunding !== null && rawTotalFunding > 0)
+       ? rawTotalFunding
+-      : (recipients.length > 0
++      : (!hasDisputedRecipient && recipients.length > 0
+         ? recipients.reduce((sum, r) => sum + (typeof r.investmentAmount === "number" && Number.isFinite(r.investmentAmount) && r.investmentAmount > 0 ? r.investmentAmount : 0), 0)
+         : null) || null;
+     // 대상자가 한 곳이면 조달 총액이 곧 그 대상자의 투자금액이다(배정 표에 금액 열이 없는 유상증자).
+@@ -204,9 +210,10 @@ function renderDisclosureBody(
+         .map((entry) => String(entry?.name ?? "").replace(/\s+/g, "")),
+     );
+     // v2.2.8-RC1: 공개 최소 계약의 행 상태(HELD|CONFLICT)도 보류 표식으로 본다(amountCandidates 없이도 차단).
+-    const firstRowStatus = String((recipients[0] as unknown as { amountStatus?: unknown } | undefined)?.amountStatus ?? "");
+-    const heldAmountSingle = heldAmountNames.has(String(recipients[0]?.name ?? "").replace(/\s+/g, ""))
+-      || firstRowStatus === "HELD" || firstRowStatus === "CONFLICT";
++    // P1-D(P0D-FIND-02): `aggregateRecipients` 가 amountStatus 를 버려 `firstRowStatus` 가 항상 빈 문자열이 되던
++    //   dead guard 를 고치고, 첫 행만 아니라 **모든 대상자**의 상태를 본다.
++    const heldAmountSingle = recipients.some((r) => heldAmountNames.has(String(r.name ?? "").replace(/\s+/g, "")))
++      || hasDisputedRecipient;
+     if (recipients.length === 1
+       && recipients[0].investmentAmount === null
+       && totalFundingAmount !== null
+diff --git a/artifacts/api-server/src/dart-bot/renderers/shared.ts b/artifacts/api-server/src/dart-bot/renderers/shared.ts
+index 3ddde77..dcbe0ff 100644
+--- a/artifacts/api-server/src/dart-bot/renderers/shared.ts
++++ b/artifacts/api-server/src/dart-bot/renderers/shared.ts
+@@ -493,9 +493,27 @@ export interface AggregatedRecipient {
+   representative?: string | null;
+   largestShareholder?: string | boolean | null;
+   relationship?: string | null;
++  /** P1-D(P0D-FIND-02): 금액 보류·충돌 상태 — 집계에서 버리지 않고 보존한다(가드 무력화 원인 교정). */
++  amountStatus?: "HELD" | "CONFLICT" | null;
+ }
+ 
+ 
++/** 금액 상태 문자열을 공개 최소 계약(HELD|CONFLICT)으로 정규화한다. 미보류는 null. */
++function normalizeRecipientAmountStatus(value: unknown): "HELD" | "CONFLICT" | null {
++  if (value === "CONFLICT") return "CONFLICT";
++  if (value === "HELD" || value === "GROUP_TOTAL" || value === "EVENT_TOTAL") return "HELD";
++  return null;
++}
++
++function mergeRecipientAmountStatus(
++  left: "HELD" | "CONFLICT" | null | undefined,
++  right: "HELD" | "CONFLICT" | null | undefined,
++): "HELD" | "CONFLICT" | null {
++  if (left === "CONFLICT" || right === "CONFLICT") return "CONFLICT";
++  if (left === "HELD" || right === "HELD") return "HELD";
++  return null;
++}
++
+ export function aggregateRecipients(
+   recipients: Array<{
+     name: string;
+@@ -504,6 +522,7 @@ export function aggregateRecipients(
+     representative?: string | null;
+     largestShareholder?: string | boolean | null;
+     relationship?: string | null;
++    amountStatus?: string | null;
+   }>,
+ ): AggregatedRecipient[] {
+   const map = new Map<string, AggregatedRecipient>();
+@@ -523,19 +542,27 @@ export function aggregateRecipients(
+     const amt = (typeof r.investmentAmount === "number" && Number.isFinite(r.investmentAmount) && r.investmentAmount > 0)
+       ? r.investmentAmount
+       : null;
++    const status = normalizeRecipientAmountStatus(r.amountStatus);
+ 
+     if (!existing) {
+       map.set(groupKey, {
+         name: cleanName,
+-        investmentAmount: amt,
++        // 금액 보류·충돌 행은 숫자가 있어도 확정 금액으로 쓰지 않는다(금액 재산출 금지).
++        investmentAmount: status ? null : amt,
+         representative: r.representative ?? null,
+         largestShareholder: r.largestShareholder ?? null,
+         relationship: r.relationship ?? null,
++        ...(status ? { amountStatus: status } : {}),
+       });
+     } else {
+-      if (amt !== null) {
++      if (amt !== null && !status) {
+         existing.investmentAmount = (existing.investmentAmount ?? 0) + amt;
+       }
++      const mergedStatus = mergeRecipientAmountStatus(existing.amountStatus, status);
++      if (mergedStatus) {
++        existing.amountStatus = mergedStatus;
++        existing.investmentAmount = null;
++      }
+       if (/주식회사/.test(cleanName) && !/주식회사/.test(existing.name)) {
+         existing.name = cleanName;
+       }
+@@ -557,6 +584,7 @@ export function formatInvestorSummary(
+     largestShareholder?: string | boolean | null;
+     representative?: string | null;
+     relationship?: string | null;
++    amountStatus?: string | null;
+   }>,
+   subscribers: string[],
+   options: { limit?: number } = {},
+@@ -566,30 +594,34 @@ export function formatInvestorSummary(
+   const safeSubscribers = Array.isArray(subscribers) ? subscribers : [];
+ 
+   if (safeRecipients.length > 0) {
+-    const grouped = new Map<string, { name: string; totalAmount: number; count: number; largestShareholder?: string | boolean | null; representative?: string | null }>();
++    const grouped = new Map<string, { name: string; totalAmount: number; count: number; largestShareholder?: string | boolean | null; representative?: string | null; held?: boolean }>();
+     for (const r of safeRecipients) {
+       if (!r.name || r.name.trim() === "-" || r.name.trim() === "확인 필요" || /^(?:구\s*분|성\s*명|기관명|대상자명?)$/.test(r.name.trim())) continue;
+       const cleanName = formatRecipientName(r.name);
+       const groupKey = cleanName.replace(/\s+/g, "").replace(/주식회사|㈜|\(주\)/g, "");
+-      const prev = grouped.get(groupKey) ?? { name: cleanName, totalAmount: 0, count: 0, largestShareholder: r.largestShareholder, representative: r.representative };
++      const rowStatus = normalizeRecipientAmountStatus(r.amountStatus);
++      const prev = grouped.get(groupKey) ?? { name: cleanName, totalAmount: 0, count: 0, largestShareholder: r.largestShareholder, representative: r.representative, held: false };
+       if (!prev.largestShareholder && r.largestShareholder) prev.largestShareholder = r.largestShareholder;
+       if (!prev.representative && r.representative) prev.representative = r.representative;
+       if (/주식회사/.test(cleanName) && !/주식회사/.test(prev.name)) prev.name = cleanName;
+       grouped.set(groupKey, {
+         name: prev.name,
+-        totalAmount: prev.totalAmount + (typeof r.investmentAmount === "number" && Number.isFinite(r.investmentAmount) ? r.investmentAmount : 0),
++        totalAmount: rowStatus ? prev.totalAmount : prev.totalAmount + (typeof r.investmentAmount === "number" && Number.isFinite(r.investmentAmount) ? r.investmentAmount : 0),
+         count: prev.count + 1,
+         largestShareholder: prev.largestShareholder,
+         representative: prev.representative,
++        held: prev.held === true || rowStatus !== null,
+       });
+     }
+ 
+     const sorted = [...grouped.values()].sort((a, b) => b.totalAmount - a.totalAmount);
+     if (sorted.length === 0) return "";
+ 
+-    const totalSum = sorted.reduce((sum, d) => sum + d.totalAmount, 0);
++    // 금액 보류 행이 하나라도 있으면 합계는 부분합이다 — '전체 조달규모' 비율을 만들지 않는다.
++    const hasHeld = sorted.some((d) => d.held === true);
++    const totalSum = hasHeld ? 0 : sorted.reduce((sum, d) => sum + d.totalAmount, 0);
+ 
+-    const formatEntry = (name: string, data: { name: string; totalAmount: number; count: number; largestShareholder?: string | boolean | null; representative?: string | null }) => {
++    const formatEntry = (name: string, data: { name: string; totalAmount: number; count: number; largestShareholder?: string | boolean | null; representative?: string | null; held?: boolean }) => {
+       const metaParts: string[] = [];
+       if (typeof data.largestShareholder === "string" && data.largestShareholder.trim() && !/^(true|false)$/i.test(data.largestShareholder.trim())) {
+         const shText = formatShareholderText(data.largestShareholder);
+@@ -606,7 +638,7 @@ export function formatInvestorSummary(
+         }
+       }
+       const meta = metaParts.length > 0 ? ` (${metaParts.join(" / ")})` : "";
+-      if (data.totalAmount > 0) {
++      if (!data.held && data.totalAmount > 0) {
+         const ratioStr = totalSum > 0 ? ` (전체 조달규모의 ${((data.totalAmount / totalSum) * 100).toFixed(1)}%)` : "";
+         return `${name}${meta} · 투자 ${formatBillionWon(data.totalAmount)} 원${ratioStr}`;
+       }
+diff --git a/artifacts/api-server/src/dart-bot/service.ts b/artifacts/api-server/src/dart-bot/service.ts
+index f424097..d1f951a 100644
+--- a/artifacts/api-server/src/dart-bot/service.ts
++++ b/artifacts/api-server/src/dart-bot/service.ts
+@@ -6,14 +6,19 @@ import {
+   decideLegacyRecipientProjection,
+   decideRecipientProjectionDetailed,
+   deriveProjectionAuthorityMode,
+-  isDisputedAmountStatus,
+-  linkRowDecision,
++  deriveRoundAuthority,
++  deriveRoundEvidence,
++  projectRecipientAmountStatus,
+   storedDocumentIdOf,
+-  toPublicAmountStatus,
++  withholdRoundToken,
++  type AllocationDecisionView,
+   type ProjectionAuthorityMode,
+   type ProjectionDecision,
+   type RecipientCoverage,
++  type RecipientRowLike,
+   type RecordLifecycle,
++  type RoundAuthority,
++  type RoundEvidence,
+   type SourceRelation,
+   type SourceRelationVerdict,
+ } from "./parse/recipient-projection-authority";
+@@ -4739,80 +4744,8 @@ export function renderDisclosureButtons(
+  * 표로 표현할 수 없는 다중 필드 병합(차입 조건 부분 병합·대상자 보강·자기주식 파생·객체별
+  * `?? 기존값` 병합)은 아래 전용 블록이 맡고, 표에서는 `composite`로 표시한다.
+  */
+-/** v2.2.8-RC1/RC2 — 배정 판정 행 뷰(내부 판정 WeakMap 에서 온다). */
+-type AllocationRowDecisionView = {
+-  index: number; name?: string; disposition?: string; amountStatus?: string;
+-  ownership?: string; reasonCodes?: readonly string[]; allocationRowKey?: string | null; sourceCellId?: string | null;
+-};
+-type AllocationDecisionView = {
+-  status?: string;
+-  reason?: string;
+-  keptIndexes?: readonly number[];
+-  rowDecisions?: ReadonlyArray<AllocationRowDecisionView>;
+-  reconciliation?: string;
+-  historicalEvidenceCount?: number;
+-  conditionalEvidenceCount?: number;
+-  rejected?: boolean;
+-};
+-type RecipientRowLike = { name: string; investmentAmount?: number | null; [key: string]: unknown };
+-type AmountCandidateRecord = {
+-  index: number; name: string; candidateAmount: number | null; amountStatus: "HELD" | "CONFLICT";
+-  ownership: string | null; sourceCellId: string | null; allocationRowKey: string | null;
+-  disposition: string | null; reasonCodes: readonly string[];
+-};
+-
+-/**
+- * v2.2.8-RC2(EXT-RC1-04) — **공통 금액 투영기**.
+- *   판정 행(`rowDecisions`)을 물리 신원 키로 최종 저장 행에 연결해, 보류·충돌 판정만 행에 투영한다.
+- *     · 연결된 행: 공개 상태(HELD|CONFLICT) + investmentAmount=null, 원문 후보금액·소유 범위·근거는 record.amountCandidates 에 보존.
+- *     · 연결되지 않은 보류·충돌 판정이 남아 있으면 위치로 추정하지 않고 HELD + `row-decision-link-unresolved`.
+- *   일반 저장 경로(교체·신규 채움·재투영)와 별개 레코드 생성 경로가 **이 함수 하나**를 통과한다(로직 복제 금지).
+- */
+-function projectRecipientAmountStatus(
+-  record: Record<string, unknown>,
+-  rows: RecipientRowLike[],
+-  incomingRowKeys: ReadonlyArray<string | null>,
+-  allocationDecision: AllocationDecisionView | null,
+-): void {
+-  if (!allocationDecision) return;
+-  const decisions = allocationDecision.rowDecisions ?? [];
+-  const candidates: AmountCandidateRecord[] = [];
+-  const linkedDecisionIndexes = new Set<number>();
+-  const linkOf: Array<{ decided: AllocationRowDecisionView | null; basis: string }> = [];
+-  rows.forEach((row, index) => {
+-    const link = linkRowDecision(index, row.name, incomingRowKeys[index] ?? null, decisions);
+-    linkOf.push(link);
+-    if (link.decided) linkedDecisionIndexes.add(link.decided.index);
+-  });
+-  // 연결되지 않은 판정 중 보류·충돌이 남아 있으면 어느 행의 판정인지 알 수 없다 — 위치로 추정하지 않고 미확정 처리한다.
+-  const hasUnlinkedDisputed = decisions.some((entry) => isDisputedAmountStatus(entry.amountStatus) && !linkedDecisionIndexes.has(entry.index));
+-  rows.forEach((row, index) => {
+-    const decided = linkOf[index]!.decided;
+-    let publicStatus: "HELD" | "CONFLICT" | null = null;
+-    let reasonCodes: readonly string[] = decided?.reasonCodes ?? [];
+-    const ownership: string | null = decided?.ownership ?? null;
+-    const sourceCellId: string | null = decided?.sourceCellId ?? null;
+-    const allocationRowKey: string | null = decided?.allocationRowKey ?? incomingRowKeys[index] ?? null;
+-    const disposition: string | null = decided?.disposition ?? null;
+-    if (decided) {
+-      if (isDisputedAmountStatus(decided.amountStatus)) publicStatus = toPublicAmountStatus(decided.amountStatus);
+-    } else if (hasUnlinkedDisputed) {
+-      publicStatus = "HELD";
+-      reasonCodes = ["row-decision-link-unresolved"];
+-    }
+-    const rowRecord = row as unknown as Record<string, unknown>;
+-    if (Object.prototype.hasOwnProperty.call(rowRecord, "amountStatus")) delete rowRecord.amountStatus;
+-    if (publicStatus === null) return;
+-    if (typeof row.investmentAmount === "number") {
+-      candidates.push({ index, name: row.name, candidateAmount: row.investmentAmount, amountStatus: publicStatus, ownership, sourceCellId, allocationRowKey, disposition, reasonCodes });
+-      row.investmentAmount = null;
+-    } else {
+-      candidates.push({ index, name: row.name, candidateAmount: null, amountStatus: publicStatus, ownership, sourceCellId, allocationRowKey, disposition, reasonCodes });
+-    }
+-    rowRecord.amountStatus = publicStatus;
+-  });
+-  if (candidates.length > 0) record.amountCandidates = candidates;
+-}
++/** v2.2.8-RC1/RC2 — 배정 판정 행 뷰(내부 판정 WeakMap 에서 온다). P1-D: 공통 금액 투영기와 함께
++ * `parse/recipient-projection-authority.ts` 로 이동했다(첨부정정 상속도 같은 투영기를 쓴다). */
+ 
+ /**
+  * v2.2.8-RC1(EXT-V228-02/03) → v2.2.8-RC2(EXT-RC1-03/04) — 다른 문서·다른 사건 판독 결과를 기존 레코드에 덮어쓰지 않고 **별개 레코드 객체**로 만든다.
+@@ -4840,13 +4773,19 @@ function buildSeparateRecordFromSource(
+   record.recipientDetails = fillConfirmed ? incomingRecipients : [];
+   record.subscribers = (fillConfirmed || confirmedEmpty) ? incomingSubscribers : [];
+   if (typeof source.fundingAmount === "number") record.fundingAmount = source.fundingAmount;
+-  const d = decisions as { documentId?: string | null; eventId?: string | null; temporalRole?: string | null } | null;
++  const d = decisions as { documentId?: string | null; eventId?: string | null; temporalRole?: string | null; roundProvenance?: string | null } | null;
+   const incomingReceipt = typeof (source as unknown as { receiptNo?: unknown }).receiptNo === "string"
+     ? String((source as unknown as { receiptNo?: string }).receiptNo).trim()
+     : "";
+   if (incomingReceipt.length > 0) record.receiptNo = incomingReceipt;
+   if (d?.documentId) record.extractedDocumentId = d.documentId;
+-  if (d?.eventId) record.extractedEventId = d.eventId;
++  // P1-D(EXT-P0D-01): 미입증 회차는 새 별개 레코드의 사건 정체성에도 박지 않는다(unknown-round 로 저장).
++  const separateRoundEvidence = deriveRoundEvidence(d?.eventId ?? null, d?.roundProvenance ?? null);
++  const separateRoundAuthority = deriveRoundAuthority(separateRoundEvidence);
++  const separateEventId = !separateRoundAuthority.mayEstablishIdentity && separateRoundEvidence.value !== null
++    ? withholdRoundToken(d?.eventId ?? null)
++    : (d?.eventId ?? null);
++  if (separateEventId) record.extractedEventId = separateEventId;
+   if (d?.temporalRole) record.extractedTemporalRole = d.temporalRole;
+   if (fillConfirmed) {
+     const allocationDecision = (decisions?.recipientAllocation ?? null) as AllocationDecisionView | null;
+@@ -4859,6 +4798,11 @@ function buildSeparateRecordFromSource(
+     coverage: coverage ?? null,
+     incomingRowCount: incomingRecipients.length,
+     incomingSubscriberCount: incomingSubscribers.length,
++    ...(separateRoundEvidence.value !== null ? {
++      roundEvidence: separateRoundEvidence,
++      roundAuthority: separateRoundAuthority,
++      ...(!separateRoundAuthority.mayEstablishIdentity ? { withheldRoundIdentity: separateRoundEvidence.value } : {}),
++    } : {}),
+   };
+   return record;
+ }
+@@ -4985,10 +4929,19 @@ function applyStructuredFields(
+       // v2.2.8-RC2+Δ2(EXT-RC2-01 AUTH-01~04 · v8.26 §8·§14): 재투영 권한은 유입 사건 정체성의 독립 정본 입증을 요구한다
+       //   (CURRENT+COMPLETE_NONEMPTY 단독으로는 기존 정상 현재 사건을 교체하지 않는다).
+       incomingEventId,
+-      // v2.2.8-v827-AUTH-S(EXT-AUTH-01): 회차 토큰의 원문 근거 출처(본문 서술 fallback 회차는 교체 권한 근거가 아니다).
++      // v2.2.8-v827-AUTH-S(EXT-AUTH-01) → P1-D(D03-FU-01): 회차 토큰의 원문 근거 출처.
++      //   본문 fallback·출처 미표기·미등록 문자열은 재투영 권한 근거가 아니다.
+       incomingRoundProvenance,
+     })
+     : null;
++  // P1-D(EXT-P0D-01): 회차 근거·권한 — 신규 레코드의 사건 정체성 생성·공개 회차를 분리한다.
++  const incomingRoundEvidence: RoundEvidence = authority?.roundEvidence
++    ?? deriveRoundEvidence(incomingEventId, incomingRoundProvenance);
++  const incomingRoundAuthority: RoundAuthority = authority?.roundAuthority
++    ?? deriveRoundAuthority(incomingRoundEvidence);
++  const withholdNewRecordRoundIdentity = incomingRoundAuthority.mayEstablishIdentity === false
++    && incomingRoundEvidence.value !== null
++    && (recordLifecycle === "NEW_RECORD" || authority?.mode === "ANONYMOUS_RECORD_FILL");
+   // v2.2.8-RC1/RC2(EXT-V228-02/03 · EXT-RC1-04):
+   //   · 별개 레코드(SEPARATE_RECORD)  → 기존 레코드 보존 + 새 문서·사건의 별개 레코드 객체(공통 금액 투영기 통과).
+   //   · 정정 보류(REVISION_HOLD)      → 명시적 정정 처리 전에는 덮어쓰지 않는다(REP-06).
+@@ -5266,6 +5219,11 @@ function applyStructuredFields(
+       incomingRowCount: incomingRecipients.length,
+       incomingSubscriberCount: incomingSubscribers.length,
+       coverage: coverageValue ?? null,
++      ...(incomingRoundEvidence.value !== null ? {
++        roundEvidence: incomingRoundEvidence,
++        roundAuthority: incomingRoundAuthority,
++        ...(withholdNewRecordRoundIdentity ? { withheldRoundIdentity: incomingRoundEvidence.value } : {}),
++      } : {}),
+     };
+     if (JSON.stringify(extracted.subscribers ?? []) !== JSON.stringify(incomingSubscribers)) {
+       extracted.subscribers = incomingSubscribers;
+@@ -5276,7 +5234,9 @@ function applyStructuredFields(
+     // 내부 정체성·증거 키를 새 판독 결과의 것으로 일관 초기화한다 — 이전 사건·이전 판독의 잔존 금지(REP-08).
+     if (incomingDocumentId) record.extractedDocumentId = incomingDocumentId;
+     else delete record.extractedDocumentId;
+-    if (incomingEventId) record.extractedEventId = incomingEventId;
++    // P1-D(EXT-P0D-01): 미입증 회차는 사건 정체성에 박지 않는다 — unknown-round 로 저장해 자기강화를 끊는다.
++    const storedEventIdForRecord = withholdNewRecordRoundIdentity ? withholdRoundToken(incomingEventId) : incomingEventId;
++    if (storedEventIdForRecord) record.extractedEventId = storedEventIdForRecord;
+     else delete record.extractedEventId;
+     if (incomingTemporalRole) record.extractedTemporalRole = incomingTemporalRole;
+     else delete record.extractedTemporalRole;
+@@ -5348,6 +5308,29 @@ function applyStructuredFields(
+       };
+     }
+   }
++  if (withholdNewRecordRoundIdentity) {
++    // P1-D(EXT-P0D-01): 회차 값이 존재한다 ≠ 현재 사건에 귀속된다 ≠ 저장 가능한 사건 정체성이다.
++    //   미입증(body·출처 미표기·미등록) 회차는 신규 레코드의 현재 회차·발행명칭으로 공개·저장하지 않는다.
++    //   회차 값 자체를 원문에서 지우는 것이 아니라 이 저장 경로의 정체성·표시에서만 보류한다(근거는 marker 에 남김).
++    const roundToken = incomingRoundEvidence.value as string;
++    if (extracted.issueRound === roundToken) {
++      extracted.issueRound = null;
++      tagDocument("issueRound");
++    }
++    if (typeof extracted.exactIssuanceName === "string" && extracted.exactIssuanceName.includes(roundToken)) {
++      extracted.exactIssuanceName = null;
++      tagDocument("exactIssuanceName");
++    }
++    const record = extracted as unknown as Record<string, unknown>;
++    if (record.recipientProjectionMarker && typeof record.recipientProjectionMarker === "object") {
++      record.recipientProjectionMarker = {
++        ...(record.recipientProjectionMarker as Record<string, unknown>),
++        roundEvidence: incomingRoundEvidence,
++        roundAuthority: incomingRoundAuthority,
++        withheldRoundIdentity: roundToken,
++      };
++    }
++  }
+   if (!holdPreservesStoredDocumentFields) {
+   if (source.corporateEntities && Object.keys(source.corporateEntities).length > 0) {
+     // 원문에서 읽은 법인·조합 표는 그대로 저장하고, 대상자부터 이은 다단 관계도 함께 남긴다.
+diff --git a/artifacts/api-server/src/routes/admin/reports.ts b/artifacts/api-server/src/routes/admin/reports.ts
+index 74a5695..a790a61 100644
+--- a/artifacts/api-server/src/routes/admin/reports.ts
++++ b/artifacts/api-server/src/routes/admin/reports.ts
+@@ -46,6 +46,7 @@ import {
+   telegramChunkFailureSummary,
+ } from "../../dart-bot/telegram-retry";
+ import { requireAdmin, requireCsrf } from "../../lib/admin-auth";
++import { validateAmountStatusConsistency } from "../../dart-bot/parse/recipient-projection-authority";
+ import { invalidatePowerMapGraphCaches, syncPowerMapEdgesForReceipts } from "../../lib/power-map-edges";
+ import { ensureBotSettings } from "../../dart-bot/settings-store";
+ import { SYSTEM_EXCLUSION_DEFINITIONS } from "../../dart-bot/system-exclusions";
+@@ -729,6 +730,16 @@ router.post("/admin/reports/:id/extraction-corrections", requireAdmin, requireCs
+     res.status(400).json({ error: "변경된 추출값이 없습니다." });
+     return;
+   }
++  // P1-D(P0D-FIND-06): 관리자 정정도 `amountStatus` ↔ `investmentAmount` · `amountCandidates` 불변식을 지켜야 한다.
++  //   보류 상태에 숫자 금액이 동시에 남거나, 후보 근거 상태와 행 상태가 어긋난 정정을 그대로 저장하지 않는다.
++  const amountStatusIssues = validateAmountStatusConsistency(body.data.extracted);
++  if (amountStatusIssues.length > 0) {
++    res.status(400).json({
++      error: `금액 상태 일관성 오류: ${amountStatusIssues.join(" / ")}`,
++      amountStatusIssues,
++    });
++    return;
++  }
+ 
+   const reason = body.data.reason.trim();
+   // 커밋 뒤 투영(본문·세력지도·원장) — 콜백 안에서 채워지므로 객체 홀더로 둔다(TS 흐름 좁힘 방지).
+diff --git a/artifacts/api-server/test/d03-p1d-structural-fixes.test.mjs b/artifacts/api-server/test/d03-p1d-structural-fixes.test.mjs
+new file mode 100644
+index 0000000..cb5bcd8
+--- /dev/null
++++ b/artifacts/api-server/test/d03-p1d-structural-fixes.test.mjs
+@@ -0,0 +1,489 @@
++/**
++ * D-03 P1-D 구조 결함 반례·교정 회귀 시험 (v8.29 §6·§11 [4]).
++ *
++ * 대상: EXT-P0D-01 · P0D-FIND-01~06 · D03-FU-01~03.
++ * 모든 반례는 실제 제품 판독기(parseReportDocumentHtml)·저장 진입점(applyParsedStructuredToExtracted)·
++ * 렌더러(renderDisclosure)를 통과해 관측한다. 운영 DB·외부 네트워크·실발송 없음.
++ *
++ * 사용: node --test test/d03-p1d-structural-fixes.test.mjs (dist 빌드 후)
++ */
++import assert from "node:assert/strict";
++import test from "node:test";
++
++process.env.NODE_ENV = "test";
++process.env.DATABASE_URL ||= "postgres://p1d:p1d@127.0.0.1:5497/p1d";
++
++const DIST = new URL("../dist/", import.meta.url).href;
++const { parseReportDocumentHtml } = await import(`${DIST}dart-bot/dart-client.mjs`);
++const { attachInternalDecisions, internalDecisionsOf } = await import(`${DIST}dart-bot/parse/internal-decisions.mjs`);
++const svc = await import(`${DIST}dart-bot/service.mjs`);
++const auth = await import(`${DIST}dart-bot/parse/recipient-projection-authority.mjs`);
++const { inheritAttachmentCorrectionValues } = await import(`${DIST}dart-bot/attachment-inheritance.mjs`);
++const { buildCorrectionComparison } = await import(`${DIST}dart-bot/correction-comparison.mjs`);
++const powerMapGraph = await import(`${DIST}dart-bot/power-map-graph.mjs`);
++const powerMapBackfill = await import(`${DIST}dart-bot/power-map-backfill.mjs`);
++
++const clone = (value) => JSON.parse(JSON.stringify(value));
++const mk = (body) => `<DOCUMENT>${body}</DOCUMENT>`;
++const table = (rows) => `<TABLE>${rows.map((r) => `<TR>${r.map((c) => (/^<T[DH]/i.test(c) ? c : `<TD>${c}</TD>`)).join("")}</TR>`).join("")}</TABLE>`;
++const PAD = `<P>${"가".repeat(300)}</P>`;
++const allocRows = (names, amt = "10,000,000,000") => [
++  ["발행 대상자명", "발행권면(전자등록)총액(원)", "회사와의 관계"],
++  ...names.map((n) => [n, amt, "-"]),
++];
++function cbHtml({ seq = null, titleRound = null, tableRound = null, tables = [], bodyBelowTitle = "", bodyMid = "", bodyLast = "", titleDate = "2026.12.27", titleLineBreakBeforeName = false } = {}) {
++  const header = titleLineBreakBeforeName
++    ? `<P>(${titleDate})</P><P>${titleRound ? `(제${titleRound}회차) ` : ""}주요사항보고서(전환사채권발행결정)</P>`
++    : `<P>(${titleDate}) 주요사항보고서(전환사채권발행결정)${titleRound ? ` (제${titleRound}회차)` : ""}</P>`;
++  const acode = `<TABLE><TR>${seq !== null ? `<TD ACODE="SEQ_NO">${seq}</TD>` : ""}<TD AUNIT="PL_KND">전환사채</TD></TR></TABLE>`;
++  const terms = table([
++    ...(tableRound !== null ? [["사채의 종류", "전환사채", "회차", String(tableRound)]] : []),
++    ["사채의 권면(전자등록)총액 (원)", "20,000,000,000"],
++    ["전환가액 (원)", "2,000"],
++  ]);
++  return mk(`${header}${bodyBelowTitle}${acode}${terms}${PAD}${bodyMid}${tables.join("")}${bodyLast}`);
++}
++const PAST_3 = "당사는 2024년 3월 15일 제3회 무기명식 이권부 전환사채를 발행한 바 있으며 해당 사채는 상환 완료되었습니다.";
++const PAST_1 = "당사는 과거 제1회 무기명식 이권부 전환사채를 발행한 바 있습니다.";
++
++/** processReport 의 NEW_RECORD 초안과 같은 모양으로 applyStructuredFields 를 호출한다. */
++function applyNewRecordLikeProcessReport(structured, receiptNo) {
++  const draft = clone(svc.emptyExtracted);
++  Object.assign(draft, {
++    receiptNo,
++    corpName: "가상테스트주식회사",
++    category: "전환사채 발행결정",
++    exactIssuanceName: structured.exactIssuanceName,
++    issueRound: structured.issueRound,
++    fundingAmount: structured.fundingAmount,
++    conversionPrice: structured.conversionPrice,
++    newShares: structured.newShares,
++    issuePrice: structured.issuePrice,
++    recipientDetails: structured.recipientDetails ?? [],
++    subscribers: structured.subscribers ?? [],
++  });
++  const outcome = svc.applyParsedStructuredToExtracted(draft, structured, "dart_zip", { recordLifecycle: "NEW_RECORD" });
++  return { draft, outcome };
++}
++
++function storedFrom(overrides = {}) {
++  return {
++    ...clone(svc.emptyExtracted),
++    receiptNo: "20261227900101",
++    corpName: "가상테스트주식회사",
++    category: "전환사채 발행결정",
++    extractedDocumentId: "20261227900101",
++    extractedEventId: "event:20261227900101:debt_issuance:CB:1회:CURRENT:cb",
++    extractedTemporalRole: "CURRENT",
++    issueRound: "1회",
++    exactIssuanceName: "제1회 무기명식 이권부 전환사채",
++    fundingAmount: 18_000_000_000,
++    issuePrice: 1_000,
++    conversionPrice: 1_000,
++    newShares: 1_800_000,
++    recipientDetails: [{ name: "정상투자조합A", investmentAmount: 18_000_000_000, investmentRatio: 100, largestShareholder: null, representative: null, relationship: null }],
++    subscribers: ["정상투자조합A"],
++    ...overrides,
++  };
++}
++
++function attachSyntheticDecisions(structured, decision) {
++  attachInternalDecisions(structured, decision);
++  return structured;
++}
++
++/* ── EXT-P0D-01 · P0D-FIND-01 ─────────────────────────────────────────── */
++
++test("P1D-01a: NEW_RECORD 에서 본문 유래 회차(body)는 사건 정체성·현재 회차로 저장·공개되지 않는다", () => {
++  const doc = cbHtml({ bodyMid: `<P>${PAST_3}</P>`, tables: [table(allocRows(["투자자B"]))] });
++  const parsed = parseReportDocumentHtml(doc, "20261227900101");
++  const decisions = internalDecisionsOf(parsed.structured);
++  assert.equal(decisions.roundProvenance, "body");
++  assert.equal(parsed.structured.issueRound, "3회");
++  const { draft, outcome } = applyNewRecordLikeProcessReport(parsed.structured, "20261227900101");
++  assert.equal(outcome.decision, "CREATE_FILL");
++  assert.equal(outcome.replaced, true);
++  // 회차 값은 읽혔지만 현재 사건 정체성·현재 회차로 확정하지 않는다.
++  assert.equal(draft.issueRound, null);
++  assert.equal(draft.exactIssuanceName, null);
++  assert.match(draft.extractedEventId, /:unknown-round:CURRENT:cb$/);
++  assert.ok(!draft.extractedEventId.includes(":3회:"));
++  // 정상 데이터(대상자·문서 정체성)는 보존한다.
++  assert.deepEqual(draft.recipientDetails.map((r) => r.name), ["투자자B"]);
++  assert.equal(draft.extractedDocumentId, "20261227900101");
++  // 근거·권한은 내부 marker 로 남는다.
++  const marker = draft.recipientProjectionMarker;
++  assert.equal(marker.roundEvidence.provenance, "body");
++  assert.equal(marker.roundEvidence.confidence, "UNPROVEN");
++  assert.equal(marker.roundAuthority.mayEstablishIdentity, false);
++  assert.equal(marker.roundAuthority.mayReplaceIdentity, false);
++  assert.equal(marker.roundAuthority.mayPublishAsCurrent, false);
++  assert.equal(marker.withheldRoundIdentity, "3회");
++});
++
++test("P1D-01b: 본문 회차 최초 저장본이 다음 재수집에서 자기강화되지 않는다(순환 차단) + 정본 회차 확인 시 정상 교정", () => {
++  const doc = cbHtml({ bodyMid: `<P>${PAST_3}</P>`, tables: [table(allocRows(["투자자B"]))] });
++  const parsed = parseReportDocumentHtml(doc, "20261227900101");
++  const { draft } = applyNewRecordLikeProcessReport(parsed.structured, "20261227900101");
++
++  // 다음 재수집(같은 본문 문서) — 저장된 정체성(unknown-round)과 가족이 달라 재투영 권한 게이트로 간다.
++  const stored2 = clone(draft);
++  const outcome2 = svc.applyParsedStructuredToExtracted(stored2, parsed.structured, "dart_zip", { recordLifecycle: "EXISTING_RECORD" });
++  assert.equal(outcome2.relation, "SAME_DOCUMENT_OTHER_EVENT");
++  assert.equal(outcome2.authorityMode, "UNRESOLVED_HOLD");
++  assert.equal(outcome2.replaced, false);
++  assert.equal(stored2.issueRound, null);
++  assert.match(stored2.extractedEventId, /:unknown-round:/);
++  assert.deepEqual(stored2.recipientDetails.map((r) => r.name), ["투자자B"]);
++
++  // 정본 회차(제목 제3회차)가 확인된 재파싱 — 미확정 정체성이 정상 교정된다.
++  const canonical = cbHtml({ titleRound: 3, tables: [table(allocRows(["투자자C"]))] });
++  const parsedCanonical = parseReportDocumentHtml(canonical, "20261227900101");
++  const stored3 = clone(stored2);
++  const outcome3 = svc.applyParsedStructuredToExtracted(stored3, parsedCanonical.structured, "dart_zip", { recordLifecycle: "EXISTING_RECORD" });
++  assert.equal(outcome3.relation, "SAME_DOCUMENT_OTHER_EVENT");
++  assert.equal(outcome3.authorityMode, "PRIMARY_EVENT_REPROJECTION");
++  assert.equal(outcome3.replaced, true);
++  assert.match(stored3.extractedEventId, /:3회:CURRENT:cb$/);
++  assert.equal(stored3.issueRound, "3회");
++  assert.deepEqual(stored3.recipientDetails.map((r) => r.name), ["투자자C"]);
++});
++
++test("P1D-01c 대조군: 정본 근거(제목 회차)가 있는 신규 레코드는 회차를 그대로 세운다(본문 일괄 삭제 아님)", () => {
++  const doc = cbHtml({ titleRound: 3, bodyLast: `<P>${PAST_1}</P>`, tables: [table(allocRows(["투자자B"]))] });
++  const parsed = parseReportDocumentHtml(doc, "20261227900101");
++  assert.equal(internalDecisionsOf(parsed.structured).roundProvenance, "title");
++  const { draft, outcome } = applyNewRecordLikeProcessReport(parsed.structured, "20261227900101");
++  assert.equal(outcome.decision, "CREATE_FILL");
++  assert.equal(draft.issueRound, "3회");
++  assert.match(draft.extractedEventId, /:3회:CURRENT:cb$/);
++  assert.equal(draft.recipientProjectionMarker.withheldRoundIdentity, undefined);
++});
++
++/* ── D03-FU-01 ────────────────────────────────────────────────────────── */
++
++function syntheticReprojection(roundProvenance) {
++  const base = clone(parseReportDocumentHtml("<DOCUMENT><P>요약</P></DOCUMENT>", null).structured);
++  base.recipientDetails = [{ name: "투자자B", investmentAmount: 5_000_000_000, shares: 1 }];
++  base.subscribers = ["투자자B"];
++  base.fundingAmount = 5_000_000_000;
++  const decisions = {
++    documentId: "20261227900101",
++    eventId: "event:20261227900101:debt_issuance:CB:3회:CURRENT:cb",
++    temporalRole: "CURRENT",
++    sourceReadComplete: true,
++    parseFailure: null,
++    recipientCoverage: "COMPLETE_NONEMPTY",
++    recipientCoverageBasis: { recipientCount: 1, headerFound: true, unresolvedRelevantTables: 0, partialListDeclared: false, confirmedEmptyReason: null, applicable: true },
++    recipientAllocation: { status: "ok", rowDecisions: [], keptIndexes: [0], rejected: false, duplicateGroups: [] },
++  };
++  if (roundProvenance !== undefined) decisions.roundProvenance = roundProvenance;
++  attachSyntheticDecisions(base, decisions);
++  const stored = storedFrom();
++  const outcome = svc.applyParsedStructuredToExtracted(stored, base, "dart_zip", { recordLifecycle: "EXISTING_RECORD" });
++  return { stored, outcome };
++}
++
++test("P1D-FU01: 회차 출처 미표기·미등록 문자열은 다른 사건 재투영 권한이 없다(정본 출처만 허용)", () => {
++  for (const provenance of [undefined, null, "", "legacy-unknown", "BODY", "Title"]) {
++    const { stored, outcome } = syntheticReprojection(provenance);
++    assert.equal(outcome.authorityMode, "UNRESOLVED_HOLD", `provenance=${String(provenance)}`);
++    assert.equal(outcome.replaced, false, `provenance=${String(provenance)}`);
++    assert.deepEqual(stored.recipientDetails.map((r) => r.name), ["정상투자조합A"]);
++    assert.match(stored.extractedEventId, /:1회:/);
++  }
++  // 대조군 — 정본 출처(seq_no)는 재투영 허용.
++  const allowed = syntheticReprojection("seq_no");
++  assert.equal(allowed.outcome.authorityMode, "PRIMARY_EVENT_REPROJECTION");
++  assert.equal(allowed.outcome.replaced, true);
++  assert.deepEqual(allowed.stored.recipientDetails.map((r) => r.name), ["투자자B"]);
++});
++
++/* ── D03-FU-02 ────────────────────────────────────────────────────────── */
++
++test("P1D-FU02: 제목 같은 줄 경계 — 날짜 뒤 줄바꿈 너머의 회차를 제목 출처로 분류하지 않는다", () => {
++  const doc = cbHtml({ titleLineBreakBeforeName: true, titleRound: 2, tables: [table(allocRows(["투자자B"]))] });
++  const parsed = parseReportDocumentHtml(doc, "20261227900101");
++  const decisions = internalDecisionsOf(parsed.structured);
++  assert.equal(parsed.structured.issueRound, "2회"); // 회차 값 자체는 종전과 동일
++  assert.equal(decisions.roundProvenance, "body");   // 제목 정본이 아니라 본문(줄바꿈 너머) 출처
++  const stored = storedFrom();
++  const outcome = svc.applyParsedStructuredToExtracted(stored, parsed.structured, "dart_zip", { recordLifecycle: "EXISTING_RECORD" });
++  assert.equal(outcome.authorityMode, "UNRESOLVED_HOLD");
++  assert.equal(outcome.replaced, false);
++  assert.deepEqual(stored.recipientDetails.map((r) => r.name), ["정상투자조합A"]);
++});
++
++/* ── D03-FU-03 ────────────────────────────────────────────────────────── */
++
++test("P1D-FU03: 과거 인용 구역(Z90-2)의 발행조건 표 회차는 현재 사건 정본(table) 출처가 아니다", () => {
++  const pastTerms = `<P>[주요사항보고서(전환사채권발행결정) (2024.03.15)]</P>${table([
++    ["사채의 종류", "전환사채", "회차", "5"],
++    ["사채의 권면(전자등록)총액 (원)", "5,000,000,000"],
++  ])}`;
++  const doc = mk(`<P>(2026.12.27) 주요사항보고서(전환사채권발행결정)</P><TABLE><TR><TD AUNIT="PL_KND">전환사채</TD></TR></TABLE>${table([
++    ["사채의 권면(전자등록)총액 (원)", "20,000,000,000"],
++    ["전환가액 (원)", "2,000"],
++  ])}${PAD}${pastTerms}<P>또한 당사는 위와 같이 공시하였습니다.</P>${table(allocRows(["투자자B"]))}`);
++  const parsed = parseReportDocumentHtml(doc, "20261227900203");
++  const decisions = internalDecisionsOf(parsed.structured);
++  assert.equal(parsed.structured.issueRound, "5회"); // 값은 종전과 동일
++  assert.equal(decisions.roundProvenance, "body");    // 과거 인용 표 → 정본(table) 아님
++  const stored = storedFrom({ extractedDocumentId: "20261227900203", receiptNo: "20261227900203", extractedEventId: "event:20261227900203:debt_issuance:CB:1회:CURRENT:cb" });
++  const outcome = svc.applyParsedStructuredToExtracted(stored, parsed.structured, "dart_zip", { recordLifecycle: "EXISTING_RECORD" });
++  assert.equal(outcome.authorityMode, "UNRESOLVED_HOLD");
++  assert.equal(outcome.replaced, false);
++  assert.deepEqual(stored.recipientDetails.map((r) => r.name), ["정상투자조합A"]);
++});
++
++test("P1D-FU03 대조군: 현재 구역 발행조건 표의 회차(table)는 정본 출처로 재투영을 허용한다", () => {
++  const doc = cbHtml({ tableRound: 2, bodyLast: `<P>${PAST_1}</P>`, tables: [table(allocRows(["투자자B"]))] });
++  const parsed = parseReportDocumentHtml(doc, "20261227900101");
++  assert.equal(parsed.structured.issueRound, "2회");
++  assert.equal(internalDecisionsOf(parsed.structured).roundProvenance, "table");
++  const stored = storedFrom();
++  const outcome = svc.applyParsedStructuredToExtracted(stored, parsed.structured, "dart_zip", { recordLifecycle: "EXISTING_RECORD" });
++  assert.equal(outcome.authorityMode, "PRIMARY_EVENT_REPROJECTION");
++  assert.equal(outcome.replaced, true);
++  assert.match(stored.extractedEventId, /:2회:CURRENT:cb$/);
++});
++
++/* ── P0D-FIND-02 (텔레그램) ───────────────────────────────────────────── */
++
++function telegramExtracted(overrides = {}) {
++  return {
++    category: "유상증자", exactIssuanceName: "제3자배정 유상증자", issueRound: null, originalDisclosureDate: null, correctionItems: [],
++    fundingAmount: null, marketCapRatio: null, issuePrice: null, conversionPrice: null, conversionPriceHistory: [], lowestAdjustmentPrice: null,
++    premiumRate: null, subscribers: [], lockupPeriod: null, bondRestriction: null, maturityRate: null, couponRate: null, conversionPeriod: null,
++    conversionAmount: null, conversionMarketCapRatio: null,
++    conversionExercise: { amount: null, price: null, shares: null, totalShares: null, ratio: null, exerciseDate: null },
++    currentPrice: null, discountPremiumRate: null, originalDisclosurePrice: null, originalDiscountPremiumRate: null, newShares: null, existingShares: null,
++    dilutionRate: null, paymentDate: null, maturityDate: null, interestPaymentMethod: null, useOfFundsItems: [], useOfFundsTranches: [], useOfFunds: null,
++    recipientDetails: [], outstandingBonds: [],
++    issuanceResult: { subscriptionCompetitionRate: null, subscriptionShares: null, subscriptionRate: null, subscriptionAmount: null, paidAmount: null, plannedAmount: null, issuedAmount: null, plannedShares: null, issuedShares: null, resultDate: null, status: null, unissuedTreatment: null },
++    treasuryBondSale: { issueRound: null, bondName: null, issueDate: null, issuanceMethod: null, faceValue: null, saleAmount: null, salePurpose: null, receiptDate: null, conversionPrice: null, convertibleShares: null, maturityDate: null, buyers: [] },
++    treasuryBondAcquisition: { issueRound: null, bondName: null, issueDate: null, issuanceMethod: null, faceValue: null, acquisitionAmount: null, acquisitionReason: null, futurePlan: null, fundingSource: null, acquisitionMethod: null, acquisitionDate: null, conversionPrice: null, maturityDate: null },
++    relatedDisclosures: [],
++    ...overrides,
++  };
++}
++function telegramDisclosure(extOverrides = {}) {
++  return {
++    receiptNo: "20260914000001", corpCode: "00123456", reportDate: "2026-09-14", title: "주요사항보고서(유상증자결정)",
++    corpName: "샘플바이오", stockCode: "123456", filerName: "샘플바이오", reportUrl: "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260914000001",
++    category: "유상증자", marketCap: 100_000_000_000, extracted: telegramExtracted(extOverrides), summary: "샘플 요약",
++  };
++}
++
++test("P1D-FIND02a: 텔레그램 단일 대상자 HELD/CONFLICT(amountCandidates 없음) — 조달총액 폴백으로 확정 금액을 재기입하지 않는다", () => {
++  assert.equal(typeof svc.aggregateRecipients, "function");
++  const aggregated = svc.aggregateRecipients([{ name: "보류투자조합", investmentAmount: null, amountStatus: "HELD" }]);
++  assert.equal(aggregated[0].amountStatus, "HELD"); // aggregateRecipients 가 상태를 버리지 않는다
++
++  for (const status of ["HELD", "CONFLICT"]) {
++    const message = svc.renderDisclosure(telegramDisclosure({
++      fundingAmount: 20_000_000_000,
++      subscribers: ["보류투자조합"],
++      recipientDetails: [{ name: "보류투자조합", investmentAmount: null, investmentRatio: null, largestShareholder: null, representative: null, amountStatus: status }],
++    }));
++    const bullet = message.split("\n").find((line) => line.includes("보류투자조합"));
++    assert.ok(bullet, `${status}: 대상자 이름은 유지`);
++    assert.ok(!/투자\s/.test(bullet), `${status}: 확정 금액 재기입 없음 — ${bullet}`);
++    assert.ok(!bullet.includes("200.0억"), `${status}: 조달총액 폴백 금지 — ${bullet}`);
++  }
++});
++
++test("P1D-FIND02b: 다대상자 HELD 행 — 이름·관계 보존·정상 금액 유지, 부분합을 '전체 조달규모'로 표현하지 않는다", () => {
++  const message = svc.renderDisclosure(telegramDisclosure({
++    fundingAmount: null,
++    subscribers: ["정상투자조합A", "보류투자조합", "정상투자조합C"],
++    recipientDetails: [
++      { name: "정상투자조합A", investmentAmount: 10_000_000_000, investmentRatio: null, largestShareholder: null, representative: null },
++      { name: "보류투자조합", investmentAmount: null, investmentRatio: null, largestShareholder: null, representative: null, relationship: "계열회사", amountStatus: "HELD" },
++      { name: "정상투자조합C", investmentAmount: 2_000_000_000, investmentRatio: null, largestShareholder: null, representative: null },
++    ],
++  }));
++  const lines = message.split("\n");
++  const heldLine = lines.find((line) => line.includes("보류투자조합"));
++  assert.ok(heldLine, "보류 행 이름이 삭제되지 않는다");
++  assert.ok(heldLine.includes("계열회사"), "보류 행 관계가 유지된다");
++  assert.ok(lines.some((line) => line.includes("정상투자조합A") && line.includes("투자 100.0억 원")), "정상 금액 A 유지");
++  assert.ok(lines.some((line) => line.includes("정상투자조합C") && line.includes("투자 20.0억 원")), "정상 금액 C 유지");
++  assert.ok(!message.includes("전체 조달규모의"), "부분합(120억)을 전체 조달규모로 표현하지 않는다");
++
++  // 형제 렌더러(formatInvestorSummary — 매도·취득·가액조정 투자자 요약)도 같은 금액 상태 계약을 따른다.
++  const summary = svc.formatInvestorSummary([
++    { name: "보류투자조합", investmentAmount: null, investmentRatio: null, largestShareholder: null, representative: null, amountStatus: "HELD" },
++    { name: "정상투자조합A", investmentAmount: 10_000_000_000, investmentRatio: null, largestShareholder: null, representative: null },
++  ], [], { limit: Number.POSITIVE_INFINITY });
++  assert.ok(summary.includes("보류투자조합"), "형제 요약에서도 보류 이름 유지");
++  assert.ok(!/보류투자조합[^,]*투자/.test(summary), "보류 대상자 금액 재산출 없음");
++  assert.ok(!summary.includes("전체 조달규모의"), "형제 요약에서도 부분합 비율 미표현");
++});
++
++/* ── P0D-FIND-03 (첨부정정 상속) ──────────────────────────────────────── */
++
++test("P1D-FIND03: [첨부정정] 상속 recipientDetails 도 공통 금액 투영기를 통과한다", async () => {
++  const related = (rcp, title, date) => ({ title, date, url: `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${rcp}` });
++  // (1) 실제 판독기: ROWSPAN 공유 금액(GROUP_TOTAL → HELD) 원천
++  const groupHtml = cbHtml({ tables: [table([
++    ["발행 대상자명", "발행권면(전자등록)총액(원)", "회사와의 관계"],
++    ["투자자1", "<TD ROWSPAN=\"2\">10,000,000,000</TD>", "-"],
++    ["투자자2", "-"],
++  ])] });
++  const parsed = parseReportDocumentHtml(groupHtml, "20261116002004");
++  const target = {
++    ...clone(svc.emptyExtracted),
++    receiptNo: "20261118000367",
++    relatedDisclosures: [related("20261116002004", "주요사항보고서(전환사채권발행결정)", "2026-11-16")],
++  };
++  const result = await inheritAttachmentCorrectionValues(target, {
++    title: "[첨부정정]주요사항보고서(전환사채권발행결정)",
++    receiptNo: "20261118000367",
++    fetchDocument: async () => ({ text: "", relatedDisclosures: [], structured: parsed.structured }),
++  });
++  assert.ok(result && result.fields.includes("recipientDetails"));
++  assert.deepEqual(target.recipientDetails.map((r) => r.amountStatus), ["HELD", "HELD"]);
++  assert.deepEqual(target.recipientDetails.map((r) => r.investmentAmount), [null, null]);
++  assert.ok(Array.isArray(target.amountCandidates) && target.amountCandidates.length === 2);
++
++  // (2) 합성 원천: 행 숫자 금액 + 판정 CONFLICT — 상속 후에도 숫자 금액이 확정값으로 남지 않는다.
++  const base = clone(parseReportDocumentHtml("<DOCUMENT><P>요약</P></DOCUMENT>", null).structured);
++  base.fundingAmount = 5_000_000_000;
++  base.recipientDetails = [{ name: "충돌투자자", investmentAmount: 5_000_000_000, shares: 1 }];
++  base.subscribers = ["충돌투자자"];
++  attachSyntheticDecisions(base, {
++    documentId: "20261116002005",
++    eventId: "event:20261116002005:debt_issuance:CB:1회:CURRENT:cb",
++    temporalRole: "CURRENT",
++    sourceReadComplete: true,
++    parseFailure: null,
++    recipientCoverage: "COMPLETE_NONEMPTY",
++    recipientCoverageBasis: { recipientCount: 1, headerFound: true, unresolvedRelevantTables: 0, partialListDeclared: false, confirmedEmptyReason: null, applicable: true },
++    recipientAllocation: { status: "ok", keptIndexes: [0], rejected: false, rowDecisions: [{ index: 0, name: "충돌투자자", amountStatus: "CONFLICT", ownership: "INDIVIDUAL", reasonCodes: ["amount-conflict"] }] },
++  });
++  const target2 = {
++    ...clone(svc.emptyExtracted),
++    receiptNo: "20261118000368",
++    relatedDisclosures: [related("20261116002005", "주요사항보고서(전환사채권발행결정)", "2026-11-16")],
++  };
++  await inheritAttachmentCorrectionValues(target2, {
++    title: "[첨부정정]주요사항보고서(전환사채권발행결정)",
++    receiptNo: "20261118000368",
++    fetchDocument: async () => ({ text: "", relatedDisclosures: [], structured: base }),
++  });
++  assert.equal(target2.recipientDetails[0].investmentAmount, null);
++  assert.equal(target2.recipientDetails[0].amountStatus, "CONFLICT");
++  assert.equal(target2.amountCandidates?.[0]?.candidateAmount, 5_000_000_000);
++});
++
++/* ── P0D-FIND-04 (세력지도) ───────────────────────────────────────────── */
++
++test("P1D-FIND04a: 세력지도 백필 병합 — 보류 행의 금액·상태를 fresh 숫자 금액이 덮어쓰지 않는다", () => {
++  assert.equal(typeof powerMapBackfill.powerMapExtractedMerge, "function");
++  const merged = powerMapBackfill.powerMapExtractedMerge(
++    { amountCandidates: [{ index: 0, name: "보류투자조합", candidateAmount: 5_000_000_000, amountStatus: "HELD" }], recipientDetails: [{ name: "보류투자조합", investmentAmount: null, amountStatus: "HELD", representative: "김대표", largestShareholder: null }] },
++    { recipientDetails: [{ name: "보류투자조합", investmentAmount: 5_000_000_000, representative: null, largestShareholder: null }] },
++  );
++  const row = merged.recipientDetails[0];
++  assert.equal(row.amountStatus, "HELD");
++  assert.equal(row.investmentAmount, null);
++  assert.equal(row.representative, "김대표");
++  assert.equal(merged.amountCandidates.length, 1);
++});
++
++test("P1D-FIND04b: 세력지도 관계 — 금액 보류(HELD) 대상자도 정상 이름·관계를 유지한다(금액만 null)", () => {
++  const row = {
++    id: 1, receiptNo: "202600000001", title: "주요사항보고서(전환사채권발행결정)", category: "전환사채 발행결정",
++    corpName: "가상테스트주식회사", stockCode: "000001", corpCode: "00000001", reportDate: "2026-01-01",
++    dartUrl: "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=202600000001",
++    extracted: { fundingAmount: 10_000_000_000, recipientDetails: [{ name: "보류투자조합", investmentAmount: null, amountStatus: "HELD", relationship: "계열회사" }] },
++  };
++  const relations = powerMapGraph.powerMapRelations(row);
++  const hit = relations.find((relation) => relation.sourceName === "보류투자조합");
++  assert.ok(hit, "보류 대상자 관계가 관계 소실 없이 유지된다");
++  assert.equal(hit.amount, null);
++});
++
++/* ── P0D-FIND-05 (정정 비교) ──────────────────────────────────────────── */
++
++function cmpRow(id, date, title, extracted) {
++  return {
++    id,
++    receiptNo: `202609150000${String(id).padStart(2, "0")}`,
++    reportDate: date,
++    title,
++    corpName: "비교 테스트 법인",
++    stockCode: "123456",
++    extracted,
++    relatedLinks: [],
++    dartUrl: `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=202609150000${String(id).padStart(2, "0")}`,
++  };
++}
++
++test("P1D-FIND05: 정정 비교 — 숫자는 같고 금액 상태만 다른 정정(HELD↔CONFLICT, 미기재↔HELD)을 차이로 표시한다", () => {
++  const original = cmpRow(1, "2026-09-01", "유상증자 결정", {
++    fundingAmount: 1_000_000_000,
++    recipientDetails: [{ name: "투자자A", investmentAmount: null, amountStatus: "HELD" }],
++  });
++  const correction = cmpRow(2, "2026-09-03", "유상증자 결정 (정정)", {
++    originalDisclosureDate: "2026-09-01",
++    fundingAmount: 1_000_000_000,
++    recipientDetails: [{ name: "투자자A", investmentAmount: null, amountStatus: "CONFLICT" }],
++  });
++  const result = buildCorrectionComparison(correction, [original, correction]);
++  assert.equal(result.status, "available");
++  const change = result.selectedPair?.changes.find((c) => c.field === "recipientDetails");
++  assert.ok(change, "상태만 다른 정정이 변경으로 보인다");
++  assert.match(change.before, /금액 보류/);
++  assert.match(change.after, /금액 충돌/);
++
++  // 미기재(상태 없음) ↔ HELD 도 구분한다.
++  const original2 = cmpRow(3, "2026-09-01", "유상증자 결정", {
++    fundingAmount: 1_000_000_000,
++    recipientDetails: [{ name: "투자자A", investmentAmount: null }],
++  });
++  const correction2 = cmpRow(4, "2026-09-03", "유상증자 결정 (정정)", {
++    originalDisclosureDate: "2026-09-01",
++    fundingAmount: 1_000_000_000,
++    recipientDetails: [{ name: "투자자A", investmentAmount: null, amountStatus: "HELD" }],
++  });
++  const result2 = buildCorrectionComparison(correction2, [original2, correction2]);
++  const change2 = result2.selectedPair?.changes.find((c) => c.field === "recipientDetails");
++  assert.ok(change2);
++  assert.doesNotMatch(change2.before, /금액 보류/);
++  assert.match(change2.after, /금액 보류/);
++});
++
++/* ── P0D-FIND-06 (관리자 정정 일관성) ─────────────────────────────────── */
++
++test("P1D-FIND06: 관리자 추출 정정 — amountStatus↔investmentAmount·amountCandidates 불변식 검사를 통과해야 한다", () => {
++  assert.equal(typeof auth.validateAmountStatusConsistency, "function");
++  const valid = auth.validateAmountStatusConsistency({
++    recipientDetails: [{ name: "투자자A", investmentAmount: null, amountStatus: "HELD" }],
++    amountCandidates: [{ index: 0, name: "투자자A", candidateAmount: 100, amountStatus: "HELD" }],
++  });
++  assert.deepEqual(valid, []);
++
++  const numericWithHeld = auth.validateAmountStatusConsistency({
++    recipientDetails: [{ name: "투자자A", investmentAmount: 100, amountStatus: "HELD" }],
++    amountCandidates: [{ index: 0, name: "투자자A", candidateAmount: 100, amountStatus: "HELD" }],
++  });
++  assert.ok(numericWithHeld.some((m) => m.includes("investmentAmount는 null")));
++
++  const unknownStatus = auth.validateAmountStatusConsistency({
++    recipientDetails: [{ name: "투자자A", investmentAmount: null, amountStatus: "PENDING" }],
++  });
++  assert.ok(unknownStatus.some((m) => m.includes("amountStatus 값이 올바르지 않습니다")));
++
++  const missingCandidate = auth.validateAmountStatusConsistency({
++    recipientDetails: [{ name: "투자자A", investmentAmount: null, amountStatus: "CONFLICT" }],
++  });
++  assert.ok(missingCandidate.some((m) => m.includes("amountCandidates")));
++
++  const statusMismatch = auth.validateAmountStatusConsistency({
++    recipientDetails: [{ name: "투자자A", investmentAmount: null, amountStatus: "CONFLICT" }],
++    amountCandidates: [{ index: 0, name: "투자자A", candidateAmount: 100, amountStatus: "HELD" }],
++  });
++  assert.ok(statusMismatch.some((m) => m.includes("행 상태")));
++});

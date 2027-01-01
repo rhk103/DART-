@@ -1,0 +1,194 @@
+{
+ "record_type": "IAAS_C1_R2_5_FINDINGS_CLOSURE_MATRIX",
+ "schema": "iaas-c1-r2-5.findings-closure-matrix.1",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.5",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-026",
+ "source_round": 7,
+ "note_ko": "Round 7 신규 지적 C1R24-N01~N05의 R2.5 정정 배치와 검증 검사 ID·변경 파일·증거 파일 대응. 검사 ID는 evidence/verification-result.json의 checks에서 모두 PASS여야 한다.",
+ "findings": [
+  {
+   "id": "C1R24-N01",
+   "severity_round7": "High",
+   "title_ko": "CP-04 소비 확정 후 CP-05 실패가 소비 이전 상태를 반환",
+   "r2_5_disposition": "CORRECTED_IN_VERIFIER_AND_CONTRACT",
+   "fix_ko": "접두 실패 결과를 실제 합성 전이 카운터 + 공통 소비 상태 결정표에서 도출한다. CP-05 실패는 소비 확정 사실을 보존(CONSUMED_CONFIRMED + CONSUMED_CONFIRMED_ANCHOR_NOT_FIXED, consumption_preserved=true, REUSE_FORBIDDEN, blocked=true)하고, CP-04 실패는 CRR 생성·소비 미확정으로 구분한다. R2.4 계약의 request_identity_mismatch 단일 행을 CP-04·CP-05 두 행으로 분리하는 amendment 계약을 둔다.",
+   "changed_files": [
+    "verify_r2_5_integrated.py",
+    "contracts/c1-r2-5-post-consumption-failure-contract.json",
+    "fixtures/fixture-r7-ce-inputs-r2-5.json"
+   ],
+   "checks": [
+    "C-01",
+    "C-03",
+    "C-04",
+    "K-01",
+    "K-07",
+    "K-08",
+    "L-04"
+   ],
+   "evidence": [
+    "r7-ce-01-07-state-evaluation.json",
+    "post-consumption-boundary-evaluation-r2-5.json",
+    "failure-branch-evaluation-r2-5.json",
+    "r7-ce-run.log"
+   ]
+  },
+  {
+   "id": "C1R24-N02",
+   "severity_round7": "High",
+   "title_ko": "--out 지정에도 동결 원본 evidence를 직접 덮어씀",
+   "r2_5_disposition": "CORRECTED_IN_VERIFIER_AND_CONTRACT",
+   "fix_ko": "모든 생성 파일을 --output-root 아래에만 쓴다(out_path 단일 헬퍼). 동결 입력과 같거나 내부·상위·패키지 비증거 경로이면 실행 전 exit 2로 거부한다. sys.addaudithook으로 쓰기를 기록해 허용 밖 쓰기 0을 실측하고, 실행 전·후 동결 입력 7루트 매니페스트를 대조한다. 패키지 임시 사본 + 외부 출력 루트로 전체 재현(재현 역할)을 실행해 격리를 대조한다.",
+   "changed_files": [
+    "verify_r2_5_integrated.py",
+    "contracts/c1-r2-5-output-path-isolation-contract.json"
+   ],
+   "checks": [
+    "L-01",
+    "L-02",
+    "L-03",
+    "L-04",
+    "K-02",
+    "K-06",
+    "K-08",
+    "A-11",
+    "H-06"
+   ],
+   "evidence": [
+    "output-isolation-audit.json",
+    "original-protection-audit.json",
+    "output-root-rejection-tests.json",
+    "output-isolation-reproduction-probe.json",
+    "parent-cache-contact-and-output-path.json"
+   ]
+  },
+  {
+   "id": "C1R24-N03",
+   "severity_round7": "Medium",
+   "title_ko": "정상 비교 분기의 공통 CP-01~05 재실행·결과 대체·blocked=false 고정",
+   "r2_5_disposition": "CORRECTED_IN_VERIFIER_AND_CONTRACT",
+   "fix_ko": "공통 CP-01~05 접두를 분기당 정확히 1회 실행(PREFIX_CALL_COUNTER로 실측)하고 state_after_cp05를 정상 후속에 직접 인계한다. cp05_output_state_pin과 cp06_input_state_pin의 일치를 기록한다. blocked는 계산된 all_pass/DISPATCH_ELIGIBLE/entry decision에서 파생한다.",
+   "changed_files": [
+    "verify_r2_5_integrated.py",
+    "contracts/c1-r2-5-branch-parity-and-negative-control-contract.json"
+   ],
+   "checks": [
+    "C-03",
+    "C-04",
+    "C-07",
+    "K-04",
+    "K-08",
+    "L-04"
+   ],
+   "evidence": [
+    "branch-parity-evaluation-r2-5.json",
+    "failure-branch-evaluation-r2-5.json",
+    "connected-path-transition-log-r2-5.json",
+    "r6-ce-01-08-state-evaluation.json"
+   ]
+  },
+  {
+   "id": "C1R24-N04",
+   "severity_round7": "Medium",
+   "title_ko": "R6-CE-06 defect_model_rejected 상수 True",
+   "r2_5_disposition": "CORRECTED_IN_VERIFIER_AND_CONTRACT",
+   "fix_ko": "judge_defect_model_rejection이 실제 R2.3 consume_to_s07 호출 관측(step id·CP-02 부재·전이 1/1/1)과 신규 공통 경로의 동일 입력 차단(CP-02·전이 0)을 기대 결함 서명과 대조해 계산한다. R7-CE-05 대조 입력에서 같은 함수가 NOT_REPRODUCED·false를 반환함을 확인한다.",
+   "changed_files": [
+    "verify_r2_5_integrated.py",
+    "contracts/c1-r2-5-branch-parity-and-negative-control-contract.json",
+    "fixtures/fixture-r7-ce-inputs-r2-5.json"
+   ],
+   "checks": [
+    "J-01",
+    "J-02",
+    "K-05",
+    "K-08",
+    "F-01",
+    "L-04"
+   ],
+   "evidence": [
+    "r6-ce-01-08-state-evaluation.json",
+    "negative-control-evaluation-r2-5.json",
+    "r7-ce-01-07-state-evaluation.json"
+   ]
+  },
+  {
+   "id": "C1R24-N05",
+   "severity_round7": "Medium",
+   "title_ko": "A-03 보존 추가 경로 수량을 계산하지 않고 0으로 기록",
+   "r2_5_disposition": "CORRECTED_IN_VERIFIER_AND_CONTRACT",
+   "fix_ko": "기준선 905 엔트리의 상위 2경로 요소로 도출한 관리 루트 39개 아래 현재 파일을 실제 os.walk 열거해 추가 경로 집합을 계산한다(added_status=MEASURED). 측정 범위 미정의는 added=null·NOT_MEASURED로 기록한다. 합성 관리 범위에 신규 파일 1개 추가 시험(R7-CE-03)으로 실측 검출을 확인한다.",
+   "changed_files": [
+    "verify_r2_5_integrated.py",
+    "contracts/c1-r2-5-preservation-management-scope-contract.json",
+    "fixtures/fixture-r7-ce-inputs-r2-5.json"
+   ],
+   "checks": [
+    "A-03",
+    "K-03",
+    "K-08",
+    "H-06"
+   ],
+   "evidence": [
+    "preservation-905-recheck.json",
+    "preservation-scope-synthetic-test.json"
+   ]
+  }
+ ],
+ "closed_prior_findings_retained": {
+  "C1R23-N01": [
+   "B-01",
+   "B-02",
+   "B-03",
+   "B-04",
+   "B-05"
+  ],
+  "C1R23-N02": [
+   "C-01",
+   "C-02",
+   "C-03",
+   "C-04",
+   "C-05",
+   "C-06",
+   "C-07",
+   "C-08"
+  ],
+  "C1R23-N03": [
+   "D-01",
+   "D-02",
+   "D-03",
+   "D-04",
+   "D-05"
+  ],
+  "C1R23-N04": [
+   "E-01",
+   "E-02",
+   "E-03",
+   "E-04",
+   "E-05"
+  ]
+ },
+ "regression_checks": [
+  "H-01",
+  "H-02",
+  "H-03",
+  "H-04",
+  "H-05",
+  "H-06",
+  "G-01",
+  "G-02",
+  "G-03",
+  "G-04",
+  "G-05",
+  "G-06",
+  "F-01",
+  "F-02",
+  "F-03",
+  "F-04",
+  "J-01",
+  "J-02",
+  "J-03",
+  "J-04"
+ ],
+ "boundary_ko": "승인 0 · PRE-A NOT_RUN · HK-D7 NOT_ISSUED · 실제 663 NOT_RUN · 실행 BLOCKED · D-03 분리 유지"
+}

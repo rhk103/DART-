@@ -1,0 +1,2424 @@
+{
+  "schema": "d03-p0b-pollution-rules-v1",
+  "task": "D-03 P0-B — 기존 금융정보 오염 모집단 조사 설계",
+  "generatedAt": "2026-12-28 KST",
+  "approvalBasis": {
+    "document": "DART 외부 독립 기술감사 v8.28",
+    "section": "§13 P0-B · §14 [4] · §14 [8]",
+    "approvedAt": "2026-12-28 08:31 KST",
+    "approvedBy": "hk",
+    "sourcePath": "/workspace/attachments/2026-12-28/Pasted text-0494977d34d64dda8d6473df84c47409.txt"
+  },
+  "boundary": {
+    "nature": "비운영·읽기 전용 설계 (설계안)",
+    "executedInThisTask": [
+      "기존 보존 원문·fixture·/workspace/dart 소스·기존 감사 증거 읽기",
+      "문서·규칙 JSON·읽기 전용 쿼리 계획안·SHA256SUMS 작성",
+      "로컬 정적 검증(JSON·참조 일치·해시)"
+    ],
+    "notExecutedInThisTask": [
+      "운영 DB 접속·조회·실행·쓰기 (0건)",
+      "기존 오염 교정⑥ 실행 (0건)",
+      "제품 저장소·GitHub·CI 변경 (0건)",
+      "외부 네트워크·수집·재처리·실발송·Gemini·Codex (0건)",
+      "임시 DB 생성·설치 (0건)"
+    ],
+    "requiresSeparateApproval": [
+      "운영 DB 읽기 전용 조회 실행 (readonly-query-plan.sql 의 승인 후 실행)",
+      "L2 보존 원문(dart_raw_documents.body) 후보 한정 오프라인 반출·대조",
+      "P0-A 재구성 최종 후보 파서·공통 그리드의 L2 재판독 재사용 실행",
+      "기존 오염 교정⑥ (값 수정·재파싱; 33 고유 코호트 포함)",
+      "제품 반영·공개 amountStatus 실적용·스키마 변경·배포·발송"
+    ],
+    "noHardcodingRule": "회사명·접수번호·stock_code·표 번호(tableId)·특정 회차/금액값을 탐지 조건에 넣지 않는다. 사례·대조군의 접수번호는 증거 인용일 뿐 규칙 조건이 아니다.",
+    "singleSumRule": "유형별 건수·규칙별 건수를 단순 합산해 전체 오염 건수라고 하지 않는다. finding key=(receipt_no, rule_id, field_path), 고유 접수번호 집합은 별도 집계."
+  },
+  "baseline": {
+    "productRepo": "/workspace/dart",
+    "productHead": "2d06f5234018261301610ca72474a69fda299223",
+    "productHeadDate": "2026-12-23 08:26:52 +0900",
+    "parserVersion": "2026-12-09.1",
+    "candidateAuditRepo": "rhk103/DART-",
+    "candidateCommit": "34ef2327b62e02a0cae4f10b11229155a3b33b1b",
+    "candidateDirectory": "d03-v827-auth-s-final-20261228/",
+    "candidateFingerprints": {
+      "dartClientDist": "8b21e1b37f40cbf379078ac9e9c4dc232cbcad7bcf79c9f57189fb55fb92cd2f",
+      "serviceDist": "9549d1edcc058d858efda47c5c7d2f410b6441c02cd7263073496b27d08b0af0",
+      "authSPatch": "38bbaabfd49197f36152e2b9e8631e44ee0ed3d49d4c83be7842f585c0217f57"
+    },
+    "candidateAppliedToProduct": false,
+    "documentedOperationalRowCounts": {
+      "dart_disclosures_2026_12_23_2151": 17401,
+      "dart_disclosures_2026_12_19": 17173,
+      "dart_disclosures_cohort508_time": 17244,
+      "note": "실행 시점 재측정 필수(Q03/Q04). 시퀀스(422339 in 11-03 dump, 426659 in 12-09 doc)는 행 수로 추정하지 않는다."
+    }
+  },
+  "conventions": {
+    "tolerance": {
+      "sumVsFundingPct": 2.0,
+      "perShareVsFundingPct": 1.0,
+      "pow10NearRatioPct": 2.0,
+      "ratioExcludedNearOnePct": 5.0,
+      "ratePpDiff": 5.0,
+      "exactNearRatioPct": 0.5
+    },
+    "pow10Non1": [
+      10,
+      100,
+      1000,
+      10000,
+      1000000,
+      100000000,
+      1000000000000
+    ],
+    "pow10Note": "각 10^k 및 역수(1/10^k). 배율 r이 |r/10^k - 1| <= 0.02 이고 r 자체가 1±5% 밖일 때 '단위 배율'.",
+    "maxMeaningfulAmount": 100000000000000,
+    "minMeaningfulAmount": 1000000,
+    "formGuessIssuanceRegex": "발행\\s*결정|유상증자\\s*결정|사채\\s*발행|자기\\s*전환사채\\s*매도|증권\\s*신고서",
+    "formGuessEquityOnlyRegex": "증권\\s*신고서\\s*\\(\\s*지분증권\\)|유상증자\\s*결정|주주\\s*배정|주주\\s*우선\\s*공모",
+    "formGuessDebtWordRegex": "전환사채|신주인수권부사채|교환사채|전환우선주|상환전환우선주|신종자본증권|사채권\\s*발행",
+    "partialListPhraseRegex": "상위\\s*\\d+\\s*(?:명|개사?|곳)[^0-9]{0,40}만\\s*기재|전체\\s*대상자는?\\s*기재하지\\s*않|일부(?:만|\\s*대상자만)\\s*기재|기재\\s*외에[^.]{0,80}(?:다수|그\\s*밖)|기재\\s*부분은?[^.]{0,60}만\\s*기재",
+    "explainedReasonKeywords": [
+      "발행제비용",
+      "상장주선인 의무인수분",
+      "순조달",
+      "대표 대상자만 기재",
+      "공모 서식"
+    ],
+    "recipientLabelPattern": "제품 extracted-store-guards.ts RECIPIENT_LABEL_PATTERN 계열(보증금액|연대보증|약정금액|신용보강|보증기관|보증한도|채권최고액|담보종류|납입기일|납입일|청약일|행사기간|성명|명칭|구분|비고|합계|소계|계|공모|주관회사|대표주관회사|기간 라벨) + 숫자만 셀",
+    "recipientContaminatedNameRegex": "^[\\d,.\\s-]+$|\\d[\\d,]*\\s*주|대표이사|대표조합원|사내이사|감사|대표자",
+    "note": "서식 구분은 L1에서 form_guess로만 두고 L2에서 제품 classifyReportForm(FORM_RULES)으로 확정한다."
+  },
+  "layers": {
+    "L1": "저장값 내부 정합 스크리닝 — 운영 DB 읽기 전용 SQL, extracted JSONB만으로 후보 추출. 후보이지 확정 아님.",
+    "L2": "보존 원문 대조 — dart_raw_documents 원문을 오프라인 재독(승인 시)해 셀 신원·상속·소유범위·회차 출처·역할 문맥·병합/replace 전후 확인.",
+    "L3": "판정·중복 정리·보고 — 독립 검토로 CONFIRMED/LIKELY/CANDIDATE/FP/UNVERIFIED 확정."
+  },
+  "evidenceGrades": {
+    "A": "저장값 두 필드 이상의 독립 산술 모순이 확정되거나 원문 확인 어려움 없이 강한 것",
+    "B": "원문 확인이 필요하지만 구조·산술 신호가 명확한 것",
+    "C": "단일 약신호(탐색용)"
+  },
+  "dispositions": [
+    "CONFIRMED",
+    "LIKELY",
+    "CANDIDATE",
+    "FP",
+    "UNVERIFIED"
+  ],
+  "populations": {
+    "U0": "dart_disclosures 중 is_fixture=false, jsonb_typeof(extracted)='object', extracted<>'{}'",
+    "U1": "U0 중 publicFeedScopeFilter 상당(제외 카테고리 5종·제외 제목 정규식) — 노출 여부 라벨(feed_visible)",
+    "U2": "U0 중 status='sent' 또는 sent_at/telegram_message_id/message_html 존재 또는 feed_visible(공개 API 노출)",
+    "U3": "U0 중 dart_raw_documents.body IS NOT NULL 인 receipt_no 존재",
+    "U4": "company_capital_events.receipt_no 또는 company_bond_tranches.source_receipt_no = receipt_no"
+  },
+  "types": [
+    {
+      "id": "K01",
+      "slug": "AMOUNT_UNIT_NOT_CONVERTED",
+      "name": "금액 단위 미환산",
+      "definition": "금액 필드가 원문 단위(천원·백만원·억원 등)의 숫자 그대로 저장되거나 가격 자리에 단위·비가격 수치가 들어가 실제 원화 금액과 10^k 배율로 어긋난 상태.",
+      "expectedImpact": "1,000배·1만배·100만배·1억배 등 금액 왜곡. 조달금액·발행가·대상자 금액·희석·비율이 연쇄 오염.",
+      "population": {
+        "id": "M-K01",
+        "baseUniverse": "U0",
+        "predicate": "U0 중 금액·가격·수량 필드 중 하나 이상이 num()으로 읽히는 행",
+        "fieldPaths": [
+          "fundingAmount",
+          "issuePrice",
+          "newShares",
+          "referencePrice",
+          "conversionAmount",
+          "conversionPrice",
+          "useOfFundsItems[].amount",
+          "useOfFundsTranches[].items[].amount",
+          "recipientDetails[].investmentAmount",
+          "foreignAmount",
+          "exchangeRate",
+          "disclosedDiscountRate",
+          "outstandingBonds[].convertibleShares",
+          "conversionExercise.shares"
+        ]
+      },
+      "rootCause": {
+        "productCode": [
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-context.ts",
+            "symbol": "unitPrice (10,000원을 수량의 1단위)",
+            "note": "전자등록 단위(가격 아님)를 unitPrice로 읽음"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-fields/issuance.ts:327",
+            "symbol": "U1 discountRateFromReferencePrice 폴백",
+            "note": "명시 할인율 null일 때만 폴백 안에서 unitPrice 우선"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-assemble.ts:92",
+            "symbol": "U2 초기 issuePrice 후보",
+            "note": "후속 정리·검산이 덮지 못하면 생존"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-fields/conversion.ts:243",
+            "symbol": "U3 correctedIssuePrice 다음 2순위",
+            "note": "가격 일관성·주식수 보정 기준"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-fields/funding.ts:362",
+            "symbol": "U4 최우선",
+            "note": "전환주식수 후보 선택 가격 기준"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-fields/recipients.ts:38",
+            "symbol": "U5 마지막 순위",
+            "note": "대상자 금액 = shares x unitPrice 파생 가능"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/extracted-reconcile.ts:325",
+            "symbol": "unit_scale_suspect / amount_above_ceiling / fx_amount_mismatch",
+            "note": "기존 게이트는 10^k 배율의 구조적 검사가 없음"
+          }
+        ],
+        "candidateStatus": "D-03 후보에도 unitPrice 유래 별개 결함은 ⑥ 33 고유 코호트로 남음(제품 미반영)."
+      },
+      "upstreamPath": "원문 숫자·단위 선언 -> 파서 후보 선택(issuePrice/fundingAmount/금액) -> applyStructuredFields -> extracted 금액·가격 필드.",
+      "downstreamPaths": [
+        "summary/텔레그램(발행가 : N원·조달 N억) -> message_html·dart_telegram_chunks",
+        "공개 API extracted·fundingAmount -> 웹 인스펙터·피드",
+        "파생 marketCapRatio·conversionMarketCapRatio·dilutionRate·discountPremiumRate",
+        "원장 company_capital_events.amount_delta·company_bond_tranches.issued_amount·terms_detail"
+      ],
+      "detectionRules": [
+        {
+          "ruleId": "K01-R01",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K01-01",
+          "predicate": "gateIssues[].code in ('unit_scale_suspect','amount_above_ceiling')",
+          "notes": "제품 게이트 시드"
+        },
+        {
+          "ruleId": "K01-R02",
+          "layer": "L1",
+          "evidenceGrade": "A",
+          "sqlRef": "Q-K01-02",
+          "predicate": "funding>0 & issue_price>0 & new_shares>0 & ratio=funding/(issue_price*new_shares) in POW10_NON1(±2%)",
+          "thresholds": {
+            "pow10NearRatioPct": 2.0
+          }
+        },
+        {
+          "ruleId": "K01-R03",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K01-03",
+          "predicate": "funding>0 & sum(useOfFundsItems.amount) 또는 sum(useOfFundsTranches.items.amount)>0 & 비율 in POW10_NON1"
+        },
+        {
+          "ruleId": "K01-R04",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K01-04",
+          "predicate": "funding>0 & sum(recipientDetails.investmentAmount)>0(전건 숫자) & 비율 in POW10_NON1"
+        },
+        {
+          "ruleId": "K01-R05",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K01-05",
+          "predicate": "conv_amount>0 & conv_price>0 & shares>0 & (conv_amount/conv_price) vs shares 비율 in POW10_NON1",
+          "notes": "10^k가 아니면 K06-R08"
+        },
+        {
+          "ruleId": "K01-R06",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K01-01",
+          "predicate": "(funding<1000000 & form_guess=issuance) 또는 funding>1e14 또는 (funding<1e8 & issue_price<100)",
+          "thresholds": {
+            "minMeaningfulAmount": 1000000,
+            "maxMeaningfulAmount": 100000000000000
+          },
+          "notes": "제품 게이트 ⑤·unit_scale_suspect와 동일 조건"
+        },
+        {
+          "ruleId": "K01-R07",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K01-06",
+          "predicate": "currency<>KRW & foreignAmount>0 & exchangeRate>0 & funding>0 & abs(funding-round(foreign*rate))/funding>1% & 비율 in POW10_NON1"
+        },
+        {
+          "ruleId": "K01-R08",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K01-07",
+          "predicate": "disclosedDiscountRate(referencePrice,issuePrice 재계산 차이 >5%p) & 두 가격>0",
+          "thresholds": {
+            "ratePpDiff": 5.0
+          },
+          "notes": "역할·배율 혼동 후보; L2 문맥 확인"
+        },
+        {
+          "ruleId": "K01-R09",
+          "layer": "L2",
+          "evidenceGrade": "A",
+          "sqlRef": "L2",
+          "predicate": "원문 단위 선언 대조: 저장값이 원문 숫자(단위 환산 후)와 10^k 배율만큼 다름"
+        }
+      ],
+      "overlaps": [
+        {
+          "type": "K07",
+          "strength": "high",
+          "note": "단위 오염 금액의 확정 노출·전파"
+        },
+        {
+          "type": "K06",
+          "strength": "medium",
+          "note": "가격 역할·배율 혼동"
+        },
+        {
+          "type": "K08",
+          "strength": "medium",
+          "note": "옛 미환산 금액이 배열에 잔존"
+        },
+        {
+          "type": "K02",
+          "strength": "medium",
+          "note": "억원 단위 값이 개인 금액처럼 보일 수 있음"
+        }
+      ],
+      "falsePositiveRisks": [
+        "소액공모·실제 소액(정상): funding<1억이라도 발행가>=100·발행결정 외 서식이면 정상",
+        "외화 일치(foreignAmount x exchangeRate = funding)는 정상",
+        "발행제비용·의무인수분·순조달 설명 불일치는 배율 10^k가 아니고 EXPLAINED_REASON 있으면 제외",
+        "억원 표시 반올림은 ±2% 허용; 10^k 배율만 본다",
+        "특정 값(10,000)을 의심값으로 지정하지 않음"
+      ],
+      "normalControls": [
+        "NC-01 정상 골든",
+        "NC-03 설명 불일치",
+        "NC-08 0원·null·키 부재",
+        "외화 일치",
+        "소액 정상",
+        "issuePrice x newShares == funding(비율 1)"
+      ],
+      "evidenceAnchors": [
+        "downloads/d03-v821-abc-investigation-20261227/01-ext01-total-amount-correction.md",
+        "downloads/dart-constitution-audit-20261221/track-163003-a/03-unitprice-upstream-semantic-audit.md",
+        "downloads/dart-constitution-audit-20261221/track-163003-a/evidence/unitprice-33-dedupe-20261223.tsv"
+      ],
+      "l2ConfirmationCriteria": "원문 표/라벨의 단위 선언과 저장값 x 10^k 일치 확인 -> CONFIRMED; 원문 미보유 -> UNVERIFIED; 독립 신호 2+만 있고 원문 미확인 -> LIKELY."
+    },
+    {
+      "id": "K02",
+      "slug": "GROUP_TOTAL_TO_INDIVIDUAL",
+      "name": "그룹 총액의 개인 투자금액 오귀속",
+      "definition": "병합 셀(ROWSPAN 등)이 여러 대상자 행을 덮는 블록 총액(GROUP_TOTAL) 또는 사건 전체 총액(EVENT_TOTAL)이 개인 investmentAmount로 저장돼 개인 금액이 과대 표시된 상태.",
+      "expectedImpact": "특정 투자자 금액 과대 표시·투자비율 왜곡·이름별 합산 533% 등 표시 경로 오류.",
+      "population": {
+        "id": "M-K02",
+        "baseUniverse": "U0",
+        "predicate": "U0 중 recipientDetails 길이>=1 & investmentAmount 숫자인 행 (form_guess=issuance, funding>0 우선)",
+        "fieldPaths": [
+          "recipientDetails[].investmentAmount",
+          "recipientDetails[].investmentRatio",
+          "recipientDetails[].name",
+          "subscribers[]",
+          "fundingAmount"
+        ]
+      },
+      "rootCause": {
+        "productCode": [
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-readers.ts",
+            "symbol": "extractTargetRecipients (L1008-1065, L1217)",
+            "note": "물리 TR 셀만 읽고 ROWSPAN 전개 없음; 2셀 행 continue"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/tables.ts:47-95",
+            "symbol": "expandTableRows",
+            "note": "논리 그리드 있으나 물리 셀 신원·상속·소유 범위 메타 없음"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/extracted-store-guards.ts:52-77",
+            "symbol": "sanitizeRecipients",
+            "note": "합계 1% 미만·300% 초과면 표 거부, 부분 기재 문구면 합계 검증 생략"
+          }
+        ],
+        "candidateStatus": "D-03 후보(v228·RC1·RC2)가 amountOwnership/sourceCellId/amountStatus로 분리. 제품 미반영."
+      },
+      "upstreamPath": "대상자 표 리더(물리 셀) -> recipientDetails[].investmentAmount -> subscribers -> investmentRatio·funding 대사.",
+      "downstreamPaths": [
+        "요약·텔레그램 대상자 금액·비중(전체 조달규모의 N%)",
+        "웹 인스펙터 recipientGroupsOf(이름별 합산)",
+        "공개 API extracted",
+        "원장 investors·use_of_proceeds"
+      ],
+      "detectionRules": [
+        {
+          "ruleId": "K02-R01",
+          "layer": "L1",
+          "evidenceGrade": "A",
+          "sqlRef": "Q-K02-01",
+          "predicate": "임의 대상자 investmentAmount > funding*1.005 또는 investmentRatio>100"
+        },
+        {
+          "ruleId": "K02-R02",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K02-02",
+          "predicate": "같은 investmentAmount(>0)를 서로 다른 이름 >=2명 공유 & (금액>=funding*0.5 또는 distinct-name 합 > funding*1.02)"
+        },
+        {
+          "ruleId": "K02-R03",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K02-03",
+          "predicate": "recipientDetails.len>=2 & 금액 전건 숫자 & sum>funding*3.0",
+          "notes": "저장 가드 상한(300%)과 동일"
+        },
+        {
+          "ruleId": "K02-R04",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K02-04",
+          "predicate": "gateIssues recipient_sum_mismatch severity=hold & checkedValue>funding*1.02"
+        },
+        {
+          "ruleId": "K02-R05",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K08-01",
+          "predicate": "subscribers vs recipientDetails 이름 집합 불일치"
+        },
+        {
+          "ruleId": "K02-R06",
+          "layer": "L2",
+          "evidenceGrade": "A",
+          "sqlRef": "L2",
+          "predicate": "원문 논리 그리드: 금액 셀 rowSpan>1/동일 sourceCellId가 대상자 행 >=2를 덮는데 저장 행마다 같은 금액"
+        },
+        {
+          "ruleId": "K02-R07",
+          "layer": "L1",
+          "evidenceGrade": "A",
+          "sqlRef": "Q-K07-05",
+          "predicate": "[전방] 후보 반영 후 amountStatus/amountCandidates.ownership in (GROUP_TOTAL,EVENT_TOTAL) & investmentAmount 숫자",
+          "notes": "현재 운영 키 부재 시 무시"
+        }
+      ],
+      "overlaps": [
+        {
+          "type": "K03",
+          "strength": "high",
+          "note": "같은 병합 표에서 행 누락 동시 발생"
+        },
+        {
+          "type": "K04",
+          "strength": "medium",
+          "note": "과거 변동내역 표의 블록 총액"
+        },
+        {
+          "type": "K01",
+          "strength": "medium",
+          "note": "억원 미환산 값이 그룹 총액처럼 보임"
+        },
+        {
+          "type": "K07",
+          "strength": "high",
+          "note": "그룹 총액 확정 노출"
+        },
+        {
+          "type": "K08",
+          "strength": "medium",
+          "note": "병합 잔존"
+        }
+      ],
+      "falsePositiveRisks": [
+        "같은 이름 반복 행은 정상(같은 투자자 다회차·블록) -> count(distinct name)으로 본다",
+        "서로 다른 이름 동일 금액 정상 투자: 합계<=funding·단가 일치면 정상(후보 C/B, L2 확인)",
+        "단일 대상자(개인=조달총액 100%)는 정상",
+        "issuance 외 서식(매도대금·전환)의 funding 비교 제외"
+      ],
+      "normalControls": [
+        "NC-07 단일 대상자",
+        "NC-06 공모·부분 기재",
+        "NC-01 정상 골든",
+        "같은 이름 반복 행",
+        "정상 동일 금액·총액 이하"
+      ],
+      "evidenceAnchors": [
+        "downloads/d03-v821-abc-investigation-20261227/02-hypercorp-table222-full-audit.md",
+        "downloads/d03-v821-cde-verification-20261227/04-downstream-roundtrip-audit.md",
+        "downloads/d03-v228-rc1-impl-20261227/01-V228-RC1-AMOUNTSTATUS-CONTRACT-IMPACT.md"
+      ],
+      "l2ConfirmationCriteria": "원문 논리 그리드에서 금액 셀 1개(rowSpan>1 또는 같은 sourceCellId)가 대상자 행 >=2를 덮고 저장 행마다 같은 금액 -> CONFIRMED; 원문 미보유 UNVERIFIED."
+    },
+    {
+      "id": "K03",
+      "slug": "ROWSPAN_RECIPIENT_LOSS",
+      "name": "ROWSPAN 병합 누락으로 인한 투자자 소실",
+      "definition": "병합 셀이 있는 대상자 표에서 물리 행 셀 수가 부족한 행이 건너뛰어져 원문에 있는 투자자(이름·주식수)가 recipientDetails/subscribers에서 누락된 상태.",
+      "expectedImpact": "투자자 일부 소실, 대상자 합·비중 왜곡, 원장 investors 누락.",
+      "population": {
+        "id": "M-K03",
+        "baseUniverse": "U0",
+        "predicate": "U0 중 recipientDetails 길이>=1 또는 gateIssues recipient_sum_mismatch 존재 (U1 우선)",
+        "fieldPaths": [
+          "recipientDetails[]",
+          "subscribers[]",
+          "recipientTableRejected",
+          "gateIssues[].code='recipient_sum_mismatch'",
+          "fundingAmount"
+        ]
+      },
+      "rootCause": {
+        "productCode": [
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-readers.ts:1080-1230",
+            "symbol": "extractTargetRecipients / r.length <= contract.nameCol continue (L1217 부근)",
+            "note": "물리 2셀 행 통째로 건너뜀"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/extracted-store-guards.ts:52-77",
+            "symbol": "sanitizeRecipients",
+            "note": "부분 기재·공모는 정상 예외"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/extracted-reconcile.ts:273-300",
+            "symbol": "recipient_sum_mismatch",
+            "note": "부분 기재·공모면 severity=info"
+          }
+        ],
+        "candidateStatus": "D-03 후보가 공통 그리드 신원 메타·행별 판정으로 개선. 제품 미반영."
+      },
+      "upstreamPath": "대상자 표 물리 행 토크나이저 -> 건너뜀 -> recipientDetails/subscribers 부분 집합.",
+      "downstreamPaths": [
+        "대상자 금액 합·비중 왜곡",
+        "요약·텔레그램 투자자 누락",
+        "공개 API·웹 인스펙터",
+        "원장 investors 누락",
+        "recipient_sum_mismatch hold(격리 가능)"
+      ],
+      "detectionRules": [
+        {
+          "ruleId": "K03-R01",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K03-01",
+          "predicate": "gateIssues recipient_sum_mismatch severity=hold(부분·공모 설명 아님) & checkedValue<funding*0.98"
+        },
+        {
+          "ruleId": "K03-R02",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K03-02",
+          "predicate": "recipientDetails.len>=1 & 금액 전건 숫자 & sum<funding*0.98 & form_guess=issuance & issuanceMethod에 공모 없음 & 제목에 공모/주주배정/주주우선공모 없음"
+        },
+        {
+          "ruleId": "K03-R03",
+          "layer": "L2",
+          "evidenceGrade": "A",
+          "sqlRef": "L2",
+          "predicate": "원문 논리 그리드 대상자 이름 집합 - 저장 이름 집합 != empty (누락>=1) & 누락 행이 물리 셀 수 부족으로 skip되는 모양"
+        },
+        {
+          "ruleId": "K03-R04",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K08-01",
+          "predicate": "subscribers에 있으나 recipientDetails에 없는 이름>=1 (또는 역)"
+        },
+        {
+          "ruleId": "K03-R05",
+          "layer": "L2",
+          "evidenceGrade": "B",
+          "sqlRef": "L2",
+          "predicate": "원문 대상자 표에 ROWSPAN>1 셀이 있고 그 셀이 덮는 블록 대상자 수 > 저장 행 수"
+        },
+        {
+          "ruleId": "K03-R06",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K03-02",
+          "predicate": "recipientTableRejected IS TRUE (소실이 아니라 거부 분류)"
+        }
+      ],
+      "overlaps": [
+        {
+          "type": "K02",
+          "strength": "high",
+          "note": "같은 병합 표의 다른 증상"
+        },
+        {
+          "type": "K04",
+          "strength": "medium",
+          "note": "과거 변동내역 표에서 누락"
+        },
+        {
+          "type": "K08",
+          "strength": "medium",
+          "note": "병합 잔존"
+        }
+      ],
+      "falsePositiveRisks": [
+        "원문이 대표 대상자만 기재(상위 N명만/일부만)면 누락 정상 -> L2 PARTIAL_LIST_PHRASE면 FP",
+        "공모 서식(주주배정·일반공모)은 제3자배정분만 기재 정상",
+        "recipientTableRejected=true는 표 거부로 소실 아님",
+        "원문 partial=true면 UNVERIFIED, CONFIRMED 금지"
+      ],
+      "normalControls": [
+        "NC-06 공모·부분 기재",
+        "NC-04",
+        "NC-01 정상 골든",
+        "부분 기재 문구 행",
+        "공모 서식"
+      ],
+      "evidenceAnchors": [
+        "downloads/d03-v821-abc-investigation-20261227/02-hypercorp-table222-full-audit.md",
+        "downloads/d03-v821-abc-investigation-20261227/03-rowspan-colspan-audit.md",
+        "artifacts/api-server/src/dart-bot/extracted-store-guards.ts"
+      ],
+      "l2ConfirmationCriteria": "원문 논리 그리드에서 누락 이름·주식수·금액 셀이 확인되고 물리 셀 수 부족 조건과 일치 -> CONFIRMED; partial이면 UNVERIFIED."
+    },
+    {
+      "id": "K04",
+      "slug": "PAST_EVENT_MIXING",
+      "name": "과거 발행 이력/사건 혼입",
+      "definition": "현재 공시의 주된 사건이 아닌 과거 발행 이력·재무주석·이전 사건의 수치/대상자/조건이 현재 사건의 저장 필드로 들어온 상태.",
+      "expectedImpact": "현재 공모 투자자·금액 오표시, 과거 회차 잔액·조건이 현재 값으로 덮임, 원장 오염.",
+      "population": {
+        "id": "M-K04",
+        "baseUniverse": "U0",
+        "predicate": "U0 중 발행·자금조달 관련 서식이고 금융 필드 하나 이상 존재",
+        "fieldPaths": [
+          "issueRound",
+          "exactIssuanceName",
+          "conversionPrice",
+          "lowestAdjustmentPrice",
+          "recipientDetails[]",
+          "fundingAmount",
+          "couponRate",
+          "maturityRate",
+          "callOption",
+          "refixing",
+          "convertibleBondRights",
+          "originalDisclosureDate",
+          "correctionItems"
+        ]
+      },
+      "rootCause": {
+        "productCode": [
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-context.ts",
+            "symbol": "isRightsIssueDocument / plainStockProspectus / hasRightsIssueStructure",
+            "note": "전문 부분일치로 인용 절을 본건으로 오분류 가능"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/extracted-integrity.ts",
+            "symbol": "⑦-4·⑦-5·③-5",
+            "note": "일부(주식 공시 사채명칭·다회차 불일치·무전환권)만 정리"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/document-attribution.ts",
+            "symbol": "문맥·사건 귀속",
+            "note": "과거 인용 구역 경계 분리(후보 진화)"
+          }
+        ],
+        "candidateStatus": "D-03 후보가 temporalRole·사건 정체성·scope 계약으로 분리. 제품 미반영."
+      },
+      "upstreamPath": "문서 전체 문맥/섹션 귀속 -> structured-context·structured-align·structured-assemble -> issueRound·조건·대상자·금액.",
+      "downstreamPaths": [
+        "summary·텔레그램(현재 공모 조건·규모로 표시)",
+        "공개 API·웹",
+        "원장 company_bond_tranches(과거 회차 값으로 덮임)",
+        "파생 totalOverhang·dilutionRate"
+      ],
+      "detectionRules": [
+        {
+          "ruleId": "K04-R01",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K04-01",
+          "predicate": "지분증권·주식 발행 서식(지분증권 신고서·유상증자·주주배정·주주우선공모, 사채 단어 없음)인데 사채 조건(couponRate,maturityRate,lowestAdjustmentPrice,conversionPeriod,conversionAmount,callOption,refixing,exactIssuanceName 사채명) 비-null"
+        },
+        {
+          "ruleId": "K04-R02",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K04-02",
+          "predicate": "issueRound 비-null인데 서식이 equity_prospectus 또는 rights_issue"
+        },
+        {
+          "ruleId": "K04-R03",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K05-01",
+          "predicate": "issueRound 숫자 != exactIssuanceName 숫자 또는 issueRound가 같은 행의 priceAdjustments/mergerAdjustment/outstandingBonds 회차 집합에 없음"
+        },
+        {
+          "ruleId": "K04-R04",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K04-03",
+          "predicate": "convertibleBondRights=false인데 conversionPrice/lowestAdjustmentPrice/newShares/dilutionRate/conversionPeriod 중 비-null"
+        },
+        {
+          "ruleId": "K04-R05",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K04-04",
+          "predicate": "outstandingBondsInheritedFrom 비-null (정책상 정상 — 검토 앵커)"
+        },
+        {
+          "ruleId": "K04-R06",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K04-04",
+          "predicate": "originalDisclosureDate 비-null & correctionItems 비어있지 않음 (정정 정상 — 검토 앵커)"
+        },
+        {
+          "ruleId": "K04-R07",
+          "layer": "L2",
+          "evidenceGrade": "A",
+          "sqlRef": "L2",
+          "predicate": "P0-A 후보 파서 원문 재판독: 다른 사건/회차(HOLD·null·다른 round) 또는 평문 주식 공모 분류인데 저장에 사채·과거 조건"
+        },
+        {
+          "ruleId": "K04-R08",
+          "layer": "L2",
+          "evidenceGrade": "B",
+          "sqlRef": "L2",
+          "predicate": "저장 recipientDetails 이름·금액의 원문 출처 절이 과거 이력·변동내역·재무주석·관련공시 인용 구역"
+        }
+      ],
+      "overlaps": [
+        {
+          "type": "K05",
+          "strength": "high",
+          "note": "회차 유입은 사건 혼입의 하위·형제 (우선순위 §5.2)"
+        },
+        {
+          "type": "K06",
+          "strength": "medium",
+          "note": "과거 CB 전환가의 역할"
+        },
+        {
+          "type": "K01",
+          "strength": "low",
+          "note": "과거 금액의 단위"
+        },
+        {
+          "type": "K07",
+          "strength": "medium",
+          "note": "과거 값 확정 노출"
+        }
+      ],
+      "falsePositiveRisks": [
+        "정정 공시(originalDisclosureDate·correctionReason·correctionItems): 과거 원공시 참조 정상",
+        "relatedDisclosures의 과거 공시 나열 정상",
+        "outstandingBonds는 과거 회차 잔액 표로 정상 포함(isCurrentIssue=false)",
+        "지분증권 공모의 RCPS 조건 정상(preferredStockTerms·equityStockKind=RCPS)",
+        "복합 증권 문서의 복수 조건 정상",
+        "같은 투자자가 과거·현재 양 사건 등장 가능"
+      ],
+      "normalControls": [
+        "NC-05 정정",
+        "NC-04 다회차 정상",
+        "NC-01 정상 골든",
+        "RCPS 정상",
+        "convertibleBondRights=false 없는 행"
+      ],
+      "evidenceAnchors": [
+        "downloads/d03-v821-abc-investigation-20261227/02-hypercorp-table222-full-audit.md",
+        "downloads/d03-v821-abc-investigation-20261227/04-bluemtec-projection-contract.md",
+        "downloads/d03-v827-auth-s-final-20261228/00-AUTH-S-FINAL-REPORT.md"
+      ],
+      "l2ConfirmationCriteria": "원문에서 값의 소속 절·절 제목·날짜가 현재 사건이 아님을 확인 -> CONFIRMED; 원문 미보유 UNVERIFIED."
+    },
+    {
+      "id": "K05",
+      "slug": "FOREIGN_ROUND_INTRUSION",
+      "name": "다른 CB/증권 회차 유입 (본문 fallback 회차 포함)",
+      "definition": "현재 사건·증권의 회차가 아닌 다른 회차(과거·다른 증권·본문 서술 fallback 회차)의 회차·조건이 현재 issueRound/exactIssuanceName/전환 조건으로 저장·전파된 상태.",
+      "expectedImpact": "발행 사건 오식별, 다른 회차 전환가·주식수·기간이 현재 값으로, 기존 정상 사건 교체(REPLACE).",
+      "population": {
+        "id": "M-K05",
+        "baseUniverse": "U0",
+        "predicate": "U0 중 issueRound·exactIssuanceName·conversionPrice·priceAdjustments·outstandingBonds·conversionExercise 중 하나 이상 존재",
+        "fieldPaths": [
+          "issueRound",
+          "exactIssuanceName",
+          "priceAdjustments[].issueRound",
+          "priceAdjustment.issueRound",
+          "priceAdjustmentNotice[].round",
+          "conversionExercise.rounds[].round",
+          "mergerAdjustment.rows[].round",
+          "outstandingBonds[].name",
+          "outstandingBonds[].conversionPrice",
+          "lowestAdjustmentPrice",
+          "conversionPrice"
+        ]
+      },
+      "rootCause": {
+        "productCode": [
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-context.ts",
+            "symbol": "fallbackRound / resolveIssueRound / detailedRoundKey",
+            "note": "본문 서술 fallback 회차"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/extracted-store-guards.ts",
+            "symbol": "enforceRoundScope",
+            "note": "가액조정 공시의 사채 조건 비움"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-assemble.ts",
+            "symbol": "issueRound/명칭 정리",
+            "note": "회차 비교 기준 혼용"
+          }
+        ],
+        "candidateStatus": "AUTH-S 델타: roundProvenance 내부 판정으로 body 출처 회차만 재투영 권한 제외. 제품 미반영."
+      },
+      "upstreamPath": "회차 결정(issueRound)·정확명 -> scopeIdentity/사건 정체성(후보) -> 조건 필드 매칭.",
+      "downstreamPaths": [
+        "공개 issueRound·exactIssuanceName",
+        "대상자·전환 조건",
+        "summary·텔레그램",
+        "원장 company_bond_tranches.round_no·initial/current_conversion_price·floor_price·potential_shares"
+      ],
+      "detectionRules": [
+        {
+          "ruleId": "K05-R01",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K05-01",
+          "predicate": "회차 토큰 집합(issueRound·exactIssuanceName·outstandingBonds.name·priceAdjustments·priceAdjustmentNotice·conversionExercise.rounds·mergerAdjustment.rows)에 서로 다른 숫자>=2 & issueRound != exactIssuanceName 숫자"
+        },
+        {
+          "ruleId": "K05-R02",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K05-02",
+          "predicate": "제목 제N회 숫자 존재 & issueRound 숫자와 불일치"
+        },
+        {
+          "ruleId": "K05-R03",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K05-01",
+          "predicate": "issueRound 숫자 != exactIssuanceName 제N회 숫자 (둘 다 존재)"
+        },
+        {
+          "ruleId": "K05-R04",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K05-01",
+          "predicate": "priceAdjustment.issueRound != issueRound 또는 priceAdjustments[].issueRound에 issueRound와 다른 값 다수"
+        },
+        {
+          "ruleId": "K05-R05",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K05-03",
+          "predicate": "outstandingBonds 다수 행 중 conversionPrice가 issueRound 회차 아닌 행의 conversionPrice와 정확히 같음"
+        },
+        {
+          "ruleId": "K05-R06",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K06-01",
+          "predicate": "lowestAdjustmentPrice > conversionPrice (둘 다 숫자)"
+        },
+        {
+          "ruleId": "K05-R07",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K05-04",
+          "predicate": "conversionExercise.rounds 다수 & 단수 conversionExercise.{amount,price,shares}가 어느 한 회차 값과도 불일치"
+        },
+        {
+          "ruleId": "K05-R08",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K05-05",
+          "predicate": "priceAdjustments[].issueRound와 before/after가 다른 회차 항목과 중복·역행"
+        },
+        {
+          "ruleId": "K05-R09",
+          "layer": "L2",
+          "evidenceGrade": "A",
+          "sqlRef": "L2",
+          "predicate": "원문 회차 출처: 저장 issueRound가 본문 서술뿐(제목·SEQ_NO·발행조건 표에 없음) 또는 정본 회차와 다름"
+        },
+        {
+          "ruleId": "K05-R10",
+          "layer": "L2",
+          "evidenceGrade": "B",
+          "sqlRef": "L2",
+          "predicate": "대상 조건(전환가·주식수·기간)이 원문에서 저장 회차가 아닌 다른 회차 표/문장에만 존재"
+        }
+      ],
+      "overlaps": [
+        {
+          "type": "K04",
+          "strength": "high",
+          "note": "과거 사건 회차면 K04 primary, 같은 사건 내 다른 회차·본문 fallback이면 K05 primary"
+        },
+        {
+          "type": "K06",
+          "strength": "high",
+          "note": "역할 혼합"
+        },
+        {
+          "type": "K07",
+          "strength": "medium",
+          "note": "유입 값 노출"
+        }
+      ],
+      "falsePositiveRisks": [
+        "다회차 정상 문서(priceAdjustments 3회차 가액조정 안내·outstandingBonds 전 회차 현황·합병 조정 2회차): 회차 복수는 정상",
+        "issueRound=null인 다회차 안내 공시 정상",
+        "표 행 회차와 공개 issueRound가 원래 다른 의미(전 회차 잔액 표)일 수 있음",
+        "제목 제155-1회·연도 숫자를 회차로 오인 금지: 제N회(하이픈 포함) 토큰만",
+        "정정 문서 정본 회차 정상(AUTH-S03)"
+      ],
+      "normalControls": [
+        "NC-04 다회차 정상",
+        "NC-05",
+        "NC-01 정상 골든",
+        "issueRound=null 다회차 조정",
+        "AUTH-S03형 정본 선택"
+      ],
+      "evidenceAnchors": [
+        "downloads/d03-v827-auth-s-final-20261228/00-AUTH-S-FINAL-REPORT.md",
+        "downloads/d03-v821-abc-investigation-20261227/02-hypercorp-table222-full-audit.md",
+        "downloads/d03-v821-abc-investigation-20261227/03-rowspan-colspan-audit.md"
+      ],
+      "l2ConfirmationCriteria": "원문 정본(제목·SEQ_NO·발행조건 표)과 저장 회차 불일치, 또는 저장 회차 출처가 본문 서술뿐(body) 확인 -> CONFIRMED/LIKELY."
+    },
+    {
+      "id": "K06",
+      "slug": "CONVERSION_PRICE_ROLE_MIX",
+      "name": "전환가격 역할 혼합 (최초·최저조정·공모희망가·조건부)",
+      "definition": "conversionPrice·lowestAdjustmentPrice·issuePrice·referencePrice·disclosedDiscountRate 등 가격 필드에 다른 역할의 값(최초/조정 후/리픽싱 하한/공모희망가 밴드/조건부 시나리오)이 들어가거나 역할이 뒤바뀐 상태.",
+      "expectedImpact": "가격·희석 조건 오표시, 할인율·전환주식수·원장 전환가·잠재주식수 왜곡.",
+      "population": {
+        "id": "M-K06",
+        "baseUniverse": "U0",
+        "predicate": "U0 중 conversionPrice·lowestAdjustmentPrice·issuePrice·referencePrice·disclosedDiscountRate·priceAdjustments·conversionPriceHistory·conversionExercise 중 하나 이상 숫자 존재",
+        "fieldPaths": [
+          "conversionPrice",
+          "lowestAdjustmentPrice",
+          "issuePrice",
+          "referencePrice",
+          "disclosedDiscountRate",
+          "premiumRate",
+          "discountPremiumRate",
+          "conversionPriceHistory[]",
+          "priceAdjustments[]",
+          "priceAdjustment",
+          "conversionAmount",
+          "conversionExercise.shares"
+        ]
+      },
+      "rootCause": {
+        "productCode": [
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-context.ts",
+            "symbol": "plainStockProspectus / isRightsIssueDocument",
+            "note": "전문 부분일치 오분류"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-fields/conversion.ts",
+            "symbol": "전환가 후보 선택(ACODE·정정 후·본문·표)",
+            "note": "역할 구분 약함"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/parse/structured-align.ts",
+            "symbol": "가격 정리·stripBondTermsOfStockProspectus",
+            "note": "후보에서 보강"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/extracted-integrity.ts",
+            "symbol": "② lowest>conversion / ⑦-4 / ③-5",
+            "note": "일부만 정리"
+          }
+        ],
+        "candidateStatus": "D-03 후보가 scope security 강제·역할 분리. 제품 미반영. 블루엠텍 R3 #1072 기대 충돌 별도."
+      },
+      "upstreamPath": "가격 후보 수집(issuance·conversion·assemble·align) -> structured -> extracted -> 파생 discountPremiumRate·conversionShares·dilutionRate·totalOverhang.",
+      "downstreamPaths": [
+        "summary·message_html(전환가액 N원)",
+        "공개 API extracted.conversionPrice·lowestAdjustmentPrice",
+        "웹 인스펙터",
+        "원장 initial/current_conversion_price·floor_price·potential_shares",
+        "희석률"
+      ],
+      "detectionRules": [
+        {
+          "ruleId": "K06-R01",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K06-01",
+          "predicate": "lowestAdjustmentPrice > conversionPrice (둘 다 숫자)"
+        },
+        {
+          "ruleId": "K06-R02",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K06-02",
+          "predicate": "lowestAdjustmentPrice가 issuePrice 또는 referencePrice와 ±0.5% 이내 동일",
+          "thresholds": {
+            "exactNearRatioPct": 0.5
+          }
+        },
+        {
+          "ruleId": "K06-R03",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K06-03",
+          "predicate": "conversionPrice/referencePrice가 0.70·0.80·0.85·0.90(또는 역할 배율) ±0.5% & (hasPriceDeclineRefixing=true 또는 conversionPriceHistory에 다른 값)"
+        },
+        {
+          "ruleId": "K06-R04",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K06-04",
+          "predicate": "가액조정 안내 공시의 conversionPrice가 priceAdjustments[].after/priceAdjustment.after/history 마지막과 다름"
+        },
+        {
+          "ruleId": "K06-R05",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K06-05",
+          "predicate": "conversionPriceHistory 비어있지 않고 conversionPrice가 그 안에 없음"
+        },
+        {
+          "ruleId": "K06-R06",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K06-06",
+          "predicate": "disclosedDiscountRate vs (issuePrice-referencePrice)/referencePrice*100 차이>5%p 또는 premiumRate/discountPremiumRate vs (referencePrice/currentPrice-1)*100 차이>5%p",
+          "thresholds": {
+            "ratePpDiff": 5.0
+          }
+        },
+        {
+          "ruleId": "K06-R07",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K04-01",
+          "predicate": "지분증권·주식 공모 서식인데 conversionPrice·lowestAdjustmentPrice·conversionPeriod·conversionAmount·couponRate·maturityRate 비-null"
+        },
+        {
+          "ruleId": "K06-R08",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K06-07",
+          "predicate": "conversionAmount>0 & conversionPrice>0 & shares>0: conversionAmount/conversionPrice vs shares 비율 1±1% 밖 (10^k면 K01-R05)",
+          "notes": "비10^k 불일치만 K06"
+        },
+        {
+          "ruleId": "K06-R09",
+          "layer": "L2",
+          "evidenceGrade": "A",
+          "sqlRef": "L2",
+          "predicate": "원문 역할 문맥: 저장 가격이 공모희망가 밴드·조건부 리픽싱 반영 문장·최초/조정후/최저 중 다른 라벨 문맥에만 위치"
+        },
+        {
+          "ruleId": "K06-R10",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K06-08",
+          "predicate": "lowestAdjustmentPrice 비-null인데 refixing null & hasPriceDeclineRefixing가 true 아님"
+        }
+      ],
+      "overlaps": [
+        {
+          "type": "K05",
+          "strength": "high",
+          "note": "같은 회차 문제의 가격 축"
+        },
+        {
+          "type": "K04",
+          "strength": "medium",
+          "note": "과거 CB 조건"
+        },
+        {
+          "type": "K01",
+          "strength": "medium",
+          "note": "단위 배율은 K01 우선"
+        },
+        {
+          "type": "K07",
+          "strength": "high",
+          "note": "보류·충돌 금액 노출"
+        }
+      ],
+      "falsePositiveRisks": [
+        "정상 가액조정 공시(conversionPrice = priceAdjustments.after) -> R04 오탐 금지",
+        "우연히 conversionPrice≈referencePrice 또는 배율 0.7 등 일치하는 정상 계약(리픽싱 하한=최초가 70%는 흔함) -> L2 문맥 없이 CONFIRMED 금지",
+        "RCPS 전환 조건 정상(preferredStockTerms·equityStockKind=RCPS)",
+        "disclosedDiscountRate는 원문 표기(기준주가 기준)일 수 있음 -> fieldSources가 xml인지 확인, 차이만으로 확정 금지",
+        "conversionPriceHistory는 조정 이력만 담을 수 있어 conversionPrice 미포함 정상 가능 -> C"
+      ],
+      "normalControls": [
+        "NC-01 정상 골든",
+        "NC-04 다회차 정상",
+        "RCPS 정상",
+        "게이트 null 정리 정상 행"
+      ],
+      "evidenceAnchors": [
+        "downloads/d03-v821-abc-investigation-20261227/04-bluemtec-projection-contract.md",
+        "downloads/d03-v228-rc1-impl-20261227/01-V228-RC1-AMOUNTSTATUS-CONTRACT-IMPACT.md"
+      ],
+      "l2ConfirmationCriteria": "원문 라벨·문장 문맥으로 역할 다름 확인 -> CONFIRMED; 평문만 있고 표 구조 없음 -> LIKELY."
+    },
+    {
+      "id": "K07",
+      "slug": "HELD_CONFLICT_AMOUNT_REEXPOSURE",
+      "name": "내부 충돌·보류 금액의 하류 확정 재노출",
+      "definition": "파서·게이트가 내부적으로 충돌/보류로 판정한 금액(또는 보류 금액)이 저장 extracted->공개 API->웹->요약->텔레그램->원장으로 확정 숫자처럼 재노출된 상태.",
+      "expectedImpact": "미확정 금액의 확정 표시, 소비자·투자자 오도, 원장·요약·발송 전파.",
+      "population": {
+        "id": "M-K07",
+        "baseUniverse": "U0",
+        "predicate": "U0 중 gateIssues/invariants에 hold 이슈가 있거나 금액 산술 모순이 있는 행 전체 (노출 등급 feed_visible/telegram_sent/admin_only)",
+        "fieldPaths": [
+          "gateIssues[]",
+          "invariants[]",
+          "fundingAmount",
+          "recipientDetails[].investmentAmount",
+          "useOfFundsItems[].amount",
+          "issuePrice",
+          "newShares",
+          "conversionAmount",
+          "conversionPrice",
+          "summary",
+          "message_html",
+          "status",
+          "sent_at",
+          "telegram_message_id",
+          "released_holds"
+        ]
+      },
+      "rootCause": {
+        "productCode": [
+          {
+            "path": "artifacts/api-server/src/dart-bot/extracted-reconcile.ts",
+            "symbol": "gateIssues 코드(hold/info)",
+            "note": "저장되지만 공개 상태 필드 없음"
+          },
+          {
+            "path": "artifacts/api-server/src/routes/public.ts:485-490",
+            "symbol": "toPublicExtracted",
+            "note": "gateIssues·fieldSources만 제거 -> 금액 그대로 공개; status 필터 없음"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/disclosure-dispatch.ts:125-215",
+            "symbol": "CORE_NUMBER_FIELDS / CORE_NUMBER_CODES",
+            "note": "hold 중 일부만 발송 차단; 나머지 hold 사유만 남기고 발송"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/summary.ts / renderers/*",
+            "symbol": "정형 요약·렌더",
+            "note": "금액을 확정 문장으로 표현"
+          }
+        ],
+        "candidateStatus": "D-03 후보: amountStatus HELD|CONFLICT·amountCandidates·공개 변환 강제 null·웹 파생 차단. 제품 미반영."
+      },
+      "upstreamPath": "내부 판정(internalDecisions·gateIssues) -> 저장 시 지위 미보존 -> 공개 필드 평탄화.",
+      "downstreamPaths": [
+        "공개 API(extracted·fundingAmount) -> 웹 인스펙터·피드",
+        "정형 요약(summary)",
+        "텔레그램(message_html·dart_telegram_chunks, status=sent)",
+        "원장(company_capital_events.amount_delta·company_bond_tranches.issued_amount·terms_detail)"
+      ],
+      "detectionRules": [
+        {
+          "ruleId": "K07-R01",
+          "layer": "L1",
+          "evidenceGrade": "A",
+          "sqlRef": "Q-K07-01",
+          "predicate": "gateIssues severity=hold & code in (funds_sum_mismatch,funds_tranche_total_mismatch,funds_tranche_above_issue,bond_share_mismatch,recipient_sum_mismatch,fx_amount_mismatch,amount_above_ceiling,dilution_inconsistent,unit_scale_suspect,maturity_before_issue) & 해당 필드 저장값이 여전히 숫자"
+        },
+        {
+          "ruleId": "K07-R02",
+          "layer": "L1",
+          "evidenceGrade": "A",
+          "sqlRef": "Q-K07-02",
+          "predicate": "저장값 재계산 모순: (a) 대상자 금액>funding*1.005 (b) 대상자 합 vs funding >2% (c) 자금사용 합 vs funding >2% (d) issuePrice*newShares vs funding >1% (e) conversionAmount vs conversionPrice*shares >1% (f) amount_above_ceiling"
+        },
+        {
+          "ruleId": "K07-R03",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K07-03",
+          "predicate": "gateIssues[].checkedValue가 현재 저장값·재계산값과 다름(스냅샷 불일치)"
+        },
+        {
+          "ruleId": "K07-R04",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K07-04",
+          "predicate": "R01/R02 후보가 노출 범위: public_feed_visible=true 또는 status='sent'/sent_at/telegram_message_id/message_html 존재"
+        },
+        {
+          "ruleId": "K07-R05",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-X02",
+          "predicate": "dart_telegram_chunks(status='sent', message_type<>'test_disclosure')에 충돌 금액 숫자 등장"
+        },
+        {
+          "ruleId": "K07-R06",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-X03",
+          "predicate": "company_capital_events.receipt_no 또는 company_bond_tranches.source_receipt_no 연결 & amount_delta/issued_amount/outstanding_amount/terms_detail 존재(특히 verification_status='verified')"
+        },
+        {
+          "ruleId": "K07-R07",
+          "layer": "L1",
+          "evidenceGrade": "A",
+          "sqlRef": "Q-K07-05",
+          "predicate": "[전방] amountStatus in (HELD,CONFLICT) 또는 amountCandidates 비어있지 않은데 investmentAmount 숫자",
+          "notes": "현재 키 부재 시 무시"
+        },
+        {
+          "ruleId": "K07-R08",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K07-01",
+          "predicate": "옛 invariants[](hold:true) 잔재 & 관련 필드 숫자"
+        },
+        {
+          "ruleId": "K07-R09",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K07-06",
+          "predicate": "released_holds 비어있지 않은데 같은 코드 hold 사유 존재(미해결 해제)"
+        }
+      ],
+      "overlaps": [
+        {
+          "type": "K01",
+          "strength": "high",
+          "note": "단위 오염 금액 노출"
+        },
+        {
+          "type": "K02",
+          "strength": "high",
+          "note": "그룹 총액 노출"
+        },
+        {
+          "type": "K03",
+          "strength": "medium",
+          "note": "합계 불일치 보류"
+        },
+        {
+          "type": "K06",
+          "strength": "high",
+          "note": "가격 역할 충돌 노출"
+        },
+        {
+          "type": "K08",
+          "strength": "high",
+          "note": "병합 잔존 스냅샷 불일치"
+        },
+        {
+          "type": "K09",
+          "strength": "medium",
+          "note": "소실 후 재노출"
+        }
+      ],
+      "falsePositiveRisks": [
+        "severity=info(source_mismatch·funds_item_above_issue·설명 붙은 recipient_sum_mismatch)는 충돌 아님",
+        "hold지만 게이트가 값을 비운 경우(필드 null·빈 배열)는 정상 해소",
+        "EXPLAINED_REASON(발행제비용·의무인수분·순조달) 있는 합계 불일치는 FP",
+        "실제 0원·정상 라운딩(<=임계)은 충돌 아님",
+        "amount_above_ceiling은 값이 지워졌으면 해소",
+        "공개 노출은 publicFeedScopeFilter 그대로 재현(증권신고서·정기보고서 등은 API 노출 아님)"
+      ],
+      "normalControls": [
+        "NC-03 설명 불일치",
+        "NC-08 0원·null",
+        "게이트가 지운 hold 행",
+        "quarantined & feed 비노출 & 미발송(노출 없음)"
+      ],
+      "evidenceAnchors": [
+        "downloads/d03-v821-cde-verification-20261227/04-downstream-roundtrip-audit.md",
+        "downloads/d03-v228-rc1-impl-20261227/01-V228-RC1-AMOUNTSTATUS-CONTRACT-IMPACT.md",
+        "downloads/d03-v228-rc2-impl-20261227/01-V228-RC2-CONTRACT-ERRATA.md",
+        "artifacts/api-server/src/dart-bot/disclosure-dispatch.ts"
+      ],
+      "l2ConfirmationCriteria": "표본 텍스트(summary·message_html·chunk) 또는 공개 범위 확인으로 노출 확인 -> CONFIRMED; gateIssues만 있고 노출 범위 밖 -> LIKELY."
+    },
+    {
+      "id": "K08",
+      "slug": "INCREMENTAL_MERGE_RESIDUE",
+      "name": "기존 배열 증분 병합으로 인한 오염 잔존",
+      "definition": "파서 교정 후 새 출력은 정상이어도 저장 정책(recipientDetails composite, subscribers/useOfFundsItems only-if-empty-array 등) 때문에 기존 오염 배열·이전 값이 증분 병합에서 남아 계속 노출·전파되는 상태.",
+      "expectedImpact": "교정 후에도 오염 잔존, 옛 미환산 금액·오염 이름·이전 사건 배열 유지.",
+      "population": {
+        "id": "M-K08",
+        "baseUniverse": "U0",
+        "predicate": "U0 중 배열 필드(recipientDetails,subscribers,useOfFundsItems,conversionPriceHistory,priceAdjustments,outstandingBonds) 비어있지 않은 행 (구 parser_version·스냅샷 불일치 우선)",
+        "fieldPaths": [
+          "recipientDetails[]",
+          "subscribers[]",
+          "useOfFundsItems[]",
+          "useOfFundsTranches[]",
+          "conversionPriceHistory[]",
+          "priceAdjustments[]",
+          "outstandingBonds[]",
+          "gateIssues[].checkedValue",
+          "parser_version"
+        ]
+      },
+      "rootCause": {
+        "productCode": [
+          {
+            "path": "artifacts/api-server/src/dart-bot/extracted-field-policy.ts",
+            "symbol": "EXTRACTED_FIELD_POLICY",
+            "note": "recipientDetails composite(행 교체·제거 없음, 금액 갱신 없음); subscribers·useOfFundsItems·correctionItems only-if-empty-array"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/service.ts",
+            "symbol": "applyStructuredFields",
+            "note": "증분 병합 경로"
+          }
+        ],
+        "candidateStatus": "D-03 후보가 RC2에서 저장 게이트 marker·authoritative projection으로 보강(제품 미반영)."
+      },
+      "upstreamPath": "applyStructuredFields(증분 병합) <- EXTRACTED_FIELD_POLICY. 파서 교정·재파싱만으로 저장 오염이 사라지지 않는다.",
+      "downstreamPaths": [
+        "공개 API extracted·웹 인스펙터",
+        "summary·텔레그램",
+        "원장 investors·use_of_proceeds"
+      ],
+      "detectionRules": [
+        {
+          "ruleId": "K08-R01",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K07-03",
+          "predicate": "gateIssues[].checkedValue(숫자)와 현재 저장값·재계산값 불일치"
+        },
+        {
+          "ruleId": "K08-R02",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K08-01",
+          "predicate": "subscribers·recipientDetails 이름 집합 불일치(양쪽 비어있지 않음, 차집합>=1)"
+        },
+        {
+          "ruleId": "K08-R03",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K08-02",
+          "predicate": "useOfFundsItems 합 vs funding >2% 불일치인데 useOfFundsTranches(다수) 합은 funding과 일치"
+        },
+        {
+          "ruleId": "K08-R04",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K08-03",
+          "predicate": "recipientDetails 같은 이름·같은 금액 정확 중복 행>=2"
+        },
+        {
+          "ruleId": "K08-R05",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K08-04",
+          "predicate": "recipientDetails[].name·subscribers[]에 라벨·숫자만·주식수·역할 표기(오염 이름 잔존)",
+          "notes": "제품 sanitizeRecipients가 못 거른 13,335,216주·대표이사(대표조합원)형"
+        },
+        {
+          "ruleId": "K08-R06",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K08-02",
+          "predicate": "useOfFundsItems·useOfFundsTranches 둘 다 존재 & 총합·항목 >2% 불일치"
+        },
+        {
+          "ruleId": "K08-R07",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K08-05",
+          "predicate": "conversionPriceHistory 중복·비단조 & priceAdjustments before/after 연결 불일치"
+        },
+        {
+          "ruleId": "K08-R08",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K08-06",
+          "predicate": "parser_version != '2026-12-09.1' 또는 NULL & 배열 존재 & gateIssues NULL"
+        },
+        {
+          "ruleId": "K08-R09",
+          "layer": "L2",
+          "evidenceGrade": "A",
+          "sqlRef": "L2",
+          "predicate": "P0-A 후보 파서 원문 재파싱 vs 저장 배열: 저장에만 있는 원소(이름·금액·항목)가 오염 신호(라벨·옛 단위·과거 값)와 함께 존재"
+        }
+      ],
+      "overlaps": [
+        {
+          "type": "K09",
+          "strength": "medium",
+          "note": "병합↔replace 초기화는 저장 주기 양쪽 문제"
+        },
+        {
+          "type": "K02",
+          "strength": "medium",
+          "note": "잔존 원소 내용 유형"
+        },
+        {
+          "type": "K03",
+          "strength": "medium",
+          "note": "잔존 원소 내용 유형"
+        },
+        {
+          "type": "K01",
+          "strength": "medium",
+          "note": "옛 미환산 금액 잔존"
+        },
+        {
+          "type": "K07",
+          "strength": "high",
+          "note": "잔존값 확정 노출"
+        }
+      ],
+      "falsePositiveRisks": [
+        "같은 이름 반복 행(다른 금액·다른 회차)은 정상 -> 같은 이름 그리고 같은 금액만 R04",
+        "subscribers와 recipientDetails는 서식상 다를 수 있음 -> 양쪽 다 있을 때만 비교",
+        "useOfFundsItems·useOfFundsTranches 공존 정상(회차별 표) -> 둘 다 완전할 때만 비교",
+        "라벨 패턴은 제품 RECIPIENT_LABEL_PATTERN과 동일 계열로 보수적",
+        "구버전 parser_version 자체는 오염 아님(우선순위)"
+      ],
+      "normalControls": [
+        "NC-01 정상 골든",
+        "NC-10 수동 보정 후",
+        "NC-07 단일 대상자",
+        "정상 다회차 문서"
+      ],
+      "evidenceAnchors": [
+        "downloads/d03-v821-cde-verification-20261227/04-downstream-roundtrip-audit.md",
+        "artifacts/api-server/src/dart-bot/extracted-field-policy.ts",
+        "artifacts/api-server/src/dart-bot/extracted-store-guards.ts"
+      ],
+      "l2ConfirmationCriteria": "저장 배열에만 있고 후보 파서 출력에 없는 원소가 오염 신호와 함께 확인 -> CONFIRMED; 후보 파서 출력 없으면 CANDIDATE/UNVERIFIED."
+    },
+    {
+      "id": "K09",
+      "slug": "REPLACE_RESET_DATA_LOSS",
+      "name": "replace 초기화로 인한 정상 금융정보 소실",
+      "definition": "replace=true 재파싱에서 buildReplacedExtracted가 문서 파생 필드를 초기화한 뒤 유입 파싱이 보류(HOLD)/부분/미확정이면 복원이 제한돼 기존 정상 금융정보가 null·빈 값으로 소실(또는 다른 사건 스칼라 혼입)된 상태.",
+      "expectedImpact": "정상 조달금액·발행가·신주수·전환가·청약기간 null 소실 또는 타 사건 금융값 혼입.",
+      "population": {
+        "id": "M-K09",
+        "baseUniverse": "U0",
+        "predicate": "U0 중 extracted_at 존재(form_guess=issuance)이고 핵심 금융 스칼라 다수 null/빈 값인 행; 원문 partial·gateIssues hold와 겹치는 행 우선",
+        "fieldPaths": [
+          "fundingAmount",
+          "issuePrice",
+          "newShares",
+          "conversionPrice",
+          "conversionPricePeriod/conversionPeriod",
+          "recipientDetails[]",
+          "subscribers[]",
+          "extracted_at",
+          "parser_version",
+          "gateIssues[]",
+          "dart_raw_documents.partial"
+        ]
+      },
+      "rootCause": {
+        "productCode": [
+          {
+            "path": "artifacts/api-server/src/dart-bot/service.ts",
+            "symbol": "refreshStoredDisclosureFromSource / buildReplacedExtracted / applyStructuredFields",
+            "note": "replace 분기·복원 목록(recipientDetails,subscribers,amountCandidates,정체성,marker만) 밖 금융 스칼라 소실"
+          },
+          {
+            "path": "artifacts/api-server/src/dart-bot/extracted-field-policy.ts",
+            "symbol": "onReplace='document'",
+            "note": "replace 시 문서 파생 필드 초기화"
+          }
+        ],
+        "candidateStatus": "RC2+Δ 델타 D1/D2(보류 시 병합 동결·문서 파생 필드 전체 스냅샷 복원)가 교정. 제품 미반영."
+      },
+      "upstreamPath": "refreshStoredDisclosureFromSource replace -> buildReplacedExtracted -> applyStructuredFields 병합/복원 -> persistExtracted.",
+      "downstreamPaths": [
+        "소실/null -> 공개 API·웹·요약·원장에 확인 불가/빈 값",
+        "혼입 -> 다른 사건 금액·발행가·전환가가 현재 행·원장으로 노출"
+      ],
+      "detectionRules": [
+        {
+          "ruleId": "K09-R01",
+          "layer": "L1",
+          "evidenceGrade": "B",
+          "sqlRef": "Q-K09-01",
+          "predicate": "form_guess=issuance & 핵심 금융 스칼라 6종 중 >=4종 null/부재 & dart_raw_documents.body IS NOT NULL & partial=true(또는 부분 문서 신호)"
+        },
+        {
+          "ruleId": "K09-R02",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K09-02",
+          "predicate": "위 결측 & gateIssues hold 존재 & extracted_at > raw.fetched_at"
+        },
+        {
+          "ruleId": "K09-R03",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K09-03",
+          "predicate": "dart_disclosure_issues severity=hold & field가 핵심 필드인데 저장값 null"
+        },
+        {
+          "ruleId": "K09-R04",
+          "layer": "L1",
+          "evidenceGrade": "C",
+          "sqlRef": "Q-K09-04",
+          "predicate": "dart_disclosure_extraction_corrections previous에 핵심 값 존재 & corrected·현재값 null"
+        },
+        {
+          "ruleId": "K09-R05",
+          "layer": "L2",
+          "evidenceGrade": "A",
+          "sqlRef": "L2",
+          "predicate": "P0-A 후보 파서/원문 재독이 핵심 금융값 산출하는데 저장 null/빈 값 & 게이트 정당 정리 사유 없음 (또는 소실 전 값 이력 존재)"
+        },
+        {
+          "ruleId": "K09-R06",
+          "layer": "L2",
+          "evidenceGrade": "A",
+          "sqlRef": "L2",
+          "predicate": "recipientDetails 등 일부 보존인데 금융 스칼라 5종만 null & gateIssues hold·extracted_at 교체 흔적 -> B01~B03형 소실/혼입"
+        }
+      ],
+      "overlaps": [
+        {
+          "type": "K08",
+          "strength": "medium",
+          "note": "같은 저장 주기 반대편(잔존↔소실)"
+        },
+        {
+          "type": "K04",
+          "strength": "low",
+          "note": "혼입 원인이 다른 사건이면"
+        },
+        {
+          "type": "K05",
+          "strength": "low",
+          "note": "혼입 회차"
+        },
+        {
+          "type": "K07",
+          "strength": "medium",
+          "note": "혼입 값 노출"
+        }
+      ],
+      "falsePositiveRisks": [
+        "원래 원문에 없는 필드 null(유상증자 conversionPrice·증권발행실적 fundingAmount 등)은 정상 -> 핵심 필드 다수 결측+원문 존재 확인(L2)+게이트 정당 정리 아님 요구",
+        "게이트가 모순값을 정당하게 지운 경우는 소실 아님",
+        "신규 레코드(NEW_RECORD) 첫 저장 불완전은 소실 아님(created_at≈extracted_at·이전 이력 부재)",
+        "정정 공시 정당 null",
+        "원문 source_gone(013) 행"
+      ],
+      "normalControls": [
+        "NC-01 정상 골든",
+        "NC-08 0원·null",
+        "서식별 정상 결측",
+        "NEW_RECORD 정상 수집",
+        "게이트 정리 정상 행"
+      ],
+      "evidenceAnchors": [
+        "downloads/d03-rc2-final-gate-ab-20261227/00-FINAL-AB-REPORT.md",
+        "downloads/d03-rc2-delta-final-auth-20261228/00-FINAL-AUTH-REPORT.md",
+        "downloads/d03-v827-auth-s-final-20261228/00-AUTH-S-FINAL-REPORT.md"
+      ],
+      "l2ConfirmationCriteria": "원문/후보 파서가 값을 산출하는데 저장이 null·게이트 사유 없음 -> CONFIRMED; 원문 미보유·partial -> UNVERIFIED."
+    }
+  ],
+  "overlapMatrix": {
+    "K01": {
+      "K01": "self",
+      "K02": "medium",
+      "K03": "low",
+      "K04": "none",
+      "K05": "low",
+      "K06": "medium",
+      "K07": "high",
+      "K08": "medium",
+      "K09": "low"
+    },
+    "K02": {
+      "K01": "medium",
+      "K02": "self",
+      "K03": "high",
+      "K04": "medium",
+      "K05": "low",
+      "K06": "none",
+      "K07": "high",
+      "K08": "medium",
+      "K09": "low"
+    },
+    "K03": {
+      "K01": "low",
+      "K02": "high",
+      "K03": "self",
+      "K04": "medium",
+      "K05": "low",
+      "K06": "none",
+      "K07": "medium",
+      "K08": "medium",
+      "K09": "low"
+    },
+    "K04": {
+      "K01": "none",
+      "K02": "medium",
+      "K03": "medium",
+      "K04": "self",
+      "K05": "high",
+      "K06": "medium",
+      "K07": "medium",
+      "K08": "medium",
+      "K09": "low"
+    },
+    "K05": {
+      "K01": "low",
+      "K02": "low",
+      "K03": "low",
+      "K04": "high",
+      "K05": "self",
+      "K06": "high",
+      "K07": "medium",
+      "K08": "low",
+      "K09": "low"
+    },
+    "K06": {
+      "K01": "medium",
+      "K02": "none",
+      "K03": "none",
+      "K04": "medium",
+      "K05": "high",
+      "K06": "self",
+      "K07": "high",
+      "K08": "low",
+      "K09": "low"
+    },
+    "K07": {
+      "K01": "high",
+      "K02": "high",
+      "K03": "medium",
+      "K04": "medium",
+      "K05": "medium",
+      "K06": "high",
+      "K07": "self",
+      "K08": "high",
+      "K09": "medium"
+    },
+    "K08": {
+      "K01": "medium",
+      "K02": "medium",
+      "K03": "medium",
+      "K04": "medium",
+      "K05": "low",
+      "K06": "low",
+      "K07": "high",
+      "K08": "self",
+      "K09": "medium"
+    },
+    "K09": {
+      "K01": "low",
+      "K02": "low",
+      "K03": "low",
+      "K04": "low",
+      "K05": "low",
+      "K06": "low",
+      "K07": "medium",
+      "K08": "medium",
+      "K09": "self"
+    }
+  },
+  "primaryPrecedenceRules": [
+    "1. 값이 null/빈 값으로 사라진 것이 핵심 -> K09 (값이 틀렸지만 있으면 K09 아님).",
+    "2. 단위 배율 10^k가 저장값과 독립 참조 사이에서 확인 -> K01 우선 (K02/K06은 secondary).",
+    "3. 같은 금액이 서로 다른 이름에게 공유되었거나 개인 금액 > 총액 -> K02; 행 자체가 누락(원문 이름 집합 차집합)이면 K03 함께.",
+    "4. 현재 사건이 아닌 과거 사건·과거 조건의 값 -> K04; 같은 사건인데 다른 회차·본문 fallback 회차 -> K05.",
+    "5. 현재 사건·증권의 조건인데 역할(최초/조정/하한/공모희망가/조건부)이 바뀜 -> K06.",
+    "6. 저장 배열에만 남은 옛 원소 -> K08; 새 파싱과 저장이 같고 값 자체가 오염이면 루트 유형.",
+    "7. 내부 충돌·보류 판정이 있는데 노출 -> K07(노출 finding). 루트 유형은 별도 표기.",
+    "8. 두 유형에 걸려 설명이 갈리면 증거가 직접 지목한 쪽(원문 셀 신원·단위 선언·정본 회차·문맥 라벨)을 primary로, 나머지는 secondary. 어느 쪽도 입증 불가면 CANDIDATE/UNVERIFIED로 둘 다 후보 유지.",
+    "9. finding key=(receipt_no, rule_id, field_path). 유형별 건수·규칙별 건수를 단순 합산 금지. 고유 접수번호 집합 별도 집계."
+  ],
+  "normalControlCatalogue": [
+    {
+      "id": "NC-01",
+      "name": "정상 골든 63",
+      "definition": "tests/golden 63문서의 D-03 기준 공개 출력(변경 0)",
+      "expect": "K01·K02·K03·K05·K06·K08 신호 0"
+    },
+    {
+      "id": "NC-02",
+      "name": "회귀 코호트 33",
+      "definition": "cohort33 33접수번호(unitprice-33-dedupe와 동일 집합, D-03 후보 33/33 동일)",
+      "expect": "K01·K07 알려진 양성(오탐 검증이 아니라 양성 대조)"
+    },
+    {
+      "id": "NC-03",
+      "name": "게이트 설명 불일치",
+      "definition": "gateIssues funds_sum_mismatch/recipient_sum_mismatch(info)에 EXPLAINED_REASON·공모·부분 기재가 붙은 행",
+      "expect": "K01·K07로 잡히지 않음"
+    },
+    {
+      "id": "NC-04",
+      "name": "다회차 정상 문서",
+      "definition": "priceAdjustments·mergerAdjustment·outstandingBonds에 회차 복수인 정상 행(가액조정 안내 등)",
+      "expect": "K05 신호 0"
+    },
+    {
+      "id": "NC-05",
+      "name": "정정 공시",
+      "definition": "originalDisclosureDate·correctionItems·correctionReason 보유 정상 정정",
+      "expect": "K04 신호 0"
+    },
+    {
+      "id": "NC-06",
+      "name": "공모·부분 기재",
+      "definition": "issuanceMethod 공모 또는 원문 부분 기재 문구가 있는 정상 행",
+      "expect": "K02·K03·K07 합계 부족 신호 0"
+    },
+    {
+      "id": "NC-07",
+      "name": "단일 대상자",
+      "definition": "recipientDetails.length=1·금액=조달금액",
+      "expect": "K02 신호 0"
+    },
+    {
+      "id": "NC-08",
+      "name": "0원·null·키 부재",
+      "definition": "실제 0원 / 명시 null / 키 부재(후보 계약)",
+      "expect": "0원을 누락·오염으로 잡지 않음; 키 부재를 0으로 만들지 않음"
+    },
+    {
+      "id": "NC-09",
+      "name": "제품 게이트 통과 정상 표본",
+      "definition": "gateIssues IS NULL + 대표 서식 id 순 표본 500 (Q-X04)",
+      "expect": "규칙별 후보 비율 비정상 아님(오탐률 측정)"
+    },
+    {
+      "id": "NC-10",
+      "name": "수동 보정 후 정상",
+      "definition": "dart_disclosure_extraction_corrections.corrected_extracted와 현재 extracted 일치",
+      "expect": "정상(보정 완료)으로 분류"
+    }
+  ],
+  "sqlQueryRefs": [
+    {
+      "id": "Q00",
+      "title": "세션 read-only·버전·시각 확인",
+      "target": "none",
+      "index": "none",
+      "rowCap": 500,
+      "timeout": "30s",
+      "layer": "preflight",
+      "linkedRules": []
+    },
+    {
+      "id": "Q01",
+      "title": "관련 테이블 컬럼 존재 확인(필수/선택; message_type·partial 등 포함)",
+      "target": "information_schema.columns",
+      "index": "system catalog",
+      "rowCap": 500,
+      "timeout": "30s",
+      "layer": "preflight",
+      "linkedRules": []
+    },
+    {
+      "id": "Q02",
+      "title": "관련 테이블 존재·인덱스 목록",
+      "target": "pg_indexes/to_regclass",
+      "index": "system catalog",
+      "rowCap": 500,
+      "timeout": "30s",
+      "layer": "preflight",
+      "linkedRules": []
+    },
+    {
+      "id": "Q03",
+      "title": "테이블 크기·추정 행수(pg_class)",
+      "target": "pg_class",
+      "index": "system catalog",
+      "rowCap": 500,
+      "timeout": "30s",
+      "layer": "preflight",
+      "linkedRules": []
+    },
+    {
+      "id": "Q04",
+      "title": "dart_disclosures 정확 행수·is_fixture 분포(승인 후 1회; 예상과 10배 차이 시 중단)",
+      "target": "dart_disclosures",
+      "index": "seq scan 1회",
+      "rowCap": 500,
+      "timeout": "30s",
+      "layer": "preflight",
+      "linkedRules": []
+    },
+    {
+      "id": "Q05",
+      "title": "페이지 범위 상태·카테고리·parser_version 분포",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 500,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": []
+    },
+    {
+      "id": "Q06",
+      "title": "dart_disclosure_issues 코드·심각도·출처 분포 + hold 상위",
+      "target": "dart_disclosure_issues",
+      "index": "(severity, source)",
+      "rowCap": 500,
+      "timeout": "30s",
+      "layer": "L1-seed",
+      "linkedRules": []
+    },
+    {
+      "id": "Q-K01-01",
+      "title": "K01 게이트 시드(unit_scale_suspect·amount_above_ceiling) + 소액/과대·게이트 미기록 조건",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K01-R01(K01)",
+        "K01-R06(K01)"
+      ]
+    },
+    {
+      "id": "Q-K01-02",
+      "title": "K01 issuePrice*newShares vs funding 배율(10^k)",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K01-R02(K01)"
+      ]
+    },
+    {
+      "id": "Q-K01-03",
+      "title": "K01 자금사용 합 vs funding 배율",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K01-R03(K01)"
+      ]
+    },
+    {
+      "id": "Q-K01-04",
+      "title": "K01 대상자 합 vs funding 배율",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K01-R04(K01)"
+      ]
+    },
+    {
+      "id": "Q-K01-05",
+      "title": "K01 conversionAmount/conversionPrice vs 주식수 배율",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K01-R05(K01)"
+      ]
+    },
+    {
+      "id": "Q-K01-06",
+      "title": "K01 외화 환산 불일치",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K01-R07(K01)"
+      ]
+    },
+    {
+      "id": "Q-K01-07",
+      "title": "K01 disclosedDiscountRate vs 재계산 괴리",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K01-R08(K01)"
+      ]
+    },
+    {
+      "id": "Q-K02-01",
+      "title": "K02 개인 금액 > funding 또는 investmentRatio>100",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K02-R01(K02)"
+      ]
+    },
+    {
+      "id": "Q-K02-02",
+      "title": "K02 동일 금액 다중 이름 공유",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K02-R02(K02)"
+      ]
+    },
+    {
+      "id": "Q-K02-03",
+      "title": "K02 대상자 합 > 3x funding",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K02-R03(K02)"
+      ]
+    },
+    {
+      "id": "Q-K02-04",
+      "title": "K02 recipient_sum_mismatch hold & sum>funding",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K02-R04(K02)"
+      ]
+    },
+    {
+      "id": "Q-K03-01",
+      "title": "K03 recipient_sum_mismatch hold & sum<funding",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K03-R01(K03)"
+      ]
+    },
+    {
+      "id": "Q-K03-02",
+      "title": "K03 합계 부족(부분/공모 제외) + 표거부 라벨",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K03-R02(K03)",
+        "K03-R06(K03)"
+      ]
+    },
+    {
+      "id": "Q-K04-01",
+      "title": "K04 지분 공모 서식 + 사채 조건/명칭",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K04-R01(K04)",
+        "K06-R07(K06)"
+      ]
+    },
+    {
+      "id": "Q-K04-02",
+      "title": "K04 회차 없는 서식 + issueRound",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K04-R02(K04)"
+      ]
+    },
+    {
+      "id": "Q-K04-03",
+      "title": "K04 convertibleBondRights=false + 과거 전환값",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K04-R04(K04)"
+      ]
+    },
+    {
+      "id": "Q-K04-04",
+      "title": "K04 상속/정정 앵커",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K04-R05(K04)",
+        "K04-R06(K04)"
+      ]
+    },
+    {
+      "id": "Q-K05-01",
+      "title": "K05 회차 토큰 불일치(issueRound vs 정확명/조정/미상환)",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K04-R03(K04)",
+        "K05-R01(K05)",
+        "K05-R03(K05)",
+        "K05-R04(K05)"
+      ]
+    },
+    {
+      "id": "Q-K05-02",
+      "title": "K05 제목 회차 vs issueRound 불일치",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K05-R02(K05)"
+      ]
+    },
+    {
+      "id": "Q-K05-03",
+      "title": "K05 미상환 표 행과 conversionPrice 교차",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K05-R05(K05)"
+      ]
+    },
+    {
+      "id": "Q-K05-04",
+      "title": "K05 conversionExercise.rounds 혼합",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K05-R07(K05)"
+      ]
+    },
+    {
+      "id": "Q-K05-05",
+      "title": "K05 priceAdjustments 회차 이상",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K05-R08(K05)"
+      ]
+    },
+    {
+      "id": "Q-K06-01",
+      "title": "K06 lowest > conversion",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K05-R06(K05)",
+        "K06-R01(K06)"
+      ]
+    },
+    {
+      "id": "Q-K06-02",
+      "title": "K06 lowest ≈ issuePrice/referencePrice",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K06-R02(K06)"
+      ]
+    },
+    {
+      "id": "Q-K06-03",
+      "title": "K06 conversion/reference 역할 배율",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K06-R03(K06)"
+      ]
+    },
+    {
+      "id": "Q-K06-04",
+      "title": "K06 가액조정 공시 전/후 역할",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K06-R04(K06)"
+      ]
+    },
+    {
+      "id": "Q-K06-05",
+      "title": "K06 conversionPriceHistory 미포함",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K06-R05(K06)"
+      ]
+    },
+    {
+      "id": "Q-K06-06",
+      "title": "K06 할인·할증률 재계산 괴리",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K06-R06(K06)"
+      ]
+    },
+    {
+      "id": "Q-K06-07",
+      "title": "K06 conversionAmount vs price*shares(비10^k)",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K06-R08(K06)"
+      ]
+    },
+    {
+      "id": "Q-K06-08",
+      "title": "K06 lowest만 있고 refixing 근거 부재",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K06-R10(K06)"
+      ]
+    },
+    {
+      "id": "Q-K07-01",
+      "title": "K07 hold 코드 + 저장값 숫자 / 옛 invariants",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K07-R01(K07)",
+        "K07-R08(K07)"
+      ]
+    },
+    {
+      "id": "Q-K07-02",
+      "title": "K07 저장값 재계산 모순(게이트 누락)",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K07-R02(K07)"
+      ]
+    },
+    {
+      "id": "Q-K07-03",
+      "title": "K07/K08 게이트 checkedValue 스냅샷 불일치",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K07-R03(K07)",
+        "K08-R01(K08)"
+      ]
+    },
+    {
+      "id": "Q-K07-04",
+      "title": "K07 노출 플래그(feed_visible/sent/message_html)",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K07-R04(K07)"
+      ]
+    },
+    {
+      "id": "Q-K07-05",
+      "title": "K07 후보 반영 후 amountStatus 위반(전방)",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K02-R07(K02)",
+        "K07-R07(K07)"
+      ]
+    },
+    {
+      "id": "Q-K07-06",
+      "title": "K07 released_holds 미해결",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K07-R09(K07)"
+      ]
+    },
+    {
+      "id": "Q-K08-01",
+      "title": "K08 subscribers vs recipientDetails 이름 집합(K02-R05·K03-R04 공용)",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K02-R05(K02)",
+        "K03-R04(K03)",
+        "K08-R02(K08)"
+      ]
+    },
+    {
+      "id": "Q-K08-02",
+      "title": "K08 자금사용·회차 합 불일치",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K08-R03(K08)",
+        "K08-R06(K08)"
+      ]
+    },
+    {
+      "id": "Q-K08-03",
+      "title": "K08 같은 이름·같은 금액 중복 행",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K08-R04(K08)"
+      ]
+    },
+    {
+      "id": "Q-K08-04",
+      "title": "K08 오염 이름(라벨·숫자·주식수·역할)",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K08-R05(K08)"
+      ]
+    },
+    {
+      "id": "Q-K08-05",
+      "title": "K08 conversionPriceHistory 이상",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K08-R07(K08)"
+      ]
+    },
+    {
+      "id": "Q-K08-06",
+      "title": "K08 구 parser_version + 배열 + gateIssues 없음",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K08-R08(K08)"
+      ]
+    },
+    {
+      "id": "Q-K09-01",
+      "title": "K09 핵심 스칼라 결측 + 원문(부분) 있음",
+      "target": "dart_disclosures+dart_raw_documents",
+      "index": "PK(id) keyset + raw (receipt_no, fetched_at)",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K09-R01(K09)"
+      ]
+    },
+    {
+      "id": "Q-K09-02",
+      "title": "K09 결측 + hold + extracted_at > raw.fetched_at",
+      "target": "dart_disclosures+dart_raw_documents",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K09-R02(K09)"
+      ]
+    },
+    {
+      "id": "Q-K09-03",
+      "title": "K09 dart_disclosure_issues hold + 필드 null",
+      "target": "dart_disclosure_issues+dart_disclosures",
+      "index": "(receipt_no)/(severity, source)",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K09-R03(K09)"
+      ]
+    },
+    {
+      "id": "Q-K09-04",
+      "title": "K09 보정 이력 previous 값 vs 현재 null",
+      "target": "dart_disclosure_extraction_corrections",
+      "index": "(receipt_no, created_at, id)",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K09-R04(K09)"
+      ]
+    },
+    {
+      "id": "Q-X01",
+      "title": "후보 접수번호의 원문 메타(본문 제외: sha256/body_bytes/partial/source/fetched_at)",
+      "target": "dart_raw_documents",
+      "index": "(receipt_no, fetched_at)",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L2-prep",
+      "linkedRules": []
+    },
+    {
+      "id": "Q-X02",
+      "title": "후보 접수번호의 telegram sent 조각",
+      "target": "dart_telegram_chunks",
+      "index": "receipt_no 계열",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K07-R05(K07)"
+      ]
+    },
+    {
+      "id": "Q-X03",
+      "title": "후보 접수번호의 원장 연결·금액",
+      "target": "company_capital_events / company_bond_tranches",
+      "index": "ledger indexes",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1",
+      "linkedRules": [
+        "K07-R06(K07)"
+      ]
+    },
+    {
+      "id": "Q-X04",
+      "title": "정상 대조군 표본(NC-09: gateIssues null·대표 서식·id 순 500)",
+      "target": "dart_disclosures",
+      "index": "PK(id) keyset",
+      "rowCap": 5000,
+      "timeout": "30s",
+      "layer": "L1-control",
+      "linkedRules": []
+    }
+  ],
+  "selfCheck": {
+    "typeCount": 9,
+    "ruleCount": 74,
+    "sqlQueryCount": 57,
+    "rulesPerType": {
+      "K01": 9,
+      "K02": 7,
+      "K03": 6,
+      "K04": 8,
+      "K05": 10,
+      "K06": 10,
+      "K07": 9,
+      "K08": 9,
+      "K09": 6
+    },
+    "hardcodedCompanyOrReceiptInRules": false,
+    "executedAgainstOperationalDb": false,
+    "correction6Executed": false
+  }
+}

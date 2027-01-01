@@ -1,0 +1,368 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IAAS DG3 Capability Result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "probe_id",
+    "repository",
+    "repository_id",
+    "actor_id",
+    "run_id",
+    "run_attempt",
+    "commit_sha",
+    "workflow_sha",
+    "baseline_commit",
+    "started_at_utc",
+    "finished_at_utc",
+    "elapsed_ms",
+    "runner_environment",
+    "probe_state",
+    "checks",
+    "workspace",
+    "support_possibility",
+    "actual_enforcement",
+    "risk_acceptance",
+    "l0_l1_l2_equivalent_to_l3",
+    "cleanup_status",
+    "external_network_enforcement",
+    "docker_image_test",
+    "actual_billing_microusd",
+    "additional_charge_ceiling_microusd",
+    "pre_a_satisfied",
+    "product_execution_authorized",
+    "abort_reason"
+  ],
+  "properties": {
+    "schema": {
+      "const": "iaas.dg3.capability.1"
+    },
+    "probe_id": {
+      "const": "DG3-PROBE-001"
+    },
+    "repository": {
+      "const": "rhk103-iaas-lab/iaas-sim"
+    },
+    "repository_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "actor_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "run_attempt": {
+      "const": 1
+    },
+    "commit_sha": {
+      "$ref": "#/$defs/git_sha"
+    },
+    "workflow_sha": {
+      "$ref": "#/$defs/git_sha"
+    },
+    "baseline_commit": {
+      "const": "9fe125e940e7f05ff50ed51206f26e4814032714"
+    },
+    "started_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finished_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "elapsed_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "runner_environment": {
+      "const": "github-hosted"
+    },
+    "probe_state": {
+      "enum": [
+        "MEASURED_REVIEW_REQUIRED",
+        "STOPPED",
+        "INCOMPLETE"
+      ]
+    },
+    "host": {
+      "type": "object",
+      "required": [
+        "uid",
+        "gid",
+        "groups",
+        "kernel",
+        "architecture",
+        "python_path",
+        "python_version",
+        "hostname_sha256",
+        "tmp_mode",
+        "tmp_free_bytes",
+        "nofile",
+        "nproc_limit"
+      ],
+      "properties": {
+        "uid": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "gid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "groups": {
+          "type": "array",
+          "items": {"type": "integer"}
+        },
+        "kernel": {"type": "string"},
+        "architecture": {"type": "string"},
+        "python_path": {"type": "string"},
+        "python_version": {
+          "type": "string",
+          "pattern": "^3\\.12\\."
+        },
+        "hostname_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "tmp_mode": {"type": "string"},
+        "tmp_free_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nofile": {
+          "$ref": "#/$defs/limits"
+        },
+        "nproc_limit": {
+          "$ref": "#/$defs/limits"
+        }
+      },
+      "additionalProperties": false
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/command_result"
+      }
+    },
+    "workspace": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "enum": [
+            "UNCONFIRMED",
+            "NO_COLLISION_MEASURED"
+          ]
+        },
+        "root_preexisting": {
+          "type": ["boolean", "null"]
+        },
+        "c1_preexisting": {
+          "type": ["boolean", "null"]
+        },
+        "new_directory_test": {
+          "enum": ["MEASURED", null]
+        }
+      },
+      "additionalProperties": false
+    },
+    "support_possibility": {
+      "enum": [
+        "SUPPORTED_MEASURED",
+        "UNSUPPORTED_MEASURED",
+        "UNCONFIRMED"
+      ]
+    },
+    "mount_detail": {
+      "type": "object",
+      "required": [
+        "mount_exit",
+        "mount_error",
+        "readback_ok",
+        "write_errno",
+        "writable_control",
+        "mount_readonly_flag",
+        "cleanup",
+        "support_possibility"
+      ],
+      "properties": {
+        "mount_exit": {
+          "type": ["integer", "null"]
+        },
+        "mount_error": {
+          "type": ["string", "null"]
+        },
+        "readback_ok": {"type": "boolean"},
+        "write_errno": {
+          "type": ["integer", "null"]
+        },
+        "writable_control": {"type": "boolean"},
+        "mount_readonly_flag": {"type": "boolean"},
+        "cleanup": {
+          "enum": ["INCOMPLETE", "COMPLETED"]
+        },
+        "support_possibility": {
+          "enum": [
+            "SUPPORTED_MEASURED",
+            "UNSUPPORTED_MEASURED",
+            "UNCONFIRMED"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "network_namespace_creation": {
+      "enum": [
+        "SUPPORTED_MEASURED",
+        "UNCONFIRMED"
+      ]
+    },
+    "actual_enforcement": {
+      "const": "UNCONFIRMED"
+    },
+    "risk_acceptance": {
+      "const": "NOT_DECIDED"
+    },
+    "l0_l1_l2_equivalent_to_l3": {
+      "const": false
+    },
+    "cleanup_status": {
+      "enum": [
+        "NOT_RUN",
+        "INCOMPLETE",
+        "COMPLETED"
+      ]
+    },
+    "external_network_enforcement": {
+      "const": "UNCONFIRMED"
+    },
+    "docker_image_test": {
+      "const": "NOT_RUN_NO_APPROVED_IMAGE"
+    },
+    "additional_charge_ceiling_microusd": {
+      "const": 0
+    },
+    "actual_billing_microusd": {
+      "type": "null"
+    },
+    "pre_a_satisfied": {
+      "const": false
+    },
+    "product_execution_authorized": {
+      "const": false
+    },
+    "abort_reason": {
+      "type": ["string", "null"]
+    }
+  },
+  "$defs": {
+    "git_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "limits": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {"type": "integer"}
+    },
+    "command_result": {
+      "type": "object",
+      "required": ["exit_code"],
+      "properties": {
+        "exit_code": {
+          "type": ["integer", "null"]
+        },
+        "stdout": {"type": "string"},
+        "stderr": {"type": "string"},
+        "error": {"type": "string"},
+        "errno": {
+          "type": ["integer", "null"]
+        },
+        "truncated": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "probe_state": {
+            "const": "MEASURED_REVIEW_REQUIRED"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "host",
+          "mount_detail",
+          "network_namespace_creation"
+        ],
+        "properties": {
+          "abort_reason": {"type": "null"},
+          "cleanup_status": {"const": "COMPLETED"},
+          "support_possibility": {
+            "const": "SUPPORTED_MEASURED"
+          },
+          "network_namespace_creation": {
+            "const": "SUPPORTED_MEASURED"
+          },
+          "workspace": {
+            "required": [
+              "root_preexisting",
+              "c1_preexisting",
+              "new_directory_test"
+            ],
+            "properties": {
+              "status": {
+                "const": "NO_COLLISION_MEASURED"
+              },
+              "c1_preexisting": {"const": false},
+              "new_directory_test": {"const": "MEASURED"}
+            }
+          },
+          "mount_detail": {
+            "properties": {
+              "mount_exit": {"const": 0},
+              "readback_ok": {"const": true},
+              "writable_control": {"const": true},
+              "mount_readonly_flag": {"const": true},
+              "write_errno": {"const": 30},
+              "cleanup": {"const": "COMPLETED"},
+              "support_possibility": {
+                "const": "SUPPORTED_MEASURED"
+              }
+            }
+          },
+          "checks": {
+            "required": [
+              "id",
+              "uname",
+              "nproc",
+              "free",
+              "tmp_mount",
+              "sudo_noninteractive",
+              "workspace_dummy",
+              "mount_namespace_unprivileged",
+              "network_namespace_unprivileged",
+              "network_namespace_privileged",
+              "docker_client_version",
+              "dummy_immutable",
+              "private_mount_dummy"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

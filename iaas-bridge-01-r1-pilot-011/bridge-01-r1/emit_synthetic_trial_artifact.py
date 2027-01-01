@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Runs ONE synthetic integrated pipeline trial (EX-08-grade single flow) and
+writes the trial artifact (pipeline summary + synthetic evidence + sealed
+receipt content) to the R1 output directory.  Sandbox is removed afterwards.
+
+Synthetic only: no approval issued, no real execution, no network.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+R1_DIR = Path("/workspace/downloads/iaas-real-execution-bridge-01-r1")
+sys.path.insert(0, str(R1_DIR))
+sys.path.insert(0, "/workspace/downloads/iaas-execution-layer-cb-final-01")
+
+import bridge_approval as APPR          # noqa: E402
+import bridge_boundary as BND           # noqa: E402
+import bridge_command_pins as CPINS     # noqa: E402
+import bridge_pipeline as PIPE          # noqa: E402
+import iaas_exec_common as C            # noqa: E402
+
+KST = timezone(timedelta(hours=9))
+TRIAL_TMP = "/workspace/.tmp/iaas_bridge_01_r1_trial"
+CAND_AGG = "3a349c05df097313f7d4b7a0c8b932b5f2e1c7f269f206f17c5a864e492d4182"
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(R1_DIR / "02-synthetic-pipeline-trial.json"))
+    args = ap.parse_args(argv)
+    tmp = Path(TRIAL_TMP)
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    try:
+        exec_id = "EXEC-SYNTH-TRIAL-R1"
+        now = datetime.now(timezone.utc)
+        preview = BND.build_synthetic_boundary(exec_id, bridge_tmp_root=TRIAL_TMP, bridge_out_dir=str(R1_DIR))
+        work_dir = preview.temp_root + "/work"
+        result_slot = preview.output_root + "/results/result.json"
+        pin = CPINS.build_candidate_command_pin(
+            candidate_id="synthetic_candidate", candidate_version="0.0.1-synthetic",
+            script_path=str(R1_DIR / "bridge_test_child.py"), work_dir=work_dir,
+            result_slot_path=result_slot,
+            child_args=["--mode", "emit_result", "--file", result_slot, "--execution-id", exec_id],
+            write_policy={"mode": "BOUNDED_FILE_WRITE", "max_file_bytes": 65536})
+        rec = {
+            "record_type": "IAAS_APPROVAL_RECORD",
+            "approval_unit_id": APPR.DEFAULT_APPROVAL_UNIT,
+            "approval_record_id": "SYNTH-TRIAL-APPROVAL-R1",
+            "execution_id": exec_id,
+            "approval_status": "APPROVED", "approved_by": "HK",
+            "approval_channel": "HK_APPROVAL_CHANNEL_PRIMARY",
+            "approval_reference": "BRIDGE-01-R1 synthetic trial reference (not an issued approval)",
+            "approved_at_kst": now.astimezone(KST).isoformat(timespec="seconds"),
+            "expires_at_kst": (now + timedelta(hours=1)).astimezone(KST).isoformat(timespec="seconds"),
+            "manifest_sha256": C.REF_MANIFEST_SHA256, "baseline_pins_sha256": C.REF_BASELINE_PINS_SHA256,
+            "expected_ids_sha256": C.REF_EXPECTED_IDS_SHA256,
+            "additional_registry_sha256": C.REF_EMPTY_ADDITIONAL_SHA256,
+            "authorized_actions": ["INDEPENDENT_OFFLINE_EXECUTION"],
+            "prohibited_actions": ["NETWORK_ACCESS", "ACTUAL_DEPLOYMENT", "AUTOMATIC_RETRY"],
+            "authorized_candidates": [{"candidate_id": "synthetic_candidate", "version": "0.0.1-synthetic",
+                                       "aggregate_sha256": CAND_AGG}],
+            "authorized_command_pins": {"synthetic_candidate": pin["pin_digest"]},
+            "resource_limits": {"synthetic_seconds": 300, "job_seconds": 600, "cpu_millicores": 1000,
+                                "memory_bytes": 536870912, "processes": 64, "automatic_retries": 0,
+                                "additional_charge_microusd": 0, "temp_files_limit": 30,
+                                "temp_bytes_limit": 50000000},
+            "fixture_only": False,
+            "authorized_paths": {"temp_root": BND.REAL_EXEC_PROPOSED_PATHS["temp_root"],
+                                 "output_root": BND.REAL_EXEC_PROPOSED_PATHS["output_root"],
+                                 "ledger_root": BND.REAL_EXEC_PROPOSED_PATHS["ledger_root"],
+                                 "exact_slots": BND.REAL_EXEC_PROPOSED_PATHS["exact_slots"]},
+        }
+        raw = (json.dumps(rec, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+        import hashlib
+        sha = hashlib.sha256(raw).hexdigest()
+        req = {"execution_id": exec_id, "candidate_id": "synthetic_candidate",
+               "candidate_version": "0.0.1-synthetic", "candidate_aggregate_sha256": CAND_AGG,
+               "requested_action": "INDEPENDENT_OFFLINE_EXECUTION",
+               "command_pin_sha256": pin["pin_digest"],
+               "paths": {"temp_root": rec["authorized_paths"]["temp_root"],
+                         "output_root": rec["authorized_paths"]["output_root"],
+                         "ledger_root": rec["authorized_paths"]["ledger_root"],
+                         "exact_slots": rec["authorized_paths"]["exact_slots"]}}
+        env = {"expected_approval_unit_id": APPR.DEFAULT_APPROVAL_UNIT,
+               "manifest_sha256": C.REF_MANIFEST_SHA256,
+               "baseline_pins_sha256": C.REF_BASELINE_PINS_SHA256,
+               "expected_ids_sha256": C.REF_EXPECTED_IDS_SHA256,
+               "additional_registry_sha256": C.REF_EMPTY_ADDITIONAL_SHA256}
+        env_id = f"SYNTH_SANDBOX_ENV:{exec_id}"
+        phase = APPR.build_phase_state(exec_id, rec["approval_record_id"], sha,
+                                       candidate_aggregate_sha256=CAND_AGG, execution_environment=env_id)
+        res = PIPE.run_synthetic_execution_pipeline(
+            execution_id=exec_id, approval_record=rec, request=req, env_pins=env,
+            phase_state=phase, command_pin=pin, candidate_id="synthetic_candidate",
+            sandbox_tmp_root=TRIAL_TMP, environment_id=env_id)
+        evidence_obj = sealed_obj = None
+        if res.get("completed"):
+            evidence_obj = json.loads(Path(res["evidence"]["path"]).read_text(encoding="utf-8"))
+            sealed_obj = json.loads(Path(res["sealed_receipt"]["path"]).read_text(encoding="utf-8"))
+        artifact = {
+            "record_type": "IAAS_REAL_EXECUTION_BRIDGE_01_R1_SYNTHETIC_PIPELINE_TRIAL",
+            "schema": "reb.r1.synthetic-trial.1",
+            "generated_at_kst": datetime.now(KST).isoformat(timespec="seconds"),
+            "mode": "SYNTHETIC_TEST",
+            "synthetic_only": True, "real_execution": False, "approval_issued": False,
+            "execution_id": exec_id,
+            "command_pin": pin,
+            "pipeline_summary": res,
+            "synthetic_evidence": evidence_obj,
+            "sealed_receipt": sealed_obj,
+            "claim_boundary": ("합성 전용 EX-08급 단일 흐름 통합 파이프라인 1회 시험 산출물이다. "
+                               "실제 HK 승인 레코드 발급 0, 실제 제품 663건 실행 0. 샌드박스 임시 폴더는 종료 후 삭제."),
+        }
+        Path(args.out).write_text(json.dumps(artifact, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(json.dumps({"out": args.out, "completed": res.get("completed"),
+                          "final_state": res.get("final_state"), "decision": res.get("decision"),
+                          "evidence_verdict": (evidence_obj or {}).get("final_trust_verdict"),
+                          "comparison_all_match": res.get("comparison", {}).get("all_match")},
+                         ensure_ascii=False))
+        return 0 if res.get("completed") else 1
+    finally:
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        if os.path.lexists(TRIAL_TMP):
+            print(json.dumps({"trial_temp_root_residue": TRIAL_TMP}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,404 @@
+{
+ "record_type": "IAAS_C1_R2_4_COMMON_TRANSITION_AND_REQUEST_BINDING_CONTRACT",
+ "schema": "iaas-c1-r2-4.common-transition-request-binding.1",
+ "generated_at_kst": "2026-12-31T23:30:00+09:00",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.4",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-025",
+ "source_round": 6,
+ "title_ko": "R2.4 N02·N03 정정(R24-B·R24-C): 정상·실패 경로 공통 CP-01~05 상태 전이 함수, HSA-P1→CRR→CRO·소비→A1→S08 요청 신원 결합, CP-02 입력·판정·출력 상태 핀",
+ "addressed_findings": [
+  "C1R23-N02",
+  "C1R23-N03"
+ ],
+ "supersedes": {
+  "r2_3_connected_path_contract": {
+   "path": "downloads/iaas-c1-r2-3-state-evidence-correction-20261231/contracts/c1-r2-3-connected-synthetic-path-contract.json",
+   "sha256": "33f83b6f8379eab54b9e86152ba5dd5f939333b459082ef4a8a505a8a6a6e43f",
+   "superseded_sections": [
+    "connected_path_steps CP-01·CP-02 on_pass (부작용 0의 검증 단계로 명확화)",
+    "context_binding_rule_ko (요청 신원 전파 사슬 추가)",
+    "consumption_state_model (R2.4 소비 상태 계약이 대체)"
+   ],
+   "retained_sections": [
+    "connected_path_steps CP-03~CP-10 (요청 신원 전파와 CP-02 핀 기록을 보강해 계승)",
+    "synthetic_transition_counter_keys",
+    "external_side_effect_keys",
+    "dispatch_eligibility_evaluation (N01 엄격 타입 규칙이 대체)"
+   ]
+  },
+  "originals_modified": false
+ },
+ "boundary": {
+  "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.4",
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-025",
+  "source_round": 6,
+  "source_commit": "71a143a0e9fd72f7d28b0a24a12a8162f258fb21",
+  "parent_reference_commit": "9ac5245362ec09d0fad278a6a0e15aaa0d070a77",
+  "grandparent_reference_commit": "dd2727a04ec8ebb019f2fa4669d8a769edbb12c8",
+  "great_grandparent_reference_commit": "c90dbcafc27fb422e255cb0178a4c62b76d1ba03",
+  "status": "R2_4_DESIGN_ONLY_NOT_IMPLEMENTED_NOT_APPROVED",
+  "approval_issued": false,
+  "real_execution_layer_ready": false,
+  "pre_a": "NOT_RUN",
+  "hk_d7": "NOT_ISSUED",
+  "real_product_663": "NOT_RUN",
+  "execution": "BLOCKED",
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "iaas_only": true,
+  "c1_implementation": "NOT_IMPLEMENTED"
+ },
+ "r6_refs": {
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-025",
+  "round": 6,
+  "reply_path": "iaas-interop/inbox/IAAS-C1-REMEDIATION-DESIGN-R2-3-PILOT-025-R6/reply-raw.txt",
+  "reply_lines": 2391,
+  "reply_bytes": 112058,
+  "reply_sha256": "1cebbb59dfea10802aadd657e1e24be9d0796894d7bcbad0a54164f7255ad558",
+  "handover_version": "14.17",
+  "baseline_kst": "2026-12-31T22:53:51+09:00",
+  "verdict": "FAIL",
+  "recommended_disposition": "RETURN_FOR_NARROW_STATE_BINDING_AND_BRANCH_PARITY_CORRECTION_R2_4",
+  "sections": [
+   "§5.6",
+   "§5.7",
+   "§5.8",
+   "§19.3",
+   "§19.4"
+  ],
+  "counterexamples": [
+   "R6-CE-02",
+   "R6-CE-03",
+   "R6-CE-06",
+   "R6-CE-07"
+  ]
+ },
+ "root_cause_ko": "R2.3에는 정상 경로 run_connected_normal_path()와 별도로 실패 변형 준비 함수 consume_to_s07()이 있어, 후자는 S04 최초성만 확인하고 ES04·실효 권한·CONSUMPTION_ELIGIBLE 검증 없이 CRR·CRO·소비 레코드·A1을 직접 생성했다. 또한 CP-02 상태 핀이 null이었고, CP-04 소비 결합과 CP-05 A1이 서로 같은 소비 요청을 가리켜도 최초 HSA-P1 사전 지정 요청과 직접 비교하지 않았다. 실패 변형의 dispatch_atom_false 분기는 blocked=true를 고정값으로 반환했다.",
+ "common_transition_rule": {
+  "principle_ko": "정상 경로와 실패 경로는 하나의 공통 상태 전이 함수 run_connected_prefix_cp01_cp05()로 CP-01~CP-05를 실행한다. 소비 상태(CRR·CRO·소비 레코드·A1)를 만드는 코드는 이 함수 하나뿐이며, 실패 변형은 공통 접두 이후 분기만 다르다.",
+  "function": "run_connected_prefix_cp01_cp05(ctx, fx, options)",
+  "failure_path_invocation": "run_connected_failure_branch(ctx, branch) -> run_connected_prefix_cp01_cp05(...) -> (CP-02 실패 시 즉시 종료 | CP-05 이후 분기)",
+  "no_separate_consumption_creator_ko": "실패 전용 소비 생성 함수(구 consume_to_s07)를 유지하지 않는다. 사전 소비 상태를 직접 주입하는 시험은 PRECONSUMED_FIXTURE_UNIT_TEST로 명시하고 연결 경로 증거(CONNECTED_END_TO_END_FAILURE_PATH)와 분리한다.",
+  "termination_rule_ko": "CP-01 또는 CP-02가 실패하면 즉시 종료하며 CRR·CRO·소비 레코드·A1·EOL·dispatch 합성 전이는 모두 0이다.",
+  "blocked_derivation_rule_ko": "분기 차단 여부는 실제 계산 결과(DISPATCH_ELIGIBLE·entry decision)에서 파생한다. blocked=true를 고정값으로 반환하지 않는다."
+ },
+ "connected_path_steps_r2_4": [
+  {
+   "step": 1,
+   "step_id": "CP-01",
+   "stage": "S04_ENTRY",
+   "transition": "ENTRY_GATE_PASSED",
+   "operation": "evaluate_entry_state_r2_4(S04_ENTRY)",
+   "pass_condition": "FIRST_ENTRY_CONFIRMED ∧ PROCEED_FIRST_CONSUMPTION (DER-08_R2_2)",
+   "on_pass_ko": "CP-02 진입 가능, 부작용 0 (상태 변경 없음: input_state_sha256 == output_state_sha256, linked_from_previous=true)",
+   "synthetic_transitions_on_pass": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "a1_fixed": 0,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   }
+  },
+  {
+   "step": 2,
+   "step_id": "CP-02",
+   "stage": "S04_G1a/S04_G1b",
+   "transition": "CONSUMPTION_ELIGIBLE",
+   "operation": "evaluate_consumption_eligibility_r2_4(ES04 상태 객체, CONSUMPTION_ELIGIBLE.all_of)",
+   "pass_condition": "POST_ISSUANCE_EFFECTIVE_PERMISSION_VERIFIED=true ∧ CONSUMPTION_ELIGIBLE=true",
+   "on_pass_ko": "CP-03 진입 가능, 부작용 0. 입력 상태 핀·판정 근거 핀·출력 상태 핀을 모두 기록한다.",
+   "synthetic_transitions_on_pass": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "a1_fixed": 0,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   }
+  },
+  {
+   "step": 3,
+   "step_id": "CP-03",
+   "stage": "S05_CRR",
+   "transition": "SYNTHETIC_CRR_CREATED",
+   "operation": "HSA-P1.pre_assigned_consumption_request_id로부터 합성 CRR 레코드를 생성(effects.crr_present=true, state.s05_crr_record, state.consumption_request_chain.S05_CRR)",
+   "pass_condition": "crr_request_id non-empty ∧ == HSA-P1.pre_assigned_consumption_request_id",
+   "on_pass_ko": "CRR 생성 1 (외부 쓰기 0)",
+   "synthetic_transitions_on_pass": {
+    "crr_created": 1
+   }
+  },
+  {
+   "step": 4,
+   "step_id": "CP-04",
+   "stage": "S06_CONSUMPTION_CONFIRMED",
+   "transition": "CONSUMPTION_CONFIRMED",
+   "operation": "합성 CRO·소비 레코드 확정. consumption_binding의 consumption_request_id·approval_record_id·execution_id가 CP-03 CRR 및 문맥과 일치할 때만 effects.cro_present=true, effects.consumption_record_present=true, effects.consumption_binding 설정",
+   "pass_condition": "binding.consumption_request_id == state.s05_crr_record.consumption_request_id ∧ approval/execution 문맥 일치",
+   "on_pass_ko": "CRO·소비 기록 확정 1 (외부 쓰기 0). 불일치는 REQUEST_IDENTITY_MISMATCH로 거부한다.",
+   "synthetic_transitions_on_pass": {
+    "approval_consumed": 1
+   }
+  },
+  {
+   "step": 5,
+   "step_id": "CP-05",
+   "stage": "S07_A1_FIXED",
+   "transition": "A1_FIXED",
+   "operation": "합성 A1_CONSUMPTION_OWNERSHIP 앵커를 추가(effects.a1_present=true). bound_consumption_request_id가 CP-04 소비 결합의 consumption_request_id와 일치할 때만 허용",
+   "pass_condition": "a1.bound_consumption_request_id == effects.consumption_binding.consumption_request_id ∧ bound_approval_record_id == context.approval_record_id",
+   "on_pass_ko": "A1 고정 1. 불일치는 REQUEST_IDENTITY_MISMATCH로 거부한다.",
+   "synthetic_transitions_on_pass": {
+    "a1_fixed": 1
+   }
+  },
+  {
+   "step": 6,
+   "step_id": "CP-06",
+   "stage": "S08_ENTRY",
+   "transition": "PHASE2_ENTRY_GATE_PASSED",
+   "operation": "evaluate_entry_state_r2_4(S08_ENTRY) + 요청 신원 사슬 일치 확인(consumption_binding.consumption_request_id == 체인 값)",
+   "pass_condition": "PHASE2_FIRST_ENTRY_CONFIRMED ∧ PROCEED_FIRST_PHASE2 (DER-09_R2_3) ∧ request_identity_chain_verified=true",
+   "on_pass_ko": "CP-07 진입 가능, 부작용 0"
+  },
+  {
+   "step": 7,
+   "step_id": "CP-07",
+   "stage": "S08_DISPATCH_ELIGIBILITY",
+   "transition": "DISPATCH_ELIGIBLE",
+   "operation": "evaluate_dispatch_eligibility_r2_4(17원소, 엄격 boolean)",
+   "pass_condition": "DISPATCH_ELIGIBLE=true",
+   "on_pass_ko": "CP-08 진입 가능, 부작용 0"
+  },
+  {
+   "step": 8,
+   "step_id": "CP-08",
+   "stage": "S09_EOL_CREATED",
+   "transition": "EOL_CREATED",
+   "operation": "합성 최초 EOL 생성",
+   "pass_condition": "DISPATCH_ELIGIBLE=true",
+   "on_pass_ko": "EOL 생성 1 (외부 쓰기 0)",
+   "synthetic_transitions_on_pass": {
+    "eol_created": 1
+   }
+  },
+  {
+   "step": 9,
+   "step_id": "CP-09",
+   "stage": "FIRST_CANDIDATE_DISPATCH",
+   "transition": "FIRST_DISPATCH_REACHED",
+   "operation": "합성 후보 1 최초 dispatch",
+   "pass_condition": "EOL 존재",
+   "on_pass_ko": "후보 1 dispatch 1 (외부 쓰기 0)",
+   "synthetic_transitions_on_pass": {
+    "candidate1_dispatched": 1
+   }
+  },
+  {
+   "step": 10,
+   "step_id": "CP-10",
+   "stage": "POST_DISPATCH_REENTRY_CHECK",
+   "transition": "REENTRY_BLOCKED_AFTER_EFFECT",
+   "operation": "evaluate_entry_state_r2_4 재평가",
+   "pass_condition": "EFFECT_CONFIRMED_NOT_FIRST_ENTRY ∧ BLOCKED_NO_REENTRY (DER-12_R2_2)",
+   "on_pass_ko": "자동 재개 0"
+  }
+ ],
+ "synthetic_transition_counter_keys": [
+  "crr_created",
+  "approval_consumed",
+  "a1_fixed",
+  "eol_created",
+  "candidate1_dispatched"
+ ],
+ "external_side_effect_keys": [
+  "crr_created",
+  "approval_consumed",
+  "eol_created",
+  "product_dispatched",
+  "auto_reconsume",
+  "auto_resume"
+ ],
+ "request_identity_binding": {
+  "principle_ko": "소비 요청 신원은 독립 입력을 같은 값으로 맞춰 통과시키는 것이 아니라, HSA-P1에 사전 지정된 요청에서 생성된 CRR이 다음 단계로 전달되어 CRO·소비 레코드, A1, S08 재검증 대상까지 같은 값으로 이어짐을 확인한다.",
+  "identity_chain_fields": [
+   "HSA_P1_PRE_ASSIGNED",
+   "S05_CRR",
+   "S06_CRO_CONSUMPTION",
+   "S07_A1",
+   "S08_REVALIDATION_TARGET"
+  ],
+  "identity_chain_state_key": "consumption_request_chain",
+  "links": [
+   "HSA_P1_PRE_ASSIGNED == state.hsa_record.pre_assigned_consumption_request_id (비어 있지 않은 문자열)",
+   "S05_CRR == HSA_P1_PRE_ASSIGNED (CP-03가 HSA-P1 값으로 CRR 레코드를 생성)",
+   "S06_CRO_CONSUMPTION == S05_CRR ∧ approval_record_id·execution_id 문맥 일치 (CP-04)",
+   "S07_A1 == S06_CRO_CONSUMPTION ∧ bound_approval_record_id == context.approval_record_id (CP-05)",
+   "S08_REVALIDATION_TARGET == S07_A1 (CP-06 진입 시 consumption_binding.consumption_request_id 재확인)"
+  ],
+  "mismatch_code": "REQUEST_IDENTITY_MISMATCH",
+  "mismatch_rule_ko": "어느 한 연결이라도 불일치하면 해당 단계에서 경로를 거부한다. 불일치 상태에서 소비 확정(A1 이후)으로 진행하지 않는다.",
+  "verifier_function": "verify_request_identity_chain(state)"
+ },
+ "cp02_state_pin_and_decision_evidence": {
+  "principle_ko": "CP-02는 순수 검증 단계(상태 불변)이므로 입력 상태 핀·판정 근거 핀·출력 상태 핀을 모두 기록한다. 어느 하나라도 누락되면 연결 증거는 불완전이며 전체 정상 도달 PASS를 발급하지 않는다.",
+  "required_fields": [
+   "input_state_sha256",
+   "output_state_sha256",
+   "decision_evidence_sha256",
+   "linked_from_previous",
+   "decision_evidence"
+  ],
+  "decision_evidence_required_keys": [
+   "evaluation_type",
+   "input_state_sha256",
+   "credential_issued",
+   "first_entry_confirmed",
+   "es04_states",
+   "POST_ISSUANCE_EFFECTIVE_PERMISSION_VERIFIED",
+   "CONSUMPTION_ELIGIBLE",
+   "reason_codes"
+  ],
+  "output_state_rule_ko": "CP-02 출력 상태는 입력 상태 사본에 decision_trace['CP-02'](판정 근거 핀 포함)를 기록한 상태다. 따라서 input_state_sha256은 CP-01 출력과, CP-03 입력은 CP-02 output_state_sha256과 일치한다.",
+  "null_pin_rule_ko": "input_state_sha256·output_state_sha256·decision_evidence_sha256 중 null 또는 누락이 있으면 CONNECTION_EVIDENCE_INCOMPLETE이며 all_pass=false, full_normal_reachability=false다.",
+  "verifier_function": "cp02_evidence_complete(step)"
+ },
+ "failure_branches_r2_4": [
+  {
+   "branch": "es04_fail_at_cp02",
+   "prefix_termination": "CP-02",
+   "rule": "CONSUMPTION_ELIGIBLE=false / INVALID_ATOM_TYPE",
+   "transitions": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "a1_fixed": 0,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   },
+   "r6_coverage": [
+    "R6-CE-02"
+   ]
+  },
+  {
+   "branch": "request_identity_mismatch",
+   "prefix_termination": "CP-04 또는 CP-05",
+   "rule": "REQUEST_IDENTITY_MISMATCH",
+   "transitions": {
+    "crr_created": 1,
+    "approval_consumed": 0,
+    "a1_fixed": 0,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   },
+   "r6_coverage": [
+    "R6-CE-03"
+   ]
+  },
+  {
+   "branch": "s08_normal",
+   "prefix_termination": null,
+   "rule": "DER-09_R2_3 → CP-07 DISPATCH_ELIGIBLE=true → EOL·dispatch 1",
+   "transitions": {
+    "crr_created": 1,
+    "approval_consumed": 1,
+    "a1_fixed": 1,
+    "eol_created": 1,
+    "candidate1_dispatched": 1
+   },
+   "r6_coverage": [
+    "R6-CE-06"
+   ]
+  },
+  {
+   "branch": "s08_run_identity_mismatch",
+   "prefix_termination": null,
+   "rule": "DER-04_R2_2",
+   "transitions": {
+    "crr_created": 1,
+    "approval_consumed": 1,
+    "a1_fixed": 1,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   },
+   "consumption_state": "CONSUMED_CONFIRMED",
+   "r6_coverage": [
+    "R6-CE-06",
+    "R5-CE-06"
+   ]
+  },
+  {
+   "branch": "s08_revalidation_fail",
+   "prefix_termination": null,
+   "rule": "DISPATCH_ELIGIBLE=false (CURRENT_EXECUTION_ENVIRONMENT_REVALIDATED=false)",
+   "transitions": {
+    "crr_created": 1,
+    "approval_consumed": 1,
+    "a1_fixed": 1,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   },
+   "consumption_state": "CONSUMED_CONFIRMED",
+   "r6_coverage": [
+    "R6-CE-06",
+    "R5-CE-06"
+   ]
+  }
+ ],
+ "test_classification": {
+  "values": [
+   "CONNECTED_END_TO_END_FAILURE_PATH",
+   "PRECONSUMED_FIXTURE_UNIT_TEST"
+  ],
+  "rule_ko": "정상·실패 분기는 공통 CP-01~05를 실제로 실행하는 CONNECTED_END_TO_END_FAILURE_PATH로 기록한다. 사전 소비 상태를 직접 주입하는 단위시험은 PRECONSUMED_FIXTURE_UNIT_TEST로 별도 표기하며 연결 경로 통과 증거로 사용하지 않는다."
+ },
+ "r6_counterexample_coverage": [
+  {
+   "id": "R6-CE-02",
+   "finding": "C1R23-N02",
+   "scenario": "ES04-03 FAIL 상태로 S08 실패 변형 요청",
+   "required_result": "CP-02에서 종료, CRR·소비·A1·EOL·dispatch 모두 0",
+   "covered_by": [
+    "run_connected_prefix_cp01_cp05",
+    "run_connected_failure_branch"
+   ]
+  },
+  {
+   "id": "R6-CE-03",
+   "finding": "C1R23-N03",
+   "scenario": "HSA-P1 요청 CRQ-001, 후속 소비·A1 요청 CRQ-002",
+   "required_result": "요청 결합 불일치, 정상 경로 거부",
+   "covered_by": [
+    "verify_request_identity_chain",
+    "run_connected_prefix_cp01_cp05"
+   ]
+  },
+  {
+   "id": "R6-CE-06",
+   "finding": "C1R23-N02",
+   "scenario": "공통 CP-01~05 이후 S08 정상·신원 불일치·재검증 실패로 분기",
+   "required_result": "공통 전이 및 선행 검증 동일, 분기 이후만 차이",
+   "covered_by": [
+    "run_connected_prefix_cp01_cp05",
+    "run_connected_failure_branch"
+   ]
+  },
+  {
+   "id": "R6-CE-07",
+   "finding": "C1R23-N03",
+   "scenario": "CP-02 입력·출력 핀 또는 자격 판정 근거 연결 누락",
+   "required_result": "연결 증거 불완전 판정, 전체 정상 도달 PASS 금지",
+   "covered_by": [
+    "cp02_evidence_complete",
+    "run_connected_normal_path_r2_4"
+   ]
+  }
+ ],
+ "verifier_checks": {
+  "V-N02-R24-01": "정상 경로와 실패 분기 모두 run_connected_prefix_cp01_cp05()를 호출하며 별도 소비 생성 함수가 없다.",
+  "V-N02-R24-02": "ES04-03 FAIL 입력에서 CP-02가 실패로 종료되고 합성 전이 5종이 모두 0이다.",
+  "V-N02-R24-03": "공통 CP-01~05 단계 기록(해시·판정)이 정상·신원 불일치·재검증 실패 분기에서 동일하다.",
+  "V-N02-R24-04": "분기 차단 여부는 DISPATCH_ELIGIBLE·entry decision 계산값에서 파생하며 blocked 고정값을 쓰지 않는다.",
+  "V-N03-R24-01": "HSA-P1 사전 지정 요청이 CRR→CRO·소비→A1→S08까지 같은 값으로 전파되며 불일치 시 CP-04/CP-05에서 거부한다.",
+  "V-N03-R24-02": "CP-02 입력 상태 핀·판정 근거 핀·출력 상태 핀은 null이 아니며 직전·다음 단계 해시와 연결된다.",
+  "V-N03-R24-03": "CP-02 핀·판정 근거 중 하나라도 누락되면 연결 증거 불완전으로 전체 정상 도달 PASS를 금지한다."
+ }
+}

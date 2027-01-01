@@ -1,0 +1,489 @@
+{
+  "summary": {
+    "phase": "post",
+    "tag": "r6c",
+    "tree": "/workspace/.tmp/d03_r6g/dart",
+    "startedAt": "2026-12-29T13:43:11.091Z",
+    "finishedAt": "2026-12-29T13:43:11.344Z",
+    "total": 4,
+    "pass": 4,
+    "fail": 0,
+    "checks": 34,
+    "checksPass": 34,
+    "failedCases": []
+  },
+  "cases": [
+    {
+      "caseId": "R6C-01",
+      "group": "EXT-R5-11",
+      "title": "연산(EDIT/RESTORE)과 restoreOfCorrectionId 모순 봉투 — 조회 UNVERIFIED·복원 409·무변경",
+      "checks": [
+        {
+          "name": "사전 정상 정정 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "자기 참조 RESTORE(씰 유효) → UNVERIFIED · afterStored=null · restorable=false · UNVERIFIED_BASIS",
+          "pass": true,
+          "detail": {
+            "basis": "UNVERIFIED",
+            "restorable": false,
+            "reason": "UNVERIFIED_BASIS"
+          }
+        },
+        {
+          "name": "미래 참조 RESTORE(씰 유효) → UNVERIFIED · afterStored=null · restorable=false",
+          "pass": true,
+          "detail": {
+            "basis": "UNVERIFIED"
+          }
+        },
+        {
+          "name": "EDIT+restoreOfCorrectionId=27 → UNVERIFIED · afterStored=null · restorable=false",
+          "pass": true,
+          "detail": {
+            "basis": "UNVERIFIED"
+          }
+        },
+        {
+          "name": "RESTORE+대상 누락 → UNVERIFIED · afterStored=null · restorable=false",
+          "pass": true,
+          "detail": {
+            "basis": "UNVERIFIED"
+          }
+        },
+        {
+          "name": "대조군: 선행 이력을 가리키는 정상 RESTORE 봉투(씰 유효) → DIRECT_SNAPSHOT · restorationOperation=RESTORE · restoreOfCorrectionId=대상 · restorable=true",
+          "pass": true,
+          "detail": {
+            "basis": "DIRECT_SNAPSHOT",
+            "op": "RESTORE",
+            "of": 1,
+            "restorable": true
+          }
+        },
+        {
+          "name": "모순 봉투 4건 복원 시도 → 전부 409 RESTORE_SNAPSHOT_UNVERIFIED",
+          "pass": true,
+          "detail": [
+            {
+              "label": "자기참조",
+              "status": 409,
+              "code": "RESTORE_SNAPSHOT_UNVERIFIED"
+            },
+            {
+              "label": "미래참조",
+              "status": 409,
+              "code": "RESTORE_SNAPSHOT_UNVERIFIED"
+            },
+            {
+              "label": "EDIT+ID",
+              "status": 409,
+              "code": "RESTORE_SNAPSHOT_UNVERIFIED"
+            },
+            {
+              "label": "RESTORE누락",
+              "status": 409,
+              "code": "RESTORE_SNAPSHOT_UNVERIFIED"
+            }
+          ]
+        },
+        {
+          "name": "거부 후 정본 extracted·이력 완전 무변경(새 이력 없음)",
+          "pass": true,
+          "detail": {
+            "histBefore": 6,
+            "histAfter": 6
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R6C-02",
+      "group": "EXT-R5-12",
+      "title": "비신뢰 봉투 격리 — 레거시 동형 초안·변조 봉투·추가 키·예약 키를 DIRECT 로 승격하지 않는다",
+      "checks": [
+        {
+          "name": "사전 정상 정정 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "사전: 실제 정정 봉투는 씰 포함 v2 7키",
+          "pass": true,
+          "detail": {
+            "keys": [
+              "source",
+              "integrity",
+              "operation",
+              "afterStored",
+              "submittedDraft",
+              "restoreOfCorrectionId",
+              "__d03CorrectionHistory"
+            ]
+          }
+        },
+        {
+          "name": "5건 모두 UNVERIFIED · afterStored=null · snapshotSource=null · restorable=false · restoreBlockedReason=UNVERIFIED_BASIS",
+          "pass": true,
+          "detail": [
+            {
+              "label": "레거시 동형 초안(씰 없음)",
+              "id": 8,
+              "basis": "UNVERIFIED",
+              "after": null,
+              "source": null,
+              "restorable": false,
+              "reason": "UNVERIFIED_BASIS"
+            },
+            {
+              "label": "변조 봉투(씰 불일치)",
+              "id": 9,
+              "basis": "UNVERIFIED",
+              "after": null,
+              "source": null,
+              "restorable": false,
+              "reason": "UNVERIFIED_BASIS"
+            },
+            {
+              "label": "허용 외 키",
+              "id": 10,
+              "basis": "UNVERIFIED",
+              "after": null,
+              "source": null,
+              "restorable": false,
+              "reason": "UNVERIFIED_BASIS"
+            },
+            {
+              "label": "원천 변조(씰 불일치)",
+              "id": 11,
+              "basis": "UNVERIFIED",
+              "after": null,
+              "source": null,
+              "restorable": false,
+              "reason": "UNVERIFIED_BASIS"
+            },
+            {
+              "label": "예약 키 자유 형식",
+              "id": 12,
+              "basis": "UNVERIFIED",
+              "after": null,
+              "source": null,
+              "restorable": false,
+              "reason": "UNVERIFIED_BASIS"
+            }
+          ]
+        },
+        {
+          "name": "5건 복원 시도 → 전부 409 RESTORE_SNAPSHOT_UNVERIFIED · afterStoredBasis=UNVERIFIED",
+          "pass": true,
+          "detail": [
+            {
+              "id": 8,
+              "status": 409,
+              "code": "RESTORE_SNAPSHOT_UNVERIFIED",
+              "basis": "UNVERIFIED"
+            },
+            {
+              "id": 9,
+              "status": 409,
+              "code": "RESTORE_SNAPSHOT_UNVERIFIED",
+              "basis": "UNVERIFIED"
+            },
+            {
+              "id": 10,
+              "status": 409,
+              "code": "RESTORE_SNAPSHOT_UNVERIFIED",
+              "basis": "UNVERIFIED"
+            },
+            {
+              "id": 11,
+              "status": 409,
+              "code": "RESTORE_SNAPSHOT_UNVERIFIED",
+              "basis": "UNVERIFIED"
+            },
+            {
+              "id": 12,
+              "status": 409,
+              "code": "RESTORE_SNAPSHOT_UNVERIFIED",
+              "basis": "UNVERIFIED"
+            }
+          ]
+        },
+        {
+          "name": "격리 후 정본·이력 무변경",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "대조군: 실제 씰 봉투 행은 DIRECT_SNAPSHOT·restorable=true 유지",
+          "pass": true,
+          "detail": {
+            "basis": "DIRECT_SNAPSHOT"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R6C-03",
+      "group": "EXT-R5-13",
+      "title": "정본(disclosure) 직접 스냅샷 복원 — afterStored 는 정본 저장본만, 세력지도 사본의 독립 보강 데이터는 보존",
+      "checks": [
+        {
+          "name": "정본 정정 #1 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "봉투 메타: version=2 · source=disclosure · operation=EDIT · restoreOf=null · integrity=sha256:64hex",
+          "pass": true,
+          "detail": {
+            "source": "disclosure",
+            "op": "EDIT",
+            "keys": [
+              "source",
+              "integrity",
+              "operation",
+              "afterStored",
+              "submittedDraft",
+              "restoreOfCorrectionId",
+              "__d03CorrectionHistory"
+            ]
+          }
+        },
+        {
+          "name": "afterStored = 정본 저장본 그대로(사본 전용 backfillOnlyField·backfillReinforcement 미포함)",
+          "pass": true,
+          "detail": {
+            "afterKeys": [
+              "legacyNote",
+              "fundingAmount",
+              "conversionPrice",
+              "normalOnlyField",
+              "normalReinforcement"
+            ],
+            "normalKeys": [
+              "legacyNote",
+              "fundingAmount",
+              "conversionPrice",
+              "normalOnlyField",
+              "normalReinforcement"
+            ]
+          }
+        },
+        {
+          "name": "정본·사본 모두 사본 전용 독립 보강 데이터 유지(정정 후)",
+          "pass": true,
+          "detail": {
+            "backfill": {
+              "legacyNote": "R6C03 정정#1 정본",
+              "fundingAmount": 12000000000,
+              "conversionPrice": 5000,
+              "normalOnlyField": "normal-keep",
+              "backfillOnlyField": "backfill-keep",
+              "normalReinforcement": {
+                "seed": "normal"
+              },
+              "backfillReinforcement": {
+                "rows": 2,
+                "seed": "backfill"
+              }
+            }
+          }
+        },
+        {
+          "name": "정본 이력 #1 복원 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "복원 후 정본 = 정정 #1 직후 실제 저장본 S1 일치(외부 재파싱 19억 아님)",
+          "pass": true,
+          "detail": {
+            "normal": {
+              "legacyNote": "R6C03 정정#1 정본",
+              "fundingAmount": 12000000000,
+              "conversionPrice": 5000,
+              "normalOnlyField": "normal-keep",
+              "normalReinforcement": {
+                "seed": "normal"
+              }
+            }
+          }
+        },
+        {
+          "name": "복원 후 사본: 정본 변경 반영 + 사본 독립 보강 backfillOnlyField·backfillReinforcement 보존",
+          "pass": true,
+          "detail": {
+            "backfill": {
+              "legacyNote": "R6C03 정정#1 정본",
+              "fundingAmount": 12000000000,
+              "conversionPrice": 5000,
+              "normalOnlyField": "normal-keep",
+              "backfillOnlyField": "backfill-keep",
+              "normalReinforcement": {
+                "seed": "normal"
+              },
+              "backfillReinforcement": {
+                "rows": 2,
+                "seed": "backfill"
+              }
+            }
+          }
+        },
+        {
+          "name": "복원 이력 봉투: operation=RESTORE · restoreOfCorrectionId=#1 · afterStored=복원 직후 정본(사본 전용 필드 없음)",
+          "pass": true,
+          "detail": {
+            "op": "RESTORE",
+            "of": 13
+          }
+        },
+        {
+          "name": "power-map 이력(sourceType=disclosure): 정본 정정 #1 restorable=true · snapshotSource=disclosure",
+          "pass": true,
+          "detail": {
+            "restorable": true,
+            "source": "disclosure"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "R6C-04",
+      "group": "EXT-R5-13",
+      "title": "세력지도 보강(backfill) 직접 스냅샷 복원 — afterStored 는 보강 저장본만, 정본의 독립 보강 데이터는 보존, 원천 불일치 거부",
+      "checks": [
+        {
+          "name": "보강(backfill) 정정 #1 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "봉투 메타: source=backfill · operation=EDIT · afterStored=보강 저장본 그대로(정본 전용 normalOnlyField·normalReinforcement 미포함)",
+          "pass": true,
+          "detail": {
+            "source": "backfill",
+            "afterKeys": [
+              "legacyNote",
+              "fundingAmount",
+              "conversionPrice",
+              "backfillOnlyField"
+            ],
+            "backfillKeys": [
+              "legacyNote",
+              "fundingAmount",
+              "conversionPrice",
+              "backfillOnlyField"
+            ]
+          }
+        },
+        {
+          "name": "정본·보강 모두 정본 전용 독립 보강 데이터 유지(정정 후)",
+          "pass": true,
+          "detail": {
+            "normal": {
+              "legacyNote": "R6C04 보강 정정#1",
+              "fundingAmount": 14000000000,
+              "conversionPrice": 5000,
+              "normalOnlyField": "normal-keep",
+              "normalReinforcement": {
+                "rows": 3,
+                "seed": "normal"
+              }
+            }
+          }
+        },
+        {
+          "name": "reports(정본) 이력 GET: backfill 봉투 → DIRECT_SNAPSHOT·snapshotSource=backfill·restorable=false·SOURCE_MISMATCH",
+          "pass": true,
+          "detail": {
+            "source": "backfill",
+            "restorable": false,
+            "reason": "SOURCE_MISMATCH"
+          }
+        },
+        {
+          "name": "reports 경로로 backfill 이력 복원 → 409 RESTORE_SOURCE_MISMATCH",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "code": "RESTORE_SOURCE_MISMATCH"
+          }
+        },
+        {
+          "name": "power-map(sourceType=disclosure)로 backfill 이력 복원 → 409 RESTORE_SOURCE_MISMATCH",
+          "pass": true,
+          "detail": {
+            "status": 409,
+            "code": "RESTORE_SOURCE_MISMATCH"
+          }
+        },
+        {
+          "name": "원천 불일치 거부 후 정본·보강·이력 무변경",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "power-map(sourceType=backfill)로 보강 이력 #1 복원 200",
+          "pass": true,
+          "detail": {
+            "status": 200
+          }
+        },
+        {
+          "name": "복원 후 보강 = 보강 정정 #1 직후 실제 저장본 S1 일치(외부 변경 18억 아님)",
+          "pass": true,
+          "detail": {
+            "backfill": {
+              "legacyNote": "R6C04 보강 정정#1",
+              "fundingAmount": 14000000000,
+              "conversionPrice": 5000,
+              "backfillOnlyField": "backfill-keep"
+            }
+          }
+        },
+        {
+          "name": "복원 후 정본: 보강 변경 반영 + 정본 독립 보강 normalOnlyField·normalReinforcement 보존",
+          "pass": true,
+          "detail": {
+            "normal": {
+              "legacyNote": "R6C04 보강 정정#1",
+              "fundingAmount": 14000000000,
+              "conversionPrice": 5000,
+              "normalOnlyField": "normal-keep",
+              "normalReinforcement": {
+                "rows": 3,
+                "seed": "normal"
+              }
+            }
+          }
+        },
+        {
+          "name": "복원 이력 봉투: source=backfill · operation=RESTORE · restoreOfCorrectionId=#1 · afterStored=복원 직후 보강 저장본(정본 전용 필드 없음)",
+          "pass": true,
+          "detail": {
+            "op": "RESTORE",
+            "of": 15,
+            "src": "backfill"
+          }
+        }
+      ],
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+TAP version 13
+# [test-db-shim] pg.Client → postgres://r17g_test:***@127.0.0.1:55485/r17g_test
+# Subtest: 격리는 본문 핵심 수치(조달금액·희석률·전환가·미상환 잔액)에 닿는 hold만 — 나머지는 사유만 남긴다
+ok 1 - 격리는 본문 핵심 수치(조달금액·희석률·전환가·미상환 잔액)에 닿는 hold만 — 나머지는 사유만 남긴다
+  ---
+  duration_ms: 1.26528
+  ...
+# [test-db-shim] pg.Client → postgres://r17g_test:***@127.0.0.1:55485/r17g_test
+# [test-db-shim] pg.Client → postgres://r17g_test:***@127.0.0.1:55485/r17g_test
+# [test-db-shim] pg.Client → postgres://r17g_test:***@127.0.0.1:55485/r17g_test
+# Subtest: 저장은 발송 전에 끝나고, 선점은 한 번만 성공한다
+ok 2 - 저장은 발송 전에 끝나고, 선점은 한 번만 성공한다
+  ---
+  duration_ms: 94.123564
+  ...
+# Subtest: 발송 실패는 failed로 남아 다시 선점할 수 있다
+ok 3 - 발송 실패는 failed로 남아 다시 선점할 수 있다
+  ---
+  duration_ms: 22.592509
+  ...
+# Subtest: 심각 결함은 quarantined로 저장되고 선점되지 않는다
+ok 4 - 심각 결함은 quarantined로 저장되고 선점되지 않는다
+  ---
+  duration_ms: 24.380178
+  ...
+# Subtest: persistExtracted는 추출값을 쓸 때 파서 세대·추출 시각을 함께 남긴다
+ok 5 - persistExtracted는 추출값을 쓸 때 파서 세대·추출 시각을 함께 남긴다
+  ---
+  duration_ms: 18.543169
+  ...
+# Subtest: 원문은 접수번호·출처·sha256 단위로 멱등 보관된다
+ok 6 - 원문은 접수번호·출처·sha256 단위로 멱등 보관된다
+  ---
+  duration_ms: 27.299209
+  ...
+# Subtest: 수집 사이클은 발송 시점에 이미 저장된 행을 보게 하고, 같은 공시를 두 번 보내지 않는다
+ok 7 - 수집 사이클은 발송 시점에 이미 저장된 행을 보게 하고, 같은 공시를 두 번 보내지 않는다
+  ---
+  duration_ms: 1837.0844
+  ...
+# [03:28:58.563] [32mINFO[39m (170): [36mTelegram chunk sent[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: 5
+#     [35mreceiptNo[39m: "20260914017021"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35mchunkNumber[39m: 1
+#     [35mtotalChunks[39m: 1
+#     [35mstatus[39m: "sent"
+#     [35mtelegramMessageId[39m: 990101
+# [03:28:58.564] [32mINFO[39m (170): [36mTelegram message delivery completed[39m
+#     [35mmessageType[39m: "disclosure"
+#     [35mdisclosureId[39m: 5
+#     [35mreceiptNo[39m: "20260914017021"
+#     [35mdigestId[39m: null
+#     [35mdigestDate[39m: null
+#     [35moutcome[39m: "sent"
+#     [35mtotalChunks[39m: 1
+#     [35msentChunks[39m: 1
+#     [35mfailedChunks[39m: 0
+# [03:28:58.568] [32mINFO[39m (170): [36mDART cycle complete[39m
+#     [35mreason[39m: "dispatch-170-first"
+#     [35mdate[39m: "2026-09-14"
+#     [35mresponseCount[39m: 2
+#     [35mfound[39m: 1
+#     [35mselected[39m: 1
+#     [35mdeferred[39m: 0
+#     [35mprocessed[39m: 1
+#     [35mexcluded[39m: 0
+#     [35msent[39m: 1
+#     [35mskipped[39m: 0
+#     [35mfailed[39m: 0
+# [03:28:58.579] [32mINFO[39m (170): [36mDART cycle complete[39m
+#     [35mreason[39m: "dispatch-170-second"
+#     [35mdate[39m: "2026-09-14"
+#     [35mresponseCount[39m: 2
+#     [35mfound[39m: 1
+#     [35mselected[39m: 0
+#     [35mdeferred[39m: 0
+#     [35mprocessed[39m: 0
+#     [35mexcluded[39m: 0
+#     [35msent[39m: 0
+#     [35mskipped[39m: 1
+#     [35mfailed[39m: 0
+# [03:28:58.594] [32mINFO[39m (170): [36mHold issues outside core numbers recorded without blocking dispatch[39m
+#     [35mid[39m: 6
+#     [35mreceiptNo[39m: "20260914017016"
+#     [35mcodes[39m: [
+#       "funds_sum_mismatch"
+#     ]
+# Subtest: 핵심 밖 hold(자금사용 합계)는 격리하지 않고 사유만 남긴다
+ok 8 - 핵심 밖 hold(자금사용 합계)는 격리하지 않고 사유만 남긴다
+  ---
+  duration_ms: 16.374369
+  ...
+# Subtest: 격리된 행은 게이트 재검증으로 풀린다 — 핵심 수치 위반이 사라지면 queued
+ok 9 - 격리된 행은 게이트 재검증으로 풀린다 — 핵심 수치 위반이 사라지면 queued
+  ---
+  duration_ms: 26.204419
+  ...
+# [03:28:58.623] [32mINFO[39m (170): [36mQuarantine released after gate reverification[39m
+#     [35mid[39m: 7
+#     [35mreceiptNo[39m: "20260914017017"
+#     [35mreleasedByManager[39m: false
+# [03:29:00.086] [33mWARN[39m (170): [36mEnrichment lookup failed (continuing without it)[39m
+#     [35mscope[39m: "refreshStoredDisclosureFromSource"
+#     err: {
+#       "type": "DartApiError",
+#       "message": "unexpected fixture URL: https://opendart.fss.or.kr/api/list.json?crtfc_key=reparse-idempotency-fixture-key&corp_code=00987654&bgn_de=20260801&end_de=20260914&page_no=1&page_count=100",
+#       "stack":
+#           DartApiError: unexpected fixture URL: https://opendart.fss.or.kr/api/list.json?crtfc_key=reparse-idempotency-fixture-key&corp_code=00987654&bgn_de=20260801&end_de=20260914&page_no=1&page_count=100
+#               at fetchJsonOnce (file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/dist/dart-bot/service.mjs:53807:11)
+#               at async fetchCorrectionHistory (file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/dist/dart-bot/service.mjs:54761:22)
+#               at async refreshStoredDisclosureFromSource (file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/dist/dart-bot/service.mjs:66806:27)
+#               at async file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/disclosure-dispatch.test.mjs:588:21
+#               at async withDatabaseFixtureLock (file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/fixture-isolation.mjs:25:12)
+#               at async withDatabase (file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/disclosure-dispatch.test.mjs:80:12)
+#               at async TestContext.<anonymous> (file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/disclosure-dispatch.test.mjs:545:3)
+#               at async Test.run (node:internal/test_runner/test:980:9)
+#               at async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+#       "kind": "api_error",
+#       "code": "network_error",
+#       "page": null,
+#       "name": "DartApiError"
+#     }
+# Subtest: 재파싱 멱등성: 같은 원문으로 두 번 연속 재파싱하면 두 번째는 변경 0건이다
+ok 10 - 재파싱 멱등성: 같은 원문으로 두 번 연속 재파싱하면 두 번째는 변경 0건이다
+  ---
+  duration_ms: 2894.737027
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 16396.733643

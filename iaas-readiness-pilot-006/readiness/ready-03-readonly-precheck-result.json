@@ -1,0 +1,151 @@
+{
+ "record_type": "IAAS_INDEPENDENT_EXECUTION_READINESS_01_READONLY_PRECHECK",
+ "approval_unit": "IAAS-INDEPENDENT-EXECUTION-READINESS-01",
+ "generated_at_utc": "2026-12-28T23:51:08.037177Z",
+ "read_only_script": true,
+ "frozen_originals_modified_by_this_script": false,
+ "baseline_361_verification": {
+  "expected_files": 361,
+  "expected_bytes": 19449397,
+  "expected_aggregate_sha256": "fddf421e02477a7ca1e5a7cc898fb898719f425e3dd539080574cf82f92df2c3",
+  "measured_aggregate_sha256": "fddf421e02477a7ca1e5a7cc898fb898719f425e3dd539080574cf82f92df2c3",
+  "aggregate_matches": true,
+  "changed": [],
+  "missing": [],
+  "size_mismatch": [],
+  "added_in_watched_dirs": [],
+  "ok": true
+ },
+ "baseline_legacy26_verification": {
+  "expected_files": 26,
+  "expected_bytes": 1822768,
+  "expected_aggregate_sha256": "e9591cc2d7d047ab85956004f816e485eb3ede140430905ce5ea8105c6353319",
+  "measured_aggregate_sha256": "e9591cc2d7d047ab85956004f816e485eb3ede140430905ce5ea8105c6353319",
+  "aggregate_matches": true,
+  "changed": [],
+  "missing": [],
+  "size_mismatch": [],
+  "added_in_watched_dirs": [],
+  "ok": true
+ },
+ "permission_scan_361_dirs": {
+  "files_total": 361,
+  "files_with_write_bit": 361,
+  "dirs_total": 23,
+  "dirs_with_write_bit": 23,
+  "symlinks": [],
+  "world_writable": [],
+  "mode_histogram": {
+   "0644": 361
+  },
+  "note": "현재 동결 원본은 소유자(uid 1000) 쓰기 비트가 설정되어 있다. chmod a-w 강제는 실행 창 진입 전 별도 승인 아래 수행하고, 원래 모드를 기록·복원한다."
+ },
+ "permission_scan_legacy26_dirs": {
+  "files_total": 26,
+  "files_with_write_bit": 26,
+  "dirs_total": 4,
+  "dirs_with_write_bit": 4,
+  "symlinks": [],
+  "world_writable": [],
+  "mode_histogram": {
+   "0644": 26
+  },
+  "note": "현재 동결 원본은 소유자(uid 1000) 쓰기 비트가 설정되어 있다. chmod a-w 강제는 실행 창 진입 전 별도 승인 아래 수행하고, 원래 모드를 기록·복원한다."
+ },
+ "capability_probes": {
+  "identity": {
+   "uid": 1000,
+   "gid": 1000,
+   "CapEff": "0000000000000000",
+   "NoNewPrivs": "1",
+   "Seccomp": "2",
+   "max_user_namespaces": "0",
+   "dev_fuse_exists": false,
+   "sys_fs_cgroup_exists": false,
+   "tools": {
+    "unshare": "/usr/bin/unshare",
+    "bwrap": null,
+    "proot": null,
+    "fuse-overlayfs": null,
+    "setpriv": "/usr/bin/setpriv",
+    "nsenter": "/usr/bin/nsenter",
+    "prlimit": "/usr/bin/prlimit"
+   }
+  },
+  "unshare_mount": {
+   "argv": [
+    "unshare",
+    "-m",
+    "true"
+   ],
+   "returncode": 1,
+   "stdout": "",
+   "stderr": "unshare: unshare failed: Operation not permitted\n"
+  },
+  "unshare_user_mount": {
+   "argv": [
+    "unshare",
+    "-Ur",
+    "-m",
+    "true"
+   ],
+   "returncode": 1,
+   "stdout": "",
+   "stderr": "unshare: unshare failed: Operation not permitted\n"
+  },
+  "setpriv_reuid": {
+   "argv": [
+    "setpriv",
+    "--reuid=65534",
+    "--regid=65534",
+    "--clear-groups",
+    "id"
+   ],
+   "returncode": 127,
+   "stdout": "",
+   "stderr": "setpriv: setresuid failed: Operation not permitted\n"
+  },
+  "chmod_barrier": {
+   "dummy": "/workspace/.tmp/iaas_readiness_probe/chmod_barrier_dummy.txt",
+   "write_after_chmod_444": "EACCES_DENIED",
+   "owner_can_restore_mode": true
+  },
+  "audit_hook_write_deny": {
+   "argv": [
+    "/usr/local/bin/python3",
+    "-I",
+    "-B",
+    "-S",
+    "-c",
+    "import sys, os\ntarget = '/workspace/.tmp/iaas_readiness_probe/audit_hook_dummy.txt'\ndef _hook(event, args):\n    if event == 'open':\n        path, mode, flags = args\n        if isinstance(path, int):\n            return\n        w = (isinstance(mode, str) and any(c in mode for c in 'wax+')) or (isinstance(flags, int) and (flags & (os.O_WRONLY|os.O_RDWR|os.O_CREAT|os.O_TRUNC|os.O_APPEND)))\n        if w and os.path.abspath(os.fspath(path)) == target:\n            raise PermissionError('AUDIT_HOOK_WRITE_DENIED')\nsys.addaudithook(_hook)\ntry:\n    open(target, 'a').write('x')\n    print('ALLOWED')\nexcept PermissionError as e:\n    print('DENIED:' + str(e))\n"
+   ],
+   "returncode": 0,
+   "stdout": "DENIED:AUDIT_HOOK_WRITE_DENIED\n",
+   "stderr": ""
+  }
+ },
+ "enforcement_layer_feasibility": {
+  "probed": true,
+  "L0_HASH_BEFORE_AFTER_RECOMPUTE": {
+   "available_now": true,
+   "strength": "DETECTION_ONLY"
+  },
+  "L1_CHMOD_A_W_COOPERATIVE_BARRIER": {
+   "available_now": true,
+   "strength": "COOPERATIVE_BARRIER_SAME_UID_CAN_RESTORE_MODE",
+   "note": "소유자(uid 1000)가 모드를 되돌릴 수 있으므로 적대적 강제가 아닌 사고 방지 장벽. 실행 창 전 별도 승인·원래 모드 기록·후 원복."
+  },
+  "L2_AUDIT_HOOK_WRITE_DENY_WRAPPER": {
+   "available_now": true,
+   "strength": "IN_PROCESS_PEP578_DENY",
+   "note": "승인 wrapper/launcher가 sys.addaudithook로 동결 경로 쓰기 open을 거부. 원본 무수정. 프로세스 밖 C 수준 쓰기는 별도 커널 제한 필요."
+  },
+  "L3_OS_READ_ONLY_BIND_MOUNT": {
+   "available_now": false,
+   "strength": "KERNEL_ENFORCED_READ_ONLY",
+   "note": "unshare -m 실패(EPERM)·max_user_namespaces=0·CapEff=0·/dev/fuse 없음 → 이 컨테이너에서 불가. 실행자 호스트에 CAP_SYS_ADMIN/사용자 네임스페이스가 있으면 PRE_EXEC에서 실측 후 채택."
+  }
+ },
+ "probe_dir_cleaned": true,
+ "verdict": "BASELINE_INTACT"
+}

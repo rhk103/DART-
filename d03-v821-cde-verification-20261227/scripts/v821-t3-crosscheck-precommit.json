@@ -1,0 +1,519 @@
+{
+ "schema": "v821-t3-crosscheck-precommit-v1",
+ "createdAt": "2026-12-27T17:53:55+09:00",
+ "note": "D-03 v8.21 §17[7] EXT-V227-10 교차 실행 사전 고정 기대값 — v226 기준선(249bc732…) vs v227 후보(aadce063…) 지문 고정, 교정 T3 키트(d03-v227-t3-kit-20261227)로 합성 84단언·음성 대조 7·골든 63건 전체 스냅샷 차이를 검증한다. 합성 픽스처 기대값은 v8.19 트랙 E precommit 과 동일(입력 동일)하며, v227 관측에 맞춰 변경하지 않는다.",
+ "pins": {
+  "v226": {
+   "role": "baseline",
+   "roleKo": "동결 v2.2.6 기준선 — 비교 기준(변경 전)",
+   "distPath": "/workspace/downloads/d03-v226-impl-20261227/dist-v226.mjs",
+   "sha256": "249bc7328d75b91c71e9c6a818aa2301be2eda74160a80ec5d9b6b50757bfcb7",
+   "bytes": 703481
+  },
+  "v227": {
+   "role": "candidate",
+   "roleKo": "동결 v2.2.7 후보 — 검증 대상(변경 후)",
+   "distPath": "/workspace/downloads/d03-v227-impl-20261227/dist-v227.mjs",
+   "sha256": "aadce063d3ee749f1f69a9421ddd866b78c66a0d504e40849a0c9d30cd1d3608",
+   "bytes": 735201
+  }
+ },
+ "golden": {
+  "fixtureDir": "/workspace/dart/tests/fixtures/parse",
+  "docCount": 63,
+  "frozenComparatorOutput": "/workspace/downloads/d03-v227-impl-20261227/tests/golden63-diff-v226-v227.json",
+  "frozenComparatorExpected": {
+   "changedDocs": 1,
+   "changeEntries": 38
+  }
+ },
+ "assertionGroups": [
+  {
+   "groupId": "G-KEY",
+   "required": true,
+   "description": "최상위 structured 키 집합·순서 계약(v226↔v227 동일)"
+  },
+  {
+   "groupId": "G-TYPE",
+   "required": true,
+   "description": "최상위 타입 계약(v226↔v227 동일 + 14경로 허용 타입)"
+  },
+  {
+   "groupId": "G-ORDER",
+   "required": true,
+   "description": "객체 키 순서 계약(최상위·중첩 객체의 상대 순서)"
+  },
+  {
+   "groupId": "G-NESTED",
+   "required": true,
+   "description": "중첩 객체 키 집합·순서 계약(합성 픽스처)"
+  },
+  {
+   "groupId": "G-ARRAY",
+   "required": true,
+   "description": "배열 길이·원소 계약(합성 픽스처)"
+  },
+  {
+   "groupId": "G-ATOMIC",
+   "required": true,
+   "description": "14경로 원자 관측값 기대 단언(합성 픽스처, 실행 전 고정)"
+  }
+ ],
+ "fixtures": [
+  {
+   "id": "S1_M9",
+   "sourceFixture": "M9",
+   "docKind": "synthetic"
+  },
+  {
+   "id": "S2_M17",
+   "sourceFixture": "M17",
+   "docKind": "synthetic"
+  },
+  {
+   "id": "S3_M11",
+   "sourceFixture": "M11",
+   "docKind": "synthetic"
+  },
+  {
+   "id": "S4_M12",
+   "sourceFixture": "M12",
+   "docKind": "synthetic"
+  },
+  {
+   "id": "S5_M8",
+   "sourceFixture": "M8",
+   "docKind": "synthetic"
+  },
+  {
+   "id": "S6_MIN",
+   "sourceFixture": "MIN",
+   "docKind": "synthetic-minimal",
+   "doc": "<DOCUMENT><P>안내</P></DOCUMENT>"
+  }
+ ],
+ "atomicExpectations": [
+  {
+   "assertionId": "ATOM-S1-issueRound",
+   "groupId": "G-ATOMIC",
+   "fixture": "S1_M9",
+   "fieldPath": "structured.issueRound",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "string",
+    "actual": "317회"
+   }
+  },
+  {
+   "assertionId": "ATOM-S1-exactIssuanceName",
+   "groupId": "G-ATOMIC",
+   "fixture": "S1_M9",
+   "fieldPath": "structured.exactIssuanceName",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "string",
+    "actual": "제317회 사채"
+   }
+  },
+  {
+   "assertionId": "ATOM-S1-fundingAmount",
+   "groupId": "G-ATOMIC",
+   "fixture": "S1_M9",
+   "fieldPath": "structured.fundingAmount",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "number",
+    "actual": 10000000000
+   }
+  },
+  {
+   "assertionId": "ATOM-S1-currency",
+   "groupId": "G-ATOMIC",
+   "fixture": "S1_M9",
+   "fieldPath": "structured.currency",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "string",
+    "actual": "KRW"
+   }
+  },
+  {
+   "assertionId": "ATOM-S1-issuePrice",
+   "groupId": "G-ATOMIC",
+   "fixture": "S1_M9",
+   "fieldPath": "structured.issuePrice",
+   "expect": {
+    "actualKind": "null"
+   }
+  },
+  {
+   "assertionId": "ATOM-S1-conversionPrice",
+   "groupId": "G-ATOMIC",
+   "fixture": "S1_M9",
+   "fieldPath": "structured.conversionPrice",
+   "expect": {
+    "actualKind": "null"
+   }
+  },
+  {
+   "assertionId": "ATOM-S1-newShares",
+   "groupId": "G-ATOMIC",
+   "fixture": "S1_M9",
+   "fieldPath": "structured.newShares",
+   "expect": {
+    "actualKind": "null"
+   }
+  },
+  {
+   "assertionId": "ATOM-S1-recipientTableRejected",
+   "groupId": "G-ATOMIC",
+   "fixture": "S1_M9",
+   "fieldPath": "structured.recipientTableRejected",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "boolean",
+    "actual": false
+   }
+  },
+  {
+   "assertionId": "ATOM-S2-fundingAmount",
+   "groupId": "G-ATOMIC",
+   "fixture": "S2_M17",
+   "fieldPath": "structured.fundingAmount",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "number",
+    "actual": 1000000000
+   }
+  },
+  {
+   "assertionId": "ATOM-S2-issuePrice",
+   "groupId": "G-ATOMIC",
+   "fixture": "S2_M17",
+   "fieldPath": "structured.issuePrice",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "number",
+    "actual": 1000
+   }
+  },
+  {
+   "assertionId": "ATOM-S2-newShares",
+   "groupId": "G-ATOMIC",
+   "fixture": "S2_M17",
+   "fieldPath": "structured.newShares",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "number",
+    "actual": 1000000
+   }
+  },
+  {
+   "assertionId": "ATOM-S2-currency",
+   "groupId": "G-ATOMIC",
+   "fixture": "S2_M17",
+   "fieldPath": "structured.currency",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "string",
+    "actual": "KRW"
+   }
+  },
+  {
+   "assertionId": "ATOM-S2-recipient0-name",
+   "groupId": "G-ATOMIC",
+   "fixture": "S2_M17",
+   "fieldPath": "structured.recipientDetails[0].name",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "string",
+    "actual": "가상투자조합"
+   }
+  },
+  {
+   "assertionId": "ATOM-S2-recipient0-investmentAmount",
+   "groupId": "G-ATOMIC",
+   "fixture": "S2_M17",
+   "fieldPath": "structured.recipientDetails[0].investmentAmount",
+   "expect": {
+    "actualKind": "null"
+   }
+  },
+  {
+   "assertionId": "ATOM-S2-recipient0-investmentRatio",
+   "groupId": "G-ATOMIC",
+   "fixture": "S2_M17",
+   "fieldPath": "structured.recipientDetails[0].investmentRatio",
+   "expect": {
+    "actualKind": "null"
+   }
+  },
+  {
+   "assertionId": "ATOM-S3-fundingAmount",
+   "groupId": "G-ATOMIC",
+   "fixture": "S3_M11",
+   "fieldPath": "structured.fundingAmount",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "number",
+    "actual": 2000000000
+   }
+  },
+  {
+   "assertionId": "ATOM-S3-issuePrice",
+   "groupId": "G-ATOMIC",
+   "fixture": "S3_M11",
+   "fieldPath": "structured.issuePrice",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "number",
+    "actual": 1000
+   }
+  },
+  {
+   "assertionId": "ATOM-S3-newShares",
+   "groupId": "G-ATOMIC",
+   "fixture": "S3_M11",
+   "fieldPath": "structured.newShares",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "number",
+    "actual": 2000000
+   }
+  },
+  {
+   "assertionId": "ATOM-S3-recipient0-name",
+   "groupId": "G-ATOMIC",
+   "fixture": "S3_M11",
+   "fieldPath": "structured.recipientDetails[0].name",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "string",
+    "actual": "가상투자조합"
+   }
+  },
+  {
+   "assertionId": "ATOM-S3-recipient0-shares",
+   "groupId": "G-ATOMIC",
+   "fixture": "S3_M11",
+   "fieldPath": "structured.recipientDetails[0].shares",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "number",
+    "actual": 1000000
+   }
+  },
+  {
+   "assertionId": "ATOM-S3-recipient0-investmentAmount",
+   "groupId": "G-ATOMIC",
+   "fixture": "S3_M11",
+   "fieldPath": "structured.recipientDetails[0].investmentAmount",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "number",
+    "actual": 1000000000
+   }
+  },
+  {
+   "assertionId": "ATOM-S4-fundingAmount",
+   "groupId": "G-ATOMIC",
+   "fixture": "S4_M12",
+   "fieldPath": "structured.fundingAmount",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "number",
+    "actual": 2000000000
+   }
+  },
+  {
+   "assertionId": "ATOM-S4-currency",
+   "groupId": "G-ATOMIC",
+   "fixture": "S4_M12",
+   "fieldPath": "structured.currency",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "string",
+    "actual": "KRW"
+   }
+  },
+  {
+   "assertionId": "ATOM-S4-issueRound",
+   "groupId": "G-ATOMIC",
+   "fixture": "S4_M12",
+   "fieldPath": "structured.issueRound",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "string",
+    "actual": "1회"
+   }
+  },
+  {
+   "assertionId": "ATOM-S4-exactIssuanceName",
+   "groupId": "G-ATOMIC",
+   "fixture": "S4_M12",
+   "fieldPath": "structured.exactIssuanceName",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "string",
+    "actual": "제1회 무기명식 무보증 전환사채"
+   }
+  },
+  {
+   "assertionId": "ATOM-S4-conversionPrice",
+   "groupId": "G-ATOMIC",
+   "fixture": "S4_M12",
+   "fieldPath": "structured.conversionPrice",
+   "expect": {
+    "actualKind": "null"
+   }
+  },
+  {
+   "assertionId": "ATOM-S5-fundingAmount",
+   "groupId": "G-ATOMIC",
+   "fixture": "S5_M8",
+   "fieldPath": "structured.fundingAmount",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "number",
+    "actual": 10000000000
+   }
+  },
+  {
+   "assertionId": "ATOM-S5-conversionPrice",
+   "groupId": "G-ATOMIC",
+   "fixture": "S5_M8",
+   "fieldPath": "structured.conversionPrice",
+   "expect": {
+    "actualKind": "null"
+   }
+  },
+  {
+   "assertionId": "ATOM-S5-newShares",
+   "groupId": "G-ATOMIC",
+   "fixture": "S5_M8",
+   "fieldPath": "structured.newShares",
+   "expect": {
+    "actualKind": "null"
+   }
+  },
+  {
+   "assertionId": "ATOM-S6-issueRound",
+   "groupId": "G-ATOMIC",
+   "fixture": "S6_MIN",
+   "fieldPath": "structured.issueRound",
+   "expect": {
+    "actualKind": "null"
+   }
+  },
+  {
+   "assertionId": "ATOM-S6-fundingAmount",
+   "groupId": "G-ATOMIC",
+   "fixture": "S6_MIN",
+   "fieldPath": "structured.fundingAmount",
+   "expect": {
+    "actualKind": "null"
+   }
+  },
+  {
+   "assertionId": "ATOM-S6-currency",
+   "groupId": "G-ATOMIC",
+   "fixture": "S6_MIN",
+   "fieldPath": "structured.currency",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "string",
+    "actual": "KRW"
+   }
+  },
+  {
+   "assertionId": "ATOM-S6-recipientTableRejected",
+   "groupId": "G-ATOMIC",
+   "fixture": "S6_MIN",
+   "fieldPath": "structured.recipientTableRejected",
+   "expect": {
+    "actualKind": "value",
+    "rawKind": "boolean",
+    "actual": false
+   }
+  },
+  {
+   "assertionId": "ATOM-S6-conversionPrice",
+   "groupId": "G-ATOMIC",
+   "fixture": "S6_MIN",
+   "fieldPath": "structured.conversionPrice",
+   "expect": {
+    "actualKind": "null"
+   }
+  }
+ ],
+ "arrayExpectations": [
+  {
+   "assertionId": "ARR-S1-recipientDetails-len0",
+   "groupId": "G-ARRAY",
+   "fixture": "S1_M9",
+   "fieldPath": "structured.recipientDetails",
+   "expectedLength": 0
+  },
+  {
+   "assertionId": "ARR-S1-subscribers-len0",
+   "groupId": "G-ARRAY",
+   "fixture": "S1_M9",
+   "fieldPath": "structured.subscribers",
+   "expectedLength": 0
+  },
+  {
+   "assertionId": "ARR-S2-recipientDetails-len1",
+   "groupId": "G-ARRAY",
+   "fixture": "S2_M17",
+   "fieldPath": "structured.recipientDetails",
+   "expectedLength": 1
+  },
+  {
+   "assertionId": "ARR-S2-subscribers-len1",
+   "groupId": "G-ARRAY",
+   "fixture": "S2_M17",
+   "fieldPath": "structured.subscribers",
+   "expectedLength": 1
+  },
+  {
+   "assertionId": "ARR-S3-recipientDetails-len1",
+   "groupId": "G-ARRAY",
+   "fixture": "S3_M11",
+   "fieldPath": "structured.recipientDetails",
+   "expectedLength": 1
+  },
+  {
+   "assertionId": "ARR-S3-subscribers-len1",
+   "groupId": "G-ARRAY",
+   "fixture": "S3_M11",
+   "fieldPath": "structured.subscribers",
+   "expectedLength": 1
+  },
+  {
+   "assertionId": "ARR-S6-recipientDetails-len0",
+   "groupId": "G-ARRAY",
+   "fixture": "S6_MIN",
+   "fieldPath": "structured.recipientDetails",
+   "expectedLength": 0
+  },
+  {
+   "assertionId": "ARR-S6-subscribers-len0",
+   "groupId": "G-ARRAY",
+   "fixture": "S6_MIN",
+   "fieldPath": "structured.subscribers",
+   "expectedLength": 0
+  }
+ ],
+ "contractExpectations": {
+  "perFixtureAssertionIds": [
+   "KEY-SET",
+   "KEY-ORDER",
+   "TYPE-TOP",
+   "ORDER-NESTED",
+   "NESTED-KEYS",
+   "ARRAY-LEN",
+   "ARRAY-ELEM"
+  ],
+  "note": "각 픽스처 S1~S6 에 대해 {ID}-{fixtureId} 형식(예: KEY-SET-S1_M9)으로 42개 목표 단언을 파생한다. TYPE-TOP 은 (a) 최상위 키별 kind 가 v225·v226 동일한지 (b) 이 실행 빌드에서 10개 스칼라 경로가 원자값(null|string|number|boolean), 4개 treasury 하위 경로가 string|null 인지를 함께 본다."
+ }
+}

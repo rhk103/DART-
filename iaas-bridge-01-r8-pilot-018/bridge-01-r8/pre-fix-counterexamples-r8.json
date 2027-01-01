@@ -1,0 +1,158 @@
+{
+ "record_type": "IAAS_REAL_EXECUTION_BRIDGE_01_R8_PRE_FIX_COUNTEREXAMPLES",
+ "schema": "reb.r8.pre-fix-counterexamples.1",
+ "generated_at_kst": "2026-12-30T22:10:23+09:00",
+ "baseline": "R7 /workspace/downloads/iaas-real-execution-bridge-01-r7 (read-only import + static read)",
+ "formal_defect_ids": [
+  "REB8-N01"
+ ],
+ "observation_ids": [
+  "REB8-OBS-01",
+  "REB8-OBS-02",
+  "REB8-OBS-03"
+ ],
+ "counterexample_count": 4,
+ "defect_reproduced_count": 4,
+ "all_defects_reproduced": true,
+ "r7_baseline_file_count": 35,
+ "r7_baseline_bytes": 2209501,
+ "r7_aggregate_sha256": "5f84f596b096a3efbf7ecdc184e4f4119fbeb2570bf4a64b63967f1f510508cd",
+ "r7_aggregate_sha256_matches_recorded": true,
+ "r7_sha256sums_entries": 34,
+ "r7_sha256_matched": 34,
+ "r7_sha256_all_match": true,
+ "r7_sha256sums_sha256": "8aed28a8a12e4e15e671f42355a44e914b1e407315d6039198845eb3e7fb18df",
+ "r6_baseline_file_count": 35,
+ "r6_sha256sums_entries": 34,
+ "r6_sha256_all_match": true,
+ "r5_baseline_file_count": 37,
+ "r5_sha256sums_entries": 36,
+ "r5_sha256_all_match": true,
+ "r4_baseline_file_count": 35,
+ "r4_sha256sums_entries": 34,
+ "r4_sha256_all_match": true,
+ "r3_baseline_file_count": 35,
+ "r3_sha256sums_entries": 34,
+ "r3_sha256_all_match": true,
+ "r2_baseline_file_count": 32,
+ "r2_sha256sums_entries": 31,
+ "r2_sha256_all_match": true,
+ "r1_baseline_file_count": 28,
+ "r1_sha256sums_entries": 27,
+ "r1_sha256_all_match": true,
+ "r7_originals_untouched": true,
+ "prefix_tmp_root": "/workspace/.tmp/iaas_bridge_01_r8/prefix",
+ "counterexamples": [
+  {
+   "id": "REB8-N01",
+   "severity": "Medium",
+   "title": "별도 확정 행 부재를 검사 생략으로 처리하여 회복 수용 가능",
+   "reproduced": true,
+   "observation": {
+    "r7_evaluator_with_separate_none_verified": true,
+    "r7_evaluator_separate_record_consistent": null,
+    "r7_pipeline_post_evaluator_without_separate_verified": true,
+    "r7_pipeline_evaluator_has_require_separate_record": false,
+    "r7_recover_action": "ALREADY_COMPLETED_REFUSE_RERUN",
+    "r7_recover_completion_accepted_with_separate_row_absent": true,
+    "r7_recover_final_acceptance_confirmed": true,
+    "r7_recover_evaluation_failures": [],
+    "r7_evaluator_separate_non_object_verified": false,
+    "subprocess_rc": 0
+   },
+   "problem": "R7 공통 평가기는 `separate_record`가 None이면 별도 확정 행 비교를 건너뛴다. 정상 형식의 확정 상태와 별도 조회 기록 부재(final_acceptance=None)가 동시에 발생하면 recover()가 completion_accepted=True·ALREADY_COMPLETED_REFUSE_RERUN으로 최종 수용을 허용하고, 파이프라인 사후 평가기도 별도 행 없이 verified=True를 반환한다.",
+   "source_refs": [
+    "bridge_ledger.py (R7) L314-343 evaluate_final_acceptance_state: `if separate_record is not None:` → None이면 비교 생략",
+    "bridge_ledger.py (R7) L1318-1320 recover(): separate_record=_sep_dump.get(\"final_acceptance\") (None 허용)",
+    "bridge_pipeline.py (R7) L77-120 evaluate_final_acceptance_post_state: separate_record=None 허용"
+   ]
+  },
+  {
+   "id": "REB8-OBS-01",
+   "severity": "Low",
+   "title": "교체 FD 개방 이후 인코딩 예외가 finally 보호 범위 밖 → FD 누수",
+   "reproduced": true,
+   "observation": {
+    "unicode_encode_error_ascii": {
+     "exception_type": "UnicodeEncodeError",
+     "fd_before": 4,
+     "fd_after": 5,
+     "fd_leaked_count": 1,
+     "leaked_fds_closed_by_harness": [
+      4
+     ],
+     "content_after": "ORIGINAL-R7-CONTENT",
+     "inode_unchanged": true
+    },
+    "lookup_error_bad_codec": {
+     "exception_type": "LookupError",
+     "fd_before": 5,
+     "fd_after": 6,
+     "fd_leaked_count": 1,
+     "leaked_fds_closed_by_harness": [
+      5
+     ],
+     "content_after": "ORIGINAL-R7-CONTENT",
+     "inode_unchanged": true
+    }
+   },
+   "problem": "R7 guarded_replace_text 는 교체 대상 파일 FD를 먼저 os.open 한 뒤 `data = text.encode(encoding)`을 FD 종료 try/finally 진입 이전에 수행한다. 지원하지 않는 인코딩/변환 불가 문자열 예외 시 FD가 닫히지 않아 누수된다(내용 손상은 없음: 인코딩이 ftruncate 이전).",
+   "source_refs": [
+    "bridge_output_guard.py (R7) L904-908 os.open(p, flags)",
+    "bridge_output_guard.py (R7) L909 data = text.encode(encoding)  ← try/finally 밖",
+    "bridge_output_guard.py (R7) L913 try ... L943-953 finally os.close(fd)"
+   ]
+  },
+  {
+   "id": "REB8-OBS-02",
+   "severity": "Low",
+   "title": "최종 관측 순서 검증 실패·선행 검증 자료 부재가 종료 코드에 미반영",
+   "reproduced": true,
+   "observation": {
+    "r7_return_code": 0,
+    "all_identical": true,
+    "observation_started_after_last_other_artifact": false,
+    "final_validation_summary": {
+     "present": false,
+     "all_valid": null
+    },
+    "r7_source_exit_is_all_identical_only": true,
+    "r7_source_mentions_required_prior_materials": false,
+    "subprocess_rc": 0
+   },
+   "problem": "R7 post_validate_r7.py 의 종료 코드는 all_identical만으로 결정된다: 관측 순서 위반(observation_started_after_last_other_artifact=False — 관측 시작 후 완료된 산출물 존재)과 final-validation.json 부재(all_valid 미확인)에도 불구하고 rc 0을 반환한다.",
+   "source_refs": [
+    "post_validate_r7.py (R7) L162-175 obs_after_all 계산·기록만 하고",
+    "post_validate_r7.py (R7) L221-227 return 0 if out[\"all_identical\"] else 1",
+    "post_validate_r7.py (R7) L133-143 final-validation.json 은 요약 기록용 (성공 조건 미결합)"
+   ]
+  },
+  {
+   "id": "REB8-OBS-03",
+   "severity": "Low",
+   "title": "비객체 회복 반환값에서 구조화된 실패 응답 대신 예외, FA-05 시험 설명 과대",
+   "reproduced": true,
+   "observation": {
+    "non_object_none": {
+     "returned": false,
+     "exception_type": "AttributeError",
+     "exception_message": "'NoneType' object has no attribute 'get'"
+    },
+    "non_object_list": {
+     "returned": false,
+     "exception_type": "AttributeError",
+     "exception_message": "'list' object has no attribute 'get'"
+    },
+    "subprocess_rc": 0,
+    "r7_fa05_comment_mentions_integrity": true,
+    "r7_fa05_calls_verify_integrity": false
+   },
+   "problem": "R7 recover()는 비객체 fas(final_acceptance_state 반환 None/list)에 대해 평가기 실패 후 직접 fas.get(\"record_present\")를 호출해 AttributeError로 중단된다(구조화된 미확정 응답 없음). 또한 R7-FA-05 시험은 주석에서 'ledger confirm integrity rejects ...'를 언급하지만 verify_integrity()를 실제로 호출하지 않는다(보증 범위 과대).",
+   "source_refs": [
+    "bridge_ledger.py (R7) L1318-1337 recover(): fas.get(\"record_present\") 직접 호출",
+    "run_bridge_r7_tests.py (R7) L7413-7420 t_R7_FA05: '# ledger confirm integrity ...' 주석 후 evaluate_final_acceptance_state만 호출"
+   ]
+  }
+ ],
+ "prefix_temp_root_residue": 0
+}

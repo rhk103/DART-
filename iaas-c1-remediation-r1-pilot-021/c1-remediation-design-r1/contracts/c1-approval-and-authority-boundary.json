@@ -1,0 +1,252 @@
+{
+ "record_type": "IAAS_C1_APPROVAL_AND_AUTHORITY_BOUNDARY",
+ "schema": "iaas-c1.authority-boundary.1",
+ "generated_at_kst": "2026-12-31T08:01:18+09:00",
+ "status": "R1_DESIGN_ONLY_NOT_IMPLEMENTED",
+ "addressed_findings": [
+  "C1D-N06",
+  "C1D-N07",
+  "C1D-N10",
+  "C1D-N12",
+  "C1D-N14"
+ ],
+ "trust_zones": {
+  "iaas-sim": {
+   "owner": "HK",
+   "content": "C1 workflow + adapter code + approval-bound input manifest + pinned input bundle",
+   "executor_credential_scope": "contents: read (GITHUB_TOKEN, job-level only)"
+  },
+  "iaas-evidence": {
+   "owner": "HK (admin)",
+   "content": "ledger/v1 + evidence outputs + link records",
+   "executor_credential_scope": "contents: write (fine-grained App/PAT, single repo, short expiry)"
+  },
+  "iaas-approvals": {
+   "owner": "HK only",
+   "content": "HK-D7 approval records (immutable commit SHA reference)",
+   "executor_credential_scope": "contents: read only"
+  },
+  "iaas-anchors": {
+   "owner": "HK only",
+   "content": "independent freshness checkpoints",
+   "executor_credential_scope": "contents: read only"
+  },
+  "candidate_process": {
+   "owner": "none",
+   "content": "isolated uid candidate execution",
+   "executor_credential_scope": "no repository credential, no token, no git auth, no OIDC env, no Actions env files, no docker socket"
+  }
+ },
+ "authority_table": [
+  {
+   "area": "approval original creation",
+   "HK": "ALLOW",
+   "ledger_writer": "FORBID",
+   "product_candidate": "FORBID",
+   "developer": "FORBID"
+  },
+  {
+   "area": "approval original modify/delete",
+   "HK": "CONTROLLED_SEPARATE_PROCEDURE",
+   "ledger_writer": "FORBID",
+   "product_candidate": "FORBID",
+   "developer": "FORBID"
+  },
+  {
+   "area": "ledger initialization (genesis)",
+   "HK": "SEPARATE_DECISION",
+   "ledger_writer": "FORBID",
+   "product_candidate": "FORBID",
+   "developer": "FORBID"
+  },
+  {
+   "area": "approval consumption",
+   "HK": "CONTROLLED",
+   "ledger_writer": "LIMITED_ALLOW",
+   "product_candidate": "FORBID",
+   "developer": "FORBID"
+  },
+  {
+   "area": "state transitions",
+   "HK": "CONTROLLED",
+   "ledger_writer": "LIMITED_ALLOW",
+   "product_candidate": "FORBID",
+   "developer": "FORBID"
+  },
+  {
+   "area": "ledger rollback",
+   "HK": "GENERAL_PATH_FORBID",
+   "ledger_writer": "FORBID",
+   "product_candidate": "FORBID",
+   "developer": "FORBID"
+  },
+  {
+   "area": "execution evidence write",
+   "HK": "CONFIRM",
+   "ledger_writer": "NEW_EVIDENCE_ONLY",
+   "product_candidate": "LOCAL_APPROVED_OUTPUT_ONLY",
+   "developer": "FORBID"
+  },
+  {
+   "area": "HK anchor creation",
+   "HK": "ALLOW",
+   "ledger_writer": "FORBID",
+   "product_candidate": "FORBID",
+   "developer": "FORBID"
+  },
+  {
+   "area": "anchor modify",
+   "HK": "SEPARATE_CONTROL",
+   "ledger_writer": "FORBID",
+   "product_candidate": "FORBID",
+   "developer": "FORBID"
+  },
+  {
+   "area": "evidence verification",
+   "HK": "ALLOW",
+   "ledger_writer": "SELF_VERIFICATION_ONLY_NOT_CONCLUSIVE",
+   "product_candidate": "FORBID",
+   "developer": "NOT_INDEPENDENT_VERIFIER"
+  }
+ ],
+ "n06_enforcement": {
+  "mechanism": "repository-scoped fine-grained credential — executor's write token is scoped ONLY to iaas-evidence; approvals and anchors live in different repositories where this token has no write permission (GitHub enforces repo-level permission on all plans, including Free private)",
+  "free_private_branch_protection": "NOT_ASSUMED — path-level protection cannot be assumed; detection relies on HK-only anchor repository + separate approval repository",
+  "residual_risk": "within iaas-evidence the write token can rewrite history (force-push) — detected (not prevented) by anchor ancestry; prevention requires plan-level branch protection (UNCONFIRMED, separate HK decision)",
+  "new_repos_required": [
+   "iaas-approvals",
+   "iaas-anchors"
+  ],
+  "credential_required": "fine-grained App installation token or fine-grained PAT scoped to iaas-evidence contents write + iaas-approvals/iaas-anchors contents read (requested, not issued)",
+  "if_not_approved": "APPROVAL_ANCHOR_INDEPENDENCE=NOT_ESTABLISHED; EXECUTOR_INDEPENDENCE_VERIFIED=false; execution BLOCKED"
+ },
+ "hk_approval_authenticity_n10": {
+  "required_binding_fields": [
+   "approval_record_sha256",
+   "approval_record_id",
+   "approval_record_commit_sha",
+   "approval_status_APPROVED",
+   "fixture_only=false",
+   "ledger_consumable=true",
+   "execution_plan_sha256",
+   "ordered_candidate_ids",
+   "candidate_aggregate_sha256",
+   "candidate_command_pins",
+   "candidate_exact_slots",
+   "candidate_resource_limits",
+   "execution_id",
+   "valid_window",
+   "revocation_status",
+   "reuse_prohibited",
+   "authorized_actions",
+   "pre_a_evidence_sha256",
+   "approved_by_HK"
+  ],
+  "signature_policy": {
+   "mode": "OPTIONAL_STRENGTHENING_WITH_DETERMINISTIC_PRE_B_RULE",
+   "signed_and_valid": "PRE_B: approval_signature_status=VERIFIED",
+   "unsigned": "PRE_B: approval_signature_status=SIGNATURE_NOT_VERIFIED; acceptable ONLY IF APPROVAL_CHANNEL_ISOLATION_VERIFIED=true (HK-only repo, actor=HK, no machine write credential); otherwise BLOCKED",
+   "signed_but_invalid": "PRE_B: BLOCKED (DO_NOT_USE)",
+   "identity_rule": "commit attribution to HK account alone is NOT approval authenticity; require HK-only repo write boundary + actor identity + timing + content re-hash"
+  },
+  "pre_b_result_states": [
+   "VERIFIED",
+   "SIGNATURE_NOT_VERIFIED",
+   "NOT_VERIFIED",
+   "BLOCKED"
+  ],
+  "dg6_dual_authorization": {
+   "HK_D7_ISSUANCE_AUTHORIZED": false,
+   "REAL_663_EXECUTION_AUTHORIZED": false,
+   "rule": "two explicit separate authorizations in DG-6; one is never inferred from the other; both false in R1"
+  },
+  "actual_execution_authorization_requires": "explicit separate HK decision recorded as REAL_663_EXECUTION_AUTHORIZED=true"
+ },
+ "dispatch_logic": {
+  "DISPATCH_ELIGIBLE": [
+   "PRE_A_28_SATISFIED",
+   "HK_D7_AUTHENTIC_AND_VALID",
+   "PRE_A_APPROVAL_LINK_VERIFIED",
+   "PRE_B_2_VERIFIED",
+   "REAL_MEASUREMENT_INDEPENDENTLY_VERIFIED",
+   "CURRENT_EXECUTION_ENVIRONMENT_REVALIDATED",
+   "PROTECTION_READY",
+   "NETWORK_BOUNDARY_READY",
+   "RESOURCE_ENFORCEMENT_READY",
+   "EXECUTOR_INDEPENDENCE_VERIFIED",
+   "LEDGER_DURABILITY_VERIFIED",
+   "COST_CEILING_CONFIRMED",
+   "ACTUAL_EXECUTION_EXPLICITLY_AUTHORIZED",
+   "INV_D03",
+   "NO_OTHER_DISPATCH_BLOCKERS"
+  ],
+  "PRODUCT_START_ALLOWED": [
+   "DISPATCH_ELIGIBLE",
+   "APPROVAL_CONSUMPTION_DURABLE",
+   "DISPATCH_MARK_DURABLE",
+   "GO_INVARIANTS_VERIFIED",
+   "EXECUTION_OWNERSHIP_VERIFIED",
+   "NO_REVOCATION_OR_EXPIRY",
+   "CONSUMPTION_ANCHOR_CONFIRMED"
+  ]
+ },
+ "job_structure_n07": {
+  "chosen_model": "TWO_PHASE_SINGLE_EXECUTION_JOB_PER_PHASE (Phase-1 consume job on VM-1; HK anchor; Phase-2 execute job on VM-2) + DG-3/DG-5 separate jobs; each job one VM",
+  "rationale": "separation of the ledger write credential (Phase-1 VM only) from the product execution VM (Phase-2 has NO ledger write credential) removes the same-VM token exposure; VM-2 evidence export uses a scoped evidence-export token held only by the root supervisor, never in candidate env (requires DG-3 uid isolation probe)",
+  "permissions": {
+   "workflow_top_level": "permissions: {}",
+   "phase1_consume_job": {
+    "contents": "read (iaas-sim checkout)",
+    "id-token": "write (OIDC run identity claims, optional but recommended)",
+    "other": "none"
+   },
+   "phase2_execute_job": {
+    "contents": "read (iaas-sim + pinned input bundle)",
+    "id-token": "write (run identity)",
+    "actions": "none",
+    "evidence_export": "supervisor-only fine-grained token (iaas-evidence contents write) kept in root-only secret file, scrubbed from candidate env"
+   },
+   "candidate_process": "no GitHub token, no OIDC request env, no git credentials, no Actions env files, no docker socket"
+  },
+  "oidc_claims_to_verify": [
+   "iss",
+   "aud",
+   "repository",
+   "repository_id",
+   "repository_owner_id",
+   "workflow_ref",
+   "workflow_sha",
+   "ref",
+   "run_id",
+   "run_attempt",
+   "actor",
+   "triggering_actor",
+   "event_name",
+   "iat",
+   "exp"
+  ],
+  "global_serialization": {
+   "concurrency_group": "iaas-c1-global-execution-singleton",
+   "cancel_in_progress": false,
+   "why": "per-execution_id group does not serialize different execution_ids; global group enforces one execution at a time; queued run must re-verify approval unused after wait",
+   "independent_invariants": [
+    "global single execution (concurrency global group)",
+    "per-execution_id duplicate block (execution_id unique in ledger)",
+    "per-approval single use (PK consumption path)",
+    "ledger CAS race control (expectedHeadOid)"
+   ]
+  },
+  "single_vm_isolation_requirements": [
+   "prepare/control root via sudo (unconfirmed until DG-3)",
+   "candidate dedicated unprivileged uid (iaas_exec) with clear-groups, no-new-privs, empty effective/permitted/inheritable/bounding capabilities",
+   "candidate cannot read supervisor /proc/<pid>/environ (EACCES)",
+   "candidate cannot read root-only credential file",
+   "candidate sudo -n refused",
+   "candidate env contains no token/OIDC/Actions env vars",
+   "inherited fds only 0/1/2 + approved",
+   "candidate cannot open docker socket",
+   "candidate network namespace isolated (unshare -n) or docker --network none"
+  ],
+  "fallback_if_isolation_not_confirmed": "EXECUTION BLOCKED (EXECUTOR_INDEPENDENCE_VERIFIED=false)"
+ }
+}

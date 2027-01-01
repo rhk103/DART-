@@ -1,0 +1,333 @@
+{
+  "EL-01": {
+    "defect": "AUTHORIZED resume skips _validate_inputs(): approval expiry is not re-checked",
+    "scenario": "approval ttl 1m; SIGKILL at BEFORE_APPROVAL_CONSUMPTION (state AUTHORIZED); resume after expiry (now=approval+120s)",
+    "state_after_kill": "AUTHORIZED",
+    "first_rc": -9,
+    "resume_status": "COMPLETED",
+    "resume_final_state": "COMPLETED",
+    "spawn_count": 1,
+    "expected_if_fixed": "BLOCKED before child (APPROVAL_EXPIRED)",
+    "reproduced": true
+  },
+  "EL-01-APPROVAL_MODIFIED": {
+    "defect": "approval.json modified after authorization is not re-compared with the ledger on resume",
+    "resume_status": "COMPLETED",
+    "resume_final_state": "COMPLETED",
+    "spawn_count": 1,
+    "expected_if_fixed": "BLOCKED (ledger approval sha mismatch)",
+    "reproduced": true
+  },
+  "EL-02": {
+    "defect": "_execute_from_dispatch skips mark_dispatch when state != AUTHORIZED and still spawns a child (no ownership check)",
+    "scenario": "execution already in DISPATCH_MARKED (ownership held by another); call v1.0.0 _execute_from_dispatch(skip_consume=True)",
+    "out_status": "COMPLETED",
+    "final_state": "COMPLETED",
+    "spawn_events": 1,
+    "expected_if_fixed": "no child created; ownership not acquired -> immediate exit",
+    "reproduced": true
+  },
+  "EL-02-CONCURRENT_RESUME_OBSERVATION": {
+    "note": "v1.0.0 동시 재개 3프로세스 관측. 구조적 결함은 위 EL-02(소유권 없는 분기) 재현으로 확정. 동시 재개의 자식 ≤1 여부는 v1.0.0에 독립 관측 수단(spawn receipt)이 없어 원장 이벤트로만 확인.",
+    "workers": [
+      {
+        "rc": 0,
+        "ok": true,
+        "status": "EXECUTION_UNCERTAIN",
+        "error": null,
+        "stderr_tail": ""
+      },
+      {
+        "rc": 0,
+        "ok": true,
+        "status": "RESUME_REFUSED",
+        "error": null,
+        "stderr_tail": ""
+      },
+      {
+        "rc": 0,
+        "ok": false,
+        "status": null,
+        "error": "LedgerTransitionError:INVALID_TRANSITION:EXECUTION_UNCERTAIN->RUNNING",
+        "stderr_tail": ""
+      }
+    ],
+    "final_state": "EXECUTION_UNCERTAIN",
+    "ledger_spawn_events": 0,
+    "consumptions": 1
+  },
+  "EL-03": {
+    "defect": "RESULT_CAPTURED resume does not compare current result file sha with ledger result_sha256",
+    "state_after_kill": "RESULT_CAPTURED",
+    "ledger_result_sha256": "617305046f9ac735a8cae2c263426899421f0c84472e1da167a5e2768160e9ca",
+    "tampered_file_sha256": "0df2f305bc53806ac389a1c4e5dc5bfd12a6fb00824224ddbc72444d7c365e41",
+    "sha_equal": false,
+    "resume_status": "COMPLETED",
+    "resume_verdict": "TAMPERED_STILL_PASS",
+    "final_state": "COMPLETED",
+    "spawn_count": 1,
+    "expected_if_fixed": "BLOCKED on RESULT_INTEGRITY_MISMATCH (no completion promotion)",
+    "reproduced": true
+  },
+  "EL-04-UNCERTAIN_BYPASS": {
+    "defect": "EXECUTION_UNCERTAIN evidence validation replaced by hardcoded {'ok': True}",
+    "evidence_status": "EXECUTION_UNCERTAIN",
+    "evidence_validation_recorded": {
+      "ok": true,
+      "issues": []
+    },
+    "validation_has_rule_field": false,
+    "pipeline_bypass_code_lines": [
+      "val = EX07.validate_evidence(ev) if evidence_status != \"EXECUTION_UNCERTAIN\" else {\"ok\": True, \"issues\": []}"
+    ],
+    "validator_on_tampered_exit_code_0": {
+      "ok": true,
+      "issues": [],
+      "note": "v1.0.0 validate_evidence 는 child_process_not_started 토큰이 있을 때만 null 규칙을 적용해 이 변조도 통과시킴(검증기 자체 결함 추가 관측)."
+    },
+    "expected_if_fixed": "dedicated uncertain rule invoked; tampered evidence rejected; ok only from validator",
+    "reproduced": true
+  },
+  "EL-04-COMPLETE_BEFORE_EVIDENCE": {
+    "defect": "ledger.completed() is called before final snapshot and evidence generation",
+    "scenario": "evidence generation raises OSError after ledger.complete()",
+    "final_state_without_evidence": "COMPLETED",
+    "evidence_file_exists": false,
+    "worker_error": "OSError:INJECTED_EVIDENCE_WRITE_FAILURE_FOR_PREFIX_REPRO",
+    "expected_if_fixed": "COMPLETED impossible without persisted + validated + SHA-recorded evidence",
+    "reproduced": true
+  },
+  "EL-05": {
+    "defect": "external write 0 / retries 0 / charge 0 are literal constants, not observation-linked",
+    "v100_literal_zero_hits": {
+      "run_all_tests.py": [
+        {
+          "line": 681,
+          "pattern": "\"external_writes_outside_allowed_roots\"\\s*:\\s*0\\b"
+        },
+        {
+          "line": 679,
+          "pattern": "\"automatic_retries\"\\s*:\\s*0\\b"
+        },
+        {
+          "line": 680,
+          "pattern": "\"additional_charge_microusd\"\\s*:\\s*0\\b"
+        }
+      ],
+      "ex08_pipeline.py": [
+        {
+          "line": 321,
+          "pattern": "\"write_outside_allowlist_violations\"\\s*:\\s*0\\b"
+        }
+      ]
+    },
+    "v100_resource_usage_fields": {
+      "automatic_retries": 0,
+      "additional_charge_microusd": 0,
+      "external_writes_outside_allowed_roots": 0
+    },
+    "v100_evidence_boundary_write_field": 0,
+    "expected_if_fixed": "policy_limit / observed_value / observation_method / coverage separated; unobserved=null",
+    "reproduced": true
+  },
+  "EL-06": {
+    "defect": "result stores only file_count+aggregate (partial); recovery without cache re-reads current state as 'before'",
+    "result_snapshot_before_keys": [
+      "aggregate_sha256",
+      "file_count"
+    ],
+    "partial_vs_full_identical": false,
+    "partial_vs_full_added_count": 112,
+    "partial_vs_full_missing_count": 0,
+    "ledger_columns_have_snapshot_before": false,
+    "fallback_code_line": "snap_before = self.snapshot_before_cache or C.frozen_baseline_snapshot()",
+    "uncertain_evidence_frozen_snapshot": {
+      "before_file_count": 112,
+      "before_aggregate_sha256": "708d637bc22842488423ad32de2ef284cfaa1f115fbf8ffdb366f1d380d00537",
+      "after_file_count": 112,
+      "after_aggregate_sha256": "708d637bc22842488423ad32de2ef284cfaa1f115fbf8ffdb366f1d380d00537",
+      "unchanged": true
+    },
+    "expected_if_fixed": "pre-dispatch full snapshot (per-file list) persisted+sha-linked; restore only; unrestorable=UNCONFIRMED",
+    "reproduced": true
+  },
+  "EL-07": {
+    "defect": "process success and audit PASS mixed; ChildProcessError -> exit 0; EX-03 BLOCK vs comparator exit 0 not combined",
+    "verdict_with_failing_check": "PASS",
+    "observations_with_failing_check": [
+      {
+        "id": "FIX-001",
+        "status": "FAIL"
+      },
+      {
+        "id": "FIX-002",
+        "status": "PASS"
+      }
+    ],
+    "supervisor_child_process_error_substitution": {
+      "classification": "NORMAL_EXIT_0",
+      "exit_code": 0,
+      "exited": true,
+      "wait_status_note": "v1.0.0 has no wait_status_observed field",
+      "child_process_error_note": "v1.0.0 has no child_process_error field"
+    },
+    "supervisor_code_line": "except ChildProcessError:",
+    "v100_pipeline_has_final_trust_verdict": false,
+    "v100_s7_comparator_exit_code": 0,
+    "v100_s7_ex03_counts": {
+      "PASS": 2,
+      "FAIL": 0,
+      "BLOCK": 1,
+      "NOT_RUN": 0,
+      "NA": 0
+    },
+    "v100_s7_scenario_passed": true,
+    "expected_if_fixed": "7 independent verdicts; no masking; UNKNOWN_TERMINATION; EX-03 BLOCK -> final != PASS",
+    "reproduced": true
+  },
+  "EL-08": {
+    "defect": "E2E --no-out prints counts only (no 109 detail rows); legacy read deps outside frozen 112 not pinned",
+    "v100_e2e_command_draft": [
+      "/usr/local/bin/python3.12",
+      "-I",
+      "-B",
+      "-S",
+      "/workspace/downloads/iaas-offline-e2e-integration-01-v012/e2e_integration_tests.py",
+      "--no-out"
+    ],
+    "e2e_no_out_block_line": 4043,
+    "e2e_no_out_printed_keys": [
+      "checks",
+      "pass",
+      "fail",
+      "exit_code",
+      "integrity_ok",
+      "regression_24",
+      "new_counterexamples",
+      "recovery_final",
+      "fault_points_all_match",
+      "recovery_matrix_all_match",
+      "simulated_fail_present"
+    ],
+    "e2e_no_out_checks_is_count": true,
+    "e2e_no_out_has_checks_array": false,
+    "legacy_dependency_dirs": {
+      "iaas-exec-adapter-v010": {
+        "exists": true,
+        "file_count": 6,
+        "in_frozen_112": false
+      },
+      "iaas-mailbox-offline-v010": {
+        "exists": true,
+        "file_count": 6,
+        "in_frozen_112": false
+      },
+      "iaas-mailbox-offline-v011": {
+        "exists": true,
+        "file_count": 7,
+        "in_frozen_112": false
+      },
+      "iaas-mailbox-offline-v012": {
+        "exists": true,
+        "file_count": 7,
+        "in_frozen_112": false
+      }
+    },
+    "adapter_v011_reference_lines": [
+      54
+    ],
+    "mailbox_v013_reference_lines": [
+      57,
+      59,
+      62
+    ],
+    "expected_if_fixed": "detailed 109 result collection contract + legacy dependency pin inventory",
+    "reproduced": true
+  },
+  "meta": {
+    "record_type": "IAAS_EXECUTION_LAYER_R1_PRE_FIX_EL_REPRO",
+    "generated_at_utc": "2026-12-28T09:46:28.081151Z",
+    "v100_dir": "/workspace/downloads/iaas-execution-layer-01",
+    "v100_source_files_sha256_before": {
+      "00-EXECUTION-LAYER-REPORT.md": "a792349968a34a28d1b9d2db9c2cd417a9a654c113c405e03f0504ac6f6b35bc",
+      "01-NEXT-REAL-EXECUTION-APPROVAL-PACKAGE.md": "86cd574597097351bdaf1984335289096ed16c8dc141c81d9d0d7efa18d578e7",
+      "SHA256SUMS.txt": "6308a62ea40fc1afc04dcc9db119a9cc6491a561584e4b97e0a1d01d7b6bd89d",
+      "additional-registry-v1.1.schema.json": "8ec41763a4d83ff91897b563edd01d79b73e9e73f11b36de5ef00e487a736ff8",
+      "approval-record-v1.1.schema.json": "fb03e161b283c20b625d6e3279690cf1fd6b20521c2258c8759a821741e322f6",
+      "evidence-record-v1.schema.json": "fa0ee56c8c3223bd9416f72ea329025d4bfb063fe4cdd54c6f80999fab988c56",
+      "evidence-sample-execution-uncertain.json": "d2f1f580995483f474eefc2c44832f7af7a9c0279d4ac7a712d5523d056243b2",
+      "evidence-sample-fixture-normal.json": "a3afdbf84fee060a927df40e9dc9a5052b2cd371e1bd995e3754a81df501c869",
+      "ex01_approval_contract.py": "61382c06006eed6b86b4493ff5c41860792a43e3b9e7ce0eaeb1eafa140ddeb0",
+      "ex02_baseline_authorization.py": "71f809e343b9be7d4ac9e666665107cb03775845ac49df2b1042d24f58162721",
+      "ex03_additional_registry.py": "5b9e37cab1400c90cb8af4a08e420640e12dbd900cd1c6fdbee70d7e7309785a",
+      "ex04_execution_ledger.py": "be87446c9f1a596a0e2f20ef5dd72d7eff34c9948af90e637754f0bc2d6a4835",
+      "ex05_boundary_check.py": "e297a41cbf8293a5a2f5e1ddfb2fab0a5993436bf3e48a4c9502d1b0ed2f2d6e",
+      "ex06_supervisor.py": "825be021df97c458877309c576b5e69a5ca3f5a8339190ace54fb034391a6aba",
+      "ex07_evidence.py": "874c834814bf793050de478342ddf475c6df40727f1e58c2ae737ef9d058ff46",
+      "ex08-fault-matrix-results.json": "f3c4561da52a4a299c396ed3f2c030fdf3b501205815799a5bbd914349d3180b",
+      "ex08_fault_harness.py": "c99e164f54662f243805068d768a1eb77c53ad11e2a150e58a0bcd13d311b4e7",
+      "ex08_pipeline.py": "58167c6ccefb2008c75379eab12fa3b1a59ef2b6ae4ff3cae071bfedb002ce7c",
+      "ex09-track-bc-bridge-results.json": "724f383188f7e8fd0a69cc0066f7bcd4aaae74cc3aeeb0a7eb3f49dbac60265d",
+      "ex09_track_bc_bridge.py": "8874bb8ba227a8bdd2a522711dfb3a867a6cbbee6ce50dab588f5007035babfe",
+      "ex10-next-real-execution-approval-draft.json": "63d9d14332284a5bf9d973a5abaa9fd1f7980491845ddcf15d145a391586ec34",
+      "ex10_approval_package.py": "6b3d5a5e448ed097b8f791d0208a4ea4f46c1c8022f8544c65fc30229136fc7e",
+      "execution-authorization-v1.schema.json": "e93cdfb7b8a3c01cc45e3003102b9a29efe2ebbf6ff5b3bf145d5382fb96a48e",
+      "execution-layer-display-v1.schema.json": "09923150450a4053a15e0fde915f681134a10419288a393e2d254bf6d96e40ed",
+      "fixture_synthetic_child.py": "0a57cd08c401b448897d506e3582c854fa6d1b4265051d7e84c6f3cba10cf5f8",
+      "frozen-baseline-112-sha256.json": "a5fe252062c893a1fa312bbcec115ffb43a0f183f465b4ff7a7938685cfe10fd",
+      "iaas_exec_common.py": "a0f9ad55252ff9d3ed8e550798cfe9e4bb0756c2cb26842e22e315f856b5d5e9",
+      "resource-usage.json": "19fd02c10d0a539d516be0c88e11fa278e75cbb162821b172a5fe068e41d7649",
+      "run_all_tests.py": "317588cc1c2cd96c41e3328c0d61fa30d7166a0559f5de21c7520fe21fbe4d5a",
+      "test-results.json": "f0f8cd3755add5113240a217e2a354b3c64f50a8f9993ec95f8b5c96ea353137"
+    },
+    "v100_source_files_sha256_after": {
+      "00-EXECUTION-LAYER-REPORT.md": "a792349968a34a28d1b9d2db9c2cd417a9a654c113c405e03f0504ac6f6b35bc",
+      "01-NEXT-REAL-EXECUTION-APPROVAL-PACKAGE.md": "86cd574597097351bdaf1984335289096ed16c8dc141c81d9d0d7efa18d578e7",
+      "SHA256SUMS.txt": "6308a62ea40fc1afc04dcc9db119a9cc6491a561584e4b97e0a1d01d7b6bd89d",
+      "additional-registry-v1.1.schema.json": "8ec41763a4d83ff91897b563edd01d79b73e9e73f11b36de5ef00e487a736ff8",
+      "approval-record-v1.1.schema.json": "fb03e161b283c20b625d6e3279690cf1fd6b20521c2258c8759a821741e322f6",
+      "evidence-record-v1.schema.json": "fa0ee56c8c3223bd9416f72ea329025d4bfb063fe4cdd54c6f80999fab988c56",
+      "evidence-sample-execution-uncertain.json": "d2f1f580995483f474eefc2c44832f7af7a9c0279d4ac7a712d5523d056243b2",
+      "evidence-sample-fixture-normal.json": "a3afdbf84fee060a927df40e9dc9a5052b2cd371e1bd995e3754a81df501c869",
+      "ex01_approval_contract.py": "61382c06006eed6b86b4493ff5c41860792a43e3b9e7ce0eaeb1eafa140ddeb0",
+      "ex02_baseline_authorization.py": "71f809e343b9be7d4ac9e666665107cb03775845ac49df2b1042d24f58162721",
+      "ex03_additional_registry.py": "5b9e37cab1400c90cb8af4a08e420640e12dbd900cd1c6fdbee70d7e7309785a",
+      "ex04_execution_ledger.py": "be87446c9f1a596a0e2f20ef5dd72d7eff34c9948af90e637754f0bc2d6a4835",
+      "ex05_boundary_check.py": "e297a41cbf8293a5a2f5e1ddfb2fab0a5993436bf3e48a4c9502d1b0ed2f2d6e",
+      "ex06_supervisor.py": "825be021df97c458877309c576b5e69a5ca3f5a8339190ace54fb034391a6aba",
+      "ex07_evidence.py": "874c834814bf793050de478342ddf475c6df40727f1e58c2ae737ef9d058ff46",
+      "ex08-fault-matrix-results.json": "f3c4561da52a4a299c396ed3f2c030fdf3b501205815799a5bbd914349d3180b",
+      "ex08_fault_harness.py": "c99e164f54662f243805068d768a1eb77c53ad11e2a150e58a0bcd13d311b4e7",
+      "ex08_pipeline.py": "58167c6ccefb2008c75379eab12fa3b1a59ef2b6ae4ff3cae071bfedb002ce7c",
+      "ex09-track-bc-bridge-results.json": "724f383188f7e8fd0a69cc0066f7bcd4aaae74cc3aeeb0a7eb3f49dbac60265d",
+      "ex09_track_bc_bridge.py": "8874bb8ba227a8bdd2a522711dfb3a867a6cbbee6ce50dab588f5007035babfe",
+      "ex10-next-real-execution-approval-draft.json": "63d9d14332284a5bf9d973a5abaa9fd1f7980491845ddcf15d145a391586ec34",
+      "ex10_approval_package.py": "6b3d5a5e448ed097b8f791d0208a4ea4f46c1c8022f8544c65fc30229136fc7e",
+      "execution-authorization-v1.schema.json": "e93cdfb7b8a3c01cc45e3003102b9a29efe2ebbf6ff5b3bf145d5382fb96a48e",
+      "execution-layer-display-v1.schema.json": "09923150450a4053a15e0fde915f681134a10419288a393e2d254bf6d96e40ed",
+      "fixture_synthetic_child.py": "0a57cd08c401b448897d506e3582c854fa6d1b4265051d7e84c6f3cba10cf5f8",
+      "frozen-baseline-112-sha256.json": "a5fe252062c893a1fa312bbcec115ffb43a0f183f465b4ff7a7938685cfe10fd",
+      "iaas_exec_common.py": "a0f9ad55252ff9d3ed8e550798cfe9e4bb0756c2cb26842e22e315f856b5d5e9",
+      "resource-usage.json": "19fd02c10d0a539d516be0c88e11fa278e75cbb162821b172a5fe068e41d7649",
+      "run_all_tests.py": "317588cc1c2cd96c41e3328c0d61fa30d7166a0559f5de21c7520fe21fbe4d5a",
+      "test-results.json": "f0f8cd3755add5113240a217e2a354b3c64f50a8f9993ec95f8b5c96ea353137"
+    },
+    "method": "v1.0.0 모듈을 원본 경로에서 읽기 전용 import(python3 -I -B -S, 바이트코드 쓰기 없음). 유일한 조정은 iaas_exec_common.TMP_ROOT 를 R1 전용 임시 루트로 메모리 내에서 리다이렉트한 것 (v1.0.0의 옛 임시 루트는 타 트랙 공간이므로 쓰기 금지). v1.0.0 원본 파일 무수정.",
+    "fixture_only": true,
+    "independent_execution": false,
+    "real_candidate_executed": false,
+    "el_summary": {
+      "EL-01": true,
+      "EL-01-APPROVAL_MODIFIED": true,
+      "EL-02": true,
+      "EL-03": true,
+      "EL-04-UNCERTAIN_BYPASS": true,
+      "EL-04-COMPLETE_BEFORE_EVIDENCE": true,
+      "EL-05": true,
+      "EL-06": true,
+      "EL-07": true,
+      "EL-08": true
+    },
+    "v100_source_unchanged": true
+  }
+}

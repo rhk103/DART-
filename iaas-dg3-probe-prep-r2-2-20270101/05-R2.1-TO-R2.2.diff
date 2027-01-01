@@ -1,0 +1,1334 @@
+--- a/r2.1/03-ONE-SHOT-DISPATCH-CONTROL.md  (R2.1 sha256 1cea119a4c388bf7ffd9869669eac1f0c0e954f20ebc5353d91bc8f0d55881c7)
++++ b/r2.2/03-ONE-SHOT-DISPATCH-CONTROL.md  (R2.2 sha256 8ca630f6d53d3c9a419e2bedac4133903d193dd7c24a86232be98dab4872041a)
+@@ -1,8 +1,8 @@
+-# 03 — DG-3 1회성 dispatch 통제 절차·상태머신 (DG3P-N01, R2.1)
++# 03 — DG-3 1회성 dispatch 통제 절차·상태머신 (DG3P-N01, R2.2)
+ 
+-- 대응 지적: **DG3P-N01 (High / dispatch 차단)** — R2 잔여: ① 승인 소비가 파일에 영속되지 않음(동일 원본 파일 재호출 시 재소비 가능) ② `mark-requested`가 소비 시점의 최신 GO 증거를 재검증하지 않음 ③ 미확정 상태를 종료할 때 결론·미해결 여부를 보존하지 않음
++- 대응 지적: **DG3P-N01 (High / dispatch 차단)** — R2 잔여: ① 승인 소비가 파일에 영속되지 않음(동일 원본 파일 재호출 시 재소비 가능) ② `mark-requested`가 소비 시점의 최신 GO 증거를 재검증하지 않음 ③ 미확정 상태를 종료할 때 결론·미해결 여부를 보존하지 않음. **R2.2 잔여(Astra v14.29 §4.3)**: ④ 승인 판단 시각과 evidence가 잠금 획득 **전에** 확정돼 잠금 대기 중 만료·변경을 반영하지 못함 ⑤ 운영 `mark-requested`에 임의 `--now` 허용 ⑥ 소비 성공 후 실제 HK 클릭 전 승인 창 만료·조건 변경 시 click-time 차단 절차 부재
+ - 적용 대상: `IAAS-DG3-CAPABILITY-PROBE-01` / `probe_id = DG3-PROBE-001` / workflow `iaas-c1-capability-probe.yml`의 **HK 수동 `workflow_dispatch` 1회**
+-- 상태: **PREP CANDIDATE R2.1 / NOT AUTHORIZED / NOT EXECUTED** — GitHub 쓰기·워크플로 등록·dispatch·실행 0회
++- 상태: **PREP CANDIDATE R2.2 / NOT AUTHORIZED / NOT EXECUTED** — GitHub 쓰기·워크플로 등록·dispatch·실행 0회
+ - 검증기: `tests/one_shot_dispatch_control.py` (stdlib 전용, 오프라인, 네트워크 0회, 레코드 버전 `iaas.dg3.one_shot_control.2`)
+ 
+ > **경계 선언:** 이 통제는 **HK 단독 수동 절차 통제**이며 **서버 측 원자적 exactly-once 보장이 아닙니다**(not server-side exactly-once).
+@@ -18,7 +18,7 @@
+ | 2 | 다른 쓰기 권한자·설치 App·자동 실행 경로 점검 | evidence `other_writers_or_installed_apps_absent` (collaborators·설치 App·다른 workflow 트리거·예약 실행 0) |
+ | 3 | `DG3-PROBE-001` 과거 사용 기록 및 현재 대기 실행 0건 확인 | evidence `prior_use_history == []` 및 `pending_or_running_runs == []` (비어 있지 않으면 BLOCKED) |
+ | 4 | HK 관리 승인 기록에 단일 요청 상태를 남김 | 로컬 승인 레코드(`control_version: iaas.dg3.one_shot_control.2`) + `events[]`에 `APPROVAL_RECORDED` |
+-| 5 | dispatch 요청 직전에 `REQUEST_ATTEMPTED` 상태로 전환 | `mark-requested` 명령이 **요청 전송 전에** 잠금 → 디스크 레코드 재조회 → 소비 시점 GO 재검증 → **배타적 소비 표식 생성·fsync·재읽기** → **레코드 원자적 영속·재읽기** 후에만 `REQUEST_ATTEMPTED_OK` 반환 (R2.1) |
++| 5 | dispatch 요청 직전에 `REQUEST_ATTEMPTED` 상태로 전환 | `mark-requested` 명령이 **요청 전송 전에** 잠금 → 디스크 레코드 재조회 → **잠금 내부** evidence 파일 재읽기 → **잠금 내부** 실제 UTC 확정 → 소비 시점 GO 재검증 → **배타적 소비 표식 생성·fsync·재읽기** → **레코드 원자적 영속·재읽기** 후에만 `REQUEST_ATTEMPTED_OK` 반환 (R2.2) |
+ | 6 | 요청 전송 이후 성공·실패·응답 불명과 무관하게 자동 재요청 금지 | `REQUEST_ATTEMPTED` 이후 `APPROVED_NOT_ATTEMPTED`로 되돌리는 전이 없음. 재요청 전이는 상태머신에 정의되지 않음. `mark-requested` 재호출은 항상 거부. **자동 재요청 금지** |
+ | 7 | 반환된 실제 run ID를 승인 기록에 결속 | `reconcile`이 정확히 1개의 신규 일치 run을 관찰했을 때만 `RUN_BOUND` + `run_id` 기록, 레코드 파일에 영속 |
+ | 8 | 새로 생성된 run 및 pending 실행을 즉시 재조회 | dispatch 직후 관찰(observation)을 `reconcile`에 전달해 재조회 결과를 기록 |
+@@ -36,6 +36,17 @@
+ | 반복 CLI·동시 소비·영속 실패·응답 불명 시험 | E29·E31·E32·E35 | E29~E35 |
+ | 미해결 상태 종료 시 실제 결론·미확인 상태 보존 | `close_record`가 `closure{prior_state, conclusion, unresolved, closure_reason}`와 CLOSED 이벤트에 결론·미해결 여부를 기록. 미해결 종료는 전이명 `CLOSED_UNRESOLVED` | E23·E36·E37·E38 |
+ 
++### 1.2 R2.2 잔여 지적 대응 요약 (Astra v14.29 §4.3 required actions)
++
++| Astra required action (v14.29) | R2.2 구현 | 회귀 시험 |
++|---|---|---|
++| 잠금 획득 **후** 운영 소비 시각 확정 | `mark_requested`는 `flock(LOCK_EX)` 획득 → 표식 확인 → 권위 레코드 재읽기 → **evidence 재읽기** → **그 시점의 실제 시스템 UTC**(`_utc_now()`) → `pre_dispatch_check` 순서로만 시각을 확정한다. 시각을 잠금 전에 계산하는 경로가 없다 | E43·E46 |
++| 잠금 내부에서 현재 evidence 파일 재읽기, 읽기·파싱·비객체·필수 키·조건 실패는 fail-closed | 운영 CLI `mark-requested`는 evidence **경로만** 전달한다(잠금 전 사전 로드 없음). 잠금 내부에서 `--evidence` 파일을 재읽기·파싱해 그 최신 evidence로 `pre_dispatch_check` 전체를 재평가한다. 읽기 실패 `EVIDENCE_READ_FAILED`·파싱 실패 `EVIDENCE_UNPARSEABLE`·비객체 `EVIDENCE_NOT_OBJECT`·필수 키/조건 불충족 `PREDISPATCH_NOT_GO_AT_CONSUMPTION` 모두 표식 생성 전 `REFUSED` | E44·E46·E34 |
++| 운영 소비는 실제 현재 UTC, 합성 시계 주입은 시험 내부로 한정 | 운영 CLI `mark-requested`에서 `--now` 옵션을 **제거**했다(전달 시 argparse 오류 rc≠0, 레코드·표식 무변경). 함수 `mark_requested`의 `clock=`/`now=`는 in-process 시험 전용이며 CLI는 전달하지 않는다. 결과 `now_basis`는 운영 `SYSTEM_UTC_AFTER_LOCK`, 시험 `SYNTHETIC_CLOCK` | E45·E46·E12 |
++| 실제 표식 `consumed_at_utc`도 해당 검사 시각 사용 | 표식 `consumed_at_utc`·`REQUEST_ATTEMPTED` 이벤트 `ts`·결과 `consumed_at_utc`가 모두 같은 잠금 내부 검사 시각이다 | E46·E42 |
++| 기존 영속 표식·레코드 영속 설계 유지 | 표식 파일명(`approval_id`만 결정)·`O_EXCL`·`flock`·fsync·재읽기·원자적 레코드 교체·`closure`는 R2.1 바이트 그대로 | E29~E42, F12 |
++| 소비 성공 후 실제 HK 클릭 전 승인 창 만료·조건 변경 시 dispatch 금지·표식 유지·재무장 금지 | 읽기 전용 `click-check` / `pre_click_check`: 소비된 `REQUEST_ATTEMPTED` 레코드 + 이 레코드에 결합된 소비 표식 + 현재 evidence·실제 UTC GO 조건이 모두 성립할 때만 `CLICK_PERMITTED`. 창 만료·정책/비용/사용량 변경·표식 부재/손상은 `CLICK_FORBIDDEN`(사유 목록). 레코드·표식 무변경(`rearmed:false`, `marker_retained:true`) | E47 |
++
+ ---
+ 
+ ## 2. 상태머신
+@@ -58,7 +69,8 @@
+ |---|---|---|---|
+ | 승인 기록 | 로컬 레코드 파일 생성 | HK 승인 ② + AB-20 + 유효 창·핀 확정 | `APPROVED_NOT_ATTEMPTED` |
+ | 요청 전 점검 | `pre_dispatch_check` / `check` | 상태 `APPROVED_NOT_ATTEMPTED`, 요청 시도 증거 0, evidence 전항목 충족, (지정 시) 표식 부재·표식 저장소 사용 가능 | `GO` 또는 `BLOCKED`(사유 목록) |
+-| 승인 소비 | `mark_requested` / `mark-requested` | `dispatch_allowed(record)` + 레코드 파일 일치 + 소비 시점 GO + 표식 배타 생성·fsync·재읽기 + 레코드 원자적 영속·재읽기 | `REQUEST_ATTEMPTED` (승인 ID당 1회만) |
++| 승인 소비 | `mark_requested` / `mark-requested` | `dispatch_allowed(record)` + 레코드 파일 일치 + **잠금 내부 evidence 재읽기·실제 UTC 확정** + 소비 시점 GO + 표식 배타 생성·fsync·재읽기 + 레코드 원자적 영속·재읽기 | `REQUEST_ATTEMPTED` (승인 ID당 1회만) |
++| 클릭 직전 확인 | `pre_click_check` / `click-check` | 소비된 `REQUEST_ATTEMPTED` 레코드 + 이 레코드에 결합된 표식 PRESENT + 현재 evidence와 실제 UTC가 승인 창·GO 조건 충족 | `CLICK_PERMITTED` 또는 `CLICK_FORBIDDEN`(읽기 전용, 레코드·표식 무변경) |
+ | run 결속 | `reconcile_runs` / `reconcile` | 상태 `REQUEST_ATTEMPTED` 또는 `ATTEMPT_UNCERTAIN`, 신규 run 정확히 1건 + 일치 | `RUN_BOUND` |
+ | 응답 불명 | `reconcile_runs` | 신규 run 0건 + 응답 UNCERTAIN | `ATTEMPT_UNCERTAIN` (재요청 금지, 재조회만) |
+ | SUCCESS 응답인데 0건(이상) | `reconcile_runs` | 신규 run 0건 + 응답 SUCCESS | `INCIDENT_BLOCKED` (`SUCCESS_RESPONSE_WITH_NO_OBSERVED_RUN`) |
+@@ -81,6 +93,7 @@
+ - **위치**: `--marker-dir`로 지정하는 HK 관리 디렉터리(권장: 승인 레코드와 같은 HK 전용 로컬 디렉터리의 `consumption-markers/`).
+ - **파일명**: `consumed-<sha256(approval_id)[:32]>.json` — **`approval_id`만으로 결정**. 레코드 파일 경로·사본 위치와 무관하게 같은 승인 ID는 항상 같은 표식 위치를 쓴다.
+ - **직렬화 잠금**: `<marker-dir>/.consume.lock`에 `fcntl.flock(LOCK_EX)`. 잠금 획득 실패·디렉터리 사용 불가는 `REFUSED(CONSUMPTION_PERSISTENCE_FAILED / CONSUMPTION_LOCK_FAILED)`.
++- **시각·증거 결속(R2.2)**: 잠금 획득 → 표식 확인 → 권위 레코드 재읽기 **이후**에 ① `--evidence` 파일을 재읽기·파싱하고 ② 실제 시스템 UTC(`SYSTEM_UTC_AFTER_LOCK`)를 읽어 ③ `pre_dispatch_check` 전체를 GO로 통과해야 한다. 표식의 `consumed_at_utc`는 이 검사 시각이다. 잠금 대기 중 승인 창이 만료되거나 evidence가 변경되면 `REFUSED(PREDISPATCH_NOT_GO_AT_CONSUMPTION)`이며 표식은 생성되지 않는다.
+ - **배타 생성**: `os.open(marker, O_WRONLY|O_CREAT|O_EXCL, 0600)` — 원자적으로 **단 하나의 호출만** 성공. 이미 존재하면 `REFUSED(APPROVAL_ALREADY_CONSUMED)`.
+ - **내용**: `schema(iaas.dg3.consumption_marker.1)`, `consumption_mode(DURABLE_MARKER_V1)`, `approval_id`, `approval_unit`, `probe_id`, `consumed_at_utc`, `actor`, `record_file_name`, `record_sha256_before`, `record_sha256_after`. 비밀정보 없음.
+ - **동기화·재읽기**: 표식 파일 write → `fsync(fd)` → 디렉터리 `fsync` → 파일 재읽기 바이트 일치 확인. 하나라도 실패하면 `PERSISTENCE_UNCERTAIN`(성공 미보고), 표식은 **보존**한다(자동 삭제·재무장 금지).
+@@ -109,7 +122,15 @@
+ | `approval_window_start_utc` / `end_utc` + `now` | `start <= now < end` (UTC ISO-8601, timezone 필수) | `APPROVAL_WINDOW_INVALID` / `NOW_OUTSIDE_APPROVAL_WINDOW` |
+ | (R2.1) `marker_dir` 지정 시 | 표식 저장소가 존재하는 쓰기 가능 디렉터리이고 `approval_id` 표식이 없음 | `CONSUMPTION_STORE_UNUSABLE` / `CONSUMPTION_MARKER_EXISTS` / `CONSUMPTION_MARKER_CORRUPT` |
+ 
+-레코드가 이미 `REQUEST_ATTEMPTED` 이상이면 같은 evidence라도 `STATE_NOT_ARMED:<state>` + `PRIOR_ATTEMPT_RECORDED`로 **BLOCKED**입니다. **같은 evidence로 소비(`mark-requested`)가 호출되면 소비 시점의 `now`로 이 표 전체를 다시 평가해 GO가 아니면 `REFUSED(PREDISPATCH_NOT_GO_AT_CONSUMPTION)`** 입니다(R2.1, E33·E34).
++레코드가 이미 `REQUEST_ATTEMPTED` 이상이면 같은 evidence라도 `STATE_NOT_ARMED:<state>` + `PRIOR_ATTEMPT_RECORDED`로 **BLOCKED**입니다. **같은 evidence로 소비(`mark-requested`)가 호출되면 잠금 내부에서 다시 읽은 최신 evidence와 잠금 내부의 실제 현재 UTC로 이 표 전체를 다시 평가해 GO가 아니면 `REFUSED(PREDISPATCH_NOT_GO_AT_CONSUMPTION)`** 입니다(R2.2, E33·E34·E43·E44).
++
++### 3.1 R2.2 소비 경로의 시각·증거 계약
++
++- 운영 `mark-requested` CLI는 `--now` 옵션을 받지 않습니다(전달 시 argparse 오류 rc 2, 레코드·표식 무변경).
++- 운영 CLI는 evidence를 잠금 전에 로드하지 않습니다. `--evidence` **경로**만 `mark_requested(..., evidence_path=...)`에 전달하고, 함수가 잠금 획득·표식 확인·권위 레코드 재읽기 뒤에 파일을 재읽기합니다.
++- 읽기 실패 `REFUSED(EVIDENCE_READ_FAILED)`, JSON 파싱 실패 `REFUSED(EVIDENCE_UNPARSEABLE)`, 객체 아님 `REFUSED(EVIDENCE_NOT_OBJECT)`, 필수 키/조건/승인 창 불충족 `REFUSED(PREDISPATCH_NOT_GO_AT_CONSUMPTION)` — 모두 표식 생성 전에 거부됩니다.
++- `pre_dispatch_check`의 `now` 인자와 `mark_requested`의 `clock=`/`now=` 인자는 **in-process 합성 시험 전용**입니다. CLI `check`·`reconcile`·`close`의 `--now` 역시 합성 시험 전용이며, 운영 HK 호출은 생략해 실제 시스템 UTC를 기록합니다(`mark-requested`에는 해당 옵션 자체가 없음).
++- 소비 성공 결과에는 `consumed_at_utc`, `now_basis`(`SYSTEM_UTC_AFTER_LOCK` | `SYNTHETIC_CLOCK`), `evidence_source`(`EVIDENCE_FILE_REREAD_IN_LOCK` | `IN_PROCESS_SYNTHETIC`), `evidence_sha256`(실제 검사에 쓴 evidence의 canonical SHA-256)이 기록됩니다.
+ 
+ ---
+ 
+@@ -125,20 +146,25 @@
+ 1. HK-E01~E03(저장소·계정·정책·비용·잔여 사용량)과 최종 후보 YAML·SHA 핀을 확인하고 승인 ② + AB-20 유효 창을 결정한다.
+ 2. `tests/render_final_candidate.py`로 숫자 핀 2개(저장소 ID, HK 계정 ID)를 치환한 **최종 후보**(자리표시자 0개, 검토 템플릿 SHA 일치, 4개 핀 위치 외 변경 0줄)를 만들고, 비활성 Actions 상태에서 신규 workflow 1개만 등록·커밋한다.
+ 3. 최종 커밋 SHA·등록 YAML SHA를 확정하고, 1회성 승인 레코드 JSON(`rec.json`)을 만든다(`approval_id`는 HK가 이번 1회 전용으로 부여하는 요청 ID이며 재사용 금지, `expected_commit_sha`·`hk_actor_id`는 확정 숫자, `closure: null`).
+-4. `check`를 실행한다: `python3 tests/one_shot_dispatch_control.py check --record rec.json --evidence ev.json --marker-dir "$DG3_MARKER_DIR" --now <UTC>`. **`GO`가 아니면 dispatch하지 않는다.**
++4. `check`를 실행한다: `python3 tests/one_shot_dispatch_control.py check --record rec.json --evidence ev.json --marker-dir "$DG3_MARKER_DIR"`. (`--now` 없이 실제 시스템 UTC 사용 — `GO`가 아니면 dispatch하지 않는다.)
+ 
+-### 4.2 요청 직전 소비 — **요청 전송 전에 실행 (R2.1 영속 소비)**
++### 4.2 요청 직전 소비 — **요청 전송 전에 실행 (R2.2 잠금 내부 시각·증거 결속)**
+ 
+-5. `python3 tests/one_shot_dispatch_control.py mark-requested --record rec.json --evidence ev.json --marker-dir "$DG3_MARKER_DIR" --now <UTC>` 를 실행한다.
+-   - **종료코드 0 + `result.transition == "REQUEST_ATTEMPTED_OK"`** 인 경우에만 소비 성공이다. 이때 표식 파일이 생성되고 `rec.json`이 원자적으로 `REQUEST_ATTEMPTED`로 갱신(재읽기 확인)돼 있다.
++5. `python3 tests/one_shot_dispatch_control.py mark-requested --record rec.json --evidence ev.json --marker-dir "$DG3_MARKER_DIR"` 를 실행한다. **`--now` 옵션은 없다.**
++   - 이 명령은 표식 저장소 잠금을 얻은 뒤, 잠금 안에서 `ev.json`을 다시 읽고 실제 시스템 UTC를 읽어 GO 전체를 재검사한 다음에만 표식을 만들고 레코드를 영속한다. 승인 창이 잠금 대기 중 만료되거나 `ev.json`의 조건이 바뀌면 `REFUSED(PREDISPATCH_NOT_GO_AT_CONSUMPTION)`로 끝난다.
++   - **종료코드 0 + `result.transition == "REQUEST_ATTEMPTED_OK"`** 인 경우에만 소비 성공이다. 이때 표식 파일이 생성되고 `rec.json`이 원자적으로 `REQUEST_ATTEMPTED`로 갱신(재읽기 확인)돼 있다. 결과의 `consumed_at_utc`가 실제 검사 시각, `now_basis`가 `SYSTEM_UTC_AFTER_LOCK`임을 확인한다.
+    - 종료코드 ≠ 0 (`REFUSED` 또는 `PERSISTENCE_UNCERTAIN`) 이면 **dispatch하지 않는다.** 표식이 생겼을 수 있으면 그대로 보존하며, 삭제·재시도·재무장하지 않고 HK가 원인을 조사한다.
+-6. 그 다음에 HK가 GitHub 화면에서 **단 한 번** `workflow_dispatch`를 보낸다(branch `main`, `probe_id=DG3-PROBE-001`, `expected_sha=<최종 커밋>`).
++6. **HK 클릭 직전 확인 — 클릭 바로 직전에 실행(R2.2)**: `python3 tests/one_shot_dispatch_control.py click-check --record rec.json --evidence ev.json --marker-dir "$DG3_MARKER_DIR"`
++   - **종료코드 0 + `verdict == "CLICK_PERMITTED"` + `dispatch_permitted == true`** 일 때만 GitHub 화면에서 **단 한 번** `workflow_dispatch`를 보낸다(branch `main`, `probe_id=DG3-PROBE-001`, `expected_sha=<최종 커밋>`).
++   - 소비 시각(`consumed_at_utc`)부터 실제 클릭까지 시간 차가 있으므로, 클릭 직전 이 확인이 **승인 창이 아직 유효하고 현재 evidence의 정책·비용·사용량 조건이 그대로이며 표식이 이 레코드에 결합돼 PRESENT임**을 다시 확인한다. 임의 시각 주입은 없다(실제 시스템 UTC).
++   - **`CLICK_FORBIDDEN` (종료코드 1) 이면 dispatch하지 않는다.** 기존 소비 표식은 유지하고, 승인을 재무장·재요청하지 않으며, 상태(`REQUEST_ATTEMPTED`)와 사유(`blockers` — 예: `NOW_OUTSIDE_APPROVAL_WINDOW`, `EFFECTIVE_POLICY_UNVERIFIED`, `COST_CEILING_UNCONFIRMED`)를 `close --reason` 또는 HK 운영 기록으로 남기고 필요시 HK가 별도 재결정한다. 이 실패는 승인을 되돌리지 않는다.
++7. 그 다음에 HK가 GitHub 화면에서 **단 한 번** `workflow_dispatch`를 보낸다(branch `main`, `probe_id=DG3-PROBE-001`, `expected_sha=<최종 커밋>`).
+    - 응답이 성공으로 보여도, 실패로 보여도, 응답이 불명이어도 **두 번째 클릭·재요청을 하지 않는다(자동 재요청 금지).**
+    - 어떤 사본으로 `mark-requested`를 다시 호출해도 `APPROVAL_ALREADY_CONSUMED`(또는 상태 거부)로 차단된다.
+ 
+ ### 4.3 요청 직후 재조회·결속 (레코드 파일에 영속)
+ 
+-7. 즉시 새 run과 pending 실행을 재조회한다. 관찰 결과를 `obs.json`으로 만들어 `reconcile`에 전달한다:
++8. 즉시 새 run과 pending 실행을 재조회한다. 관찰 결과를 `obs.json`으로 만들어 `reconcile`에 전달한다:
+ 
+ ```json
+ {
+@@ -152,7 +178,7 @@
+ }
+ ```
+ 
+-`python3 tests/one_shot_dispatch_control.py reconcile --record rec.json --observation obs.json --now <UTC>`
++`python3 tests/one_shot_dispatch_control.py reconcile --record rec.json --observation obs.json`
+ 
+ | 관찰 결과 | 전이 | 다음 행동 |
+ |---|---|---|
+@@ -165,9 +191,9 @@
+ 
+ ### 4.4 종료·원복 (미해결 보존)
+ 
+-8. run 종료 후 즉시 조직 Actions 정책·hosted runner 차단을 원복하고, 원복 유효 상태를 재조회한다(Astra §12 단계 7).
+-9. 신규 workflow 파일만 제거하는 원복 커밋, 기존 4파일 SHA 재대조, 사용량·과금 재확인, run 원시 증거 보존.
+-10. `python3 tests/one_shot_dispatch_control.py close --record rec.json --reason "<종료 사유>" --now <UTC>` → `CLOSED`. 종료 후 이 `approval_id`는 재사용하지 않는다.
++9. run 종료 후 즉시 조직 Actions 정책·hosted runner 차단을 원복하고, 원복 유효 상태를 재조회한다(Astra §12 단계 7).
++10. 신규 workflow 파일만 제거하는 원복 커밋, 기존 4파일 SHA 재대조, 사용량·과금 재확인, run 원시 증거 보존.
++11. `python3 tests/one_shot_dispatch_control.py close --record rec.json --reason "<종료 사유>"` → `CLOSED`. 종료 후 이 `approval_id`는 재사용하지 않는다.
+     - `RUN_BOUND`/`ATTEMPT_FAILED_CONFIRMED_NO_RUN`에서 종료하면 `transition: CLOSED`, `closure.unresolved: false`, `closure.conclusion: RUN_BOUND_CLOSED_FOR_REVIEW | CONFIRMED_NO_RUN_CLOSED`.
+     - `REQUEST_ATTEMPTED`/`ATTEMPT_UNCERTAIN`/`INCIDENT_BLOCKED(OPEN)`에서 종료하면 **`transition: CLOSED_UNRESOLVED`, `closure.unresolved: true`**, 결론 `ATTEMPT_OUTCOME_UNRESOLVED | ATTEMPT_UNCERTAIN_UNRESOLVED | INCIDENT_BLOCKED_UNRESOLVED` — 실제 결과가 확정되지 않은 종료를 정상 종료 완료로 기록하지 않는다. `--reason`의 종료 사유가 `closure.closure_reason`에 보존된다.
+ 
+@@ -207,18 +233,21 @@
+ 2. `workflow_dispatch` API 자체는 여러 번 호출될 수 있고, `concurrency:`는 대기(pending) 후 순차 실행될 수 있다. 이 한계는 YAML만으로 제거할 수 없다. **정책이 기계적 exactly-once를 요구한다면 별도 통제가 확보되기 전까지 실행은 차단 상태여야 한다.**
+ 3. 소비 표식은 로컬 파일 시스템의 같은 디렉터리 안에서 원자적이다(`O_EXCL` + `flock` + fsync). 표식 디렉터리 자체를 지우거나 다른 디스크로 복제해 옮기는 행위는 통제 범위 밖이므로 **임의 삭제·이동·재생성 금지**를 운영 규칙으로 둔다.
+ 4. 그러므로 이 문서는 "YAML이 1회성을 자체 강제한다"고 주장하지 않는다. YAML의 `run_attempt == 1` 게이트, Python의 `RETRY_FORBIDDEN` 검사, 그리고 이 HK 수동 통제 3층을 합쳐 **중복 실행 가능성을 운영 절차로 차단**한다.
++5. 소비 성공과 실제 HK 클릭 사이에는 시간 차가 생길 수 있다. 승인 창 만료·정책/비용 조건 변경 시에는 dispatch하지 않는다는 규칙을 `click-check`(읽기 전용)로 확인한다. `CLICK_FORBIDDEN`은 승인을 재무장하지 않으며, 표식이 남아 있으므로 같은 `approval_id`를 다시 소비할 수도 없다. 필요하면 HK가 별도로 재결정한다.
+ 
+ ---
+ 
+-## 7. N01 종료 기준 대응 (R2.1)
++## 7. N01 종료 기준 대응 (R2.2)
+ 
+ | Astra 종료 기준 | 충족 증거 |
+ |---|---|
+-| 승인된 단일 실행 통제 방식이 최종 카드 및 실행 전 증거에 반영 | 이 문서 §1~§4 + `tests/one_shot_dispatch_control.py` + 회귀 시험 `E01~E42` (06 로그) |
++| 승인된 단일 실행 통제 방식이 최종 카드 및 실행 전 증거에 반영 | 이 문서 §1~§4 + `tests/one_shot_dispatch_control.py` + 회귀 시험 `E01~E47` (06 로그) |
+ | 실패·응답 불명 처리 절차가 실행 전 증거에 함께 반영 | §4.3 표(`ATTEMPT_UNCERTAIN`·`ATTEMPT_FAILED_CONFIRMED_NO_RUN`·`INCIDENT_BLOCKED`) + 시험 E16·E17·E20~E22·E35 |
+ | 영속 승인 소비 재호출 거부 (R2.1) | §2.4 표식 + E29(반복 CLI)·E30(이전 사본)·E31(동시)·E42(원자 영속·재읽기) |
+ | 승인 소비 저장 실패 시 안전 중단 (R2.1) | §2.4 실패 의미 + E32(표식 저장소 불가·레코드 영속 실패 모두 성공 미보고·GO 차단) |
+ | 소비 시점 GO 결속 (R2.1) | §3 마지막 문단 + E33(유효 창 경과)·E34(비용·정책·사용량 미충족) |
+-| 미해결 상태 종료 시 결론·미확인 보존 (R2.1) | §2.3 불변식 5 + §4.4 10항 + E37·E38 |
++| 잠금 내부 실제 UTC·최신 evidence 결속 (R2.2) | §3.1 + `mark_requested` 잠금 내부 순서 + E43(잠금 대기 중 만료 거부)·E44(잠금 대기 중 비용/정책 변경 거부)·E45(운영 CLI `--now` 거부)·E46(유효 최신 증거·현재 시각 1회 소비) |
++| 실제 HK 클릭 시점 승인 창·조건 확인 (R2.2) | §4.2 6항 + `pre_click_check`/`click-check` + E47(유효 클릭 허용·만료/조건 변경 시 `CLICK_FORBIDDEN`·표식 유지·재무장 금지) |
++| 미해결 상태 종료 시 결론·미확인 보존 (R2.1) | §2.3 불변식 5 + §4.4 11항 + E37·E38 |
+ | 서버 측 exactly-once 보장으로 주장하지 않음 | 문서 머리말·§6 경계 선언 |
+ | 별도 제품 원장·DB·외부 서비스 생성 금지 | 로컬 JSON 레코드 파일 1개 + 로컬 표식 디렉터리 + 로컬 CLI만 사용(네트워크 0회) |
+--- a/r2.1/tests/one_shot_dispatch_control.py  (R2.1 sha256 313186737b7ce327d740b68f75f83d09af4deca31f9fad3f178b07ebdd06585f)
++++ b/r2.2/tests/one_shot_dispatch_control.py  (R2.2 sha256 9b2488cc9168b9d1d5eaca190dbc9f5de21fb6961ef248b73da107c7f91b2361)
+@@ -1,10 +1,33 @@
+ #!/usr/bin/env python3
+ # -*- coding: utf-8 -*-
+-"""IAAS DG-3 one-shot dispatch control state machine and gate verifier (DG3P-N01, R2.1).
++"""IAAS DG-3 one-shot dispatch control state machine and gate verifier (DG3P-N01, R2.2).
+ 
+ Offline, stdlib-only. This is an HK-side procedural control for a *single*
+ manual `workflow_dispatch`, not a server-side exactly-once guarantee.
+ 
++R2.2 consumption-time input binding (DG3P-N01 final residual fix)
++  * `mark-requested` establishes the inputs of the consumption-time GO check
++    INSIDE the exclusive store lock, after the marker check and the
++    authoritative record re-read succeed:
++      - the evidence file is re-read from `--evidence` at that point (the
++        operational CLI never pre-loads evidence before the lock); unreadable,
++        unparseable, non-object or incomplete evidence is refused;
++      - the approval time is the real system UTC read at that point (after the
++        lock). The operational `mark-requested` CLI has NO `--now` option; a
++        synthetic clock is available only to in-process tests via `clock=`/`now=`.
++      - the full GO pre-dispatch check is executed against that fresh evidence
++        and that fresh time; blockers are returned in the refusal payload.
++      - the consumption marker's `consumed_at_utc`, the `REQUEST_ATTEMPTED`
++        event timestamp and the result `consumed_at_utc` are that same check time.
++    The durable marker mechanism and record persistence design of R2.1 are
++    unchanged.
++  * `click-check` / `pre_click_check` is a read-only guard for the HK manual
++    click: after consumption succeeds, dispatch is permitted only while the
++    current evidence and the real current UTC still satisfy the approval window
++    and every GO condition, with the consumption marker present and bound to
++    this record. Expiry or a changed condition yields `CLICK_FORBIDDEN`; the
++    marker is retained, the record is not re-armed and no state is rewritten.
++
+ R2.1 durable consumption (DG3P-N01 residual fix)
+   * `mark-requested` no longer only prints a new record. Before the request may be
+     sent it (1) takes an exclusive per-store lock, (2) re-reads the authoritative
+@@ -37,7 +60,8 @@
+ 
+ CLI
+   python3 one_shot_dispatch_control.py check --record rec.json --evidence ev.json [--marker-dir DIR] [--now ISO]
+-  python3 one_shot_dispatch_control.py mark-requested --record rec.json --evidence ev.json --marker-dir DIR [--now ISO] [--actor HK]
++  python3 one_shot_dispatch_control.py mark-requested --record rec.json --evidence ev.json --marker-dir DIR [--actor HK]
++  python3 one_shot_dispatch_control.py click-check --record rec.json --evidence ev.json --marker-dir DIR
+   python3 one_shot_dispatch_control.py reconcile --record rec.json --observation obs.json [--now ISO]
+   python3 one_shot_dispatch_control.py close --record rec.json [--reason TEXT] [--now ISO]
+ 
+@@ -46,6 +70,11 @@
+   also writes the exclusive consumption marker into --marker-dir. The record path
+   is the single authoritative record file: earlier copies must not be used as
+   operational input (the marker, keyed by approval_id, blocks them anyway).
++
++  `mark-requested` has NO `--now` option in R2.2: it always uses the system UTC
++  clock read inside the store lock. `--now` on `check`/`reconcile`/`close` is a
++  synthetic-test option; operational HK calls omit it so the real system UTC is
++  recorded.
+ """
+ from __future__ import annotations
+ 
+@@ -341,37 +370,9 @@
+     return []
+ 
+ 
+-def pre_dispatch_check(record: dict, evidence: dict, now: str | None = None, *, marker_dir=None) -> dict:
+-    """Return GO only when the record is un-attempted and every HK precondition holds.
+-
+-    When marker_dir is provided, a consumed/corrupt marker or an unusable marker
+-    store also blocks GO (fail-closed against record copies).
+-    """
+-    now_ts = now or _utc_now()
++def _evidence_condition_blockers(evidence: dict, now_ts: str, record: dict) -> list[str]:
++    """Field, value and approval-window blockers of a complete evidence object."""
+     blockers: list[str] = []
+-
+-    r_errs = record_errors(record)
+-    if r_errs:
+-        blockers.extend(r_errs)
+-        return {"verdict": "BLOCKED", "blockers": blockers, "now": now_ts}
+-
+-    state = record.get("state")
+-    if state != "APPROVED_NOT_ATTEMPTED":
+-        blockers.append(f"STATE_NOT_ARMED:{state}")
+-    if record.get("attempted") is not False or attempt_events(record):
+-        blockers.append("PRIOR_ATTEMPT_RECORDED")
+-    if record.get("terminal") is not False:
+-        blockers.append("RECORD_TERMINAL")
+-
+-    if not isinstance(evidence, dict):
+-        blockers.append("EVIDENCE_NOT_OBJECT")
+-        return {"verdict": "BLOCKED", "blockers": blockers, "now": now_ts}
+-    for key in REQUIRED_EVIDENCE_KEYS:
+-        if key not in evidence:
+-            blockers.append(f"EVIDENCE_MISSING:{key}")
+-    if any(b.startswith("EVIDENCE_MISSING:") for b in blockers):
+-        return {"verdict": "BLOCKED", "blockers": blockers, "now": now_ts}
+-
+     if evidence.get("approval_id") != record.get("approval_id"):
+         blockers.append("APPROVAL_ID_MISMATCH")
+     if evidence.get("probe_id") != PROBE_ID:
+@@ -408,6 +409,40 @@
+             blockers.append("NOW_OUTSIDE_APPROVAL_WINDOW")
+     except Exception:  # noqa: BLE001
+         blockers.append("APPROVAL_WINDOW_INVALID")
++    return blockers
++
++
++def pre_dispatch_check(record: dict, evidence: dict, now: str | None = None, *, marker_dir=None) -> dict:
++    """Return GO only when the record is un-attempted and every HK precondition holds.
++
++    When marker_dir is provided, a consumed/corrupt marker or an unusable marker
++    store also blocks GO (fail-closed against record copies).
++    """
++    now_ts = now or _utc_now()
++    blockers: list[str] = []
++
++    r_errs = record_errors(record)
++    if r_errs:
++        blockers.extend(r_errs)
++        return {"verdict": "BLOCKED", "blockers": blockers, "now": now_ts}
++
++    state = record.get("state")
++    if state != "APPROVED_NOT_ATTEMPTED":
++        blockers.append(f"STATE_NOT_ARMED:{state}")
++    if record.get("attempted") is not False or attempt_events(record):
++        blockers.append("PRIOR_ATTEMPT_RECORDED")
++    if record.get("terminal") is not False:
++        blockers.append("RECORD_TERMINAL")
++
++    if not isinstance(evidence, dict):
++        blockers.append("EVIDENCE_NOT_OBJECT")
++        return {"verdict": "BLOCKED", "blockers": blockers, "now": now_ts}
++    missing = [f"EVIDENCE_MISSING:{key}" for key in REQUIRED_EVIDENCE_KEYS if key not in evidence]
++    if missing:
++        blockers.extend(missing)
++        return {"verdict": "BLOCKED", "blockers": blockers, "now": now_ts}
++
++    blockers.extend(_evidence_condition_blockers(evidence, now_ts, record))
+ 
+     if marker_dir is not None:
+         store_blockers = _marker_store_blockers(marker_dir)
+@@ -422,15 +457,90 @@
+     return {"verdict": "GO" if not blockers else "BLOCKED", "blockers": blockers, "now": now_ts}
+ 
+ 
+-def mark_requested(record: dict, evidence: dict, now: str | None = None, actor: str = "HK", *,
+-                   record_path=None, marker_dir=None) -> tuple[dict, dict]:
++def pre_click_check(record: dict, evidence: dict, now: str | None = None, *, marker_dir=None) -> dict:
++    """HK manual-click guard after consumption (DG3P-N01 R2.2). Read-only.
++
++    Returns CLICK_PERMITTED only when the record is a valid consumed
++    (REQUEST_ATTEMPTED) record, the approval-id consumption marker is PRESENT and
++    bound to this record digest, and the current evidence satisfies the approval
++    window and every GO condition at `now` (real system UTC when omitted).
++    Otherwise CLICK_FORBIDDEN with blockers. It never rewrites the record or the
++    marker: expiry or a changed condition must not re-arm the approval.
++    """
++    now_ts = now or _utc_now()
++    blockers: list[str] = []
++    r_errs = record_errors(record)
++    if r_errs:
++        return {"verdict": "CLICK_FORBIDDEN", "dispatch_permitted": False, "rearmed": False,
++                "marker_retained": True, "blockers": r_errs, "now": now_ts}
++
++    state = record.get("state")
++    if state != "REQUEST_ATTEMPTED":
++        blockers.append(f"STATE_NOT_CONSUMED_AWAITING_CLICK:{state}")
++    if record.get("terminal") is not False:
++        blockers.append("RECORD_TERMINAL")
++
++    if marker_dir is None or not str(marker_dir).strip():
++        blockers.append("CONSUMPTION_MARKER_DIR_REQUIRED")
++    else:
++        store_blockers = _marker_store_blockers(marker_dir)
++        blockers.extend(store_blockers)
++        if not store_blockers:
++            st = inspect_consumption_marker(marker_dir, record.get("approval_id"))
++            if st["status"] == "ABSENT":
++                blockers.append("CONSUMPTION_MARKER_MISSING")
++            elif st["status"] == "CORRUPT":
++                blockers.append("CONSUMPTION_MARKER_CORRUPT")
++            else:
++                marker = st["marker"] or {}
++                if marker.get("record_sha256_after") != _record_digest(record):
++                    blockers.append("CONSUMPTION_MARKER_RECORD_BINDING_MISMATCH")
++                try:
++                    consumed_dt = _parse_ts(marker.get("consumed_at_utc"))
++                    now_dt = _parse_ts(now_ts)
++                    if consumed_dt > now_dt:
++                        blockers.append("CONSUMPTION_TIME_AFTER_CLICK_CHECK")
++                except Exception:  # noqa: BLE001
++                    blockers.append("CONSUMPTION_MARKER_CORRUPT")
++
++    if not isinstance(evidence, dict):
++        blockers.append("EVIDENCE_NOT_OBJECT")
++    else:
++        missing = [f"EVIDENCE_MISSING:{key}" for key in REQUIRED_EVIDENCE_KEYS if key not in evidence]
++        if missing:
++            blockers.extend(missing)
++        else:
++            blockers.extend(_evidence_condition_blockers(evidence, now_ts, record))
++
++    permitted = not blockers
++    return {
++        "verdict": "CLICK_PERMITTED" if permitted else "CLICK_FORBIDDEN",
++        "dispatch_permitted": permitted,
++        "rearmed": False,
++        "marker_retained": True,
++        "blockers": blockers,
++        "now": now_ts,
++    }
++
++
++def mark_requested(record: dict, evidence: dict | None = None, now: str | None = None,
++                   actor: str = "HK", *, record_path=None, marker_dir=None,
++                   evidence_path=None, clock=None) -> tuple[dict, dict]:
+     """Durably consume the approval before the dispatch request is sent (once per approval_id).
+ 
++    R2.2 consumption-time input binding: after the exclusive store lock is taken
++    (and the marker check and authoritative record re-read succeed), the evidence
++    is re-read from `evidence_path` INSIDE the lock and the current UTC time is
++    obtained INSIDE the lock (`clock` is an in-process synthetic-test injection;
++    the operational CLI has no `--now` and never passes `clock`/`evidence`).
++    The full GO check runs on that fresh evidence at that fresh time; the
++    consumption marker's `consumed_at_utc`, the REQUEST_ATTEMPTED event and the
++    result `consumed_at_utc` are that same time.
++
+     Success (`REQUEST_ATTEMPTED_OK`) is reported only after the exclusive
+     consumption marker is created, fsynced and read back, and the updated record
+     has been atomically persisted to `record_path` and read back.
+     """
+-    now_ts = now or _utc_now()
+     r_errs = record_errors(record)
+     if r_errs:
+         return copy.deepcopy(record), {"transition": "REFUSED", "reason": "RECORD_INVALID", "errors": r_errs}
+@@ -495,13 +605,55 @@
+         if on_disk != record:
+             return copy.deepcopy(record), {"transition": "REFUSED", "reason": "RECORD_DISK_MISMATCH"}
+ 
+-        # 3) revalidate the full GO preconditions at the consumption time
++        # 3) R2.2: re-read the current evidence INSIDE the lock (operational path)
++        evidence_source = "IN_PROCESS_SYNTHETIC"
++        if evidence_path is not None:
++            evidence_source = "EVIDENCE_FILE_REREAD_IN_LOCK"
++            try:
++                raw_evidence = pathlib.Path(evidence_path).read_text(encoding="utf-8")
++            except Exception as exc:  # noqa: BLE001
++                return copy.deepcopy(record), {
++                    "transition": "REFUSED",
++                    "reason": "EVIDENCE_READ_FAILED",
++                    "detail": type(exc).__name__,
++                }
++            try:
++                fresh_evidence = json.loads(raw_evidence)
++            except Exception as exc:  # noqa: BLE001
++                return copy.deepcopy(record), {
++                    "transition": "REFUSED",
++                    "reason": "EVIDENCE_UNPARSEABLE",
++                    "detail": type(exc).__name__,
++                }
++            if not isinstance(fresh_evidence, dict):
++                return copy.deepcopy(record), {"transition": "REFUSED", "reason": "EVIDENCE_NOT_OBJECT"}
++            evidence = fresh_evidence
++        elif evidence is None:
++            return copy.deepcopy(record), {"transition": "REFUSED", "reason": "EVIDENCE_REQUIRED"}
++
++        # 4) R2.2: establish the consumption time INSIDE the lock.
++        #    The operational CLI has no --now; the default is the real system UTC
++        #    read here, after lock acquisition. `clock` / `now` are in-process
++        #    synthetic-test injections only.
++        if clock is not None:
++            now_ts = clock()
++            now_basis = "SYNTHETIC_CLOCK"
++        elif now is not None:
++            now_ts = now
++            now_basis = "SYNTHETIC_CLOCK"
++        else:
++            now_ts = _utc_now()
++            now_basis = "SYSTEM_UTC_AFTER_LOCK"
++        evidence_sha256 = hashlib.sha256(_canonical_json_bytes(evidence)).hexdigest()
++
++        # 5) revalidate the full GO preconditions on the fresh evidence and time
+         check = pre_dispatch_check(record, evidence, now_ts, marker_dir=marker_dir)
+         if check["verdict"] != "GO":
+             return copy.deepcopy(record), {
+                 "transition": "REFUSED",
+                 "reason": "PREDISPATCH_NOT_GO_AT_CONSUMPTION",
+                 "blockers": check["blockers"],
++                "now": now_ts,
+             }
+ 
+         new_record = copy.deepcopy(record)
+@@ -524,7 +676,7 @@
+         }
+         marker_bytes = _canonical_json_bytes(marker) + b"\n"
+ 
+-        # 4) exclusive marker creation (atomic single winner across processes)
++        # 6) exclusive marker creation (atomic single winner across processes)
+         try:
+             fd = os.open(str(marker_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+         except FileExistsError:
+@@ -568,7 +720,7 @@
+                 "marker": str(marker_path),
+             }
+ 
+-        # 5) atomically persist the consumed record and verify the readback
++        # 7) atomically persist the consumed record and verify the readback
+         try:
+             _atomic_write_json(record_path, new_record)
+             persisted = json.loads(record_path.read_text(encoding="utf-8"))
+@@ -593,6 +745,10 @@
+             "marker_sha256": hashlib.sha256(marker_bytes).hexdigest(),
+             "record_persisted": True,
+             "record_path": str(record_path),
++            "consumed_at_utc": now_ts,
++            "now_basis": now_basis,
++            "evidence_source": evidence_source,
++            "evidence_sha256": evidence_sha256,
+         }
+     finally:
+         try:
+@@ -796,7 +952,7 @@
+ 
+ 
+ def main(argv=None) -> int:
+-    ap = argparse.ArgumentParser(description="IAAS DG-3 one-shot dispatch control verifier (N01 R2.1)")
++    ap = argparse.ArgumentParser(description="IAAS DG-3 one-shot dispatch control verifier (N01 R2.2)")
+     sub = ap.add_subparsers(dest="cmd", required=True)
+ 
+     p = sub.add_parser("check")
+@@ -809,8 +965,14 @@
+     p.add_argument("--record", required=True)
+     p.add_argument("--evidence", required=True)
+     p.add_argument("--marker-dir", required=True)
+-    p.add_argument("--now", default=None)
+     p.add_argument("--actor", default="HK")
++    # R2.2: no --now option. The consumption time is the real system UTC read
++    # inside the consumption lock (synthetic clock injection is in-process only).
++
++    p = sub.add_parser("click-check")
++    p.add_argument("--record", required=True)
++    p.add_argument("--evidence", required=True)
++    p.add_argument("--marker-dir", required=True)
+ 
+     p = sub.add_parser("reconcile")
+     p.add_argument("--record", required=True)
+@@ -830,10 +992,16 @@
+             _dump(res)
+             return 0 if res["verdict"] == "GO" else 1
+         if args.cmd == "mark-requested":
+-            new, res = mark_requested(record, _load(args.evidence), args.now, args.actor,
+-                                      record_path=args.record, marker_dir=args.marker_dir)
++            # R2.2: pass the evidence PATH only; mark_requested re-reads it inside
++            # the lock and uses the real system UTC (no --now, no pre-lock load).
++            new, res = mark_requested(record, actor=args.actor, record_path=args.record,
++                                      marker_dir=args.marker_dir, evidence_path=args.evidence)
+             _dump({"result": res, "record": new})
+             return 0 if res["transition"] == "REQUEST_ATTEMPTED_OK" else 2
++        if args.cmd == "click-check":
++            res = pre_click_check(record, _load(args.evidence), None, marker_dir=args.marker_dir)
++            _dump(res)
++            return 0 if res["verdict"] == "CLICK_PERMITTED" else 1
+         if args.cmd == "reconcile":
+             new, res = reconcile_runs(record, _load(args.observation), args.now, record_path=args.record)
+             _dump({"result": res, "record": new})
+--- a/r2.1/tests/r2_regression_harness.py  (R2.1 sha256 206db4a3c14a8e1b28ac37fcebb1022d8ccd465a2c56a6bbd6b4419241728b40)
++++ b/r2.2/tests/r2_regression_harness.py  (R2.2 sha256 5b495c393688a06e14830d5300088217d6a8affe5c66d5d86ab0ef06d7d7b1d4)
+@@ -1,16 +1,17 @@
+ #!/usr/bin/env python3
+ # -*- coding: utf-8 -*-
+-"""IAAS DG-3 prep pack R2.1 — offline regression / negative-control harness.
++"""IAAS DG-3 prep pack R2.2 — offline regression / negative-control harness.
+ 
+-Validates the R2.1 residual remediation package (DG3P-N01 / DG3P-N03) in the
+-parent directory on top of the R2 regression baseline:
+-  01-PROBE-WORKFLOW.yml   template: v14.26 + PROBE-PATCH-01 + PROBE-PATCH-02 (byte-identical to R2)
++Validates the R2.2 targeted delta package (DG3P-N01 final residual: consumption-
++time clock and evidence binding inside the lock, click-time guard) in the parent
++directory on top of the R2.1 regression baseline:
++  01-PROBE-WORKFLOW.yml   template: v14.26 + PROBE-PATCH-01 + PROBE-PATCH-02 (byte-identical to R2.1)
+   02-PROBE-SCRIPT.py      byte-identical to R1 / inline heredoc (PROBE-PATCH-01 kept)
+-  03-ONE-SHOT-DISPATCH-CONTROL.md  N01 durable consumption procedure
++  03-ONE-SHOT-DISPATCH-CONTROL.md  N01 durable consumption procedure (R2.2 clock/evidence binding)
+   tests/dg3-capability-result.schema.json  mandatory_success requires truncated
+-  04-RESULT-VALIDATOR.py  DG3P-N03 acceptance validator (R2.1 fail-closed nested evidence)
+-  tests/one_shot_dispatch_control.py       DG3P-N01 state machine + durable consumption marker
+-  tests/render_final_candidate.py          numeric pin renderer (fullmatch + reviewed template pin)
++  04-RESULT-VALIDATOR.py  DG3P-N03 acceptance validator (byte-identical to R2.1)
++  tests/one_shot_dispatch_control.py       DG3P-N01 state machine + durable consumption marker (R2.2)
++  tests/render_final_candidate.py          numeric pin renderer (byte-identical to R2.1)
+ 
+ Layers
+   A. Static checks on the template / rendered candidate / script / schema.
+@@ -23,9 +24,9 @@
+      validator self-tests (M02 terminology: positive / negative / self-test split
+      is counted and reported separately).
+   E. One-shot dispatch control state machine tests (DG3P-N01), including the R2.1
+-     durable marker controls E29..E42 (repeated CLI, old copy, concurrency,
+-     persistence failure, consumption-time GO revalidation, unresolved close).
+-  F. Package provenance / document / upstream-untouched checks (M01..M03 + R2.1).
++     durable marker controls E29..E42 and the R2.2 consumption-time binding and
++     click-time guard controls E43..E47.
++  F. Package provenance / document / upstream-untouched checks (M01..M03 + R2.2).
+ 
+ Exit code 0 only if every expectation holds. No network call, no GitHub write.
+ """
+@@ -33,6 +34,7 @@
+ 
+ import datetime
+ import errno
++import fcntl
+ import hashlib
+ import importlib.util
+ import json
+@@ -42,6 +44,7 @@
+ import subprocess
+ import sys
+ import tempfile
++import time
+ 
+ import yaml
+ 
+@@ -57,17 +60,24 @@
+ RENDER_PATH = HERE / 'render_final_candidate.py'
+ DOC03_PATH = PKG / '03-ONE-SHOT-DISPATCH-CONTROL.md'
+ DOC08_PATH = PKG / '08-REVIEW-REQUEST.md'
+-DIFF_PATH = PKG / '05-R2-TO-R2.1.diff'
++DIFF_PATH = PKG / '05-R2.1-TO-R2.2.diff'
+ R2_PKG = PKG.parent / 'iaas-dg3-probe-prep-r2-20270101'
+ R1_PKG = PKG.parent / 'iaas-dg3-probe-prep-20270101'
++R2_1_PKG = PKG.parent / 'iaas-dg3-probe-prep-r2-1-20270101'
+ DG1_REPLY = pathlib.Path('/workspace/iaas-interop/inbox/IAAS-DG1-PRE-A-READINESS-PACK-20270101-R1/reply-raw.txt')
+ DG3_REPLY = pathlib.Path('/workspace/iaas-interop/inbox/IAAS-DG3-PROBE-PREP-20270101-R1/reply-raw.txt')
+ DG3_R2_REPLY = pathlib.Path('/workspace/iaas-interop/inbox/IAAS-DG3-PROBE-PREP-20270101-R2/reply-raw.txt')
+-WORK_ROOT = pathlib.Path('/workspace/dg3-r2_1-work/sandbox-runs')
++DG3_R21_REPLY = pathlib.Path('/workspace/iaas-interop/inbox/IAAS-DG3-PROBE-PREP-20270101-R2.1/reply-raw.txt')
++WORK_ROOT = pathlib.Path('/workspace/dg3-r2_2-work/sandbox-runs')
+ 
+ R2_REPLY_SHA256 = '43008394c2a03e58b3135ef3437182dca020f7ed71fe6ac15e5b8bf26cc64808'
++R21_REPLY_SHA256 = 'a093713d2ea9c6f07803e3494da1bef9fe85627d94ede4f346a2214d603be474'
+ R1_TEMPLATE_SHA256 = 'f6b8a60945cbb6af20023607f6e1aeb45841e965ef5dd947a651e06e37511f6b'
+ R1_SCRIPT_SHA256 = 'e98e63511bb7b499b8e009b5ad9b3809b1bf69fb591d5c56b26332a94058fe61'
++R21_VALIDATOR_SHA256 = 'd1bd87d30d872da2aaa221fbbab47b13ca46cb6ba8cdbd46ea41222ca827581e'
++R21_SCHEMA_SHA256 = 'e63188233585c41583d1cfcdbedef430a9d989b9e9f497c977ef38201ad73224'
++R21_RENDERER_SHA256 = '2d888b146ff3e1d5b047b003e89901a6919b1dfa3a8e5d6725e40db5812ee6ae'
++R21_SCAN_SHA256 = 'ce35910eadeae8fd71362991bc0a14712a081fd9f99391273218b0f5b415ee6c'
+ 
+ TEST_REPO_ID = '900000123'
+ TEST_ACTOR_ID = '348796223'
+@@ -1373,6 +1383,23 @@
+     return ev
+ 
+ 
++def _live_evidence(margin_before_s=3600, margin_after_s=3600, **over):
++    """Evidence with an approval window around the real current UTC (operational CLI tests).
++
++    R2.2: `mark-requested` has no --now and reads the real system UTC inside the
++    consumption lock, so CLI tests expecting GO must carry a live window.
++    """
++    t = datetime.datetime.now(datetime.timezone.utc)
++    return _mk_evidence(
++        approval_window_start_utc=(t - datetime.timedelta(seconds=margin_before_s)).isoformat(),
++        approval_window_end_utc=(t + datetime.timedelta(seconds=margin_after_s)).isoformat(),
++        **over)
++
++
++def _utc_now_dt():
++    return datetime.datetime.now(datetime.timezone.utc)
++
++
+ def _attempted_record(control, state='REQUEST_ATTEMPTED'):
+     return _mk_record(control, state=state, attempted=True,
+                       events=EVENTS_BASE + [{'ts': NOW, 'event': 'REQUEST_ATTEMPTED', 'actor': 'HK'}])
+@@ -1394,7 +1421,7 @@
+ def section_e(ctx_a: dict) -> None:
+     log('')
+     log('=' * 96)
+-    log('SECTION E — ONE-SHOT DISPATCH CONTROL STATE MACHINE (DG3P-N01, R2.1 durable consumption)')
++    log('SECTION E — ONE-SHOT DISPATCH CONTROL STATE MACHINE (DG3P-N01, R2.2 consumption-time binding)')
+     log('=' * 96)
+     control = load_module(CONTROL_PATH, 'dg3_one_shot_control')
+     rec = _mk_record(control)
+@@ -1406,6 +1433,17 @@
+         mdir.mkdir()
+         return d, mdir
+ 
++    def lock_consume_store(mdir: pathlib.Path) -> int:
++        fd = os.open(str(mdir / '.consume.lock'), os.O_RDWR | os.O_CREAT, 0o600)
++        fcntl.flock(fd, fcntl.LOCK_EX)
++        return fd
++
++    def unlock_consume_store(fd: int) -> None:
++        try:
++            fcntl.flock(fd, fcntl.LOCK_UN)
++        finally:
++            os.close(fd)
++
+     def write_rec(d: pathlib.Path, record: dict, name: str = 'rec.json') -> pathlib.Path:
+         p = d / name
+         p.write_text(json.dumps(record, ensure_ascii=False, indent=2, sort_keys=True))
+@@ -1606,17 +1644,19 @@
+ 
+     # ==================================================================================
+     # R2.1 durable consumption controls (E29..E42, Astra v14.28 N01 required actions)
++    # R2.2 note: the operational mark-requested CLI has no --now; CLI tests below use
++    # live-window evidence and omit --now (check/reconcile/close keep --now for tests).
+     # ==================================================================================
+ 
+     # E29 — same approval record file consumed twice via the real CLI: second call refused.
+     d29, m29 = new_ws('e29')
+     rp29 = write_rec(d29, rec)
+-    evp29 = write_json(d29, 'ev.json', ev)
++    evp29 = write_json(d29, 'ev.json', _live_evidence())
+     p29_1 = run_cli(['mark-requested', '--record', str(rp29), '--evidence', str(evp29),
+-                     '--marker-dir', str(m29), '--now', NOW])
++                     '--marker-dir', str(m29)])
+     disk29_1 = json.loads(rp29.read_text())
+     p29_2 = run_cli(['mark-requested', '--record', str(rp29), '--evidence', str(evp29),
+-                     '--marker-dir', str(m29), '--now', NOW])
++                     '--marker-dir', str(m29)])
+     o29_2 = parse_cli_out(p29_2)
+     disk29_2 = json.loads(rp29.read_text())
+     check('E29-cli-mark-requested-twice-second-refused',
+@@ -1631,15 +1671,15 @@
+     # and check/front gate on that copy is BLOCKED.
+     d30, m30 = new_ws('e30')
+     rp30 = write_rec(d30, rec, 'rec.json')
+-    evp30 = write_json(d30, 'ev.json', ev)
++    evp30 = write_json(d30, 'ev.json', _live_evidence())
+     p30_1 = run_cli(['mark-requested', '--record', str(rp30), '--evidence', str(evp30),
+-                     '--marker-dir', str(m30), '--now', NOW])
++                     '--marker-dir', str(m30)])
+     rp30_old = write_rec(d30, rec, 'rec_old_copy.json')
+     p30_2 = run_cli(['mark-requested', '--record', str(rp30_old), '--evidence', str(evp30),
+-                     '--marker-dir', str(m30), '--now', NOW])
++                     '--marker-dir', str(m30)])
+     o30_2 = parse_cli_out(p30_2)
+     p30_chk = run_cli(['check', '--record', str(rp30_old), '--evidence', str(evp30),
+-                       '--marker-dir', str(m30), '--now', NOW])
++                       '--marker-dir', str(m30)])
+     o30_chk = parse_cli_out(p30_chk)
+     check('E30-earlier-copy-same-approval-reuse-refused',
+           p30_1.returncode == 0 and p30_2.returncode != 0
+@@ -1653,11 +1693,11 @@
+ 
+     # E31 — concurrent consumption attempts: at most one success, one marker, one consumed record.
+     d31, m31 = new_ws('e31')
+-    evp31 = write_json(d31, 'ev.json', ev)
++    evp31 = write_json(d31, 'ev.json', _live_evidence())
+     recpaths31 = [write_rec(d31, rec, f'rec_{i}.json') for i in range(8)]
+     procs31 = [subprocess.Popen(
+         [sys.executable, str(CONTROL_PATH), 'mark-requested', '--record', str(rp_i),
+-         '--evidence', str(evp31), '--marker-dir', str(m31), '--now', NOW],
++         '--evidence', str(evp31), '--marker-dir', str(m31)],
+         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for rp_i in recpaths31]
+     outs31 = [p.communicate(timeout=120) for p in procs31]
+     rcs31 = [p.returncode for p in procs31]
+@@ -1680,14 +1720,14 @@
+     # (a) marker store unusable (read-only marker dir): mark refused, check BLOCKED.
+     d32, m32 = new_ws('e32a')
+     rp32 = write_rec(d32, rec)
+-    evp32 = write_json(d32, 'ev.json', ev)
++    evp32 = write_json(d32, 'ev.json', _live_evidence())
+     m32.chmod(0o500)
+     p32a = run_cli(['mark-requested', '--record', str(rp32), '--evidence', str(evp32),
+-                    '--marker-dir', str(m32), '--now', NOW])
++                    '--marker-dir', str(m32)])
+     o32a = parse_cli_out(p32a)
+     disk32a = json.loads(rp32.read_text())
+     p32a_chk = run_cli(['check', '--record', str(rp32), '--evidence', str(evp32),
+-                        '--marker-dir', str(m32), '--now', NOW])
++                        '--marker-dir', str(m32)])
+     o32a_chk = parse_cli_out(p32a_chk)
+     m32.chmod(0o700)
+     ok32a = (p32a.returncode != 0 and o32a['result']['transition'] == 'REFUSED'
+@@ -1701,19 +1741,19 @@
+     rdir32b = d32b / 'readonly_record_dir'
+     rdir32b.mkdir()
+     rp32b = write_rec(rdir32b, rec)
+-    evp32b = write_json(d32b, 'ev.json', ev)
++    evp32b = write_json(d32b, 'ev.json', _live_evidence())
+     rdir32b.chmod(0o500)
+     p32b = run_cli(['mark-requested', '--record', str(rp32b), '--evidence', str(evp32b),
+-                    '--marker-dir', str(m32b), '--now', NOW])
++                    '--marker-dir', str(m32b)])
+     o32b = parse_cli_out(p32b)
+     disk32b = json.loads(rp32b.read_text())
+     rdir32b.chmod(0o700)
+     p32b_chk = run_cli(['check', '--record', str(rp32b), '--evidence', str(evp32b),
+-                        '--marker-dir', str(m32b), '--now', NOW])
++                        '--marker-dir', str(m32b)])
+     o32b_chk = parse_cli_out(p32b_chk)
+     old32b = write_rec(d32b, rec, 'rec_copy.json')
+     p32b_again = run_cli(['mark-requested', '--record', str(old32b), '--evidence', str(evp32b),
+-                          '--marker-dir', str(m32b), '--now', NOW])
++                          '--marker-dir', str(m32b)])
+     o32b_again = parse_cli_out(p32b_again)
+     ok32b = (p32b.returncode != 0 and o32b['result']['transition'] == 'PERSISTENCE_UNCERTAIN'
+              and o32b['result'].get('reason') == 'RECORD_PERSIST_FAILED_MARKER_RETAINED'
+@@ -1726,16 +1766,19 @@
+           f'a_res={o32a.get("result")} a_chk={o32a_chk.get("blockers")} '
+           f'b_res={o32b.get("result")} b_chk={o32b_chk.get("blockers")} b_again={o32b_again.get("result")}')
+ 
+-    # E33 — approval window expired at consumption time (GO at NOW, refuse at window end).
++    # E33 — approval window already expired at consumption time (GO inside the window, refused
++    # at the real clock; R2.2 operational mark-requested has no --now).
+     d33, m33 = new_ws('e33')
+     rp33 = write_rec(d33, rec)
+-    evp33 = write_json(d33, 'ev.json', ev)
+-    go_at_now = control.pre_dispatch_check(rec, ev, NOW)['verdict'] == 'GO'
++    ev33_past = _mk_evidence(approval_window_start_utc='2020-01-01T05:00:00+00:00',
++                             approval_window_end_utc='2020-01-01T07:00:00+00:00')
++    evp33 = write_json(d33, 'ev.json', ev33_past)
++    go_in_window = control.pre_dispatch_check(rec, ev33_past, '2020-01-01T06:00:00+00:00')['verdict'] == 'GO'
+     p33 = run_cli(['mark-requested', '--record', str(rp33), '--evidence', str(evp33),
+-                   '--marker-dir', str(m33), '--now', '2027-01-01T07:00:00+00:00'])
++                   '--marker-dir', str(m33)])
+     o33 = parse_cli_out(p33)
+     check('E33-consumption-after-approval-window-expired-refused',
+-          go_at_now and p33.returncode != 0 and o33['result']['transition'] == 'REFUSED'
++          go_in_window and p33.returncode != 0 and o33['result']['transition'] == 'REFUSED'
+           and o33['result']['reason'] == 'PREDISPATCH_NOT_GO_AT_CONSUMPTION'
+           and 'NOW_OUTSIDE_APPROVAL_WINDOW' in o33['result'].get('blockers', [])
+           and json.loads(rp33.read_text()) == rec and not list(m33.glob('consumed-*.json')),
+@@ -1750,11 +1793,11 @@
+         ('policy', {'effective_policy_verified': False}, 'EFFECTIVE_POLICY_UNVERIFIED'),
+         ('usage', {'included_usage_remaining_minutes': 64}, 'INCLUDED_USAGE_INSUFFICIENT'),
+     ):
+-        ev_bad = _mk_evidence(**over)
++        ev_bad = _live_evidence(**over)
+         rp_i = write_rec(d34, rec, f'rec_{tag}.json')
+         evp_i = write_json(d34, f'ev_{tag}.json', ev_bad)
+         p_i = run_cli(['mark-requested', '--record', str(rp_i), '--evidence', str(evp_i),
+-                       '--marker-dir', str(m34), '--now', NOW])
++                       '--marker-dir', str(m34)])
+         o_i = parse_cli_out(p_i)
+         ok_i = (p_i.returncode != 0 and o_i['result']['transition'] == 'REFUSED'
+                 and o_i['result']['reason'] == 'PREDISPATCH_NOT_GO_AT_CONSUMPTION'
+@@ -1769,21 +1812,21 @@
+     # armed copy) can never be re-armed.
+     d35, m35 = new_ws('e35')
+     rp35 = write_rec(d35, rec)
+-    evp35 = write_json(d35, 'ev.json', ev)
++    evp35 = write_json(d35, 'ev.json', _live_evidence())
+     p35_1 = run_cli(['mark-requested', '--record', str(rp35), '--evidence', str(evp35),
+-                     '--marker-dir', str(m35), '--now', NOW])
++                     '--marker-dir', str(m35)])
+     obsp35 = write_json(d35, 'obs.json', {'response_status': 'UNCERTAIN', 'observed_new_runs': []})
+     p35_2 = run_cli(['reconcile', '--record', str(rp35), '--observation', str(obsp35), '--now', NOW])
+     disk35_u = json.loads(rp35.read_text())
+     p35_3 = run_cli(['mark-requested', '--record', str(rp35), '--evidence', str(evp35),
+-                     '--marker-dir', str(m35), '--now', NOW])
++                     '--marker-dir', str(m35)])
+     o35_3 = parse_cli_out(p35_3)
+     old35 = write_rec(d35, rec, 'rec_copy.json')
+     p35_4 = run_cli(['mark-requested', '--record', str(old35), '--evidence', str(evp35),
+-                     '--marker-dir', str(m35), '--now', NOW])
++                     '--marker-dir', str(m35)])
+     o35_4 = parse_cli_out(p35_4)
+     p35_chk = run_cli(['check', '--record', str(old35), '--evidence', str(evp35),
+-                       '--marker-dir', str(m35), '--now', NOW])
++                       '--marker-dir', str(m35)])
+     o35_chk = parse_cli_out(p35_chk)
+     check('E35-post-consumption-uncertain-cannot-rearm',
+           p35_1.returncode == 0 and p35_2.returncode == 0
+@@ -1800,19 +1843,19 @@
+     # E36 — consumed record -> CLI reconcile -> CLI close linkage, all persisted on one record file.
+     d36, m36 = new_ws('e36')
+     rp36 = write_rec(d36, rec)
+-    evp36 = write_json(d36, 'ev.json', ev)
++    evp36 = write_json(d36, 'ev.json', _live_evidence())
+     obsp36 = write_json(d36, 'obs_run.json', {
+         'response_status': 'SUCCESS', 'observed_new_runs': [_run_obj()], 'preexisting_run_ids': []})
+     p36_1 = run_cli(['mark-requested', '--record', str(rp36), '--evidence', str(evp36),
+-                     '--marker-dir', str(m36), '--now', NOW])
++                     '--marker-dir', str(m36)])
+     disk36_1 = json.loads(rp36.read_text())
+     p36_2 = run_cli(['reconcile', '--record', str(rp36), '--observation', str(obsp36), '--now', NOW])
+     disk36_2 = json.loads(rp36.read_text())
+-    p36_3 = run_cli(['close', '--record', str(rp36), '--reason', 'R2.1 regression: run bound and closed',
++    p36_3 = run_cli(['close', '--record', str(rp36), '--reason', 'R2.2 regression: run bound and closed',
+                      '--now', NOW])
+     disk36_3 = json.loads(rp36.read_text())
+     p36_4 = run_cli(['check', '--record', str(rp36), '--evidence', str(evp36),
+-                     '--marker-dir', str(m36), '--now', NOW])
++                     '--marker-dir', str(m36)])
+     o36_4 = parse_cli_out(p36_4)
+     check('E36-consumed-reconcile-close-cli-linkage',
+           p36_1.returncode == 0 and disk36_1['state'] == 'REQUEST_ATTEMPTED'
+@@ -1821,7 +1864,7 @@
+           and p36_3.returncode == 0 and disk36_3['state'] == 'CLOSED' and disk36_3['terminal'] is True
+           and disk36_3['closure']['conclusion'] == 'RUN_BOUND_CLOSED_FOR_REVIEW'
+           and disk36_3['closure']['unresolved'] is False
+-          and disk36_3['closure']['closure_reason'] == 'R2.1 regression: run bound and closed'
++          and disk36_3['closure']['closure_reason'] == 'R2.2 regression: run bound and closed'
+           and disk36_3['events'][-1]['event'] == 'CLOSED'
+           and p36_4.returncode == 1 and o36_4['verdict'] == 'BLOCKED'
+           and 'STATE_NOT_ARMED:CLOSED' in o36_4['blockers']
+@@ -1883,7 +1926,7 @@
+     # E39 — corrupt / mismatching marker is fail-closed (never treated as absent or re-armed).
+     d39, m39 = new_ws('e39')
+     rp39 = write_rec(d39, rec)
+-    evp39 = write_json(d39, 'ev.json', ev)
++    evp39 = write_json(d39, 'ev.json', _live_evidence())
+     mp39 = control.consumption_marker_path(m39, rec['approval_id'])
+     ok39_all = True
+     detail39 = []
+@@ -1896,10 +1939,10 @@
+     ):
+         mp39.write_text(content)
+         pchk = run_cli(['check', '--record', str(rp39), '--evidence', str(evp39),
+-                        '--marker-dir', str(m39), '--now', NOW])
++                        '--marker-dir', str(m39)])
+         ochk = parse_cli_out(pchk)
+         pmk = run_cli(['mark-requested', '--record', str(rp39), '--evidence', str(evp39),
+-                       '--marker-dir', str(m39), '--now', NOW])
++                       '--marker-dir', str(m39)])
+         omk = parse_cli_out(pmk)
+         ok_i = (pchk.returncode == 1 and ochk['verdict'] == 'BLOCKED'
+                 and 'CONSUMPTION_MARKER_CORRUPT' in ochk['blockers']
+@@ -1923,45 +1966,309 @@
+     # E41 — CLI mark-requested requires --evidence and --marker-dir (fails closed, no changes).
+     d41, m41 = new_ws('e41')
+     rp41 = write_rec(d41, rec)
+-    evp41 = write_json(d41, 'ev.json', ev)
+-    p41_noev = run_cli(['mark-requested', '--record', str(rp41), '--marker-dir', str(m41), '--now', NOW])
+-    p41_nomd = run_cli(['mark-requested', '--record', str(rp41), '--evidence', str(evp41), '--now', NOW])
++    evp41 = write_json(d41, 'ev.json', _live_evidence())
++    p41_noev = run_cli(['mark-requested', '--record', str(rp41), '--marker-dir', str(m41)])
++    p41_nomd = run_cli(['mark-requested', '--record', str(rp41), '--evidence', str(evp41)])
+     check('E41-cli-mark-requested-requires-evidence-and-marker-dir',
+           p41_noev.returncode != 0 and p41_nomd.returncode != 0
+           and json.loads(rp41.read_text()) == rec and not list(m41.glob('consumed-*.json')),
+           f'noev_rc={p41_noev.returncode} nomd_rc={p41_nomd.returncode}')
+ 
+     # E42 — atomic persist + readback: printed record equals disk, no temp leftovers, marker evidence valid.
++    # R2.2: consumed_at_utc is the real system UTC check time read inside the lock.
+     d42, m42 = new_ws('e42')
+     rp42 = write_rec(d42, rec)
+-    evp42 = write_json(d42, 'ev.json', ev)
++    ev42 = _live_evidence()
++    evp42 = write_json(d42, 'ev.json', ev42)
++    before42 = _utc_now_dt()
+     p42 = run_cli(['mark-requested', '--record', str(rp42), '--evidence', str(evp42),
+-                   '--marker-dir', str(m42), '--now', NOW])
++                   '--marker-dir', str(m42)])
++    after42 = _utc_now_dt()
+     o42 = parse_cli_out(p42)
+     disk42 = json.loads(rp42.read_text())
+     leftovers42 = [x.name for x in d42.iterdir() if '.tmp.' in x.name]
+     mp42 = control.consumption_marker_path(m42, rec['approval_id'])
+     m42_obj = json.loads(mp42.read_text())
++    cdt42 = control._parse_ts(m42_obj['consumed_at_utc'])
+     check('E42-atomic-persist-and-marker-readback-verified',
+           p42.returncode == 0 and o42['record'] == disk42
+           and disk42['state'] == 'REQUEST_ATTEMPTED' and leftovers42 == []
+           and o42['result'].get('record_persisted') is True
+           and m42_obj['schema'] == control.CONSUMPTION_MARKER_SCHEMA
+           and m42_obj['approval_id'] == rec['approval_id']
+-          and m42_obj['consumed_at_utc'] == NOW
++          and before42 <= cdt42 <= after42
++          and m42_obj['consumed_at_utc'] == o42['result']['consumed_at_utc']
++          and disk42['events'][-1]['ts'] == m42_obj['consumed_at_utc']
+           and m42_obj['record_sha256_before'] == control._record_digest(rec)
+           and m42_obj['record_sha256_after'] == control._record_digest(disk42)
+           and o42['result'].get('marker_sha256') == hashlib.sha256(mp42.read_bytes()).hexdigest(),
+           f'leftovers={leftovers42} marker={m42_obj}')
+ 
++    # ==================================================================================
++    # R2.2 consumption-time binding + click-time guard controls (E43..E47,
++    # Astra v14.29 R2.1 FINAL TARGETED DELTA §4.3 / §4.4 required actions)
++    # ==================================================================================
++
++    # E43 — approval window expires while a process waits for the consumption lock: the process
++    # started inside the window (GO at its start time), but the real UTC read AFTER lock
++    # acquisition is outside the window -> REFUSED, no marker, record unchanged.
++    d43, m43 = new_ws('e43')
++    rp43 = write_rec(d43, rec)
++    t43 = _utc_now_dt()
++    ev43 = _mk_evidence(
++        approval_window_start_utc=(t43 - datetime.timedelta(seconds=60)).isoformat(),
++        approval_window_end_utc=(t43 + datetime.timedelta(seconds=2.0)).isoformat(),
++    )
++    evp43 = write_json(d43, 'ev.json', ev43)
++    go43_before_lock = control.pre_dispatch_check(rec, ev43, t43.isoformat())['verdict'] == 'GO'
++    fd43 = lock_consume_store(m43)
++    p43 = subprocess.Popen(
++        [sys.executable, str(CONTROL_PATH), 'mark-requested', '--record', str(rp43),
++         '--evidence', str(evp43), '--marker-dir', str(m43)],
++        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
++    time.sleep(0.4)
++    blocked43 = p43.poll() is None  # waiting on the lock held by this harness
++    # hold the lock until the approval window has expired, then release it
++    time.sleep(max(0.0, (t43 + datetime.timedelta(seconds=2.3) - _utc_now_dt()).total_seconds()))
++    unlock_consume_store(fd43)
++    out43, err43 = p43.communicate(timeout=60)
++    o43 = parse_cli_out(subprocess.CompletedProcess([], p43.returncode, out43, err43))
++    check('E43-lock-wait-approval-expiry-refused',
++          go43_before_lock and blocked43 and p43.returncode != 0
++          and o43['result']['transition'] == 'REFUSED'
++          and o43['result']['reason'] == 'PREDISPATCH_NOT_GO_AT_CONSUMPTION'
++          and 'NOW_OUTSIDE_APPROVAL_WINDOW' in o43['result'].get('blockers', [])
++          and json.loads(rp43.read_text()) == rec and not list(m43.glob('consumed-*.json')),
++          f'go_before={go43_before_lock} blocked={blocked43} rc={p43.returncode} res={o43.get("result")}')
++
++    # E44 — evidence changes while a process waits for the consumption lock (cost/policy/usage
++    # condition turns false in the evidence file) -> the fresh evidence re-read INSIDE the lock
++    # fails the GO re-check -> REFUSED before any marker is written.
++    ok44 = True
++    detail44 = []
++    for tag44, over44, needle44 in (
++        ('cost', {'cost_ceiling_confirmed': False}, 'COST_CEILING_UNCONFIRMED'),
++        ('policy', {'effective_policy_verified': False}, 'EFFECTIVE_POLICY_UNVERIFIED'),
++        ('usage', {'included_usage_remaining_minutes': 64}, 'INCLUDED_USAGE_INSUFFICIENT'),
++    ):
++        d44, m44 = new_ws(f'e44-{tag44}')
++        rp44 = write_rec(d44, rec)
++        evp44 = write_json(d44, 'ev.json', _live_evidence())
++        fd44 = lock_consume_store(m44)
++        p44 = subprocess.Popen(
++            [sys.executable, str(CONTROL_PATH), 'mark-requested', '--record', str(rp44),
++             '--evidence', str(evp44), '--marker-dir', str(m44)],
++            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
++        time.sleep(0.4)
++        blocked44 = p44.poll() is None
++        write_json(d44, 'ev.json', _live_evidence(**over44))
++        unlock_consume_store(fd44)
++        out44, err44 = p44.communicate(timeout=60)
++        o44 = parse_cli_out(subprocess.CompletedProcess([], p44.returncode, out44, err44))
++        ok_i44 = (blocked44 and p44.returncode != 0 and o44['result']['transition'] == 'REFUSED'
++                  and o44['result']['reason'] == 'PREDISPATCH_NOT_GO_AT_CONSUMPTION'
++                  and needle44 in o44['result'].get('blockers', [])
++                  and json.loads(rp44.read_text()) == rec and not list(m44.glob('consumed-*.json')))
++        ok44 = ok44 and ok_i44
++        detail44.append(f'{tag44}={"ok" if ok_i44 else o44.get("result")}')
++    check('E44-lock-wait-evidence-condition-change-refused', ok44, '; '.join(detail44))
++
++    # E44b — evidence is replaced while waiting for the lock but is still fully valid: the
++    # lock-internal re-read re-checks the LATEST evidence (not a pre-lock snapshot) and
++    # consumes once, recording the latest evidence hash.
++    d44b, m44b = new_ws('e44b')
++    rp44b = write_rec(d44b, rec)
++    evp44b = write_json(d44b, 'ev.json', _live_evidence(included_usage_remaining_minutes=65))
++    fd44b = lock_consume_store(m44b)
++    p44b = subprocess.Popen(
++        [sys.executable, str(CONTROL_PATH), 'mark-requested', '--record', str(rp44b),
++         '--evidence', str(evp44b), '--marker-dir', str(m44b)],
++        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
++    time.sleep(0.4)
++    blocked44b = p44b.poll() is None
++    ev44b_latest = _live_evidence(included_usage_remaining_minutes=90)
++    write_json(d44b, 'ev.json', ev44b_latest)
++    unlock_consume_store(fd44b)
++    out44b, err44b = p44b.communicate(timeout=60)
++    o44b = parse_cli_out(subprocess.CompletedProcess([], p44b.returncode, out44b, err44b))
++    ev44b_sha = hashlib.sha256(control._canonical_json_bytes(ev44b_latest)).hexdigest()
++    check('E44b-changed-valid-evidence-rechecked-latest-in-lock',
++          blocked44b and p44b.returncode == 0 and o44b['result']['transition'] == 'REQUEST_ATTEMPTED_OK'
++          and o44b['result'].get('evidence_sha256') == ev44b_sha
++          and o44b['result'].get('evidence_source') == 'EVIDENCE_FILE_REREAD_IN_LOCK'
++          and json.loads(rp44b.read_text())['state'] == 'REQUEST_ATTEMPTED'
++          and len(list(m44b.glob('consumed-*.json'))) == 1,
++          f'blocked={blocked44b} rc={p44b.returncode} res={o44b.get("result")}')
++
++    # E45 — the operational mark-requested CLI rejects a caller-supplied historical timestamp:
++    # `--now` is not an option any more (argparse error), no record/marker change; --help has no --now.
++    d45, m45 = new_ws('e45')
++    rp45 = write_rec(d45, rec)
++    evp45 = write_json(d45, 'ev.json', _live_evidence())
++    p45 = run_cli(['mark-requested', '--record', str(rp45), '--evidence', str(evp45),
++                   '--marker-dir', str(m45), '--now', '2020-01-01T06:00:00+00:00'])
++    p45_help = run_cli(['mark-requested', '--help'])
++    check('E45-operational-mark-requested-rejects-now-option',
++          p45.returncode != 0 and '--now' in (p45.stderr or '')
++          and 'unrecognized arguments' in (p45.stderr or '')
++          and json.loads(rp45.read_text()) == rec and not list(m45.glob('consumed-*.json'))
++          and p45_help.returncode == 0 and '--now' not in p45_help.stdout
++          and '--evidence' in p45_help.stdout and '--marker-dir' in p45_help.stdout,
++          f'rc={p45.returncode} stderr={(p45.stderr or "").strip()[-120:]!r} help_has_now={"--now" in p45_help.stdout}')
++
++    # E46 — valid current evidence and current time permit exactly one successful consumption:
++    # consumed_at_utc / event ts are the real UTC read inside the lock (between before/after bounds).
++    d46, m46 = new_ws('e46')
++    rp46 = write_rec(d46, rec)
++    ev46 = _live_evidence(margin_before_s=600, margin_after_s=600)
++    evp46 = write_json(d46, 'ev.json', ev46)
++    before46 = _utc_now_dt()
++    p46 = run_cli(['mark-requested', '--record', str(rp46), '--evidence', str(evp46),
++                   '--marker-dir', str(m46)])
++    after46 = _utc_now_dt()
++    o46 = parse_cli_out(p46)
++    disk46 = json.loads(rp46.read_text())
++    mk46 = json.loads(control.consumption_marker_path(m46, rec['approval_id']).read_text())
++    cdt46 = control._parse_ts(mk46['consumed_at_utc'])
++    p46_2 = run_cli(['mark-requested', '--record', str(rp46), '--evidence', str(evp46),
++                     '--marker-dir', str(m46)])
++    o46_2 = parse_cli_out(p46_2)
++    ev46_sha = hashlib.sha256(control._canonical_json_bytes(ev46)).hexdigest()
++    check('E46-valid-current-evidence-and-time-single-consumption',
++          p46.returncode == 0 and o46['result']['transition'] == 'REQUEST_ATTEMPTED_OK'
++          and o46['result'].get('now_basis') == 'SYSTEM_UTC_AFTER_LOCK'
++          and o46['result'].get('evidence_source') == 'EVIDENCE_FILE_REREAD_IN_LOCK'
++          and o46['result'].get('evidence_sha256') == ev46_sha
++          and o46['result'].get('consumed_at_utc') == mk46['consumed_at_utc']
++          and before46 <= cdt46 <= after46
++          and disk46['state'] == 'REQUEST_ATTEMPTED'
++          and disk46['events'][-1]['event'] == 'REQUEST_ATTEMPTED'
++          and disk46['events'][-1]['ts'] == mk46['consumed_at_utc']
++          and p46_2.returncode != 0 and o46_2['result']['transition'] == 'REFUSED'
++          and len(list(m46.glob('consumed-*.json'))) == 1,
++          f'rc={p46.returncode} consumed_at={mk46.get("consumed_at_utc")} res={o46.get("result")}')
++
++    # E47 — click-time guard (R2.2 required action C): after consumption, dispatch is permitted
++    # only while current evidence + real current UTC still satisfy the approval window and every
++    # GO condition and the marker is PRESENT and bound to this record. Expiry / condition change
++    # yields CLICK_FORBIDDEN, keeps the marker, never re-arms the record.
++    detail47 = []
++    ok47 = True
++
++    # (a) valid click-check right after consumption -> CLICK_PERMITTED
++    d47a, m47a = new_ws('e47a')
++    rp47a = write_rec(d47a, rec)
++    ev47a = _live_evidence(margin_before_s=600, margin_after_s=600)
++    evp47a = write_json(d47a, 'ev.json', ev47a)
++    p47a_cons = run_cli(['mark-requested', '--record', str(rp47a), '--evidence', str(evp47a),
++                         '--marker-dir', str(m47a)])
++    disk47a_after_cons = json.loads(rp47a.read_text())
++    p47a_clk = run_cli(['click-check', '--record', str(rp47a), '--evidence', str(evp47a),
++                        '--marker-dir', str(m47a)])
++    o47a = parse_cli_out(p47a_clk)
++    ok_a = (p47a_cons.returncode == 0 and p47a_clk.returncode == 0
++            and o47a.get('verdict') == 'CLICK_PERMITTED' and o47a.get('dispatch_permitted') is True
++            and o47a.get('blockers') == [] and o47a.get('rearmed') is False
++            and json.loads(rp47a.read_text()) == disk47a_after_cons
++            and len(list(m47a.glob('consumed-*.json'))) == 1)
++    ok47 = ok47 and ok_a
++    detail47.append(f'a={"ok" if ok_a else (p47a_clk.returncode, o47a)}')
++
++    # (b) window expires between consumption and the click -> CLICK_FORBIDDEN, no re-arm
++    d47b, m47b = new_ws('e47b')
++    rp47b = write_rec(d47b, rec)
++    t47b = _utc_now_dt()
++    ev47b = _mk_evidence(
++        approval_window_start_utc=(t47b - datetime.timedelta(seconds=60)).isoformat(),
++        approval_window_end_utc=(t47b + datetime.timedelta(seconds=1.8)).isoformat(),
++    )
++    evp47b = write_json(d47b, 'ev.json', ev47b)
++    p47b_cons = run_cli(['mark-requested', '--record', str(rp47b), '--evidence', str(evp47b),
++                         '--marker-dir', str(m47b)])
++    disk47b_consumed = json.loads(rp47b.read_text())
++    time.sleep(max(0.0, (t47b + datetime.timedelta(seconds=2.3) - _utc_now_dt()).total_seconds()))
++    p47b_clk = run_cli(['click-check', '--record', str(rp47b), '--evidence', str(evp47b),
++                        '--marker-dir', str(m47b)])
++    o47b = parse_cli_out(p47b_clk)
++    p47b_again = run_cli(['mark-requested', '--record', str(rp47b), '--evidence', str(evp47b),
++                          '--marker-dir', str(m47b)])
++    o47b_again = parse_cli_out(p47b_again)
++    p47b_chk = run_cli(['check', '--record', str(rp47b), '--evidence', str(evp47b),
++                        '--marker-dir', str(m47b)])
++    o47b_chk = parse_cli_out(p47b_chk)
++    ok_b = (p47b_cons.returncode == 0 and disk47b_consumed['state'] == 'REQUEST_ATTEMPTED'
++            and p47b_clk.returncode == 1 and o47b.get('verdict') == 'CLICK_FORBIDDEN'
++            and o47b.get('dispatch_permitted') is False and o47b.get('rearmed') is False
++            and o47b.get('marker_retained') is True
++            and 'NOW_OUTSIDE_APPROVAL_WINDOW' in o47b.get('blockers', [])
++            and json.loads(rp47b.read_text()) == disk47b_consumed
++            and len(list(m47b.glob('consumed-*.json'))) == 1
++            and p47b_again.returncode != 0 and o47b_again['result']['transition'] == 'REFUSED'
++            and o47b_again['result'].get('reason') == 'ALREADY_ATTEMPTED_OR_NOT_ARMED'
++            and p47b_chk.returncode == 1 and o47b_chk.get('verdict') == 'BLOCKED'
++            and 'STATE_NOT_ARMED:REQUEST_ATTEMPTED' in o47b_chk.get('blockers', [])
++            and 'CONSUMPTION_MARKER_EXISTS' in o47b_chk.get('blockers', []))
++    ok47 = ok47 and ok_b
++    detail47.append(f'b={"ok" if ok_b else (p47b_clk.returncode, o47b, o47b_again.get("result"))}')
++
++    # (c) policy condition turns false after consumption -> CLICK_FORBIDDEN, no re-arm
++    d47c, m47c = new_ws('e47c')
++    rp47c = write_rec(d47c, rec)
++    evp47c = write_json(d47c, 'ev.json', _live_evidence(margin_before_s=600, margin_after_s=600))
++    p47c_cons = run_cli(['mark-requested', '--record', str(rp47c), '--evidence', str(evp47c),
++                         '--marker-dir', str(m47c)])
++    disk47c_consumed = json.loads(rp47c.read_text())
++    write_json(d47c, 'ev.json', _live_evidence(margin_before_s=600, margin_after_s=600,
++                                               effective_policy_verified=False))
++    p47c_clk = run_cli(['click-check', '--record', str(rp47c), '--evidence', str(evp47c),
++                        '--marker-dir', str(m47c)])
++    o47c = parse_cli_out(p47c_clk)
++    ok_c = (p47c_cons.returncode == 0 and p47c_clk.returncode == 1
++            and o47c.get('verdict') == 'CLICK_FORBIDDEN' and o47c.get('dispatch_permitted') is False
++            and 'EFFECTIVE_POLICY_UNVERIFIED' in o47c.get('blockers', [])
++            and json.loads(rp47c.read_text()) == disk47c_consumed
++            and len(list(m47c.glob('consumed-*.json'))) == 1)
++    ok47 = ok47 and ok_c
++    detail47.append(f'c={"ok" if ok_c else (p47c_clk.returncode, o47c)}')
++
++    # (d) guard refuses un-consumed record / missing marker / corrupt marker; CLI requires --marker-dir
++    d47d, m47d = new_ws('e47d')
++    ev47d = _live_evidence(margin_before_s=600, margin_after_s=600)
++    r_pre = control.pre_click_check(rec, ev47d, _utc_now_dt().isoformat(), marker_dir=m47d)
++    rp47d = write_rec(d47d, rec)
++    evp47d = write_json(d47d, 'ev.json', ev47d)
++    p47d_cons = run_cli(['mark-requested', '--record', str(rp47d), '--evidence', str(evp47d),
++                         '--marker-dir', str(m47d)])
++    disk47d = json.loads(rp47d.read_text())
++    d47d_empty, m47d_empty = new_ws('e47d-empty')
++    r_missing = control.pre_click_check(disk47d, ev47d, _utc_now_dt().isoformat(), marker_dir=m47d_empty)
++    r_ok_now = control.pre_click_check(disk47d, ev47d, _utc_now_dt().isoformat(), marker_dir=m47d)
++    mp47d = control.consumption_marker_path(m47d, rec['approval_id'])
++    mp47d.write_text('{"schema":')
++    r_corrupt = control.pre_click_check(disk47d, ev47d, _utc_now_dt().isoformat(), marker_dir=m47d)
++    p47d_nomd = run_cli(['click-check', '--record', str(rp47d), '--evidence', str(evp47d)])
++    ok_d = (r_pre['verdict'] == 'CLICK_FORBIDDEN'
++            and 'STATE_NOT_CONSUMED_AWAITING_CLICK:APPROVED_NOT_ATTEMPTED' in r_pre['blockers']
++            and 'CONSUMPTION_MARKER_MISSING' in r_pre['blockers']
++            and p47d_cons.returncode == 0 and r_ok_now['verdict'] == 'CLICK_PERMITTED'
++            and r_missing['verdict'] == 'CLICK_FORBIDDEN'
++            and 'CONSUMPTION_MARKER_MISSING' in r_missing['blockers']
++            and r_corrupt['verdict'] == 'CLICK_FORBIDDEN'
++            and 'CONSUMPTION_MARKER_CORRUPT' in r_corrupt['blockers']
++            and p47d_nomd.returncode != 0)
++    ok47 = ok47 and ok_d
++    detail47.append(f'd={"ok" if ok_d else (r_pre, r_missing, r_corrupt, p47d_nomd.returncode)}')
++
++    check('E47-click-time-guard-permits-valid-and-forbids-expired-changed', ok47, '; '.join(detail47))
++
+ 
+ # --------------------------------------------------------------------------------------
+-# Section F — package / provenance / document checks (M01..M03 + R2.1)
++# Section F — package / provenance / document checks (M01..M03 + R2.2)
+ # --------------------------------------------------------------------------------------
+ def section_f(ctx_a: dict) -> None:
+     log('')
+     log('=' * 96)
+-    log('SECTION F — PACKAGE / DOCUMENT / PROVENANCE CHECKS (M01..M03 + R2.1 delta)')
++    log('SECTION F — PACKAGE / DOCUMENT / PROVENANCE CHECKS (M01..M03 + R2.2 delta)')
+     log('=' * 96)
+     # F01 — N01 doc structure (states + unchanged limits + durable consumption wording)
+     doc03 = DOC03_PATH.read_text() if DOC03_PATH.exists() else ''
+@@ -1980,15 +2287,16 @@
+           DOC08_PATH.exists() and STANDARD_PHRASE in doc08,
+           f'exists={DOC08_PATH.exists()} phrase_found={STANDARD_PHRASE in doc08}')
+ 
+-    # F03 — R2 -> R2.1 changed-files unified diff evidence
++    # F03 — R2.1 -> R2.2 changed-files unified diff evidence
+     diff_txt = DIFF_PATH.read_text() if DIFF_PATH.exists() else ''
+     ok = (DIFF_PATH.exists() and diff_txt.startswith('--- ')
+           and '\n+++ ' in diff_txt
+-          and 'def require_stdout_object' in diff_txt
+-          and 'CONSUMPTION_MARKER_SCHEMA' in diff_txt
+-          and 'fcntl.flock' in diff_txt
+-          and 'R2 template sha256' in diff_txt)
+-    check('F03-diff-r2-to-r2.1-present', ok,
++          and 'def pre_click_check' in diff_txt
++          and 'evidence_path' in diff_txt
++          and 'SYSTEM_UTC_AFTER_LOCK' in diff_txt
++          and 'R2.1 sha256' in diff_txt
++          and 'R2.1 template sha256' in diff_txt)
++    check('F03-diff-r2.1-to-r2.2-present', ok,
+           f'exists={DIFF_PATH.exists()} bytes={len(diff_txt.encode())}')
+ 
+     # F04 — 02 probe script byte-identical to R1 (PROBE-PATCH-01 kept unchanged)
+@@ -2014,12 +2322,13 @@
+     check('F05-r1-original-package-unmodified', ok_count == len([l for l in sums if l.strip()]) == 9 and not bad,
+           f'ok={ok_count}/9 bad={bad}')
+ 
+-    # F06 — upstream reply hashes unchanged (v14.26 DG1, v14.27 R1, v14.28 R2 review)
++    # F06 — upstream reply hashes unchanged (v14.26 DG1, v14.27 R1, v14.28 R2, v14.29 R2.1)
+     ok1 = DG1_REPLY.exists() and sha256_file(DG1_REPLY) == 'fee1d4a65a6dfcce1f97ee26b7161a347ccc6484ca3a9bc7beb48e0f0deb7e2d'
+     ok2 = DG3_REPLY.exists() and sha256_file(DG3_REPLY) == '59c89949c8476c06e2773cf6c32f62a2c9cf75164960a8e376b77611177b3348'
+     ok3 = DG3_R2_REPLY.exists() and sha256_file(DG3_R2_REPLY) == R2_REPLY_SHA256
+-    check('F06-upstream-reply-hashes-match', ok1 and ok2 and ok3,
+-          f'dg1_v1426={ok1} dg3_v1427={ok2} dg3_v1428_r2={ok3}')
++    ok4 = DG3_R21_REPLY.exists() and sha256_file(DG3_R21_REPLY) == R21_REPLY_SHA256
++    check('F06-upstream-reply-hashes-match', ok1 and ok2 and ok3 and ok4,
++          f'dg1_v1426={ok1} dg3_v1427={ok2} dg3_v1428_r2={ok3} dg3_v1429_r21={ok4}')
+ 
+     # F07 — tooling compiles and imports stdlib only
+     tool_paths = [VALIDATOR_PATH, CONTROL_PATH, RENDER_PATH, HERE / 'sensitive_scan.py']
+@@ -2068,30 +2377,67 @@
+           and PY_PATH.exists() and r2_py.exists() and sha256_file(PY_PATH) == sha256_file(r2_py) == R1_SCRIPT_SHA256,
+           f'template={sha256_file(YAML_PATH)[:12]} script={sha256_file(PY_PATH)[:12]}')
+ 
+-    # F10 — review request boundary markers for R2.1
++    # F10 — review request boundary markers for R2.2
+     ok10 = (DOC08_PATH.exists()
+-            and 'IAAS-DG3-PROBE-PREP-20270101-R2.1' in doc08
+-            and 'R2.1' in doc08 and 'd03_mixed: false' in doc08 and 'iaas_only: true' in doc08
++            and 'IAAS-DG3-PROBE-PREP-20270101-R2.2' in doc08
++            and 'R2.2' in doc08 and 'd03_mixed: false' in doc08 and 'iaas_only: true' in doc08
+             and 'approval_issued: false' in doc08 and 'EXECUTION: BLOCKED' in doc08)
+-    check('F10-review-request-r2.1-boundary-markers', ok10,
++    check('F10-review-request-r2.2-boundary-markers', ok10,
+           f'exists={DOC08_PATH.exists()} len={len(doc08)}')
+ 
++    # F11 — R2.1 original package unmodified against its own SHA256SUMS.txt (14 entries)
++    r21_sums_path = R2_1_PKG / 'SHA256SUMS.txt'
++    ok_r21 = 0
++    bad_r21 = []
++    r21_lines = r21_sums_path.read_text().splitlines() if r21_sums_path.exists() else []
++    for ln in r21_lines:
++        if not ln.strip():
++            continue
++        digest, rel = ln.split(None, 1)
++        target = R2_1_PKG / rel.strip()
++        if target.exists() and sha256_file(target) == digest:
++            ok_r21 += 1
++        else:
++            bad_r21.append(rel.strip())
++    check('F11-r2.1-original-package-unmodified',
++          len([l for l in r21_lines if l.strip()]) == 14 and ok_r21 == 14 and not bad_r21,
++          f'ok={ok_r21}/14 bad={bad_r21}')
++
++    # F12 — R2.2 carries the R2.1-closed artifacts byte-identically
++    #   (01 template, 02 probe script, 04 N03 validator, schema, renderer, sensitive_scan)
++    closed_pairs = [
++        ('01-PROBE-WORKFLOW.yml', R1_TEMPLATE_SHA256),
++        ('02-PROBE-SCRIPT.py', R1_SCRIPT_SHA256),
++        ('04-RESULT-VALIDATOR.py', R21_VALIDATOR_SHA256),
++        ('tests/dg3-capability-result.schema.json', R21_SCHEMA_SHA256),
++        ('tests/render_final_candidate.py', R21_RENDERER_SHA256),
++        ('tests/sensitive_scan.py', R21_SCAN_SHA256),
++    ]
++    bad12 = []
++    for rel, pin in closed_pairs:
++        a = PKG / rel
++        b = R2_1_PKG / rel
++        if not (a.exists() and b.exists() and sha256_file(a) == sha256_file(b) == pin):
++            bad12.append(rel)
++    check('F12-r2.1-closed-artifacts-byte-identical', not bad12,
++          f'checked={len(closed_pairs)} bad={bad12}')
++
+ 
+ def main() -> int:
+     WORK_ROOT.mkdir(parents=True, exist_ok=True)
+-    log('IAAS DG-3 PREP R2.1 — REGRESSION / NEGATIVE-CONTROL TEST LOG')
++    log('IAAS DG-3 PREP R2.2 — REGRESSION / NEGATIVE-CONTROL TEST LOG')
+     log(f'utc_started={datetime.datetime.now(datetime.timezone.utc).isoformat()}')
+     log(f'host_python={sys.version.split()[0]} yaml={yaml.__version__} uid={os.getuid()} platform={sys.platform}')
+     log(f'package_dir={PKG}')
+     log('NOTE: local host is NOT the GitHub-hosted ubuntu-24.04 runner. Layers A-F only;')
+     log('      no GitHub write, no workflow registration, no workflow_dispatch, no network call in this harness.')
+-    log('R2->R2.1 test ID mapping (R2 158/158 retained, 0 dropped; adapted only where the API changed):')
+-    log('  A01..A25 unchanged (25). B01..B28 unchanged (28). C01..C14 unchanged (14).')
+-    log('  D00..D55 unchanged (56); +D56..D61b,D62..D68 (14 new: nested JSON null / missing / type-confusion / schema truncated).')
+-    log('  E01..E11 unchanged; E12,E13 adapted to durable mark_requested(record, evidence, record_path=, marker_dir=);')
+-    log('  E14..E16,E18..E22,E24..E26,E28 unchanged; E17,E23,E27 adapted (evidence arg / closure block);')
+-    log('  +E29..E42 (14 new: repeated CLI, old copy, concurrency, persistence failure, consumption-time GO, unresolved close, corrupt marker, determinism, CLI arg contract, atomic readback).')
+-    log('  F01 adapted (doc03 durable wording); F02 unchanged; F03 = R2->R2.1 diff; F04..F07 unchanged; +F08(R2 pkg unmodified),F09(unchanged bytes),F10(R2.1 boundary).')
++    log('R2.1->R2.2 test ID mapping (R2.1 189/189 retained, 0 dropped; adapted only where the CLI contract changed):')
++    log('  A01..A25 unchanged (25). B01..B28 unchanged (28). C01..C14 unchanged (14). D00..D68 unchanged (70).')
++    log('  E01..E28 unchanged; E29..E42 adapted to the R2.2 operational CLI (mark-requested has no --now; live-window evidence; check without --now);')
++    log('  +E43 (lock-wait approval expiry refused), E44 (lock-wait evidence condition change refused), E44b (changed-valid evidence rechecked latest in lock),')
++    log('  +E45 (operational CLI rejects --now), E46 (valid current evidence/time single consumption), E47 (click-time guard permit/forbid, no re-arm).')
++    log('  F01,F02 unchanged; F03 adapted (R2.1->R2.2 diff); F04,F05 unchanged; F06 adapted (+v14.29 R2.1 reply pin); F07..F09 unchanged;')
++    log('  F10 adapted (R2.2 boundary); +F11(R2.1 pkg unmodified), F12(R2.1-closed artifacts byte-identical).')
+     log('')
+     ctx_a = section_a()
+     section_b(ctx_a)
+
+# ---------------------------------------------------------------------------
+# R2.1 -> R2.2 changed-files unified diff (offline evidence; no diff hunks for unchanged bytes)
+# base: /workspace/downloads/iaas-dg3-probe-prep-r2-1-20270101 (R2.1 package, 15 files)
+# new : /workspace/downloads/iaas-dg3-probe-prep-r2-2-20270101 (R2.2 package)
+# changed source/doc files in this diff (3): 03-ONE-SHOT-DISPATCH-CONTROL.md, tests/one_shot_dispatch_control.py, tests/r2_regression_harness.py
+# unchanged in R2.2 vs R2.1 (byte-identical, no diff hunks; sha256 pins are byte sizes, not line counts):
+#   04-RESULT-VALIDATOR.py  sha256 d1bd87d30d872da2aaa221fbbab47b13ca46cb6ba8cdbd46ea41222ca827581e
+#   tests/dg3-capability-result.schema.json  sha256 e63188233585c41583d1cfcdbedef430a9d989b9e9f497c977ef38201ad73224
+#   tests/render_final_candidate.py  sha256 2d888b146ff3e1d5b047b003e89901a6919b1dfa3a8e5d6725e40db5812ee6ae
+#   tests/sensitive_scan.py  sha256 ce35910eadeae8fd71362991bc0a14712a081fd9f99391273218b0f5b415ee6c
+#   01-PROBE-WORKFLOW.yml  sha256 f6b8a60945cbb6af20023607f6e1aeb45841e965ef5dd947a651e06e37511f6b (R2.1 template sha256 f6b8a60945cbb6af20023607f6e1aeb45841e965ef5dd947a651e06e37511f6b)
+#   02-PROBE-SCRIPT.py  sha256 e98e63511bb7b499b8e009b5ad9b3809b1bf69fb591d5c56b26332a94058fe61
+# R2.1-closed artifacts kept byte-identical in R2.2 (DG3P-N03 / M01 / renderer):
+#   04-RESULT-VALIDATOR.py  sha256 d1bd87d30d872da2aaa221fbbab47b13ca46cb6ba8cdbd46ea41222ca827581e
+#   tests/dg3-capability-result.schema.json  sha256 e63188233585c41583d1cfcdbedef430a9d989b9e9f497c977ef38201ad73224
+#   tests/render_final_candidate.py  sha256 2d888b146ff3e1d5b047b003e89901a6919b1dfa3a8e5d6725e40db5812ee6ae
+#   tests/sensitive_scan.py  sha256 ce35910eadeae8fd71362991bc0a14712a081fd9f99391273218b0f5b415ee6c
+# regenerated evidence files (not source diffs): 00 summary, 05 diff (this file),
+#   06 regression log (197 checks), 07 sensitive scan manifest, 08 review request, SHA256SUMS.txt
+# boundary: approval_issued=false, dg3_authorized=false, d3/4/5/6=false, PRE_A=NOT_RUN, EXECUTION=BLOCKED,
+#   d03_mixed=false, iaas_only=true, workflow registration=0, workflow_dispatch=0

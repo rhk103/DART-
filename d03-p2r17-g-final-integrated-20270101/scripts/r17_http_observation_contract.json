@@ -1,0 +1,2870 @@
+{
+ "schema": "d03-r17c-http-observation-contract-v2",
+ "note": "EXT-R16-06/07: r16a family(r16a·r16aBudget3·r16aBudget4, 10 cases/25 checks) HTTP trial conditions mapped 1:1 to required observation fields/types/relations. capture='new' = the R16-G trial runner did not store this observation; the R17-C evaluator fails closed on R16-G evidence and re-judges it when an R17 evidence root records the field.",
+ "checks": {
+  "r16a": {
+   "FIN-H21": {
+    "0": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "status",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 400,
+       "condition": "res.status === 400",
+       "capture": "legacy"
+      },
+      {
+       "field": "min",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 9000000000,
+       "condition": "w.possibleTotalMin === 90 * EOK",
+       "capture": "legacy"
+      },
+      {
+       "field": "max",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 27000000000,
+       "condition": "w.feasibleMaximum === 270 * EOK",
+       "capture": "legacy"
+      },
+      {
+       "field": "maxSt",
+       "type": "string",
+       "op": "EQ",
+       "expected": "EXACT",
+       "condition": "w.feasibleMaximumStatus === \"EXACT\"",
+       "capture": "new"
+      },
+      {
+       "field": "fc",
+       "type": "string",
+       "op": "EQ",
+       "expected": "POSSIBLE_EXCESS",
+       "condition": "w.fundingComparison === \"POSSIBLE_EXCESS\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "basis",
+       "type": "string",
+       "op": "EQ",
+       "expected": "FEASIBLE_RANGE_EXCEEDS_FUNDING",
+       "condition": "w.fundingComparisonBasis === \"FEASIBLE_RANGE_EXCEEDS_FUNDING\"",
+       "capture": "new"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "fc",
+      "max",
+      "min",
+      "status"
+     ],
+     "v2Keys": [
+      "basis",
+      "fc",
+      "max",
+      "maxSt",
+      "min",
+      "status"
+     ],
+     "newTopLevelKeys": [
+      "basis",
+      "maxSt"
+     ],
+     "requirementsTotal": 6,
+     "requirementsLegacy": 4,
+     "requirementsNew": 2,
+     "relationsTotal": 0
+    },
+    "1": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "maxProof.max",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 27000000000,
+       "condition": "maxProof.feasibleMaximum === 270 * EOK",
+       "capture": "new"
+      },
+      {
+       "field": "maxProof.complete",
+       "type": "boolean",
+       "op": "EQ",
+       "expected": true,
+       "condition": "maxProof.maximumSearchComplete === true",
+       "capture": "new"
+      },
+      {
+       "field": "maxProof.iar",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 0,
+       "condition": "maxProof.interpretationArithmeticUnrepresentable === 0",
+       "capture": "new"
+      },
+      {
+       "field": "maxProof.units",
+       "type": "array",
+       "op": "LEN_EQ",
+       "expected": 3,
+       "condition": "maxProof.selectedUnitAmounts?.length === 3",
+       "capture": "legacy"
+      },
+      {
+       "field": "maxProof.units",
+       "type": "array",
+       "op": "ARRAY_SOME_FIELD_PREFIX",
+       "expected": {
+        "field": "unitKey",
+        "prefix": "unconstrained-max:9000000000"
+       },
+       "condition": "maxProof.selectedUnitAmounts.some(u => String(u.unitKey).startsWith(\"unconstrained-max:9000000000\"))",
+       "capture": "legacy"
+      },
+      {
+       "field": "maxProof.n",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 3,
+       "condition": "maxProof.assignmentByRow?.length === 3",
+       "capture": "legacy"
+      },
+      {
+       "field": "maxProof.rows",
+       "type": "array",
+       "op": "EACH_OBJECT_STR_FIELD",
+       "expected": "rowRef",
+       "condition": "maxProof.assignmentByRow rows (object with rowRef)",
+       "capture": "new"
+      },
+      {
+       "field": "pmr",
+       "type": "number",
+       "op": "EQ",
+       "expected": 135,
+       "condition": "w.possibleMaxRatioPercent === 135",
+       "capture": "legacy"
+      },
+      {
+       "field": "kind",
+       "type": "string",
+       "op": "EQ",
+       "expected": "EXACT_FEASIBLE_MAXIMUM",
+       "condition": "w.possibleMaxRatioPercentKind === \"EXACT_FEASIBLE_MAXIMUM\"",
+       "capture": "new"
+      },
+      {
+       "field": "fmr",
+       "type": "number",
+       "op": "EQ",
+       "expected": 135,
+       "condition": "w.feasibleMaximumRatioPercent === 135",
+       "capture": "new"
+      }
+     ],
+     "relations": [
+      {
+       "op": "SUM_FIELD_EQ",
+       "condition": "sum(selectedUnitAmounts.amount) == feasibleMaximum",
+       "time": false,
+       "array": "maxProof.units",
+       "field": "amount",
+       "target": "maxProof.max"
+      },
+      {
+       "op": "LEN_EQ",
+       "condition": "assignmentByRow.length === selectedUnitAmounts.length",
+       "time": false,
+       "a": "maxProof.rows",
+       "b": "maxProof.units"
+      },
+      {
+       "op": "UNIQUE_FIELD",
+       "condition": "assignmentByRow rowRef unique (no duplicated assignment row)",
+       "time": false,
+       "array": "maxProof.rows",
+       "field": "rowRef"
+      },
+      {
+       "op": "REFS_IN",
+       "condition": "assignmentByRow.unitKey ∈ selectedUnitAmounts.unitKey",
+       "time": false,
+       "array": "maxProof.rows",
+       "field": "unitKey",
+       "targetArray": "maxProof.units",
+       "targetField": "unitKey"
+      },
+      {
+       "op": "EQ_NUM",
+       "condition": "feasibleMaximumRatioPercent === possibleMaxRatioPercent",
+       "time": false,
+       "a": "fmr",
+       "b": "pmr"
+      }
+     ],
+     "legacyKeys": [
+      "maxProof",
+      "pmr"
+     ],
+     "v2Keys": [
+      "fmr",
+      "kind",
+      "maxProof",
+      "pmr"
+     ],
+     "newTopLevelKeys": [
+      "fmr",
+      "kind"
+     ],
+     "requirementsTotal": 10,
+     "requirementsLegacy": 4,
+     "requirementsNew": 6,
+     "relationsTotal": 5
+    },
+    "2": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "가능한 최대 합계 27,000,000,000원",
+       "condition": "String(w?.detail ?? \"\").includes(`가능한 최대 합계 ${fmt(270 * EOK)}`) — full text, not a 600-char preview",
+       "capture": "new"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "POSSIBLE_EXCESS(FEASIBLE_RANGE_EXCEEDS_FUNDING)",
+       "condition": "String(w?.detail ?? \"\").includes(\"POSSIBLE_EXCESS(FEASIBLE_RANGE_EXCEEDS_FUNDING)\")",
+       "capture": "new"
+      },
+      {
+       "field": "errorFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "가능한 최대 합계 27,000,000,000원",
+       "condition": "String(res.json?.error ?? \"\").includes(`가능한 최대 합계 ${fmt(270 * EOK)}`)",
+       "capture": "new"
+      },
+      {
+       "field": "errorFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "POSSIBLE_EXCESS",
+       "condition": "String(res.json?.error ?? \"\").includes(\"POSSIBLE_EXCESS\")",
+       "capture": "new"
+      },
+      {
+       "field": "fullText",
+       "type": "boolean",
+       "op": "EQ",
+       "expected": true,
+       "condition": "messages stored in full (untruncated detailFull/errorFull), no preview slicing",
+       "capture": "new"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "detail"
+     ],
+     "v2Keys": [
+      "detail",
+      "detailFull",
+      "errorFull",
+      "fullText"
+     ],
+     "newTopLevelKeys": [
+      "detailFull",
+      "errorFull",
+      "fullText"
+     ],
+     "requirementsTotal": 5,
+     "requirementsLegacy": 0,
+     "requirementsNew": 5,
+     "relationsTotal": 0
+    }
+   },
+   "FIN-H22": {
+    "0": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "status",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 400,
+       "condition": "res.status === 400",
+       "capture": "legacy"
+      },
+      {
+       "field": "min",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 18000000000,
+       "condition": "w.possibleTotalMin === 180 * EOK",
+       "capture": "legacy"
+      },
+      {
+       "field": "max",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 27000000000,
+       "condition": "w.feasibleMaximum === 270 * EOK",
+       "capture": "legacy"
+      },
+      {
+       "field": "maxSt",
+       "type": "string",
+       "op": "EQ",
+       "expected": "EXACT",
+       "condition": "w.feasibleMaximumStatus === \"EXACT\"",
+       "capture": "new"
+      },
+      {
+       "field": "legacyMax",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 27000000000,
+       "condition": "w.possibleTotalMax === 270 * EOK",
+       "capture": "new"
+      },
+      {
+       "field": "fc",
+       "type": "string",
+       "op": "EQ",
+       "expected": "POSSIBLE_EXCESS",
+       "condition": "w.fundingComparison === \"POSSIBLE_EXCESS\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "basis",
+       "type": "string",
+       "op": "EQ",
+       "expected": "FEASIBLE_RANGE_EXCEEDS_FUNDING",
+       "condition": "w.fundingComparisonBasis === \"FEASIBLE_RANGE_EXCEEDS_FUNDING\"",
+       "capture": "new"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "fc",
+      "max",
+      "min",
+      "status"
+     ],
+     "v2Keys": [
+      "basis",
+      "fc",
+      "legacyMax",
+      "max",
+      "maxSt",
+      "min",
+      "status"
+     ],
+     "newTopLevelKeys": [
+      "basis",
+      "legacyMax",
+      "maxSt"
+     ],
+     "requirementsTotal": 7,
+     "requirementsLegacy": 4,
+     "requirementsNew": 3,
+     "relationsTotal": 0
+    },
+    "1": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "units",
+       "type": "array",
+       "op": "LEN_EQ",
+       "expected": 4,
+       "condition": "maxProof.selectedUnitAmounts?.length === 4",
+       "capture": "legacy"
+      },
+      {
+       "field": "units",
+       "type": "array",
+       "op": "ARRAY_FIELD_SORTED_EQ",
+       "expected": [
+        4000000000,
+        5000000000,
+        9000000000,
+        9000000000
+       ],
+       "condition": "JSON.stringify(selectedUnitAmounts.map(u => u.amount).sort((a,b)=>a-b)) === JSON.stringify([40,50,90,90] * EOK)",
+       "capture": "legacy",
+       "itemField": "amount"
+      },
+      {
+       "field": "rows",
+       "type": "array",
+       "op": "EACH_OBJECT_STR_FIELD",
+       "expected": "rowRef",
+       "condition": "maxProof.assignmentByRow rows (object with rowRef)",
+       "capture": "new"
+      },
+      {
+       "field": "n",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 4,
+       "condition": "maxProof.assignmentByRow?.length === 4",
+       "capture": "new"
+      }
+     ],
+     "relations": [
+      {
+       "op": "LEN_EQ",
+       "condition": "assignmentByRow.length === selectedUnitAmounts.length",
+       "time": false,
+       "a": "rows",
+       "b": "units"
+      },
+      {
+       "op": "UNIQUE_FIELD",
+       "condition": "assignmentByRow rowRef unique",
+       "time": false,
+       "array": "rows",
+       "field": "rowRef"
+      },
+      {
+       "op": "REFS_IN",
+       "condition": "assignmentByRow.unitKey ∈ selectedUnitAmounts.unitKey",
+       "time": false,
+       "array": "rows",
+       "field": "unitKey",
+       "targetArray": "units",
+       "targetField": "unitKey"
+      }
+     ],
+     "legacyKeys": [
+      "units"
+     ],
+     "v2Keys": [
+      "n",
+      "rows",
+      "units"
+     ],
+     "newTopLevelKeys": [
+      "n",
+      "rows"
+     ],
+     "requirementsTotal": 4,
+     "requirementsLegacy": 2,
+     "requirementsNew": 2,
+     "relationsTotal": 3
+    }
+   },
+   "FIN-H23": {
+    "0": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "status",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 400,
+       "condition": "res.status === 400",
+       "capture": "legacy"
+      },
+      {
+       "field": "st",
+       "type": "string",
+       "op": "EQ",
+       "expected": "CONSERVATIVE_ONLY",
+       "condition": "proof?.feasibleMinStatus === \"CONSERVATIVE_ONLY\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "reason",
+       "type": "string",
+       "op": "EQ",
+       "expected": "RECURSION_DEPTH_EXCEEDED",
+       "condition": "proof?.reason === \"RECURSION_DEPTH_EXCEEDED\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "acc",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 0,
+       "condition": "proof?.acceptedInterpretations === 0",
+       "capture": "new"
+      },
+      {
+       "field": "fState",
+       "type": "string",
+       "op": "EQ",
+       "expected": "NOT_ESTABLISHED",
+       "condition": "proof?.feasibilityState === \"NOT_ESTABLISHED\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "oState",
+       "type": "string",
+       "op": "EQ",
+       "expected": "NOT_RUN",
+       "condition": "proof?.optimizationState === \"NOT_RUN\"",
+       "capture": "new"
+      },
+      {
+       "field": "fc",
+       "type": "string",
+       "op": "EQ",
+       "expected": "UNKNOWN",
+       "condition": "w.fundingComparison === \"UNKNOWN\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "basis",
+       "type": "string",
+       "op": "EQ",
+       "expected": "RANGE_UNCONFIRMED",
+       "condition": "w.fundingComparisonBasis === \"RANGE_UNCONFIRMED\"",
+       "capture": "new"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "NOT_CONTAINS",
+       "expected": "DEFINITE_EXCESS",
+       "condition": "!String(w?.detail ?? \"\").includes(\"DEFINITE_EXCESS\")",
+       "capture": "new"
+      },
+      {
+       "field": "errorFull",
+       "type": "string",
+       "op": "NOT_CONTAINS",
+       "expected": "WITHIN(RELAXED",
+       "condition": "!String(res.json?.error ?? \"\").includes(\"WITHIN(RELAXED\")",
+       "capture": "new"
+      },
+      {
+       "field": "fullText",
+       "type": "boolean",
+       "op": "EQ",
+       "expected": true,
+       "condition": "messages stored in full (untruncated detailFull/errorFull)",
+       "capture": "new"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "fState",
+      "fc",
+      "reason",
+      "st",
+      "status"
+     ],
+     "v2Keys": [
+      "acc",
+      "basis",
+      "detailFull",
+      "errorFull",
+      "fState",
+      "fc",
+      "fullText",
+      "oState",
+      "reason",
+      "st",
+      "status"
+     ],
+     "newTopLevelKeys": [
+      "acc",
+      "basis",
+      "detailFull",
+      "errorFull",
+      "fullText",
+      "oState"
+     ],
+     "requirementsTotal": 11,
+     "requirementsLegacy": 5,
+     "requirementsNew": 6,
+     "relationsTotal": 0
+    },
+    "1": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "maxSt",
+       "type": "string",
+       "op": "EQ",
+       "expected": "RELAXED_UPPER_BOUND",
+       "condition": "w?.feasibleMaximumStatus === \"RELAXED_UPPER_BOUND\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "max",
+       "type": "null",
+       "op": "IS_NULL",
+       "expected": null,
+       "condition": "w?.feasibleMaximum === null",
+       "capture": "new"
+      },
+      {
+       "field": "fmr",
+       "type": "null",
+       "op": "IS_NULL",
+       "expected": null,
+       "condition": "w?.feasibleMaximumRatioPercent === null",
+       "capture": "legacy"
+      },
+      {
+       "field": "pmr",
+       "type": "number",
+       "op": "EQ",
+       "expected": 36,
+       "condition": "w?.possibleMaxRatioPercent === 36",
+       "capture": "legacy"
+      },
+      {
+       "field": "kind",
+       "type": "string",
+       "op": "EQ",
+       "expected": "RELAXED_UPPER_BOUND_ESTIMATE",
+       "condition": "w?.possibleMaxRatioPercentKind === \"RELAXED_UPPER_BOUND_ESTIMATE\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "rur",
+       "type": "number",
+       "op": "EQ",
+       "expected": 36,
+       "condition": "w?.relaxedUpperBoundRatioPercent === 36",
+       "capture": "legacy"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "실현 가능한 최대 비율 미확정",
+       "condition": "String(w?.detail ?? \"\").includes(\"실현 가능한 최대 비율 미확정\")",
+       "capture": "new"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "행 합산 상한(완화) 비율 36.0%",
+       "condition": "String(w?.detail ?? \"\").includes(\"행 합산 상한(완화) 비율 36.0%\")",
+       "capture": "new"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "REGEX_NOT_MATCH",
+       "expected": "[·] 가능한 최대 비율",
+       "condition": "!/[·] 가능한 최대 비율/.test(String(w?.detail ?? \"\"))",
+       "capture": "new"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "NOT_CONTAINS",
+       "expected": "가능한 최대 비율 36.0%",
+       "condition": "!String(w?.detail ?? \"\").includes(\"가능한 최대 비율 36.0%\")",
+       "capture": "new"
+      },
+      {
+       "field": "fullText",
+       "type": "boolean",
+       "op": "EQ",
+       "expected": true,
+       "condition": "messages stored in full (untruncated detailFull/errorFull)",
+       "capture": "new"
+      }
+     ],
+     "relations": [
+      {
+       "op": "EQ_NUM",
+       "condition": "relaxedUpperBoundRatioPercent === possibleMaxRatioPercent",
+       "time": false,
+       "a": "rur",
+       "b": "pmr"
+      }
+     ],
+     "legacyKeys": [
+      "fmr",
+      "kind",
+      "maxSt",
+      "pmr",
+      "rur"
+     ],
+     "v2Keys": [
+      "detailFull",
+      "fmr",
+      "fullText",
+      "kind",
+      "max",
+      "maxSt",
+      "pmr",
+      "rur"
+     ],
+     "newTopLevelKeys": [
+      "detailFull",
+      "fullText",
+      "max"
+     ],
+     "requirementsTotal": 11,
+     "requirementsLegacy": 5,
+     "requirementsNew": 6,
+     "relationsTotal": 1
+    }
+   },
+   "FIN-H24": {
+    "0": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "status",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 400,
+       "condition": "res.status === 400",
+       "capture": "legacy"
+      },
+      {
+       "field": "min",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 18000000000,
+       "condition": "w.possibleTotalMin === 180 * EOK",
+       "capture": "legacy"
+      },
+      {
+       "field": "max",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 27000000000,
+       "condition": "w.feasibleMaximum === 270 * EOK",
+       "capture": "legacy"
+      },
+      {
+       "field": "maxSt",
+       "type": "string",
+       "op": "EQ",
+       "expected": "EXACT",
+       "condition": "w.feasibleMaximumStatus === \"EXACT\"",
+       "capture": "new"
+      },
+      {
+       "field": "legacyMax",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 54000000000,
+       "condition": "w.possibleTotalMax === 540 * EOK",
+       "capture": "new"
+      },
+      {
+       "field": "relaxedUpperBound",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 54000000000,
+       "condition": "w.relaxedUpperBound === 540 * EOK",
+       "capture": "new"
+      },
+      {
+       "field": "fc",
+       "type": "string",
+       "op": "EQ",
+       "expected": "DEFINITE_EXCESS",
+       "condition": "w.fundingComparison === \"DEFINITE_EXCESS\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "basis",
+       "type": "string",
+       "op": "EQ",
+       "expected": "FEASIBLE_MINIMUM_EXCEEDS_FUNDING",
+       "condition": "w.fundingComparisonBasis === \"FEASIBLE_MINIMUM_EXCEEDS_FUNDING\"",
+       "capture": "new"
+      },
+      {
+       "field": "complete",
+       "type": "boolean",
+       "op": "EQ",
+       "expected": true,
+       "condition": "maxProof?.maximumSearchComplete === true",
+       "capture": "new"
+      },
+      {
+       "field": "units",
+       "type": "array",
+       "op": "LEN_EQ",
+       "expected": 3,
+       "condition": "maxProof?.selectedUnitAmounts?.length === 3",
+       "capture": "new"
+      },
+      {
+       "field": "rows",
+       "type": "array",
+       "op": "LEN_EQ",
+       "expected": 6,
+       "condition": "maxProof?.assignmentByRow?.length === 6",
+       "capture": "new"
+      }
+     ],
+     "relations": [
+      {
+       "op": "SUM_FIELD_EQ",
+       "condition": "sum(selectedUnitAmounts.amount) == feasibleMaximum",
+       "time": false,
+       "array": "units",
+       "field": "amount",
+       "target": "max"
+      },
+      {
+       "op": "UNIQUE_FIELD",
+       "condition": "assignmentByRow rowRef unique",
+       "time": false,
+       "array": "rows",
+       "field": "rowRef"
+      },
+      {
+       "op": "REFS_IN",
+       "condition": "assignmentByRow.unitKey ∈ selectedUnitAmounts.unitKey",
+       "time": false,
+       "array": "rows",
+       "field": "unitKey",
+       "targetArray": "units",
+       "targetField": "unitKey"
+      }
+     ],
+     "legacyKeys": [
+      "fc",
+      "max",
+      "min",
+      "status"
+     ],
+     "v2Keys": [
+      "basis",
+      "complete",
+      "fc",
+      "legacyMax",
+      "max",
+      "maxSt",
+      "min",
+      "relaxedUpperBound",
+      "rows",
+      "status",
+      "units"
+     ],
+     "newTopLevelKeys": [
+      "basis",
+      "complete",
+      "legacyMax",
+      "maxSt",
+      "relaxedUpperBound",
+      "rows",
+      "units"
+     ],
+     "requirementsTotal": 11,
+     "requirementsLegacy": 4,
+     "requirementsNew": 7,
+     "relationsTotal": 3
+    },
+    "1": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "fmr",
+       "type": "number",
+       "op": "EQ",
+       "expected": 225,
+       "condition": "w?.feasibleMaximumRatioPercent === 225",
+       "capture": "legacy"
+      },
+      {
+       "field": "rur",
+       "type": "number",
+       "op": "EQ",
+       "expected": 450,
+       "condition": "w?.relaxedUpperBoundRatioPercent === 450",
+       "capture": "legacy"
+      },
+      {
+       "field": "pmr",
+       "type": "number",
+       "op": "EQ",
+       "expected": 225,
+       "condition": "w?.possibleMaxRatioPercent === 225",
+       "capture": "new"
+      },
+      {
+       "field": "kind",
+       "type": "string",
+       "op": "EQ",
+       "expected": "EXACT_FEASIBLE_MAXIMUM",
+       "condition": "w?.possibleMaxRatioPercentKind === \"EXACT_FEASIBLE_MAXIMUM\"",
+       "capture": "new"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "· 가능한 최대 비율 225.0%",
+       "condition": "String(w?.detail ?? \"\").includes(\"· 가능한 최대 비율 225.0%\")",
+       "capture": "new"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "NOT_CONTAINS",
+       "expected": "450.0%",
+       "condition": "!String(w?.detail ?? \"\").includes(\"450.0%\")",
+       "capture": "new"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "실현 가능한 최대 합계 27,000,000,000원",
+       "condition": "String(w?.detail ?? \"\").includes(`실현 가능한 최대 합계 ${fmt(270 * EOK)}`)",
+       "capture": "new"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "행 합산 상한(완화) 54,000,000,000원",
+       "condition": "String(w?.detail ?? \"\").includes(`행 합산 상한(완화) ${fmt(540 * EOK)}`)",
+       "capture": "new"
+      },
+      {
+       "field": "fullText",
+       "type": "boolean",
+       "op": "EQ",
+       "expected": true,
+       "condition": "messages stored in full (untruncated detailFull/errorFull)",
+       "capture": "new"
+      }
+     ],
+     "relations": [
+      {
+       "op": "EQ_NUM",
+       "condition": "feasibleMaximumRatioPercent === possibleMaxRatioPercent",
+       "time": false,
+       "a": "fmr",
+       "b": "pmr"
+      }
+     ],
+     "legacyKeys": [
+      "detail",
+      "fmr",
+      "rur"
+     ],
+     "v2Keys": [
+      "detail",
+      "detailFull",
+      "fmr",
+      "fullText",
+      "kind",
+      "pmr",
+      "rur"
+     ],
+     "newTopLevelKeys": [
+      "detailFull",
+      "fullText",
+      "kind",
+      "pmr"
+     ],
+     "requirementsTotal": 9,
+     "requirementsLegacy": 2,
+     "requirementsNew": 7,
+     "relationsTotal": 1
+    }
+   },
+   "FIN-H25": {
+    "0": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "status",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 400,
+       "condition": "res.status === 400",
+       "capture": "legacy"
+      },
+      {
+       "field": "acc",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 1,
+       "condition": "proof?.acceptedInterpretations === 1",
+       "capture": "legacy"
+      },
+      {
+       "field": "ar",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 1,
+       "condition": "proof?.arithmeticUnrepresentableInterpretations === 1",
+       "capture": "legacy"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "acc",
+      "ar",
+      "status"
+     ],
+     "v2Keys": [
+      "acc",
+      "ar",
+      "status"
+     ],
+     "newTopLevelKeys": [],
+     "requirementsTotal": 3,
+     "requirementsLegacy": 3,
+     "requirementsNew": 0,
+     "relationsTotal": 0
+    },
+    "1": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "max",
+       "type": "null",
+       "op": "IS_NULL",
+       "expected": null,
+       "condition": "unsafe?.feasibleMaximum === null",
+       "capture": "new"
+      },
+      {
+       "field": "maxSt",
+       "type": "string",
+       "op": "EQ",
+       "expected": "UNCONFIRMED",
+       "condition": "unsafe?.feasibleMaximumStatus === \"UNCONFIRMED\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "maxProof.st",
+       "type": "string",
+       "op": "EQ",
+       "expected": "UNCONFIRMED",
+       "condition": "maxProof?.feasibleMaximumStatus === \"UNCONFIRMED\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "maxProof.max",
+       "type": "null",
+       "op": "IS_NULL",
+       "expected": null,
+       "condition": "maxProof?.feasibleMaximum === null",
+       "capture": "legacy"
+      },
+      {
+       "field": "maxProof.reason",
+       "type": "string",
+       "op": "EQ",
+       "expected": "UNSAFE_INTEGER_SUM",
+       "condition": "maxProof?.reason === \"UNSAFE_INTEGER_SUM\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "maxProof.complete",
+       "type": "boolean",
+       "op": "EQ",
+       "expected": false,
+       "condition": "maxProof?.maximumSearchComplete === false",
+       "capture": "legacy"
+      },
+      {
+       "field": "maxProof.iar",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 1,
+       "condition": "maxProof?.interpretationArithmeticUnrepresentable === 1",
+       "capture": "legacy"
+      },
+      {
+       "field": "maxProof.units",
+       "type": "array",
+       "op": "LEN_EQ",
+       "expected": 0,
+       "condition": "Array.isArray(maxProof?.selectedUnitAmounts) && length === 0",
+       "capture": "new"
+      },
+      {
+       "field": "maxProof.rows",
+       "type": "array",
+       "op": "LEN_EQ",
+       "expected": 0,
+       "condition": "Array.isArray(maxProof?.assignmentByRow) && length === 0",
+       "capture": "new"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "maxProof",
+      "maxSt"
+     ],
+     "v2Keys": [
+      "max",
+      "maxProof",
+      "maxSt"
+     ],
+     "newTopLevelKeys": [
+      "max"
+     ],
+     "requirementsTotal": 9,
+     "requirementsLegacy": 6,
+     "requirementsNew": 3,
+     "relationsTotal": 0
+    }
+   },
+   "FIN-H26": {
+    "0": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "status",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 400,
+       "condition": "res.status === 400",
+       "capture": "legacy"
+      },
+      {
+       "field": "st",
+       "type": "string",
+       "op": "EQ",
+       "expected": "CONSERVATIVE_ONLY",
+       "condition": "proof?.feasibleMinStatus === \"CONSERVATIVE_ONLY\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "reason",
+       "type": "string",
+       "op": "EQ",
+       "expected": "SEARCH_BUDGET_EXCEEDED",
+       "condition": "proof?.reason === \"SEARCH_BUDGET_EXCEEDED\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "steps",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 400001,
+       "condition": "proof?.searchSteps === 400001",
+       "capture": "legacy"
+      },
+      {
+       "field": "acc",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 1,
+       "condition": "proof?.acceptedInterpretations === 1",
+       "capture": "legacy"
+      },
+      {
+       "field": "fState",
+       "type": "string",
+       "op": "EQ",
+       "expected": "PROVEN_FEASIBLE",
+       "condition": "proof?.feasibilityState === \"PROVEN_FEASIBLE\"",
+       "capture": "new"
+      },
+      {
+       "field": "oState",
+       "type": "string",
+       "op": "EQ",
+       "expected": "PARTIAL",
+       "condition": "proof?.optimizationState === \"PARTIAL\"",
+       "capture": "new"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "acc",
+      "reason",
+      "st",
+      "status",
+      "steps"
+     ],
+     "v2Keys": [
+      "acc",
+      "fState",
+      "oState",
+      "reason",
+      "st",
+      "status",
+      "steps"
+     ],
+     "newTopLevelKeys": [
+      "fState",
+      "oState"
+     ],
+     "requirementsTotal": 7,
+     "requirementsLegacy": 5,
+     "requirementsNew": 2,
+     "relationsTotal": 0
+    },
+    "1": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "max",
+       "type": "null",
+       "op": "IS_NULL",
+       "expected": null,
+       "condition": "w?.feasibleMaximum === null",
+       "capture": "new"
+      },
+      {
+       "field": "maxSt",
+       "type": "string",
+       "op": "EQ",
+       "expected": "RELAXED_UPPER_BOUND",
+       "condition": "w?.feasibleMaximumStatus === \"RELAXED_UPPER_BOUND\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "fc",
+       "type": "string",
+       "op": "EQ",
+       "expected": "WITHIN",
+       "condition": "w?.fundingComparison === \"WITHIN\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "basis",
+       "type": "string",
+       "op": "EQ",
+       "expected": "RELAXED_UPPER_BOUND_WITHIN_FUNDING",
+       "condition": "w?.fundingComparisonBasis === \"RELAXED_UPPER_BOUND_WITHIN_FUNDING\"",
+       "capture": "new"
+      },
+      {
+       "field": "durationMs",
+       "type": "integer",
+       "op": "RANGE",
+       "expected": null,
+       "condition": "res.durationMs < 10000",
+       "capture": "legacy",
+       "min": 0,
+       "minInclusive": true,
+       "max": 10000,
+       "maxInclusive": false,
+       "time": true
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "durationMs",
+      "fc",
+      "maxSt"
+     ],
+     "v2Keys": [
+      "basis",
+      "durationMs",
+      "fc",
+      "max",
+      "maxSt"
+     ],
+     "newTopLevelKeys": [
+      "basis",
+      "max"
+     ],
+     "requirementsTotal": 5,
+     "requirementsLegacy": 3,
+     "requirementsNew": 2,
+     "relationsTotal": 0
+    }
+   },
+   "FIN-H27": {
+    "0": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "status",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 200,
+       "condition": "res.status !== 500 && [200,201,400].includes(res.status) (observed 200)",
+       "capture": "legacy"
+      },
+      {
+       "field": "bytes",
+       "type": "integer",
+       "op": "RANGE",
+       "expected": null,
+       "condition": "bytes <= 512*1024 && bytes >= 480*1024",
+       "capture": "legacy",
+       "min": 491520,
+       "minInclusive": true,
+       "max": 524288,
+       "maxInclusive": true
+      },
+      {
+       "field": "durationMs",
+       "type": "integer",
+       "op": "RANGE",
+       "expected": null,
+       "condition": "res.durationMs < 15000",
+       "capture": "legacy",
+       "min": 0,
+       "minInclusive": true,
+       "max": 15000,
+       "maxInclusive": false,
+       "time": true
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "bytes",
+      "durationMs",
+      "status"
+     ],
+     "v2Keys": [
+      "bytes",
+      "durationMs",
+      "status"
+     ],
+     "newTopLevelKeys": [],
+     "requirementsTotal": 3,
+     "requirementsLegacy": 3,
+     "requirementsNew": 0,
+     "relationsTotal": 0
+    },
+    "1": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "status",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 400,
+       "condition": "res.status === 400",
+       "capture": "legacy"
+      },
+      {
+       "field": "bytes",
+       "type": "integer",
+       "op": "RANGE",
+       "expected": null,
+       "condition": "bytes <= 512*1024 && bytes >= 480*1024",
+       "capture": "legacy",
+       "min": 491520,
+       "minInclusive": true,
+       "max": 524288,
+       "maxInclusive": true
+      },
+      {
+       "field": "durationMs",
+       "type": "integer",
+       "op": "RANGE",
+       "expected": null,
+       "condition": "res.durationMs < 15000",
+       "capture": "legacy",
+       "min": 0,
+       "minInclusive": true,
+       "max": 15000,
+       "maxInclusive": false,
+       "time": true
+      },
+      {
+       "field": "st",
+       "type": "string",
+       "op": "EQ",
+       "expected": "CONSERVATIVE_ONLY",
+       "condition": "w?.feasibleMinStatus === \"CONSERVATIVE_ONLY\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "reason",
+       "type": "string",
+       "op": "IN",
+       "expected": [
+        "SEARCH_BUDGET_EXCEEDED",
+        "RECURSION_DEPTH_EXCEEDED"
+       ],
+       "condition": "[\"SEARCH_BUDGET_EXCEEDED\",\"RECURSION_DEPTH_EXCEEDED\"].includes(w?.feasibleMinProof?.reason)",
+       "capture": "legacy"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "bytes",
+      "durationMs",
+      "reason",
+      "st",
+      "status"
+     ],
+     "v2Keys": [
+      "bytes",
+      "durationMs",
+      "reason",
+      "st",
+      "status"
+     ],
+     "newTopLevelKeys": [],
+     "requirementsTotal": 5,
+     "requirementsLegacy": 5,
+     "requirementsNew": 0,
+     "relationsTotal": 0
+    },
+    "2": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "status",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 400,
+       "condition": "res.status === 400",
+       "capture": "legacy"
+      },
+      {
+       "field": "bytes",
+       "type": "integer",
+       "op": "RANGE",
+       "expected": null,
+       "condition": "bytes <= 512*1024 && bytes >= 480*1024",
+       "capture": "legacy",
+       "min": 491520,
+       "minInclusive": true,
+       "max": 524288,
+       "maxInclusive": true
+      },
+      {
+       "field": "durationMs",
+       "type": "integer",
+       "op": "RANGE",
+       "expected": null,
+       "condition": "res.durationMs < 15000",
+       "capture": "legacy",
+       "min": 0,
+       "minInclusive": true,
+       "max": 15000,
+       "maxInclusive": false,
+       "time": true
+      },
+      {
+       "field": "st",
+       "type": "string",
+       "op": "EQ",
+       "expected": "CONSERVATIVE_ONLY",
+       "condition": "w?.feasibleMinStatus === \"CONSERVATIVE_ONLY\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "reason",
+       "type": "string",
+       "op": "IN",
+       "expected": [
+        "SEARCH_BUDGET_EXCEEDED",
+        "RECURSION_DEPTH_EXCEEDED",
+        "INCONSISTENT_EVIDENCE"
+       ],
+       "condition": "[\"SEARCH_BUDGET_EXCEEDED\",\"RECURSION_DEPTH_EXCEEDED\",\"INCONSISTENT_EVIDENCE\"].includes(w?.feasibleMinProof?.reason)",
+       "capture": "legacy"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "bytes",
+      "durationMs",
+      "reason",
+      "st",
+      "status"
+     ],
+     "v2Keys": [
+      "bytes",
+      "durationMs",
+      "reason",
+      "st",
+      "status"
+     ],
+     "newTopLevelKeys": [],
+     "requirementsTotal": 5,
+     "requirementsLegacy": 5,
+     "requirementsNew": 0,
+     "relationsTotal": 0
+    },
+    "3": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "status",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 400,
+       "condition": "res.status === 400",
+       "capture": "legacy"
+      },
+      {
+       "field": "bytes",
+       "type": "integer",
+       "op": "RANGE",
+       "expected": null,
+       "condition": "bytes <= 512*1024 && bytes >= 480*1024",
+       "capture": "legacy",
+       "min": 491520,
+       "minInclusive": true,
+       "max": 524288,
+       "maxInclusive": true
+      },
+      {
+       "field": "durationMs",
+       "type": "integer",
+       "op": "RANGE",
+       "expected": null,
+       "condition": "res.durationMs < 15000",
+       "capture": "legacy",
+       "min": 0,
+       "minInclusive": true,
+       "max": 15000,
+       "maxInclusive": false,
+       "time": true
+      },
+      {
+       "field": "reason",
+       "type": "string|null",
+       "op": "ANY_OF_OR",
+       "expected": [
+        {
+         "field": "reason",
+         "op": "EQ",
+         "expected": "AMBIGUOUS_ROW_IDENTITY"
+        },
+        {
+         "field": "errorFull",
+         "op": "CONTAINS",
+         "expected": "DUPLICATE_ARRAY_IDENTITY"
+        }
+       ],
+       "condition": "w?.feasibleMinProof?.reason === \"AMBIGUOUS_ROW_IDENTITY\" || String(res.json?.error ?? \"\").includes(\"DUPLICATE_ARRAY_IDENTITY\")",
+       "capture": "new"
+      },
+      {
+       "field": "wcodes",
+       "type": "array",
+       "op": "TYPE_ONLY",
+       "expected": null,
+       "condition": "wcodes = conflictWarnings(...).warnings.map(x => x.code)",
+       "capture": "legacy"
+      },
+      {
+       "field": "errorFull",
+       "type": "string",
+       "op": "TYPE_ONLY",
+       "expected": null,
+       "condition": "String(res.json?.error ?? \"\").includes(\"DUPLICATE_ARRAY_IDENTITY\") (full error text, not a 200-char slice)",
+       "capture": "new"
+      },
+      {
+       "field": "fullText",
+       "type": "boolean",
+       "op": "EQ",
+       "expected": true,
+       "condition": "messages stored in full (untruncated detailFull/errorFull)",
+       "capture": "new"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "bytes",
+      "durationMs",
+      "err",
+      "status",
+      "wcodes"
+     ],
+     "v2Keys": [
+      "bytes",
+      "durationMs",
+      "err",
+      "errorFull",
+      "fullText",
+      "reason",
+      "status",
+      "wcodes"
+     ],
+     "newTopLevelKeys": [
+      "errorFull",
+      "fullText",
+      "reason"
+     ],
+     "requirementsTotal": 7,
+     "requirementsLegacy": 4,
+     "requirementsNew": 3,
+     "relationsTotal": 0
+    },
+    "4": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "statuses",
+       "type": "array",
+       "op": "LEN_EQ",
+       "expected": 5,
+       "condition": "statuses.every(s => s === 400) / 5 concurrent requests",
+       "capture": "legacy"
+      },
+      {
+       "field": "statuses",
+       "type": "array",
+       "op": "ALL_ITEMS_EQ",
+       "expected": 400,
+       "condition": "statuses.every(s => s === 400)",
+       "capture": "legacy",
+       "time": true
+      },
+      {
+       "field": "durations",
+       "type": "array",
+       "op": "LEN_EQ",
+       "expected": 5,
+       "condition": "durations length == 5 (measured request durations)",
+       "capture": "legacy",
+       "time": true
+      },
+      {
+       "field": "durations",
+       "type": "array",
+       "op": "ALL_ITEMS_RANGE",
+       "expected": null,
+       "condition": "each duration int 0 <= d < 15000",
+       "capture": "legacy",
+       "min": 0,
+       "minInclusive": true,
+       "max": 15000,
+       "maxInclusive": false,
+       "time": true
+      },
+      {
+       "field": "durations",
+       "type": "array",
+       "op": "MAX_LT",
+       "expected": 15000,
+       "condition": "Math.max(...durations) < 15000",
+       "capture": "legacy",
+       "time": true
+      },
+      {
+       "field": "wallMs",
+       "type": "integer",
+       "op": "RANGE",
+       "expected": null,
+       "condition": "wallMs < 30000",
+       "capture": "legacy",
+       "min": 0,
+       "minInclusive": true,
+       "max": 30000,
+       "maxInclusive": false,
+       "time": true
+      }
+     ],
+     "relations": [
+      {
+       "op": "MAX_LE_TARGET",
+       "condition": "max(durations) <= wallMs (batchWallMs >= maxRequestMs logical consistency)",
+       "time": true,
+       "array": "durations",
+       "target": "wallMs",
+       "tolerance": 0
+      }
+     ],
+     "legacyKeys": [
+      "durations",
+      "statuses",
+      "wallMs"
+     ],
+     "v2Keys": [
+      "durations",
+      "statuses",
+      "wallMs"
+     ],
+     "newTopLevelKeys": [],
+     "requirementsTotal": 6,
+     "requirementsLegacy": 6,
+     "requirementsNew": 0,
+     "relationsTotal": 1
+    },
+    "5": {
+     "sourceFile": "scripts/r16a_verify.mjs",
+     "requirements": [
+      {
+       "field": "min",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 18000000000,
+       "condition": "pairW.possibleTotalMin === 180 * EOK",
+       "capture": "legacy"
+      },
+      {
+       "field": "max",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 27000000000,
+       "condition": "pairW.feasibleMaximum === 270 * EOK",
+       "capture": "legacy"
+      },
+      {
+       "field": "maxSt",
+       "type": "string",
+       "op": "EQ",
+       "expected": "EXACT",
+       "condition": "pairW.feasibleMaximumStatus === \"EXACT\"",
+       "capture": "new"
+      },
+      {
+       "field": "fc",
+       "type": "string",
+       "op": "EQ",
+       "expected": "DEFINITE_EXCESS",
+       "condition": "pairW.fundingComparison === \"DEFINITE_EXCESS\"",
+       "capture": "legacy"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "fc",
+      "max",
+      "min"
+     ],
+     "v2Keys": [
+      "fc",
+      "max",
+      "maxSt",
+      "min"
+     ],
+     "newTopLevelKeys": [
+      "maxSt"
+     ],
+     "requirementsTotal": 4,
+     "requirementsLegacy": 3,
+     "requirementsNew": 1,
+     "relationsTotal": 0
+    }
+   }
+  },
+  "r16aBudget3": {
+   "FIN-H28": {
+    "0": {
+     "sourceFile": "scripts/r16a_budget_verify.mjs",
+     "requirements": [
+      {
+       "field": "status",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 400,
+       "condition": "res.status === 400",
+       "capture": "legacy"
+      },
+      {
+       "field": "st",
+       "type": "string",
+       "op": "EQ",
+       "expected": "CONSERVATIVE_ONLY",
+       "condition": "proof?.feasibleMinStatus === \"CONSERVATIVE_ONLY\"",
+       "capture": "new"
+      },
+      {
+       "field": "reason",
+       "type": "string",
+       "op": "EQ",
+       "expected": "SEARCH_BUDGET_EXCEEDED",
+       "condition": "proof?.reason === \"SEARCH_BUDGET_EXCEEDED\"",
+       "capture": "new"
+      },
+      {
+       "field": "budget",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 3,
+       "condition": "proof?.searchBudget === 3",
+       "capture": "legacy"
+      },
+      {
+       "field": "steps",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 4,
+       "condition": "proof?.searchSteps === 4",
+       "capture": "legacy"
+      },
+      {
+       "field": "acc",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 0,
+       "condition": "proof?.acceptedInterpretations === 0",
+       "capture": "legacy"
+      },
+      {
+       "field": "fState",
+       "type": "string",
+       "op": "EQ",
+       "expected": "NOT_ESTABLISHED",
+       "condition": "proof?.feasibilityState === \"NOT_ESTABLISHED\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "oState",
+       "type": "string",
+       "op": "EQ",
+       "expected": "NOT_RUN",
+       "condition": "proof?.optimizationState === \"NOT_RUN\"",
+       "capture": "new"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "acc",
+      "budget",
+      "fState",
+      "status",
+      "steps"
+     ],
+     "v2Keys": [
+      "acc",
+      "budget",
+      "fState",
+      "oState",
+      "reason",
+      "st",
+      "status",
+      "steps"
+     ],
+     "newTopLevelKeys": [
+      "oState",
+      "reason",
+      "st"
+     ],
+     "requirementsTotal": 8,
+     "requirementsLegacy": 5,
+     "requirementsNew": 3,
+     "relationsTotal": 0
+    },
+    "1": {
+     "sourceFile": "scripts/r16a_budget_verify.mjs",
+     "requirements": [
+      {
+       "field": "clb",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 27000000000,
+       "condition": "w?.conservativeLowerBound === 270 * EOK",
+       "capture": "new"
+      },
+      {
+       "field": "fc",
+       "type": "string",
+       "op": "EQ",
+       "expected": "UNKNOWN",
+       "condition": "w?.fundingComparison === \"UNKNOWN\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "basis",
+       "type": "string",
+       "op": "EQ",
+       "expected": "RANGE_UNCONFIRMED",
+       "condition": "w?.fundingComparisonBasis === \"RANGE_UNCONFIRMED\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "NOT_CONTAINS",
+       "expected": "DEFINITE_EXCESS",
+       "condition": "!String(w?.detail ?? \"\").includes(\"DEFINITE_EXCESS\")",
+       "capture": "new"
+      },
+      {
+       "field": "errorFull",
+       "type": "string",
+       "op": "NOT_CONTAINS",
+       "expected": "DEFINITE_EXCESS",
+       "condition": "!String(res.json?.error ?? \"\").includes(\"DEFINITE_EXCESS\")",
+       "capture": "new"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "UNKNOWN(RANGE_UNCONFIRMED)",
+       "condition": "String(w?.detail ?? \"\").includes(\"UNKNOWN(RANGE_UNCONFIRMED)\")",
+       "capture": "new"
+      },
+      {
+       "field": "fullText",
+       "type": "boolean",
+       "op": "EQ",
+       "expected": true,
+       "condition": "messages stored in full (untruncated detailFull/errorFull)",
+       "capture": "new"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "basis",
+      "fc"
+     ],
+     "v2Keys": [
+      "basis",
+      "clb",
+      "detailFull",
+      "errorFull",
+      "fc",
+      "fullText"
+     ],
+     "newTopLevelKeys": [
+      "clb",
+      "detailFull",
+      "errorFull",
+      "fullText"
+     ],
+     "requirementsTotal": 7,
+     "requirementsLegacy": 2,
+     "requirementsNew": 5,
+     "relationsTotal": 0
+    },
+    "2": {
+     "sourceFile": "scripts/r16a_budget_verify.mjs",
+     "requirements": [
+      {
+       "field": "maxSt",
+       "type": "string",
+       "op": "EQ",
+       "expected": "RELAXED_UPPER_BOUND",
+       "condition": "w?.feasibleMaximumStatus === \"RELAXED_UPPER_BOUND\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "max",
+       "type": "null",
+       "op": "IS_NULL",
+       "expected": null,
+       "condition": "w?.feasibleMaximum === null",
+       "capture": "new"
+      },
+      {
+       "field": "fmr",
+       "type": "null",
+       "op": "IS_NULL",
+       "expected": null,
+       "condition": "w?.feasibleMaximumRatioPercent === null",
+       "capture": "new"
+      },
+      {
+       "field": "pmr",
+       "type": "number",
+       "op": "EQ",
+       "expected": 270,
+       "condition": "w?.possibleMaxRatioPercent === 270",
+       "capture": "legacy"
+      },
+      {
+       "field": "kind",
+       "type": "string",
+       "op": "EQ",
+       "expected": "RELAXED_UPPER_BOUND_ESTIMATE",
+       "condition": "w?.possibleMaxRatioPercentKind === \"RELAXED_UPPER_BOUND_ESTIMATE\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "rur",
+       "type": "number",
+       "op": "EQ",
+       "expected": 270,
+       "condition": "w?.relaxedUpperBoundRatioPercent === 270",
+       "capture": "legacy"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "실현 가능한 최대 비율 미확정 · 행 합산 상한(완화) 비율 270.0%",
+       "condition": "String(w?.detail ?? \"\").includes(\"실현 가능한 최대 비율 미확정 · 행 합산 상한(완화) 비율 270.0%\")",
+       "capture": "new"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "REGEX_NOT_MATCH",
+       "expected": "[·] 가능한 최대 비율",
+       "condition": "!/[·] 가능한 최대 비율/.test(String(w?.detail ?? \"\"))",
+       "capture": "new"
+      },
+      {
+       "field": "fullText",
+       "type": "boolean",
+       "op": "EQ",
+       "expected": true,
+       "condition": "messages stored in full (untruncated detailFull/errorFull)",
+       "capture": "new"
+      }
+     ],
+     "relations": [
+      {
+       "op": "EQ_NUM",
+       "condition": "relaxedUpperBoundRatioPercent === possibleMaxRatioPercent",
+       "time": false,
+       "a": "rur",
+       "b": "pmr"
+      }
+     ],
+     "legacyKeys": [
+      "kind",
+      "maxSt",
+      "pmr",
+      "rur"
+     ],
+     "v2Keys": [
+      "detailFull",
+      "fmr",
+      "fullText",
+      "kind",
+      "max",
+      "maxSt",
+      "pmr",
+      "rur"
+     ],
+     "newTopLevelKeys": [
+      "detailFull",
+      "fmr",
+      "fullText",
+      "max"
+     ],
+     "requirementsTotal": 9,
+     "requirementsLegacy": 4,
+     "requirementsNew": 5,
+     "relationsTotal": 1
+    }
+   }
+  },
+  "r16aBudget4": {
+   "FIN-H29": {
+    "0": {
+     "sourceFile": "scripts/r16a_budget_verify.mjs",
+     "requirements": [
+      {
+       "field": "status",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 400,
+       "condition": "res.status === 400",
+       "capture": "legacy"
+      },
+      {
+       "field": "st",
+       "type": "string",
+       "op": "EQ",
+       "expected": "CONSERVATIVE_ONLY",
+       "condition": "proof?.feasibleMinStatus === \"CONSERVATIVE_ONLY\"",
+       "capture": "new"
+      },
+      {
+       "field": "reason",
+       "type": "string",
+       "op": "EQ",
+       "expected": "SEARCH_BUDGET_EXCEEDED",
+       "condition": "proof?.reason === \"SEARCH_BUDGET_EXCEEDED\"",
+       "capture": "new"
+      },
+      {
+       "field": "budget",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 4,
+       "condition": "proof?.searchBudget === 4",
+       "capture": "new"
+      },
+      {
+       "field": "steps",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 5,
+       "condition": "proof?.searchSteps === 5",
+       "capture": "legacy"
+      },
+      {
+       "field": "acc",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 1,
+       "condition": "proof?.acceptedInterpretations === 1",
+       "capture": "legacy"
+      },
+      {
+       "field": "fState",
+       "type": "string",
+       "op": "EQ",
+       "expected": "PROVEN_FEASIBLE",
+       "condition": "proof?.feasibilityState === \"PROVEN_FEASIBLE\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "oState",
+       "type": "string",
+       "op": "EQ",
+       "expected": "PARTIAL",
+       "condition": "proof?.optimizationState === \"PARTIAL\"",
+       "capture": "legacy"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "acc",
+      "fState",
+      "oState",
+      "status",
+      "steps"
+     ],
+     "v2Keys": [
+      "acc",
+      "budget",
+      "fState",
+      "oState",
+      "reason",
+      "st",
+      "status",
+      "steps"
+     ],
+     "newTopLevelKeys": [
+      "budget",
+      "reason",
+      "st"
+     ],
+     "requirementsTotal": 8,
+     "requirementsLegacy": 5,
+     "requirementsNew": 3,
+     "relationsTotal": 0
+    },
+    "1": {
+     "sourceFile": "scripts/r16a_budget_verify.mjs",
+     "requirements": [
+      {
+       "field": "fc",
+       "type": "string",
+       "op": "EQ",
+       "expected": "DEFINITE_EXCESS",
+       "condition": "w?.fundingComparison === \"DEFINITE_EXCESS\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "basis",
+       "type": "string",
+       "op": "EQ",
+       "expected": "LOWER_BOUND_EXCEEDS_FUNDING",
+       "condition": "w?.fundingComparisonBasis === \"LOWER_BOUND_EXCEEDS_FUNDING\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "DEFINITE_EXCESS(LOWER_BOUND_EXCEEDS_FUNDING)",
+       "condition": "String(w?.detail ?? \"\").includes(\"DEFINITE_EXCESS(LOWER_BOUND_EXCEEDS_FUNDING)\")",
+       "capture": "new"
+      },
+      {
+       "field": "errorFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "DEFINITE_EXCESS",
+       "condition": "String(res.json?.error ?? \"\").includes(\"DEFINITE_EXCESS\")",
+       "capture": "new"
+      },
+      {
+       "field": "fmr",
+       "type": "null",
+       "op": "IS_NULL",
+       "expected": null,
+       "condition": "w?.feasibleMaximumRatioPercent === null",
+       "capture": "new"
+      },
+      {
+       "field": "kind",
+       "type": "string",
+       "op": "EQ",
+       "expected": "RELAXED_UPPER_BOUND_ESTIMATE",
+       "condition": "w?.possibleMaxRatioPercentKind === \"RELAXED_UPPER_BOUND_ESTIMATE\"",
+       "capture": "new"
+      },
+      {
+       "field": "rur",
+       "type": "number",
+       "op": "EQ",
+       "expected": 300,
+       "condition": "w?.relaxedUpperBoundRatioPercent === 300",
+       "capture": "legacy"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "REGEX_NOT_MATCH",
+       "expected": "[·] 가능한 최대 비율",
+       "condition": "!/[·] 가능한 최대 비율/.test(String(w?.detail ?? \"\"))",
+       "capture": "new"
+      },
+      {
+       "field": "fullText",
+       "type": "boolean",
+       "op": "EQ",
+       "expected": true,
+       "condition": "messages stored in full (untruncated detailFull/errorFull)",
+       "capture": "new"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "basis",
+      "fc",
+      "rur"
+     ],
+     "v2Keys": [
+      "basis",
+      "detailFull",
+      "errorFull",
+      "fc",
+      "fmr",
+      "fullText",
+      "kind",
+      "rur"
+     ],
+     "newTopLevelKeys": [
+      "detailFull",
+      "errorFull",
+      "fmr",
+      "fullText",
+      "kind"
+     ],
+     "requirementsTotal": 9,
+     "requirementsLegacy": 3,
+     "requirementsNew": 6,
+     "relationsTotal": 0
+    }
+   },
+   "FIN-H30": {
+    "0": {
+     "sourceFile": "scripts/r16a_budget_verify.mjs",
+     "requirements": [
+      {
+       "field": "status",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 400,
+       "condition": "res.status === 400",
+       "capture": "legacy"
+      },
+      {
+       "field": "fState",
+       "type": "string",
+       "op": "EQ",
+       "expected": "PROVEN_FEASIBLE",
+       "condition": "proof?.feasibilityState === \"PROVEN_FEASIBLE\"",
+       "capture": "new"
+      },
+      {
+       "field": "oState",
+       "type": "string",
+       "op": "EQ",
+       "expected": "PARTIAL",
+       "condition": "proof?.optimizationState === \"PARTIAL\"",
+       "capture": "new"
+      },
+      {
+       "field": "max",
+       "type": "integer",
+       "op": "EQ",
+       "expected": 18000000000,
+       "condition": "w?.possibleTotalMax === 180 * EOK",
+       "capture": "legacy"
+      },
+      {
+       "field": "fc",
+       "type": "string",
+       "op": "EQ",
+       "expected": "WITHIN",
+       "condition": "w?.fundingComparison === \"WITHIN\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "basis",
+       "type": "string",
+       "op": "EQ",
+       "expected": "RELAXED_UPPER_BOUND_WITHIN_FUNDING",
+       "condition": "w?.fundingComparisonBasis === \"RELAXED_UPPER_BOUND_WITHIN_FUNDING\"",
+       "capture": "legacy"
+      },
+      {
+       "field": "detailFull",
+       "type": "string",
+       "op": "CONTAINS",
+       "expected": "WITHIN(RELAXED_UPPER_BOUND_WITHIN_FUNDING)",
+       "condition": "String(w?.detail ?? \"\").includes(\"WITHIN(RELAXED_UPPER_BOUND_WITHIN_FUNDING)\")",
+       "capture": "new"
+      },
+      {
+       "field": "fullText",
+       "type": "boolean",
+       "op": "EQ",
+       "expected": true,
+       "condition": "messages stored in full (untruncated detailFull/errorFull)",
+       "capture": "new"
+      }
+     ],
+     "relations": [],
+     "legacyKeys": [
+      "basis",
+      "fc",
+      "max",
+      "status"
+     ],
+     "v2Keys": [
+      "basis",
+      "detailFull",
+      "fState",
+      "fc",
+      "fullText",
+      "max",
+      "oState",
+      "status"
+     ],
+     "newTopLevelKeys": [
+      "detailFull",
+      "fState",
+      "fullText",
+      "oState"
+     ],
+     "requirementsTotal": 8,
+     "requirementsLegacy": 4,
+     "requirementsNew": 4,
+     "relationsTotal": 0
+    }
+   }
+  }
+ },
+ "eqSha256ValueTypes": {
+  "r16a|FIN-H21|2|detail": "string",
+  "r16a|FIN-H24|1|detail": "string",
+  "r16a|FIN-H27|3|err": "string",
+  "r15a|FIN-H11|2|detail": "string",
+  "r15a|FIN-H13|0|detail": "string",
+  "r15a|FIN-H15|2|detail": "string",
+  "r15a|FIN-H16|1|claims": "array",
+  "r15a|FIN-H16|2|detail": "string",
+  "r14aDefault|FIN-H06|3|detail": "string",
+  "r14aDefault|FIN-H06|4|error": "string",
+  "r14aDefault|FIN-H07|3|detail": "string",
+  "r14aBudget3|FIN-H09|3|detail": "string",
+  "r14aBudget3|FIN-H09|3|error": "string",
+  "r13a|FIN-H01|2|detail": "string",
+  "r13a|FIN-H01|3|error": "string",
+  "r12a|ZK-H01|0|w.components": "array",
+  "r12a|ZK-H01|0|w.detail": "string",
+  "r12a|ZK-H01|0|w.feasibleMaximumProof.assignmentByRow": "array",
+  "r12a|ZK-H01|0|w.feasibleMinProof.assignmentByRow": "array",
+  "r12a|ZK-H01|0|w.identity": "string",
+  "r12a|ZK-H01|1|detail": "string",
+  "r12a|ZK-H01|2|detail": "string",
+  "r12a|ZK-H01|4|detail": "string",
+  "r12a|ZK-H01|5|error": "string",
+  "r12a|ZK-H02|0|w.components": "array",
+  "r12a|ZK-H02|0|w.detail": "string",
+  "r12a|ZK-H02|0|w.feasibleMaximumProof.assignmentByRow": "array",
+  "r12a|ZK-H02|0|w.feasibleMinProof.assignmentByRow": "array",
+  "r12a|ZK-H02|0|w.identity": "string",
+  "r12a|ZK-H02|1|detail": "string",
+  "r12a|ZK-H03|0|w.components": "array",
+  "r12a|ZK-H03|0|w.detail": "string",
+  "r12a|ZK-H03|0|w.feasibleMaximumProof.assignmentByRow": "array",
+  "r12a|ZK-H03|0|w.feasibleMinProof.assignmentByRow": "array",
+  "r12a|ZK-H03|0|w.identity": "string",
+  "r12a|ZK-H03|1|detail": "string",
+  "r12a|ZK-H04|1|detail": "string",
+  "r11a|OW-H01|0|w.components": "array",
+  "r11a|OW-H01|0|w.detail": "string",
+  "r11a|OW-H01|0|w.feasibleMaximumProof.assignmentByRow": "array",
+  "r11a|OW-H01|0|w.feasibleMinProof.assignmentByRow": "array",
+  "r11a|OW-H01|0|w.identity": "string",
+  "r11a|OW-H04|0|w.components": "array",
+  "r11a|OW-H04|0|w.detail": "string",
+  "r11a|OW-H04|0|w.feasibleMaximumProof.assignmentByRow": "array",
+  "r11a|OW-H04|0|w.feasibleMinProof.assignmentByRow": "array",
+  "r11a|OW-H04|0|w.identity": "string",
+  "r11a|R11-11H|0|w.components": "array",
+  "r11a|R11-11H|0|w.detail": "string",
+  "r11a|R11-11H|0|w.feasibleMaximumProof.assignmentByRow": "array",
+  "r11a|R11-11H|0|w.feasibleMinProof.assignmentByRow": "array",
+  "r11a|R11-11H|0|w.identity": "string",
+  "d10b|R10B-01|0|w.components": "array",
+  "d10b|R10B-01|0|w.detail": "string",
+  "d10b|R10B-01|0|w.feasibleMaximumProof.assignmentByRow": "array",
+  "d10b|R10B-01|0|w.feasibleMinProof.assignmentByRow": "array",
+  "d10b|R10B-01|0|w.identity": "string",
+  "d10b|R10B-02|0|w.components": "array",
+  "d10b|R10B-02|0|w.detail": "string",
+  "d10b|R10B-02|0|w.feasibleMaximumProof.assignmentByRow": "array",
+  "d10b|R10B-02|0|w.feasibleMaximumProof.selectedUnitAmounts": "array",
+  "d10b|R10B-02|0|w.feasibleMinProof.assignmentByRow": "array",
+  "d10b|R10B-02|0|w.feasibleMinProof.unitAmountClaims": "array",
+  "d10b|R10B-02|0|w.identity": "string",
+  "d10b|R10B-03|0|w.detail": "string",
+  "d10b|R10B-03|0|w.identity": "string",
+  "d10b|R10B-05|0|w.components": "array",
+  "d10b|R10B-05|0|w.detail": "string",
+  "d10b|R10B-05|0|w.feasibleMaximumProof.assignmentByRow": "array",
+  "d10b|R10B-05|0|w.feasibleMinProof.assignmentByRow": "array",
+  "d10b|R10B-05|0|w.identity": "string",
+  "d10b|R10B-06|0|w.components": "array",
+  "d10b|R10B-06|0|w.detail": "string",
+  "d10b|R10B-06|0|w.feasibleMaximumProof.assignmentByRow": "array",
+  "d10b|R10B-06|0|w.feasibleMinProof.assignmentByRow": "array",
+  "d10b|R10B-06|0|w.feasibleMinProof.unitAmountClaims": "array",
+  "d10b|R10B-06|0|w.identity": "string",
+  "d10b|R10B-06|1|w.components": "array",
+  "d10b|R10B-06|1|w.detail": "string",
+  "d10b|R10B-06|1|w.feasibleMaximumProof.assignmentByRow": "array",
+  "d10b|R10B-06|1|w.feasibleMinProof.assignmentByRow": "array",
+  "d10b|R10B-06|1|w.identity": "string",
+  "d10b|R10B-07|0|w.components": "array",
+  "d10b|R10B-07|0|w.detail": "string",
+  "d10b|R10B-07|0|w.feasibleMaximumProof.assignmentByRow": "array",
+  "d10b|R10B-07|0|w.feasibleMinProof.assignmentByRow": "array",
+  "d10b|R10B-07|0|w.identity": "string",
+  "d10b|R10B-08|0|w.components": "array",
+  "d10b|R10B-08|0|w.detail": "string",
+  "d10b|R10B-08|0|w.feasibleMaximumProof.assignmentByRow": "array",
+  "d10b|R10B-08|0|w.feasibleMinProof.assignmentByRow": "array",
+  "d10b|R10B-08|0|w.identity": "string",
+  "d10b|R10B-09|1|w.components": "array",
+  "d10b|R10B-09|1|w.detail": "string",
+  "d10b|R10B-09|1|w.feasibleMaximumProof.assignmentByRow": "array",
+  "d10b|R10B-09|1|w.feasibleMinProof.assignmentByRow": "array",
+  "d10b|R10B-09|1|w.identity": "string",
+  "d10b|R10B-11|0|w.detail": "string",
+  "d10b|R10B-11|0|w.identity": "string",
+  "d10b|R10B-11|1|detail": "string",
+  "d10b|R10B-12|0|w.denominatorCandidates": "array",
+  "d10b|R10B-12|0|w.identity": "string",
+  "d10b|R10B-15|0|err": "string",
+  "d10b|R10B-15|0|w.components": "array",
+  "d10b|R10B-15|0|w.detail": "string",
+  "d10b|R10B-15|0|w.identity": "string",
+  "d10b|R10B-15|2|w.components": "array",
+  "d10b|R10B-15|2|w.detail": "string",
+  "d10b|R10B-15|2|w.identity": "string"
+ },
+ "pairBaselinePins": {
+  "r13a|PB-X01|0|post": {
+   "before": "ae7096aea7441334e6a911a170ad5e5a2fdd6d8ae498fee8c6eb086239c9480b",
+   "after": "ae7096aea7441334e6a911a170ad5e5a2fdd6d8ae498fee8c6eb086239c9480b",
+   "phase": "post"
+  },
+  "r13a|PB-X02|0|post": {
+   "before": "bdf50eba21ab7f693efd88b6e5411e635c2021b52dc447e6d95bf98c99b3c04f",
+   "after": "bdf50eba21ab7f693efd88b6e5411e635c2021b52dc447e6d95bf98c99b3c04f",
+   "phase": "post"
+  },
+  "r13a|PB-X03|0|post": {
+   "before": "d72bfe6b048867611b1ca4a6eb74d4df9c122e9165fb83aa8e74b5965324fbc2",
+   "after": "d72bfe6b048867611b1ca4a6eb74d4df9c122e9165fb83aa8e74b5965324fbc2",
+   "phase": "post"
+  },
+  "r13a|PB-X04|0|post": {
+   "before": "e4f022b935b124457041d9f3ceaddc75da2956c47b103e1921dda69eda28106a",
+   "after": "e4f022b935b124457041d9f3ceaddc75da2956c47b103e1921dda69eda28106a",
+   "phase": "post"
+  },
+  "r13a|PB-X05|0|post": {
+   "before": "735f0acd0817b2c513c7f45e3290d1127c54a9add3a050635d3619b762ef6b5c",
+   "after": "735f0acd0817b2c513c7f45e3290d1127c54a9add3a050635d3619b762ef6b5c",
+   "phase": "post"
+  },
+  "r13a|PB-X05B|0|post": {
+   "before": "319b2afd60584e6043f48ec0a6a09c3376240cddcd6b71888bd814c947fae698",
+   "after": "319b2afd60584e6043f48ec0a6a09c3376240cddcd6b71888bd814c947fae698",
+   "phase": "post"
+  },
+  "r13a|PB-X06|0|post": {
+   "before": "5c5e21b9e895177a8383a692fbec32ade92be87036dc362788734775cfd4bb22",
+   "after": "5c5e21b9e895177a8383a692fbec32ade92be87036dc362788734775cfd4bb22",
+   "phase": "post"
+  },
+  "r13a|PB-X07|0|post": {
+   "before": "18b6514c52fbb0e608bd86760f1fea9b6239f27fa44e7cc4b169c18711f7709b",
+   "after": "18b6514c52fbb0e608bd86760f1fea9b6239f27fa44e7cc4b169c18711f7709b",
+   "phase": "post"
+  },
+  "r13a|PB-X01|0|fs": {
+   "before": "76a44f5956f7d4f6076bd69db2c0feedcc706592062bd9f9dfe3365d967c7f67",
+   "after": "76a44f5956f7d4f6076bd69db2c0feedcc706592062bd9f9dfe3365d967c7f67",
+   "phase": "fs"
+  },
+  "r13a|PB-X02|0|fs": {
+   "before": "d024bed59077752430b3f0c32ada29036f56b0f8b2d96dfd36b9001384c7555e",
+   "after": "d024bed59077752430b3f0c32ada29036f56b0f8b2d96dfd36b9001384c7555e",
+   "phase": "fs"
+  },
+  "r13a|PB-X03|0|fs": {
+   "before": "657187308cc0834e3307afaa71f854c72a983d02a80800d6dae116b8471b60d6",
+   "after": "657187308cc0834e3307afaa71f854c72a983d02a80800d6dae116b8471b60d6",
+   "phase": "fs"
+  },
+  "r13a|PB-X04|0|fs": {
+   "before": "f947ce554ff424344141a49a6a934acfdfd6a22867a04f89759a319bb8e501b8",
+   "after": "f947ce554ff424344141a49a6a934acfdfd6a22867a04f89759a319bb8e501b8",
+   "phase": "fs"
+  },
+  "r13a|PB-X05|0|fs": {
+   "before": "ac5cf9b525092da1f91d878fcc06d233f0499e3f6423b75ed0275488ac9a35e6",
+   "after": "ac5cf9b525092da1f91d878fcc06d233f0499e3f6423b75ed0275488ac9a35e6",
+   "phase": "fs"
+  },
+  "r13a|PB-X05B|0|fs": {
+   "before": "eaea60f71621209bd966ede04156cdf8f3cc6ef3bfa203ae9a081fbb1d472a4f",
+   "after": "eaea60f71621209bd966ede04156cdf8f3cc6ef3bfa203ae9a081fbb1d472a4f",
+   "phase": "fs"
+  },
+  "r13a|PB-X06|0|fs": {
+   "before": "b6c0ca018681ffa9dc8cd31582fd19922502ca5498a85a411485a68371b2940d",
+   "after": "b6c0ca018681ffa9dc8cd31582fd19922502ca5498a85a411485a68371b2940d",
+   "phase": "fs"
+  },
+  "r13a|PB-X07|0|fs": {
+   "before": "1a07310c9988eee8946b2e2fbe43af62de086da4d75c2f9a1ba10bfdc10e3d3b",
+   "after": "1a07310c9988eee8946b2e2fbe43af62de086da4d75c2f9a1ba10bfdc10e3d3b",
+   "phase": "fs"
+  },
+  "r12a|HB-X01|0|post": {
+   "before": "db8e37d9492fc12c6b5936611057dc5bebf15ad42079a80bbaec68fc6be77dbd",
+   "after": "db8e37d9492fc12c6b5936611057dc5bebf15ad42079a80bbaec68fc6be77dbd",
+   "phase": "post"
+  },
+  "r12a|HB-X02|0|post": {
+   "before": "1036ff9970b409553f6a28388e114554fb12d217fb0e0509c5935820ebba5d0b",
+   "after": "1036ff9970b409553f6a28388e114554fb12d217fb0e0509c5935820ebba5d0b",
+   "phase": "post"
+  },
+  "r12a|HB-X03|0|post": {
+   "before": "dd0c8d72106eb3a22a6648d83faae6e6e53d22953797f4217d9d771f65e90adf",
+   "after": "dd0c8d72106eb3a22a6648d83faae6e6e53d22953797f4217d9d771f65e90adf",
+   "phase": "post"
+  },
+  "r12a|HB-X04|0|post": {
+   "before": "5c0f7de2864f4faa69c14409b4ea0f0a222ba4ebf70aa2a04e4a349cc39b3232",
+   "after": "5c0f7de2864f4faa69c14409b4ea0f0a222ba4ebf70aa2a04e4a349cc39b3232",
+   "phase": "post"
+  },
+  "r12a|HB-X05|0|post": {
+   "before": "79e156c0842006eaab0e8d1b8afb75e88bddeb3379349b0e174aebca3289f5c2",
+   "after": "79e156c0842006eaab0e8d1b8afb75e88bddeb3379349b0e174aebca3289f5c2",
+   "phase": "post"
+  },
+  "r12a|HB-X05B|0|post": {
+   "before": "40a741bfd1432a471f0546413fd5948a5fd997f35883a02455b23d4df4872cca",
+   "after": "40a741bfd1432a471f0546413fd5948a5fd997f35883a02455b23d4df4872cca",
+   "phase": "post"
+  },
+  "r12a|HB-X09|0|post": {
+   "before": "a48a2470b2c2b1d1ab4d58d706914afd41da5101624fe2cbbfa86a63b2eba88b",
+   "after": "a48a2470b2c2b1d1ab4d58d706914afd41da5101624fe2cbbfa86a63b2eba88b",
+   "phase": "post"
+  },
+  "r12a|HB-X10|0|post": {
+   "before": "0cbfd0bbad54be52a27bc2cd2854bfca24b3f20491d015676a483aeb4a6b9b63",
+   "after": "0cbfd0bbad54be52a27bc2cd2854bfca24b3f20491d015676a483aeb4a6b9b63",
+   "phase": "post"
+  },
+  "r12a|HB-X11|0|post": {
+   "before": "2ea8520d4ef4e50ac49c3598110078fec581c02963048902c4f4b03cbb6233e0",
+   "after": "2ea8520d4ef4e50ac49c3598110078fec581c02963048902c4f4b03cbb6233e0",
+   "phase": "post"
+  },
+  "r12a|HB-X12|0|post": {
+   "before": "71d5d8cb5f395015d1ede95b2dcae89998753a80c3d64e76df325d6048ce541c",
+   "after": "71d5d8cb5f395015d1ede95b2dcae89998753a80c3d64e76df325d6048ce541c",
+   "phase": "post"
+  },
+  "r12a|HB-X01|0|fs": {
+   "before": "d3513eb8fd2287ca58bec69c2e48bcb10d7a0461c896e93faa049afc43eec758",
+   "after": "d3513eb8fd2287ca58bec69c2e48bcb10d7a0461c896e93faa049afc43eec758",
+   "phase": "fs"
+  },
+  "r12a|HB-X02|0|fs": {
+   "before": "8931f7386d8f0f30effc6186bd691e41cbe8e1d56673efc811c210dd4299d9ff",
+   "after": "8931f7386d8f0f30effc6186bd691e41cbe8e1d56673efc811c210dd4299d9ff",
+   "phase": "fs"
+  },
+  "r12a|HB-X03|0|fs": {
+   "before": "c9e1f010af8788cf97a0baaa370940e6a71b4f8bbe577d476f22f0e2ef2ca13b",
+   "after": "c9e1f010af8788cf97a0baaa370940e6a71b4f8bbe577d476f22f0e2ef2ca13b",
+   "phase": "fs"
+  },
+  "r12a|HB-X04|0|fs": {
+   "before": "e07893442bae6848ca2d2e0274602908082a253b91ae72c1be374379885f2e26",
+   "after": "e07893442bae6848ca2d2e0274602908082a253b91ae72c1be374379885f2e26",
+   "phase": "fs"
+  },
+  "r12a|HB-X05|0|fs": {
+   "before": "1a9fe992863b874015273290370cd809a43f72b1955465413216b87ac9370d8e",
+   "after": "1a9fe992863b874015273290370cd809a43f72b1955465413216b87ac9370d8e",
+   "phase": "fs"
+  },
+  "r12a|HB-X05B|0|fs": {
+   "before": "69be871a1e920755660dc15b38c0aa069ae7ea3d56de0f073ca3044b1d536b30",
+   "after": "69be871a1e920755660dc15b38c0aa069ae7ea3d56de0f073ca3044b1d536b30",
+   "phase": "fs"
+  },
+  "r12a|HB-X09|0|fs": {
+   "before": "e0f7ce138dd7e4c60b104deb3d4b417412527f030ed82190f7d82c41d28823d5",
+   "after": "e0f7ce138dd7e4c60b104deb3d4b417412527f030ed82190f7d82c41d28823d5",
+   "phase": "fs"
+  },
+  "r12a|HB-X10|0|fs": {
+   "before": "f379b476acf109dccd43ba1a8d38c6348c05cc8a3789b49b1bc8310259888a12",
+   "after": "f379b476acf109dccd43ba1a8d38c6348c05cc8a3789b49b1bc8310259888a12",
+   "phase": "fs"
+  },
+  "r12a|HB-X11|0|fs": {
+   "before": "e3bdecdf11dd5ffad8de041a38cc86940f6bc890820d22b81ffc09813265fa5e",
+   "after": "e3bdecdf11dd5ffad8de041a38cc86940f6bc890820d22b81ffc09813265fa5e",
+   "phase": "fs"
+  },
+  "r12a|HB-X12|0|fs": {
+   "before": "47004f0f0b1c647aaaed32ea7d35feb66b1ba4fcfb4817af586ef9361c063fdf",
+   "after": "47004f0f0b1c647aaaed32ea7d35feb66b1ba4fcfb4817af586ef9361c063fdf",
+   "phase": "fs"
+  }
+ },
+ "seedNew": {
+  "r16a": {
+   "FIN-H21": {
+    "0": {
+     "maxSt": "EXACT",
+     "basis": "FEASIBLE_RANGE_EXCEEDS_FUNDING"
+    },
+    "1": {
+     "maxProof": {
+      "max": 27000000000,
+      "complete": true,
+      "iar": 0,
+      "rows": [
+       {
+        "rowRef": "key:ROW-SIM-H21-1",
+        "unitKey": "group:G1",
+        "amount": 9000000000
+       },
+       {
+        "rowRef": "key:ROW-SIM-H21-2",
+        "unitKey": "group:G2",
+        "amount": 9000000000
+       },
+       {
+        "rowRef": "key:ROW-SIM-H21-3",
+        "unitKey": "unconstrained-max:9000000000#0",
+        "amount": 9000000000
+       }
+      ]
+     },
+     "kind": "EXACT_FEASIBLE_MAXIMUM",
+     "fmr": 135
+    },
+    "2": {
+     "detailFull": "관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩 관측 전문 확장 패딩  가능한 최대 합계 27,000,000,000원 — POSSIBLE_EXCESS(FEASIBLE_RANGE_EXCEEDS_FUNDING) 상태",
+     "errorFull": "조달금액 대비 가능한 최대 합계 27,000,000,000원 — POSSIBLE_EXCESS(FEASIBLE_RANGE_EXCEEDS_FUNDING) 상태입니다",
+     "fullText": true
+    }
+   },
+   "FIN-H22": {
+    "0": {
+     "maxSt": "EXACT",
+     "legacyMax": 27000000000,
+     "basis": "FEASIBLE_RANGE_EXCEEDS_FUNDING"
+    },
+    "1": {
+     "n": 4,
+     "rows": [
+      {
+       "rowRef": "key:ROW-SIM-H22-1",
+       "unitKey": "group:G1",
+       "amount": 9000000000
+      },
+      {
+       "rowRef": "key:ROW-SIM-H22-2",
+       "unitKey": "group:G2",
+       "amount": 9000000000
+      },
+      {
+       "rowRef": "key:ROW-SIM-H22-3",
+       "unitKey": "unconstrained-max:4000000000#0",
+       "amount": 4000000000
+      },
+      {
+       "rowRef": "key:ROW-SIM-H22-4",
+       "unitKey": "unconstrained-max:5000000000#1",
+       "amount": 5000000000
+      }
+     ]
+    }
+   },
+   "FIN-H23": {
+    "0": {
+     "acc": 0,
+     "oState": "NOT_RUN",
+     "basis": "RANGE_UNCONFIRMED",
+     "detailFull": "소유권 범위 미확인: 실행 가능성 미입증 — UNKNOWN(RANGE_UNCONFIRMED) 상태, 행 합산 상한(완화) 비율은 가능한 최대 비율로 표시하지 않습니다",
+     "errorFull": "실현 가능성을 확정할 수 없어 UNKNOWN(RANGE_UNCONFIRMED) 상태로 응답합니다",
+     "fullText": true
+    },
+    "1": {
+     "max": null,
+     "detailFull": "실현 가능한 최대 비율 미확정 · 행 합산 상한(완화) 비율 36.0% — 확정된 실현 최대 배정이 없습니다",
+     "fullText": true
+    }
+   },
+   "FIN-H24": {
+    "0": {
+     "maxSt": "EXACT",
+     "legacyMax": 54000000000,
+     "relaxedUpperBound": 54000000000,
+     "basis": "FEASIBLE_MINIMUM_EXCEEDS_FUNDING",
+     "complete": true,
+     "units": [
+      {
+       "unitKey": "group:G-SIM1",
+       "amount": 9000000000
+      },
+      {
+       "unitKey": "group:G-SIM2",
+       "amount": 9000000000
+      },
+      {
+       "unitKey": "unconstrained-max:9000000000#0",
+       "amount": 9000000000
+      }
+     ],
+     "rows": [
+      {
+       "rowRef": "key:ROW-SIM-H24-1",
+       "unitKey": "group:G-SIM1",
+       "amount": 9000000000
+      },
+      {
+       "rowRef": "key:ROW-SIM-H24-2",
+       "unitKey": "group:G-SIM2",
+       "amount": 9000000000
+      },
+      {
+       "rowRef": "key:ROW-SIM-H24-3",
+       "unitKey": "unconstrained-max:9000000000#0",
+       "amount": 9000000000
+      },
+      {
+       "rowRef": "key:ROW-SIM-H24-4",
+       "unitKey": "group:G-SIM1",
+       "amount": 9000000000
+      },
+      {
+       "rowRef": "key:ROW-SIM-H24-5",
+       "unitKey": "group:G-SIM2",
+       "amount": 9000000000
+      },
+      {
+       "rowRef": "key:ROW-SIM-H24-6",
+       "unitKey": "unconstrained-max:9000000000#0",
+       "amount": 9000000000
+      }
+     ]
+    },
+    "1": {
+     "pmr": 225,
+     "kind": "EXACT_FEASIBLE_MAXIMUM",
+     "detailFull": "실현 가능한 최대 합계 27,000,000,000원 · 행 합산 상한(완화) 54,000,000,000원 · 가능한 최대 비율 225.0%",
+     "fullText": true
+    }
+   },
+   "FIN-H25": {
+    "1": {
+     "max": null,
+     "maxProof": {
+      "units": [],
+      "rows": []
+     }
+    }
+   },
+   "FIN-H26": {
+    "0": {
+     "fState": "PROVEN_FEASIBLE",
+     "oState": "PARTIAL"
+    },
+    "1": {
+     "max": null,
+     "basis": "RELAXED_UPPER_BOUND_WITHIN_FUNDING"
+    }
+   },
+   "FIN-H27": {
+    "3": {
+     "reason": null,
+     "errorFull": "업무 신원 기반 배열 병합 불가(DUPLICATE_ARRAY_IDENTITY): recipientDetails 초안에서 업무 신원(name:같은이름최대)이 중복되어 어느 항목의 원본인지 확정할 수 없습니다",
+     "fullText": true
+    },
+    "4": {
+     "wallMs": 60
+    },
+    "5": {
+     "maxSt": "EXACT"
+    }
+   }
+  },
+  "r16aBudget3": {
+   "FIN-H28": {
+    "0": {
+     "st": "CONSERVATIVE_ONLY",
+     "reason": "SEARCH_BUDGET_EXCEEDED",
+     "oState": "NOT_RUN"
+    },
+    "1": {
+     "clb": 27000000000,
+     "detailFull": "소유권 범위 미확인: 보수적 하한 27,000,000,000원 — 조달금액 대비 UNKNOWN(RANGE_UNCONFIRMED) 상태입니다",
+     "errorFull": "조달금액 판정 보류: UNKNOWN(RANGE_UNCONFIRMED)",
+     "fullText": true
+    },
+    "2": {
+     "max": null,
+     "fmr": null,
+     "detailFull": "실현 가능한 최대 비율 미확정 · 행 합산 상한(완화) 비율 270.0%",
+     "fullText": true
+    }
+   }
+  },
+  "r16aBudget4": {
+   "FIN-H29": {
+    "0": {
+     "st": "CONSERVATIVE_ONLY",
+     "reason": "SEARCH_BUDGET_EXCEEDED",
+     "budget": 4
+    },
+    "1": {
+     "fmr": null,
+     "kind": "RELAXED_UPPER_BOUND_ESTIMATE",
+     "detailFull": "보수적 하한 7,000,000,000원 · 조달금액 대비 DEFINITE_EXCESS(LOWER_BOUND_EXCEEDS_FUNDING) 상태 — 완화 상한 비율 300.0%",
+     "errorFull": "DEFINITE_EXCESS(LOWER_BOUND_EXCEEDS_FUNDING): 보수적 하한이 조달금액을 초과합니다",
+     "fullText": true
+    }
+   },
+   "FIN-H30": {
+    "0": {
+     "fState": "PROVEN_FEASIBLE",
+     "oState": "PARTIAL",
+     "detailFull": "조달금액 대비 WITHIN(RELAXED_UPPER_BOUND_WITHIN_FUNDING) 상태입니다",
+     "fullText": true
+    }
+   }
+  }
+ }
+}

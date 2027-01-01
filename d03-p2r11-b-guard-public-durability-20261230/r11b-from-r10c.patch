@@ -1,0 +1,748 @@
+--- a/scripts/rollback_guard.mjs	r10c-1 (sha256 5909bd0754ea697cc016ace901bda8fbc96468eb4465791430a100d82ccdcfaf)
++++ b/scripts/rollback_guard.mjs	r11b-1 (sha256 ae1c6ffada6f7a6ad20107b581f23d8ae17f86b5e0fc245d68142e8e0199666c)
+@@ -1,6 +1,26 @@
+ #!/usr/bin/env node
+ /**
+- * D-03 P2-R6-C → P2-R7-C → P2-R8-C → P2-R9-C → P2-R10-C — 정정 이력 봉투 v2 롤백 안전 가드 (무DDL 다운그레이드 도구).
++ * D-03 P2-R6-C → P2-R7-C → P2-R8-C → P2-R9-C → P2-R10-C → P2-R11-B — 정정 이력 봉투 v2 롤백 안전 가드 (무DDL 다운그레이드 도구).
++ *
++ * R11-B (v8.41 EXT-R10-14~18) 교정:
++ *   · EXT-R10-14 (BLOCKER): 실제 DML 대상(`public.dart_disclosure_extraction_corrections`)과 환경 신원 조회·락 식별의
++ *     기준을 단일 상수 TARGET 하나로 통일했다. 이전 코드는 OID·열·schemaFingerprint 를 current_schema() 에서 읽어,
++ *     search_path 가 다른 스키마를 가리키면 동명의 다른 테이블을 신원으로 확인한 채 실제로는 public 테이블을
++ *     변경할 수 있었다. 이제 모든 신원 조회는 TARGET.schema 로 명시 제한하며 current_schema()/search_path 는
++ *     관측 진단 필드(currentSchemaObserved·searchPathObserved)로만 기록한다. 대상 테이블 부재는 TARGET_TABLE_ABSENT(rc 4).
++ *   · EXT-R10-15: check 모드는 승인 기준 신원을 비교하지 못하므로 배포 대상 환경 동일성을 UNVERIFIED 로 분리 보고한다 —
++ *     관찰 봉투 수·dataCompatibleWithLegacyCode(관측 대상 내부)와 deploymentTargetIdentityMatch(UNVERIFIED),
++ *     legacyCompatibilityVerified=false, legacyCodeStartAllowed=false, operationalCutoverComplete=false 를 구분한다.
++ *   · EXT-R10-16: 스냅샷은 요청값(snapshotRequested)과 서버 관측값(serverIsolation/serverReadOnly)을 분리하고
++ *     snapshotBeginAccepted·snapshotServerSettingsVerified·snapshotConsistencyConfirmed 를 판정에 넣는다.
++ *     서버 관측 설정이 기대와 다르거나 설정 조회가 실패하면 externalRecheckVerified=true 의 근거로 쓰지 않는다.
++ *   · EXT-R10-17: COMMIT 완료 기록도 백업과 같은 내구성 절차를 따른다 — 신규 배타 생성(O_EXCL, 기존 기록 덮어쓰기 거부) →
++ *     전체 쓰기 → fsync(파일) → fsync(부모 디렉터리) → 재읽기 바이트·sha256·필수 필드 대조. 모든 단계 성공에만
++ *     commitRecordDurable=true, 실패 시 이번 호출이 만든 파일만 제거하고 단계·코드를 기록한다.
++ *   · EXT-R10-18: DB 작업 성공(databaseOperationSucceeded)·구버전 데이터 호환(dataCompatibleWithLegacyCode)·
++ *     운영 증거 완성(operationalEvidenceComplete)·운영 전환 준비를 분리한다. 운영 증거 미완료 COMMITTED 는
++ *     rc 0 이 아니라 신규 rc 6(COMMITTED_OPERATIONAL_EVIDENCE_INCOMPLETE) 으로 종료하고 legacyCodeStartAllowed=false,
++ *     operationalCutoverReady=false 로 보고한다.
+  *
+  * R10-C (v8.40 EXT-R9-10·EXT-R9-11) 교정:
+  *   · EXT-R9-11(a): 필수 환경 신원 필드가 한쪽 또는 양쪽 결측(null/undefined/"")이면 일치로 승격하지 않고
+@@ -85,7 +105,8 @@
+  *
+  * 종료코드: 0 안전/완료 · 2 봉투 잔존(무다운그레이드 롤백 불가) · 3 비신뢰 봉투로 차단 ·
+  *           4 복원 대상 신원/상태 불일치(원자적 무변경) · 1 오류(백업 실패 등 DB 무변경) ·
+- *           5 COMMIT_OUTCOME_UNKNOWN 또는 COMMITTED_RECHECK_FAILED — 별도 연결 재대조·운영자 판정 필요
++ *           5 COMMIT_OUTCOME_UNKNOWN 또는 COMMITTED_RECHECK_FAILED — 별도 연결 재대조·운영자 판정 필요 ·
++ *           6 COMMITTED(외부 재확인 성공) 이되 운영 증거(완료 기록) 미완성 — DB 변경은 존재, 구버전 기동·전환 보류
+  */
+ import { createRequire } from "node:module";
+ import { createHash } from "node:crypto";
+@@ -95,9 +116,15 @@
+ import { dirname } from "node:path";
+ import { pathToFileURL } from "node:url";
+ 
+-const TOOL_VERSION = "r10c-1";
++const TOOL_VERSION = "r11b-1";
+ const BACKUP_VERSION = 2;
+-const TABLE = "public.dart_disclosure_extraction_corrections";
++/** EXT-R10-14: 실제 DML 대상과 환경 신원 조회·락 식별의 단일 근거(SSOT).
++ *  이전 구현은 DML 은 `public.dart_disclosure_extraction_corrections` 로 고정하면서
++ *  OID·열·schemaFingerprint 와 advisory lock 은 `current_schema()` 를 썼다. search_path 가 다른 스키마를 먼저
++ *  가리키면 동명의 다른 테이블을 "대상 신원"으로 확인한 채 실제로는 public 테이블을 변경할 수 있다.
++ *  스키마 이름·OID·열·지문·락 식별·백업/재확인 대상이 모두 이 TARGET 하나에서 파생한다. */
++const TARGET = Object.freeze({ schema: "public", table: "dart_disclosure_extraction_corrections" });
++const TABLE = `${TARGET.schema}.${TARGET.table}`;
+ 
+ function arg(name, fallback = null) {
+   const i = process.argv.indexOf(`--${name}`);
+@@ -151,6 +178,31 @@
+     e.code = "EINVAL";
+     throw e;
+   }
++  if (point === "commit-record-fsync-fail") {
++    const e = new Error("fault injected: EIO during commit record fsync");
++    e.code = "EIO";
++    throw e;
++  }
++  if (point === "commit-record-write-enospc") {
++    const e = new Error("fault injected: ENOSPC during commit record write");
++    e.code = "ENOSPC";
++    throw e;
++  }
++  if (point === "commit-record-dir-open-fail") {
++    const e = new Error("fault injected: EACCES opening commit record parent directory");
++    e.code = "EACCES";
++    throw e;
++  }
++  if (point === "commit-record-dir-fsync-fail") {
++    const e = new Error("fault injected: EIO during commit record parent directory fsync");
++    e.code = "EIO";
++    throw e;
++  }
++  if (point === "commit-record-dir-fsync-unsupported") {
++    const e = new Error("fault injected: EINVAL (fsync unsupported) during commit record parent directory fsync");
++    e.code = "EINVAL";
++    throw e;
++  }
+   if (point === "recheck-connect-fail") {
+     const e = new Error("fault injected: external recheck connection failed");
+     e.code = "ECONNREFUSED";
+@@ -215,14 +267,17 @@
+ async function readTargetIdentity(targetClient = client) {
+   // EXT-R9-11: 신원 조회 실패를 "확인된 빈 값"으로 대체하지 않는다. 실패한 필드는 null + readErrors 에 남기고,
+   // 필수 신원 비교(compareRequiredIdentity)가 이를 ENV_IDENTITY_UNPROVEN 으로 차단한다.
+-  const readErrors = { server: null, dataDirectory: null, systemIdentifier: null };
++  // EXT-R10-14: 테이블 OID·열·지문은 current_schema() 가 아니라 TARGET.schema(public) 로 명시 제한해 조회한다.
++  //   현재 연결의 current_schema()/search_path 는 판정에 쓰지 않고 관측 진단 필드로만 남긴다.
++  const readErrors = { server: null, dataDirectory: null, systemIdentifier: null, table: null, columns: null };
+   let server = {};
+   try {
+     const r = await targetClient.query(
+-      `SELECT current_database() AS database, current_schema() AS schema, current_user AS role,
++      `SELECT current_database() AS database, current_schema() AS current_schema_observed,
++              current_setting('search_path') AS search_path_observed, current_user AS role,
+               coalesce(inet_server_addr()::text,'') AS server_addr, coalesce(inet_server_port(),0) AS server_port,
+               current_setting('server_version') AS server_version`);
+-    server = r.rows[0];
++    server = r.rows[0] ?? {};
+   } catch (error) {
+     readErrors.server = String(error && error.message);
+     server = {};
+@@ -238,21 +293,29 @@
+     const r = await targetClient.query(`SELECT system_identifier::text AS sid FROM pg_control_system()`);
+     systemIdentifier = r.rows[0]?.sid ?? null;
+   } catch (error) { systemIdentifier = null; readErrors.systemIdentifier = String(error && error.message); }
+-  const table = await targetClient.query(
+-    `SELECT c.oid::text AS oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+-      WHERE n.nspname = current_schema() AND c.relname = 'dart_disclosure_extraction_corrections'`);
+-  const tableOid = table.rows[0]?.oid ?? null;
+-  const cols = await targetClient.query(
+-    `SELECT column_name, data_type, is_nullable FROM information_schema.columns
+-      WHERE table_schema = current_schema() AND table_name = 'dart_disclosure_extraction_corrections'
+-      ORDER BY ordinal_position`);
+-  const columns = cols.rows.map((r) => ({ name: r.column_name, type: r.data_type, nullable: r.is_nullable }));
++  let tableOid = null;
++  try {
++    const table = await targetClient.query(
++      `SELECT c.oid::text AS oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
++        WHERE n.nspname = $1 AND c.relname = $2`, [TARGET.schema, TARGET.table]);
++    tableOid = table.rows[0]?.oid ?? null;
++  } catch (error) { tableOid = null; readErrors.table = String(error && error.message); }
++  let columns = [];
++  try {
++    const cols = await targetClient.query(
++      `SELECT column_name, data_type, is_nullable FROM information_schema.columns
++        WHERE table_schema = $1 AND table_name = $2
++        ORDER BY ordinal_position`, [TARGET.schema, TARGET.table]);
++    columns = cols.rows.map((r) => ({ name: r.column_name, type: r.data_type, nullable: r.is_nullable }));
++  } catch (error) { columns = []; readErrors.columns = String(error && error.message); }
+   const requiredColumns = ["id", "disclosure_id", "receipt_no", "previous_extracted", "corrected_extracted", "reason", "created_at"];
+   const columnNames = columns.map((c) => c.name);
+-  const schemaFingerprint = sha256Hex(canonicalJson({ table: "dart_disclosure_extraction_corrections", columns }));
++  const schemaFingerprint = sha256Hex(canonicalJson({ table: TARGET.table, columns }));
+   return {
+     database: server.database ?? null,
+-    schema: server.schema ?? null,
++    schema: TARGET.schema,
++    currentSchemaObserved: server.current_schema_observed ?? null,
++    searchPathObserved: server.search_path_observed ?? null,
+     role: server.role ?? null,
+     serverVersion: server.server_version ?? null,
+     serverAddr: server.server_addr ?? "",
+@@ -260,8 +323,9 @@
+     dataDirectory,
+     systemIdentifier,
+     readErrors,
+-    table: "dart_disclosure_extraction_corrections",
++    table: TARGET.table,
+     tableOid,
++    tablePresent: tableOid !== null,
+     columns,
+     missingRequiredColumns: requiredColumns.filter((c) => !columnNames.includes(c)),
+     schemaFingerprint,
+@@ -271,7 +335,9 @@
+ async function acquireWriteGate() {
+   await client.query(`SET LOCAL lock_timeout = '${Number.isFinite(lockTimeoutMs) ? Math.trunc(lockTimeoutMs) : 5000}ms'`);
+   // 가드 인스턴스 간 상호 배제(세션 단위). 실패 시 lock_timeout 으로 끊는다.
+-  await client.query(`SELECT pg_advisory_xact_lock(hashtext('d03_rollback_guard'), hashtext(current_database() || ':' || current_schema()))`);
++  // EXT-R10-14: advisory lock 식별 키도 current_schema() 가 아니라 단일 TARGET.schema 에서 파생한다
++  // (search_path 가 public 이 아닌 스키마를 가리켜도 같은 실제 대상에 대해 같은 키로 직렬화된다).
++  await client.query(`SELECT pg_advisory_xact_lock(hashtext('d03_rollback_guard'), hashtext(current_database() || ':' || $1::text))`, [TARGET.schema]);
+   advisoryLocked = true;
+   // 이력 테이블 쓰기 통제: ACCESS SHARE(읽기) 외 모든 잠금과 충돌. INSERT/UPDATE/DELETE 는 COMMIT/ROLLBACK 까지 대기한다.
+   await client.query(`LOCK TABLE ${TABLE} IN EXCLUSIVE MODE`);
+@@ -319,34 +385,40 @@
+ }
+ 
+ /**
+- * 백업 부모 디렉터리 등록 내구성(EXT-R7-11) — 실패를 절대 무시하지 않는다(fail-closed).
+- *   · open 실패          → BACKUP_DIR_OPEN_FAILED
+- *   · fsync I/O 오류     → BACKUP_DIR_FSYNC_FAILED
+- *   · fsync 미지원(EINVAL/ENOTSUP/EOPNOTSUPP/ENOSYS) → BACKUP_DIR_FSYNC_UNSUPPORTED
+- * 어떤 경우든 호출자가 만든 백업 파일을 지우고 DB 변경 전에 중단한다.
++ * 백업·완료 기록 부모 디렉터리 등록 내구성(EXT-R7-11, EXT-R10-17) — 실패를 절대 무시하지 않는다(fail-closed).
++ *   · open 실패          → <KIND>_DIR_OPEN_FAILED
++ *   · fsync I/O 오류     → <KIND>_DIR_FSYNC_FAILED
++ *   · fsync 미지원(EINVAL/ENOTSUP/EOPNOTSUPP/ENOSYS) → <KIND>_DIR_FSYNC_UNSUPPORTED
++ * kind="backup"(기본) 은 기존 코드·문구를 그대로 보존하고, kind="commit-record" 는 완료 기록 전용 코드를 쓴다.
+  */
+-function fsyncDirectory(dir) {
++function fsyncDirectory(dir, kind = "backup") {
++  const commitRecord = kind === "commit-record";
++  const tokenPrefix = commitRecord ? "commit-record" : "backup";
++  const label = commitRecord ? "commit record parent directory" : "backup parent directory";
++  const codes = commitRecord
++    ? { open: "COMMIT_RECORD_DIR_OPEN_FAILED", fsync: "COMMIT_RECORD_DIR_FSYNC_FAILED", unsupported: "COMMIT_RECORD_DIR_FSYNC_UNSUPPORTED" }
++    : { open: "BACKUP_DIR_OPEN_FAILED", fsync: "BACKUP_DIR_FSYNC_FAILED", unsupported: "BACKUP_DIR_FSYNC_UNSUPPORTED" };
+   const tokens = TEST_FAULT.split(",").map((x) => x.trim()).filter(Boolean);
+   let dfd = null;
+   try {
+     try {
+-      if (tokens.includes("backup-dir-open-fail")) fault("backup-dir-open-fail");
++      if (tokens.includes(`${tokenPrefix}-dir-open-fail`)) fault(`${tokenPrefix}-dir-open-fail`);
+       dfd = openSync(dir, "r");
+     } catch (error) {
+-      const e = new Error(`backup parent directory open failed (${error?.code ?? "ERR"}) — backup durability not proven, aborting before any DB change`);
+-      e.code = "BACKUP_DIR_OPEN_FAILED";
++      const e = new Error(`${label} open failed (${error?.code ?? "ERR"}) — ${commitRecord ? "durability not proven" : "backup durability not proven, aborting before any DB change"}`);
++      e.code = codes.open;
+       e.dirFsync = { status: "open-failed", code: error?.code ?? "ERR" };
+       throw e;
+     }
+     try {
+-      if (tokens.includes("backup-dir-fsync-fail")) fault("backup-dir-fsync-fail");
+-      if (tokens.includes("backup-dir-fsync-unsupported")) fault("backup-dir-fsync-unsupported");
++      if (tokens.includes(`${tokenPrefix}-dir-fsync-fail`)) fault(`${tokenPrefix}-dir-fsync-fail`);
++      if (tokens.includes(`${tokenPrefix}-dir-fsync-unsupported`)) fault(`${tokenPrefix}-dir-fsync-unsupported`);
+       fsyncSync(dfd);
+     } catch (error) {
+       const code = error?.code ?? "ERR";
+       const unsupported = ["EINVAL", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"].includes(code);
+-      const e = new Error(`backup parent directory fsync failed (${unsupported ? "unsupported" : "io-error"}: ${code}) — backup durability not proven, aborting before any DB change`);
+-      e.code = unsupported ? "BACKUP_DIR_FSYNC_UNSUPPORTED" : "BACKUP_DIR_FSYNC_FAILED";
++      const e = new Error(`${label} fsync failed (${unsupported ? "unsupported" : "io-error"}: ${code}) — ${commitRecord ? "durability not proven" : "backup durability not proven, aborting before any DB change"}`);
++      e.code = unsupported ? codes.unsupported : codes.fsync;
+       e.dirFsync = { status: unsupported ? "unsupported" : "io-error", code };
+       throw e;
+     }
+@@ -354,6 +426,114 @@
+     if (dfd !== null) { try { closeSync(dfd); } catch {} }
+   }
+   return { status: "ok", code: null };
++}
++
++/**
++ * EXT-R10-17: COMMIT 완료 기록의 내구성 절차 — 백업과 같은 수준을 적용한다.
++ *   1. 신규 배타 생성(O_CREAT|O_EXCL — 기존 완료 기록이 있으면 덮어쓰지 않고 거부)
++ *   2. 전체 쓰기   3. fsync(파일)   4. fsync(부모 디렉터리)
++ *   5. 재읽기 검증 — 바이트 동일성 · sha256 · 필수 필드 대조
++ * 모든 단계가 성공한 경우에만 durable=true 를 반환한다. 실패 시 이번 호출이 만든 파일만 제거하고
++ * 어떤 단계에서 왜 실패했는지(commitRecordStage·commitRecordStages·code)를 error 에 실어 throw 한다.
++ */
++function writeCommitRecordDurable(path, recordText, expectedFields = {}) {
++  const bytes = Buffer.from(recordText, "utf8");
++  const expectedSha = sha256Hex(recordText);
++  const stages = { created: false, fileWrite: false, fileFsync: false, dirFsync: false, readBack: false, fieldsVerified: false };
++  let fd = null;
++  let created = false;
++  const fail = (code, stage, message, cause) => {
++    const e = new Error(message);
++    e.code = code;
++    e.commitRecordStage = stage;
++    if (cause !== undefined) e.cause = cause;
++    return e;
++  };
++  try {
++    try {
++      fd = openSync(path, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL, 0o600);
++      created = true;
++      stages.created = true;
++    } catch (error) {
++      if (error && error.code === "EEXIST") {
++        throw fail("COMMIT_RECORD_EXISTS", "create", "commit record already exists — refusing to overwrite an existing completion record", error);
++      }
++      throw fail("COMMIT_RECORD_OPEN_FAILED", "create", `commit record open failed (${error?.code ?? "ERR"})`, error);
++    }
++    const tokens = TEST_FAULT.split(",").map((x) => x.trim()).filter(Boolean);
++    if (tokens.includes("commit-record-write-enospc")) {
++      writeSync(fd, bytes, 0, Math.floor(bytes.length / 2));
++      fault("commit-record-write-enospc");
++    }
++    try {
++      writeAll(fd, bytes);
++      stages.fileWrite = true;
++    } catch (error) {
++      throw fail("COMMIT_RECORD_WRITE_FAILED", "write", `commit record write failed (${error?.code ?? "ERR"})`, error);
++    }
++    try {
++      if (tokens.includes("commit-record-fsync-fail")) fault("commit-record-fsync-fail");
++      fsyncSync(fd);
++      stages.fileFsync = true;
++    } catch (error) {
++      throw fail("COMMIT_RECORD_FSYNC_FAILED", "file-fsync", `commit record file fsync failed (${error?.code ?? "ERR"})`, error);
++    }
++    closeSync(fd);
++    fd = null;
++    let dirFsyncResult;
++    try {
++      dirFsyncResult = fsyncDirectory(dirname(path), "commit-record");
++      stages.dirFsync = true;
++    } catch (error) {
++      error.commitRecordStage = "dir-fsync";
++      throw error;
++    }
++    // 재읽기 검증 — 바이트 동일성 · sha256 · 필수 필드
++    if (tokens.includes("commit-record-readback-corrupt")) {
++      const buf = readFileSync(path);
++      buf[buf.length - 5] = buf[buf.length - 5] ^ 0x01;
++      writeFileSync(path, buf);
++    }
++    const readBackBuffer = readFileSync(path);
++    if (!readBackBuffer.equals(bytes)) {
++      throw fail("COMMIT_RECORD_READBACK_MISMATCH", "readback", "commit record read-back verification failed: bytes differ from written content");
++    }
++    const readBackText = readBackBuffer.toString("utf8");
++    if (sha256Hex(readBackText) !== expectedSha) {
++      throw fail("COMMIT_RECORD_READBACK_SHA_MISMATCH", "readback", "commit record read-back verification failed: sha256 mismatch");
++    }
++    let parsed;
++    try {
++      parsed = JSON.parse(readBackText);
++    } catch (error) {
++      throw fail("COMMIT_RECORD_READBACK_INVALID_JSON", "readback", `commit record read-back verification failed: invalid JSON (${error?.message})`, error);
++    }
++    for (const [key, value] of Object.entries(expectedFields)) {
++      if (!jsonEqual(parsed?.[key] ?? null, value ?? null)) {
++        throw fail("COMMIT_RECORD_READBACK_FIELD_MISMATCH", "fields", `commit record read-back verification failed: field ${key} differs`);
++      }
++    }
++    stages.readBack = true;
++    stages.fieldsVerified = true;
++    return {
++      durable: true, sha256: expectedSha, bytes: bytes.length,
++      fileFsync: true, dirFsync: dirFsyncResult.status, dirFsyncDetail: dirFsyncResult,
++      readBackVerified: true, fieldsVerified: true, stages,
++    };
++  } catch (error) {
++    if (fd !== null) { try { closeSync(fd); } catch {} }
++    let removed = false;
++    if (created) {
++      try { unlinkSync(path); removed = true; } catch (unlinkError) {
++        removed = false;
++        error.commitRecordRemoveError = String(unlinkError && unlinkError.message);
++      }
++    }
++    error.commitRecordCreated = created;
++    error.commitRecordRemoved = removed;
++    error.commitRecordStages = stages;
++    throw error;
++  }
+ }
+ 
+ /**
+@@ -608,19 +788,50 @@
+  *  PostgreSQL 은 트랜잭션의 첫 질의 시점에 스냅샷을 고정하므로, 대상 신원·봉투 잔여 수·대상 행이
+  *  모두 같은 시점의 상태를 본다(서로 다른 조회 시점의 결과를 결합하지 않는다). */
+ const RECHECK_SNAPSHOT_BEGIN_SQL = "BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY";
++/**
++ * EXT-R10-16: 스냅샷은 "요청한 설정"과 "서버가 실제로 보고한 설정"을 나눠 기록한다.
++ *   · snapshotRequested           — 요청한 BEGIN 문·격리수준·읽기 전용
++ *   · snapshotBeginAccepted       — 서버가 BEGIN 문을 오류 없이 수락했는지
++ *   · snapshotServerSettingsVerified — 서버 관측값이 repeatable read + read only 인지
++ *   · snapshotConsistencyConfirmed   — BEGIN 수락 && 서버 설정 확인 (단일 스냅샷 일관성이 입증된 상태)
++ *   서버 설정 조회가 실패하거나 관측값이 기대와 다르면 snapshotConsistencyConfirmed=false 이며,
++ *   이 상태를 externalRecheckVerified=true 의 근거로 쓰지 않는다.
++ *   (하위 호환 별칭 isolationLevel/readOnly/singleTransaction/beginStatement 는 "요청값"이며,
++ *    관측값은 serverIsolation/serverReadOnly 에 들어간다.)
++ */
+ async function beginConsistentSnapshot(ext) {
+-  await ext.query(RECHECK_SNAPSHOT_BEGIN_SQL);
++  const snapshotRequested = {
++    isolationLevel: "REPEATABLE READ", readOnly: true, singleTransaction: true, statement: RECHECK_SNAPSHOT_BEGIN_SQL,
++  };
++  const aliases = {
++    isolationLevel: "REPEATABLE READ", readOnly: true, singleTransaction: true, beginStatement: RECHECK_SNAPSHOT_BEGIN_SQL,
++  };
++  try {
++    await ext.query(RECHECK_SNAPSHOT_BEGIN_SQL);
++  } catch (error) {
++    return {
++      snapshotRequested, snapshotBeginAccepted: false, snapshotBeginError: String(error && error.message),
++      snapshotServerSettingsVerified: false, snapshotConsistencyConfirmed: false, snapshotSettingsError: null,
++      ...aliases, serverIsolation: null, serverReadOnly: null,
++    };
++  }
+   let serverIsolation = null;
+   let serverReadOnly = null;
++  let snapshotSettingsError = null;
+   try {
+     const st = await ext.query(
+       `SELECT current_setting('transaction_isolation') AS isolation, current_setting('transaction_read_only') AS read_only`);
+     serverIsolation = st.rows[0]?.isolation ?? null;
+     serverReadOnly = st.rows[0]?.read_only === "on" ? true : (st.rows[0]?.read_only === "off" ? false : null);
+-  } catch {}
++  } catch (error) {
++    snapshotSettingsError = String(error && error.message);
++  }
++  const snapshotServerSettingsVerified = serverIsolation === "repeatable read" && serverReadOnly === true;
+   return {
+-    isolationLevel: "REPEATABLE READ", readOnly: true, singleTransaction: true,
+-    beginStatement: RECHECK_SNAPSHOT_BEGIN_SQL, serverIsolation, serverReadOnly,
++    snapshotRequested, snapshotBeginAccepted: true, snapshotBeginError: null,
++    snapshotServerSettingsVerified, snapshotConsistencyConfirmed: snapshotServerSettingsVerified,
++    snapshotSettingsError,
++    ...aliases, serverIsolation, serverReadOnly,
+   };
+ }
+ 
+@@ -632,6 +843,7 @@
+   const pick = (t) => (t ? {
+     database: t.database, schema: t.schema, table: t.table, tableOid: t.tableOid,
+     systemIdentifier: t.systemIdentifier, schemaFingerprint: t.schemaFingerprint,
++    currentSchemaObserved: t.currentSchemaObserved ?? null, searchPathObserved: t.searchPathObserved ?? null,
+   } : null);
+   return {
+     verdict: comparison.verdict,
+@@ -674,8 +886,10 @@
+     return {
+       envelopesAfter: c.rows[0].n, rowValueMismatchIds: mismatchIds, rowIdentityMismatchIds: identityMismatchIds,
+       expectedRowIdentityFingerprint: identitySetFingerprint(rows), identityStatus, snapshot,
++      snapshotConsistencyConfirmed: snapshot?.snapshotConsistencyConfirmed === true,
+       ok: identityStatus.verdict === "MATCH" && c.rows[0].n === 0
+-        && mismatchIds.length === 0 && identityMismatchIds.length === 0,
++        && mismatchIds.length === 0 && identityMismatchIds.length === 0
++        && snapshot?.snapshotConsistencyConfirmed === true,
+     };
+   } finally {
+     if (snapshotOpen) { try { await ext.query("ROLLBACK"); } catch {} }
+@@ -709,7 +923,9 @@
+     return {
+       envelopesAfter: c.rows[0].n, mismatchIds, rowIdentityMismatchIds: identityMismatchIds,
+       expectedRowIdentityFingerprint: identitySetFingerprint(rows), identityStatus, snapshot,
+-      ok: identityStatus.verdict === "MATCH" && mismatchIds.length === 0 && identityMismatchIds.length === 0,
++      snapshotConsistencyConfirmed: snapshot?.snapshotConsistencyConfirmed === true,
++      ok: identityStatus.verdict === "MATCH" && mismatchIds.length === 0 && identityMismatchIds.length === 0
++        && snapshot?.snapshotConsistencyConfirmed === true,
+     };
+   } finally {
+     if (snapshotOpen) { try { await ext.query("ROLLBACK"); } catch {} }
+@@ -723,7 +939,7 @@
+ async function reconcileDowngradeOutcome(backupRows, expectedIdentity) {
+   const recon = { performed: true, reachedDatabase: false, apparentState: "UNREACHABLE", envelopesAfter: null,
+     rowStates: [], identityStatus: null, rowIdentityMismatchIds: [], expectedRowIdentityFingerprint: identitySetFingerprint(backupRows),
+-    snapshot: null, error: null };
++    snapshot: null, snapshotConsistencyConfirmed: false, error: null };
+   let ext = null;
+   let snapshotOpen = false;
+   try {
+@@ -732,6 +948,7 @@
+     await ext.connect();
+     recon.reachedDatabase = true;
+     recon.snapshot = await beginConsistentSnapshot(ext);
++    recon.snapshotConsistencyConfirmed = recon.snapshot?.snapshotConsistencyConfirmed === true;
+     snapshotOpen = true;
+     recon.identityStatus = await verifyExternalIdentity(ext, expectedIdentity);
+     const res = await ext.query(
+@@ -757,6 +974,7 @@
+     recon.envelopesAfter = rows.filter((r) => hasEnvelopeMarker(r.correctedExtracted)).length;
+     if (recon.identityStatus.verdict === "MISMATCH") recon.apparentState = "TARGET_IDENTITY_MISMATCH";
+     else if (recon.identityStatus.verdict !== "MATCH") recon.apparentState = "ENV_IDENTITY_UNPROVEN";
++    else if (!recon.snapshotConsistencyConfirmed) recon.apparentState = "SNAPSHOT_NOT_CONFIRMED";
+     else if (identityMismatch > 0) recon.apparentState = "ROW_IDENTITY_MISMATCH";
+     else if (downgraded === backupRows.length && recon.envelopesAfter === 0) recon.apparentState = "COMMITTED";
+     else if (original === backupRows.length) recon.apparentState = "ROLLED_BACK";
+@@ -773,7 +991,7 @@
+ async function reconcileRestoreOutcome(backupRows, expectedIdentity) {
+   const recon = { performed: true, reachedDatabase: false, apparentState: "UNREACHABLE", envelopesAfter: null,
+     rowStates: [], identityStatus: null, rowIdentityMismatchIds: [], expectedRowIdentityFingerprint: identitySetFingerprint(backupRows),
+-    snapshot: null, error: null };
++    snapshot: null, snapshotConsistencyConfirmed: false, error: null };
+   let ext = null;
+   let snapshotOpen = false;
+   try {
+@@ -782,6 +1000,7 @@
+     await ext.connect();
+     recon.reachedDatabase = true;
+     recon.snapshot = await beginConsistentSnapshot(ext);
++    recon.snapshotConsistencyConfirmed = recon.snapshot?.snapshotConsistencyConfirmed === true;
+     snapshotOpen = true;
+     recon.identityStatus = await verifyExternalIdentity(ext, expectedIdentity);
+     const res = await ext.query(`SELECT id, disclosure_id, receipt_no, corrected_extracted FROM ${TABLE} ORDER BY id ASC`);
+@@ -806,6 +1025,7 @@
+     recon.envelopesAfter = rows.filter((r) => hasEnvelopeMarker(r.correctedExtracted)).length;
+     if (recon.identityStatus.verdict === "MISMATCH") recon.apparentState = "TARGET_IDENTITY_MISMATCH";
+     else if (recon.identityStatus.verdict !== "MATCH") recon.apparentState = "ENV_IDENTITY_UNPROVEN";
++    else if (!recon.snapshotConsistencyConfirmed) recon.apparentState = "SNAPSHOT_NOT_CONFIRMED";
+     else if (identityMismatch > 0) recon.apparentState = "ROW_IDENTITY_MISMATCH";
+     else if (restored === backupRows.length) recon.apparentState = "COMMITTED";
+     else if (stillDowngraded === backupRows.length) recon.apparentState = "ROLLED_BACK";
+@@ -861,6 +1081,17 @@
+ try {
+   if (mode === "check") {
+     const targetIdentity = await readTargetIdentity();
++    if (targetIdentity.tableOid === null) {
++      out({
++        mode, toolVersion: TOOL_VERSION,
++        error: "target table not found in target schema (explicit schema lookup; search_path independent)",
++        code: "TARGET_TABLE_ABSENT", targetIdentity,
++        commitOutcome: "NOT_STARTED", databaseChanged: false, dbChanged: 0, reconciliationRequired: false,
++        rollbackAllowed: false, legacyCompatible: null, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
++        operationalEvidenceComplete: false, operationalCutoverReady: false, operationalCutoverComplete: false,
++        atomicity: atomicityInfo("NOT_STARTED"),
++      }, 4);
++    }
+     const records = await selectAll();
+     const summary = summarizeCorrectionHistoryRollback(records);
+     const plans = records
+@@ -872,19 +1103,40 @@
+         issue: x.action.kind === "block_untrusted" ? x.action.issue : null,
+       }));
+     const remainingV2Count = summary.envelopeRows;
++    // EXT-R10-15: check 는 "이번 연결이 읽은 public 대상 내부의 관찰"이다.
++    //   관찰 봉투 수·그 대상 내부의 데이터 호환성과, 배포 대상 환경 동일성(승인 기준 신원 부재로 입증 불가)을
++    //   분리 보고한다. check 단독으로 구버전 기동 허가(legacyCodeStartAllowed=true)나 운영 전환 완료를 선언하지 않는다.
++    const dataCompatibleWithLegacyCode = remainingV2Count === 0;
++    const observedAttributes = {};
++    const identityUnverified = [];
++    for (const field of REQUIRED_IDENTITY_FIELDS) {
++      if (isMissingIdentityValue(targetIdentity[field])) { observedAttributes[field] = "UNVERIFIED"; identityUnverified.push(field); }
++      else observedAttributes[field] = "OBSERVED";
++    }
+     out({
+       mode, toolVersion: TOOL_VERSION, targetIdentity, summary, nonLegacyRows: plans,
++      observedEnvelopeCount: remainingV2Count,
++      remainingV2Count, remainingEnvelopeRows: remainingV2Count,
++      dataCompatibleWithLegacyCode,
++      legacyCompatible: dataCompatibleWithLegacyCode,
++      deploymentTargetIdentityMatch: "UNVERIFIED",
++      deploymentTargetIdentityVerified: false,
++      deploymentTargetIdentityNote: "check 모드는 비교할 승인 기준 신원을 받지 않는다 — 이 연결이 public 대상에서 관찰한 결과일 뿐이며 배포 대상 환경과 같다는 입증이 아니다.",
++      legacyCompatibilityVerified: false,
++      legacyCodeStartAllowed: false,
++      operationalEvidenceComplete: false,
++      operationalCutoverReady: false,
++      operationalCutoverComplete: false,
+       rollbackAllowed: summary.rollbackSafeWithoutDowngrade,
+       rollbackAllowedScope: ROLLBACK_ALLOWED_SCOPE,
+       rollbackAllowedSemantics: ROLLBACK_ALLOWED_SEMANTICS,
+       operationSucceeded: true,
+-      remainingV2Count, remainingEnvelopeRows: remainingV2Count,
+-      legacyCompatible: remainingV2Count === 0,
+-      legacyCompatibilityVerified: true,
+-      legacyCodeStartAllowed: remainingV2Count === 0,
+       commitOutcome: "NOT_STARTED", databaseChanged: false, dbChanged: 0, reconciliationRequired: false,
+-      identityStatus: { verdict: "NOT_APPLICABLE", attributes: {}, mismatches: [], unverified: [], blockingUnverified: [],
+-        note: "check 모드는 백업 대조가 아니므로 대상 신원만 수집한다." },
++      identityStatus: {
++        verdict: "UNVERIFIED", code: "CHECK_MODE_NO_APPROVED_REFERENCE_IDENTITY",
++        attributes: observedAttributes, mismatches: [], unverified: identityUnverified, blockingUnverified: [],
++        note: "check 모드에는 비교할 승인 기준 신원이 없어 배포 대상 환경 동일성을 UNVERIFIED 로 분리 보고한다. 봉투 0건은 이 연결이 읽은 public 테이블 내부의 관찰이다.",
++      },
+       atomicity: atomicityInfo("NOT_STARTED"),
+     }, summary.rollbackSafeWithoutDowngrade ? 0 : 2);
+   }
+@@ -895,6 +1147,17 @@
+         commitOutcome: "NOT_STARTED", databaseChanged: false, dbChanged: 0, reconciliationRequired: false }, 1);
+     }
+     const targetIdentity = await readTargetIdentity();
++    if (targetIdentity.tableOid === null) {
++      out({ mode, toolVersion: TOOL_VERSION,
++        error: "target table not found in target schema (explicit schema lookup; search_path independent)",
++        code: "TARGET_TABLE_ABSENT", targetIdentity,
++        commitOutcome: "NOT_STARTED", databaseChanged: false, dbChanged: 0, reconciliationRequired: false,
++        rollbackAllowed: false, operationSucceeded: false, remainingV2Count: null, remainingEnvelopeRows: null,
++        legacyCompatible: null, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
++        databaseOperationSucceeded: false, dataCompatibleWithLegacyCode: null, operationalEvidenceComplete: false,
++        operationalCutoverReady: false, operationalCutoverComplete: false,
++        atomicity: atomicityInfo("NOT_STARTED") }, 4);
++    }
+     if (targetIdentity.missingRequiredColumns.length > 0) {
+       out({ mode, toolVersion: TOOL_VERSION, error: "target table missing required columns", targetIdentity,
+         commitOutcome: "NOT_STARTED", databaseChanged: false, dbChanged: 0, reconciliationRequired: false }, 1);
+@@ -1135,6 +1398,8 @@
+           commitOutcome, databaseChanged: false, dbChanged: 0, rollbackAllowed: false, reconciliationRequired: false,
+           operationSucceeded: false, remainingV2Count: null, remainingEnvelopeRows: null,
+           legacyCompatible: null, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
++          databaseOperationSucceeded: false, dataCompatibleWithLegacyCode: null, operationalEvidenceComplete: false,
++          operationalCutoverReady: false, operationalCutoverComplete: false,
+           commitErrorCode: commitError?.code ?? null, commitErrorEvidence,
+           targetIdentity, lockedIdentity, writeGate, atomicity: atomicityInfo(commitOutcome),
+         }, 1);
+@@ -1159,6 +1424,8 @@
+           remainingV2Count: reconciliation.envelopesAfter,
+           operationSucceeded: null,
+           legacyCompatible: false, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
++          databaseOperationSucceeded: null, dataCompatibleWithLegacyCode: null, operationalEvidenceComplete: false,
++          operationalCutoverReady: false, operationalCutoverComplete: false,
+           commitErrorCode: commitError?.code ?? null, commitErrorEvidence,
+           targetIdentity, lockedIdentity, writeGate, atomicity: atomicityInfo("COMMIT_OUTCOME_UNKNOWN"),
+         }, 5);
+@@ -1177,9 +1444,14 @@
+       const finalOutcome = recheckOk ? "COMMITTED" : "COMMITTED_RECHECK_FAILED";
+       const remainingV2Count = recheckOk ? (externalRecheck?.envelopesAfter ?? null) : null;
+       const legacyCompatible = recheckOk && remainingV2Count === 0;
++      // EXT-R10-17: 완료 기록은 백업과 같은 내구성 절차(배타 생성 → 쓰기 → fsync(파일) → fsync(디렉터리) → 재읽기 대조)를 따른다.
+       let commitRecordPath = null;
+       let commitRecordDurable = false;
+       let commitRecordWriteError = null;
++      let commitRecordStage = null;
++      let commitRecordVerification = null;
++      let commitRecordSha256 = null;
++      let commitRecordBytes = null;
+       try {
+         commitRecordPath = `${backupPath}.committed.json`;
+         const recordText = JSON.stringify({
+@@ -1188,14 +1460,34 @@
+           target: { database: targetIdentity.database, schema: targetIdentity.schema, table: targetIdentity.table },
+           commitOutcome: finalOutcome, externalRecheck,
+         }, null, 2) + "\n";
+-        const fd = openSync(commitRecordPath, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_TRUNC, 0o600);
+-        try { writeAll(fd, Buffer.from(recordText, "utf8")); fsyncSync(fd); } finally { closeSync(fd); }
+-        commitRecordDurable = true;
++        const recordInfo = writeCommitRecordDurable(commitRecordPath, recordText, {
++          commitOutcome: finalOutcome, backupSha256: sha256, backupPath, toolVersion: TOOL_VERSION,
++        });
++        commitRecordDurable = recordInfo.durable === true;
++        commitRecordSha256 = recordInfo.sha256;
++        commitRecordBytes = recordInfo.bytes;
++        commitRecordVerification = {
++          created: recordInfo.stages.created, fileWrite: recordInfo.stages.fileWrite, fileFsync: recordInfo.fileFsync,
++          dirFsync: recordInfo.dirFsync, dirFsyncDetail: recordInfo.dirFsyncDetail, readBackVerified: recordInfo.readBackVerified,
++          fieldsVerified: recordInfo.fieldsVerified, bytes: recordInfo.bytes,
++        };
+       } catch (error) {
+         commitRecordDurable = false;
+         commitRecordWriteError = String(error?.code ?? "ERR");
++        commitRecordStage = error?.commitRecordStage ?? null;
+         commitRecordPath = `failed:${commitRecordWriteError}`;
+-      }
++        commitRecordVerification = {
++          created: Boolean(error?.commitRecordCreated), removed: Boolean(error?.commitRecordRemoved),
++          removeError: error?.commitRecordRemoveError ?? null, stages: error?.commitRecordStages ?? null,
++          dirFsync: error?.dirFsync ?? null,
++        };
++      }
++      // EXT-R10-18: DB 작업 성공·구버전 데이터 호환·운영 증거 완성·운영 전환 준비를 별도 계약으로 분리한다.
++      //   운영 증거(완료 기록)가 미완성이면 DB 변경은 존재하되 구버전 기동을 허가하지 않고 rc 6 으로 종료한다.
++      const operationalEvidenceComplete = recheckOk && commitRecordDurable;
++      const operationalCutoverPrerequisitesMet = recheckOk && legacyCompatible && commitRecordDurable;
++      const legacyCodeStartAllowed = recheckOk && legacyCompatible && commitRecordDurable;
++      const downgradeExitCode = recheckOk ? (operationalEvidenceComplete ? 0 : 6) : 5;
+ 
+       result = {
+         mode, toolVersion: TOOL_VERSION, downgraded: onDisk.rows.length, backup: backupPath, backupSha256: sha256,
+@@ -1204,16 +1496,28 @@
+         summaryBefore: summary, summaryAfter, remainingEnvelopeRows: externalRecheck?.envelopesAfter ?? null,
+         remainingV2Count,
+         commitOutcome: finalOutcome,
++        exitCodeMeaning: downgradeExitCode === 0 ? "COMMITTED_OPERATIONAL_EVIDENCE_COMPLETE"
++          : (downgradeExitCode === 6 ? "COMMITTED_OPERATIONAL_EVIDENCE_INCOMPLETE" : "COMMITTED_RECHECK_FAILED"),
+         databaseChanged: true,
+         dbChanged: onDisk.rows.length,
+         operationSucceeded: recheckOk,
+         externalRecheckVerified: recheckOk,
++        databaseOperationSucceeded: true,
++        dataCompatibleWithLegacyCode: recheckOk ? legacyCompatible : null,
+         commitRecordDurable,
+         commitRecordWriteError,
+-        operationalEvidenceComplete: recheckOk && commitRecordDurable,
++        commitRecordStage,
++        commitRecordSha256,
++        commitRecordBytes,
++        commitRecordVerification,
++        operationalEvidenceComplete,
++        operationalCutoverReady: false,
++        operationalCutoverPrerequisitesMet,
++        operationalCutoverComplete: false,
++        operationalCutoverNote: "가드 단독으로 운영 전환 준비를 선언하지 않는다(별도 통제 확인 필요). operationalCutoverPrerequisitesMet 는 DB 호환·외부 재확인·운영 증거 완성이라는 가드 관찰 조건만 뜻한다.",
+         legacyCompatible,
+         legacyCompatibilityVerified: recheckOk,
+-        legacyCodeStartAllowed: legacyCompatible,
++        legacyCodeStartAllowed,
+         rollbackAllowed: legacyCompatible,
+         rollbackAllowedScope: ROLLBACK_ALLOWED_SCOPE,
+         rollbackAllowedSemantics: ROLLBACK_ALLOWED_SEMANTICS,
+@@ -1224,7 +1528,7 @@
+         writeGate, targetIdentity, lockedIdentity, committedAt, commitRecordPath, externalRecheck,
+         atomicity: atomicityInfo(finalOutcome),
+       };
+-      out(result, recheckOk ? 0 : 5);
++      out(result, downgradeExitCode);
+     } catch (error) {
+       if (txOpen) { try { await client.query("ROLLBACK"); } catch {} }
+       advisoryLocked = false;
+@@ -1234,6 +1538,8 @@
+           commitOutcome: "COMMIT_OUTCOME_UNKNOWN", databaseChanged: null, dbChanged: null, rollbackAllowed: false,
+           operationSucceeded: null, remainingV2Count: null, remainingEnvelopeRows: null,
+           legacyCompatible: false, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
++          databaseOperationSucceeded: null, dataCompatibleWithLegacyCode: null, operationalEvidenceComplete: false,
++          operationalCutoverReady: false, operationalCutoverComplete: false,
+           reconciliationRequired: true, targetIdentity, lockedIdentity, writeGate, atomicity: atomicityInfo("COMMIT_OUTCOME_UNKNOWN"),
+         }, 5);
+       }
+@@ -1242,6 +1548,8 @@
+         commitOutcome: "ROLLED_BACK", databaseChanged: false, dbChanged: 0, rollbackAllowed: false, reconciliationRequired: false,
+         operationSucceeded: false, remainingV2Count: null, remainingEnvelopeRows: null,
+         legacyCompatible: null, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
++        databaseOperationSucceeded: false, dataCompatibleWithLegacyCode: null, operationalEvidenceComplete: false,
++        operationalCutoverReady: false, operationalCutoverComplete: false,
+         targetIdentity, lockedIdentity, writeGate, atomicity: atomicityInfo("ROLLED_BACK"),
+       }, 1);
+     }
+@@ -1288,6 +1596,17 @@
+       }
+     }
+     const targetIdentity = await readTargetIdentity();
++    if (targetIdentity.tableOid === null) {
++      out({ mode, toolVersion: TOOL_VERSION,
++        error: "target table not found in target schema (explicit schema lookup; search_path independent)",
++        code: "TARGET_TABLE_ABSENT", targetIdentity,
++        commitOutcome: "NOT_STARTED", databaseChanged: false, dbChanged: 0, rollbackAllowed: false, reconciliationRequired: false,
++        operationSucceeded: false, restoreSucceeded: false, restorationVerified: false,
++        remainingV2Count: null, remainingEnvelopeRows: null, legacyCompatible: null, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
++        databaseOperationSucceeded: false, dataCompatibleWithLegacyCode: null, operationalEvidenceComplete: false,
++        operationalCutoverReady: false, operationalCutoverComplete: false },
++        4);
++    }
+     const assessment = identityAssessment(backup.target, targetIdentity, backup.environment ?? null, environment ?? null);
+     if (assessment.verdict !== "MATCH") {
+       const code = assessment.verdict === "MISMATCH" ? "TARGET_IDENTITY_MISMATCH" : "TARGET_IDENTITY_UNVERIFIED";
+@@ -1393,6 +1712,9 @@
+           idempotentNoop: true, states: states.map((s) => ({ id: s.row.id, state: s.state })),
+           targetIdentity, lockedIdentity, dbChanged: 0, databaseChanged: false, commitOutcome: "NOT_STARTED",
+           operationSucceeded: true, restoreSucceeded: true, restorationVerified: true,
++          databaseOperationSucceeded: true, dataCompatibleWithLegacyCode: legacyCompatible,
++          operationalEvidenceComplete: true, operationalCutoverReady: false, operationalCutoverPrerequisitesMet: legacyCompatible,
++          operationalCutoverComplete: false,
+           remainingV2Count, remainingEnvelopeRows: remainingV2Count,
+           legacyCompatible, legacyCompatibilityVerified: true, legacyCodeStartAllowed: legacyCompatible,
+           rollbackAllowed: legacyCompatible, rollbackAllowedScope: ROLLBACK_ALLOWED_SCOPE, rollbackAllowedSemantics: ROLLBACK_ALLOWED_SEMANTICS,
+@@ -1517,6 +1839,9 @@
+         atomic: true, allOrNothing: true, backupFileUntouched: true,
+         commitOutcome: finalOutcome, databaseChanged: true, dbChanged: restored,
+         operationSucceeded: recheckOk, restoreSucceeded: recheckOk, restorationVerified: recheckOk,
++        databaseOperationSucceeded: recheckOk, dataCompatibleWithLegacyCode: recheckOk ? legacyCompatible : null,
++        operationalEvidenceComplete: recheckOk, operationalCutoverReady: false,
++        operationalCutoverPrerequisitesMet: recheckOk && legacyCompatible, operationalCutoverComplete: false,
+         remainingV2Count, remainingEnvelopeRows: remainingV2Count,
+         legacyCompatible, legacyCompatibilityVerified: recheckOk, legacyCodeStartAllowed: legacyCompatible,
+         rollbackAllowed: legacyCompatible, rollbackAllowedScope: ROLLBACK_ALLOWED_SCOPE, rollbackAllowedSemantics: ROLLBACK_ALLOWED_SEMANTICS,
+@@ -1534,6 +1859,8 @@
+           commitOutcome: "COMMIT_OUTCOME_UNKNOWN", restored: null, restoredCount: null, backupSha256: sha256,
+           databaseChanged: null, dbChanged: null, rollbackAllowed: false, reconciliationRequired: true,
+           operationSucceeded: null, restoreSucceeded: null, restorationVerified: false,
++          databaseOperationSucceeded: null, dataCompatibleWithLegacyCode: null, operationalEvidenceComplete: false,
++          operationalCutoverReady: false, operationalCutoverComplete: false,
+           remainingV2Count: null, remainingEnvelopeRows: null, legacyCompatible: false, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
+           targetIdentity, lockedIdentity, writeGate, atomicity: atomicityInfo("COMMIT_OUTCOME_UNKNOWN"),
+         }, 5);
+@@ -1543,6 +1870,8 @@
+         commitOutcome: "ROLLED_BACK", restored: 0, backupSha256: sha256, dbChanged: 0, databaseChanged: false,
+         rollbackAllowed: false, reconciliationRequired: false,
+         operationSucceeded: false, restoreSucceeded: false, restorationVerified: false,
++        databaseOperationSucceeded: false, dataCompatibleWithLegacyCode: null, operationalEvidenceComplete: false,
++        operationalCutoverReady: false, operationalCutoverComplete: false,
+         remainingV2Count: null, remainingEnvelopeRows: null, legacyCompatible: null, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
+         targetIdentity, lockedIdentity, writeGate, atomicity: atomicityInfo("ROLLED_BACK"),
+       }, 1);

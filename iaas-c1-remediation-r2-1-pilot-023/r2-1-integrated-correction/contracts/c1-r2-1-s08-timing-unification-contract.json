@@ -1,0 +1,140 @@
+{
+ "record_type": "IAAS_C1_R2_1_S08_TIMING_UNIFICATION_CONTRACT",
+ "schema": "iaas-c1-r2-1.s08-timing-unification.1",
+ "generated_at_kst": "2026-12-31T18:30:00+09:00",
+ "title_ko": "R2.1 N06 정정: R2-C 활성 체크리스트 JSON·입력 manifest의 소비 전 재검증 잔존을 R2-A S08 계약으로 전수 통일",
+ "addressed_findings": [
+  "C1R2-N06"
+ ],
+ "related_closed": [
+  "C1R1-N07"
+ ],
+ "replaces": {
+  "r2_originals": [
+   "downloads/iaas-c1-r2-c-manifest-prea-20261231/01-PRE-A-28-CHECKLIST-R2.json L1272-1294 (c1_execution_environment_revalidation)",
+   "downloads/iaas-c1-r2-c-manifest-prea-20261231/execution-input-manifest.json L166..L11452의 measurement_phase 445건"
+  ],
+  "r2_defect": "R2-A는 S06 소비·S07 A1 이후 S08 VM-2 재검증으로 바꿨는데, R2-C 활성 JSON은 실행 VM 생성 직후 재검증→PRE-B→원장 소비 순서와 '소비 이전 차단(exit 78)' 지시를 유지하고, 입력 manifest 445건 전부 measurement_phase='PRE-A + EXECUTION_PRE_CONSUME + POST'다. R2-C JSON에는 S08 문자열 자체가 없다.",
+  "originals_modified": false
+ },
+ "sequence_id": "C1-R2A-SEQ-1",
+ "boundary": {
+  "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.1",
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-022",
+  "source_round": 3,
+  "source_commit": "c90dbcafc27fb422e255cb0178a4c62b76d1ba03",
+  "status": "R2_1_DESIGN_ONLY_NOT_IMPLEMENTED_NOT_APPROVED",
+  "approval_issued": false,
+  "real_execution_layer_ready": false,
+  "pre_a": "NOT_RUN",
+  "hk_d7": "NOT_ISSUED",
+  "real_product_663": "NOT_RUN",
+  "execution": "BLOCKED",
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "iaas_only": true,
+  "c1_implementation": "NOT_IMPLEMENTED"
+ },
+ "astra_round3_refs": {
+  "section": "§13.1, §13.2, §13.3, §14.1 (EC-12b, EC-12c), §20.5",
+  "reply_lines": "L1588-1745, L1774-1799"
+ },
+ "active_timing": {
+  "ACTIVE_SEQUENCE_ID": "C1-R2A-SEQ-1",
+  "consumption_stage": "S06",
+  "a1_stage": "S07",
+  "vm2_revalidation_stage": "S08",
+  "vm2_revalidation_vm": "VM-2",
+  "product_start_stage": "S10",
+  "VM1_PRODUCT_INPUT_ACCESS_REQUIRED": false,
+  "ACTIVE_VM2_REVALIDATION_BEFORE_CONSUMPTION": 0,
+  "ACTIVE_EXECUTION_PRE_CONSUME_INPUT_MEASUREMENT": 0,
+  "S08_FAILURE_PRESERVES_CONSUMPTION": true,
+  "s08_failure_fields": {
+   "approval_consumed": true,
+   "approval_reuse_allowed": false,
+   "automatic_retry": false,
+   "product_started": false,
+   "execution": "BLOCKED",
+   "plan_state": "BLOCKED (만료·철회는 ABORTED)"
+  },
+  "s08_failure_fields_match_r2a_failure_preservation_contract": true
+ },
+ "pre_a_json_replacement_object": {
+  "layer_id": "C1_EXECUTION_ENVIRONMENT_REVALIDATION",
+  "position": "S06 승인 소비 → S07 HK A1 → S08 VM-2 실제 환경 재검증(RV-30) → DISPATCH_ELIGIBLE → S09/S10 제품 시작 절차",
+  "adds_pre_a_items": false,
+  "adds_pre_b_items": false,
+  "purpose": "DG-5(PRE-A) 측정 VM과 DG-6 실행 VM이 서로 다른 일회성 VM이므로, PRE-A에서 승인 대상으로 확정된 환경 계약(RV-30)이 현재 실행 VM(VM-2)에서도 유지되는지 승인 소비(S06)·A1(S07) 이후·제품 시작 이전 S08에서 재검증한다. VM-1은 제품 입력·출력 슬롯을 접촉하지 않으며 소비 전 VM-2 재검증은 하지 않는다.",
+  "revalidation_stage": "S08",
+  "revalidation_vm": "VM-2",
+  "sequence_id": "C1-R2A-SEQ-1",
+  "pre_consumption_revalidation_required": false,
+  "vm1_product_input_access_required": false,
+  "contract_file": "r2-a-sequence-ledger/contracts/c1-r2a-phase-verification-scope-matrix.json",
+  "categories": [
+   "IMMUTABLE_VALUE_EXACT_MATCH",
+   "APPROVED_POLICY_VALUE_RANGE",
+   "PER_RUN_VARIABLE_RECORD_ONLY",
+   "PER_RUN_MANDATORY_REMEASURE",
+   "APPROVAL_AUTHENTICITY_PRE_B"
+  ],
+  "on_mismatch": [
+   "DISPATCH_ELIGIBLE=false — S08 재검증 불일치로 실행 자격 미부여",
+   "product_started=false, 제품 미시작",
+   "approval_consumed=true 보존 (이미 S06에서 소비된 승인은 취소·재사용 불가)",
+   "approval_reuse_allowed=false",
+   "automatic_retry=false, 자동 재실행·자동 재개 금지",
+   "기존 PRE-A 증거 수정 금지",
+   "계획 상태 AUTHORIZED→BLOCKED(만료·철회는 ABORTED), execution=BLOCKED",
+   "HK에 차이 보고, 새 시도는 새 HK-D7 승인 단위"
+  ],
+  "revalidation_matrix_ref": "r2-a-sequence-ledger/contracts/c1-r2a-phase-verification-scope-matrix.json",
+  "r2_1_contract_ref": "iaas-c1-r2-1-integrated-correction-20261231/contracts/c1-r2-1-s08-timing-unification-contract.json",
+  "active_contract_status": "CURRENT"
+ },
+ "measurement_phase_replacement": {
+  "rejected_legacy_value": "PRE-A + EXECUTION_PRE_CONSUME + POST",
+  "active_value": "PRE-A + S08_EXECUTION_VM_REVALIDATION + POST",
+  "entries_affected": 445,
+  "scope": "execution-input-manifest.json entries[*].measurement_phase 전수(445/445)",
+  "method": "Astra §13.3 방법 1 — 신규 R2.1 manifest view에서 실제 시점 필드 정정. R1/R2 원본 파일은 수정하지 않고 R2.1 패치·적용 뷰로만 관리한다."
+ },
+ "semantic_regression_invariants": {
+  "ACTIVE_EXECUTION_PRE_CONSUME_INPUT_MEASUREMENT": 0,
+  "ACTIVE_VM2_REVALIDATION_BEFORE_CONSUMPTION": 0,
+  "VM1_PRODUCT_INPUT_ACCESS_REQUIRED": false,
+  "VM2_REVALIDATION_STAGE": "S08",
+  "S08_FAILURE_PRESERVES_CONSUMPTION": true,
+  "ACTIVE_SEQUENCE_ID": "C1-R2A-SEQ-1"
+ },
+ "historical_quotes_policy": "과거 이력·수정 전후 차이표의 인용문은 HISTORICAL_QUOTE_NOT_ACTIVE로 표시해 남긴다(예: 본 패키지의 PATCH-INDEX·DIFF-SUMMARY). 실행에 적용되는 유효 계약 JSON/MD에는 구형 '소비 전 재검증' 지시를 활성 문구로 남기지 않는다.",
+ "stale_detection_rule": {
+  "active_scope": "R2.1 계약 JSON 전체 + 패치 적용 후 R2.1 뷰(PRE-A JSON·manifest)",
+  "active_stale_tokens": [
+   "EXECUTION_PRE_CONSUME",
+   "원장 소비 전 차단",
+   "소비 전 재검증",
+   "원장 승인 소비 → DURABLE GO"
+  ],
+  "allowed_contexts": [
+   "explicit_historical_quote flags (예: \"historical\": true, 필드명 *_historical_quote)"
+  ],
+  "expected_active_hits": 0
+ },
+ "r2_original_detection_baseline": {
+  "pre_a_json_revalidation_object_lines": "L1272-1294",
+  "pre_a_json_s08_exact_match_count": 0,
+  "manifest_entries_with_execution_pre_consume": 445,
+  "manifest_measurement_phase_lines_first_last": "L166..L11452"
+ },
+ "verifier_checks": {
+  "V-N06-01": "R2-C 원본 PRE-A JSON·manifest에서 구형 잔존 검출(음성 대조: 검출>0 이어야 탐지기 정상).",
+  "V-N06-02": "PATCH-01·PATCH-02 적용 뒤 R2.1 뷰에서 구형 활성 잔존 0건(측정값 == 0).",
+  "V-N06-03": "패치 적용 뷰의 c1_execution_environment_revalidation.position에 'S08' 포함, on_mismatch에 approval_consumed=true 보존·재사용 금지·product_started=false·execution=BLOCKED 포함, pre_consumption_revalidation_required == false.",
+  "V-N06-04": "패치 적용 뷰 manifest 445건 measurement_phase == 'PRE-A + S08_EXECUTION_VM_REVALIDATION + POST', 다른 필드 변경 0.",
+  "V-N06-05": "R2.1 계약 디렉터리의 활성 파일들에서 stale token 활성 출현 0건.",
+  "V-N06-06": "R2-A failure-preservation 계약의 S08 실패 필드(approval_consumed=true, approval_reuse_allowed=false, automatic_retry=false, product_started=false)와 R2.1 active_timing.s08_failure_fields가 일치.",
+  "V-N06-07": "PATCH-09 PRE-A MD 부록의 활성 시점 문구가 R2.1 계약 active_timing·JSON 교체 객체 position과 일치한다."
+ }
+}

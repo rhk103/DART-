@@ -1,0 +1,2619 @@
+diff --git a/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts b/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts
+index fc5a5bf..99821bd 100644
+--- a/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts
++++ b/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts
+@@ -62,6 +62,71 @@ export interface FinancialFactCrossCheck {
+   readonly parentIdentity?: string;
+ }
+ 
++/* ───────────────── EXT-R10-09: 확정 집계 결과 · 합산 기여량 · 부분 범위 합계 분리 ───────────────── */
++
++/**
++ * 셀 하나가 확정 총액에 갖는 기여 의미(EXT-R10-09).
++ *   DIRECT_TOTAL               — 직접 총액(FUNDING_AMOUNT).
++ *   COMPONENT                  — 독립 구성요소(합산 대상).
++ *   PARENT_TOTAL               — 세부 합과 일치가 검증된 상위 합계(부분 범위 합계이기도 하다).
++ *   PARTIAL_RANGE_SUBTOTAL     — 포함배제에 쓰인 부분 범위 라벨 값 — 부분 합계이지 문서 전체 총액이 아니다.
++ *   INTERSECTION_DEDUCTION     — 포함배제 교집합으로 차감된 세부 증권 값.
++ *   REPEATED_EVIDENCE          — 같은 사실의 반복 근거.
++ *   UNKNOWN                    — 미확정.
++ */
++export type FinancialFactContributionKind =
++  | "DIRECT_TOTAL"
++  | "COMPONENT"
++  | "PARENT_TOTAL"
++  | "COMPOSITE_UNION_CONFIRMED_TOTAL"
++  | "PARTIAL_RANGE_SUBTOTAL"
++  | "INTERSECTION_DEDUCTION"
++  | "REPEATED_EVIDENCE"
++  | "UNKNOWN";
++
++/** 연결 요소(구성 요소 묶음) 하나의 확정 기여 — 부분 범위 합계·교집합 차감과 독립 구성요소를 가른다. */
++export interface ShareContributionGroup {
++  readonly kind: "COMPONENT" | "PARENT_TOTAL" | "COMPOSITE_UNION";
++  readonly componentKeys: readonly string[];
++  readonly value: number;
++}
++
++export interface FinancialFactContributionEntry {
++  readonly identity: string;
++  readonly value: number;
++  readonly kind: FinancialFactContributionKind;
++  /** 확정 총액(confirmedTotal)에 그대로 더해지는 기여인가. 부분 범위·교집합 차감·반복 근거는 false. */
++  readonly countsTowardConfirmedTotal: boolean;
++}
++
++/** 포함배제(합집합) 계산의 5요소 분해 — 확정 결과·부분 범위 합계·교집합 차감 근거를 각각 분리한다(EXT-R10-09). */
++export interface CompositeUnionBreakdown {
++  readonly kind: "composite-union";
++  /** 확정 집계 결과(포함배제 A+B−A∩B). 이 값만이 최종 수량이다. */
++  readonly confirmedUnionTotal: number;
++  /** 부분 범위 합계 — 문서 전체 총액이 아니다(하류 재합산 금지). */
++  readonly rangeSubtotals: readonly { readonly identity: string; readonly value: number }[];
++  /** 교집합 차감 근거 — 차감된 세부 증권 신원·값·합. */
++  readonly intersectionDeduction: {
++    readonly identities: readonly string[];
++    readonly values: readonly number[];
++    readonly sum: number;
++  };
++  /** 교집합 밖 세부 근거(범위 정합성 검증용 — 총액에 별도 가산하지 않는다). */
++  readonly detailComponents: readonly { readonly identity: string; readonly value: number }[];
++}
++
++/** 집계 결과의 의미 분해 — 하류는 `confirmedTotal` 만을 확정 수로 쓰고, 역할 합산은 `roleReaggregationSafe=false` 면 거부한다. */
++export interface FinancialFactAggregationBreakdown {
++  readonly resultKind: "single-component" | "parent-vs-components" | "composite-union";
++  readonly confirmedTotal: number;
++  readonly contributions: readonly FinancialFactContributionEntry[];
++  readonly compositeUnion: CompositeUnionBreakdown | null;
++  /** 역할(aggregationRole)만 보고 다시 합산한 값이 확정 총액과 같은가. 부분 범위 TOTAL 이 있으면 false(재합산 금지). */
++  readonly roleReaggregationSafe: boolean;
++  readonly roleReaggregationNote: string;
++}
++
+ export interface FinancialFactAggregation {
+   readonly status: FinancialFactAggregationStatus;
+   readonly value: number | null;
+@@ -75,6 +140,8 @@ export interface FinancialFactAggregation {
+   readonly crossCheck: FinancialFactCrossCheck | null;
+   /** 복수 독립 연결 요소의 상위 합계 교차검증 전건(없으면 빈 배열) — 마지막 하나가 앞 결과를 덮지 않는다(EXT-R8-02). */
+   readonly crossChecks: readonly FinancialFactCrossCheck[];
++  /** EXT-R10-09: 확정 집계 결과와 부분 범위 합계·교집합 차감 근거의 의미 분해(확정일 때만 채운다). */
++  readonly breakdown?: FinancialFactAggregationBreakdown | null;
+ }
+ 
+ /* ───────────────────────── 안전 정수 합계 (EXT-R7-04) ───────────────────────── */
+@@ -333,6 +400,19 @@ interface ShareComponentAssignment {
+   readonly parentCheck: ShareParentCheck | null;
+   /** 연결 요소별 상위 합계 교차검증 전건(EXT-R8-02). */
+   readonly parentChecks: readonly ShareParentCheck[];
++  /** EXT-R10-09: 신원별 기여 의미(부분 범위 합계·교집합 차감 근거·상위 합계 구분). */
++  readonly contributionKindOfIdentity: ReadonlyMap<string, FinancialFactContributionKind>;
++  /** EXT-R10-09: 포함배제로 확정한 합집합 분해(없으면 빈 배열). */
++  readonly compositeUnions: readonly CompositeUnionBreakdown[];
++  /** EXT-R10-09: 연결 요소별 확정 기여(부분 범위·교집합 차감과 독립 구성요소를 분리). */
++  readonly contributionGroups: readonly ShareContributionGroup[];
++}
++
++/** 포함배제(합집합) 계산 결과 — 확정 총액과 교집합 차감 근거의 신원을 함께 돌려준다(EXT-R10-08·09). */
++export interface CompositeUnionResolution {
++  readonly total: number;
++  readonly intersection: readonly { readonly identity: string; readonly kindNumber: number; readonly value: number }[];
++  readonly detailComponents: readonly { readonly identity: string; readonly value: number }[];
+ }
+ 
+ type ShareComponentResolution =
+@@ -344,36 +424,51 @@ type ShareComponentResolution =
+  *   합집합 = A + B − (A ∩ B). 교집합의 모든 종류 번호에 세부 증권 값이 있을 때에만 그 값을 (A ∩ B) 의 실제 수량으로 쓴다.
+  *   값이 같다는 사실만으로는 합집합을 확정하지 않는다 — 교집합 근거가 빠졌거나 세부 합이 라벨 값과 모순되면 null(보류).
+  */
+-function deriveCompositeUnionTotal(
++/**
++ * 부분 교집합을 가진 복합 범위 두 개의 합집합 총량과 교집합 차감 근거를 포함배제로 계산한다(EXT-R9-03 → EXT-R10-08·09).
++ *
++ * EXT-R10-08 — 종류 번호(`제2종`)는 증권 신원의 **부분 키**일 뿐 동일 증권의 증거가 아니다.
++ *   같은 종류 번호에 서로 다른 세부 증권 신원(`제2종 전환우선주식` vs `제2종 상환우선주식`)이 오면
++ *   어느 수량이 교집합인지 확정할 수 없으므로 처음 값을 덮어쓰지 않고 null(보류)이다.
++ *   같은 신원·같은 수량의 반복 근거만 1회로 센다(ZJ-01~06).
++ */
++export function resolveCompositeUnionTotal(
+   generalA: ShareComponentNode,
+   generalB: ShareComponentNode,
+   details: readonly ShareComponentNode[],
+-): number | null {
++): CompositeUnionResolution | null {
+   const aNumbers = shareClassNumbersOf(generalA.identity);
+   const bNumbers = shareClassNumbersOf(generalB.identity);
+   const aSet = new Set(aNumbers);
+   const bSet = new Set(bNumbers);
+   const intersection = aNumbers.filter((number) => bSet.has(number));
+   if (intersection.length === 0) return null;
+-  const byNumber = new Map<number, number>();
++  // 종류 번호 → { 신원, 수량 }. 같은 번호의 다른 신원·다른 수량은 덮어쓰지 않고 보류한다(ZJ-02·03·04).
++  const byNumber = new Map<number, { identity: string; value: number }>();
+   for (const detail of details) {
+     const numbers = shareClassNumbersOf(detail.identity);
+     if (numbers.length !== 1) return null;
+     const number = numbers[0]!;
+     if (!aSet.has(number) && !bSet.has(number)) return null;
+-    byNumber.set(number, detail.value);
++    const existing = byNumber.get(number);
++    if (existing) {
++      if (existing.identity !== detail.identity) return null;
++      if (existing.value !== detail.value) return null;
++      continue;
++    }
++    byNumber.set(number, { identity: detail.identity, value: detail.value });
+   }
+-  const intersectionValues: number[] = [];
++  const intersectionEntries: Array<{ identity: string; kindNumber: number; value: number }> = [];
+   for (const number of intersection) {
+-    const value = byNumber.get(number);
+-    if (value === undefined) return null;
+-    intersectionValues.push(value);
++    const entry = byNumber.get(number);
++    if (entry === undefined) return null;
++    intersectionEntries.push({ identity: entry.identity, kindNumber: number, value: entry.value });
+   }
+-  const intersectionSum = checkedSafeIntegerSum(intersectionValues);
++  const intersectionSum = checkedSafeIntegerSum(intersectionEntries.map((entry) => entry.value));
+   if (!intersectionSum.ok) return null;
+   // 세부 근거와 복합 라벨 값의 정합성 — 포함된 세부 합 ≤ 라벨 값, 라벨의 모든 종류가 세부로 덮이면 합 == 라벨 값.
+   for (const [labelNumbers, labelValue] of [[aNumbers, generalA.value], [bNumbers, generalB.value]] as const) {
+-    const detailValues = labelNumbers.filter((number) => byNumber.has(number)).map((number) => byNumber.get(number)!);
++    const detailValues = labelNumbers.filter((number) => byNumber.has(number)).map((number) => byNumber.get(number)!.value);
+     const detailSum = checkedSafeIntegerSum(detailValues);
+     if (!detailSum.ok) return null;
+     if (detailSum.value > labelValue) return null;
+@@ -382,7 +477,23 @@ function deriveCompositeUnionTotal(
+   if (intersectionSum.value > generalA.value || intersectionSum.value > generalB.value) return null;
+   const total = checkedSafeIntegerSum([generalA.value, generalB.value, -intersectionSum.value]);
+   if (!total.ok || total.value < 0) return null;
+-  return total.value;
++  const intersectionIdentities = new Set(intersectionEntries.map((entry) => entry.identity));
++  return {
++    total: total.value,
++    intersection: intersectionEntries,
++    detailComponents: details
++      .filter((detail) => !intersectionIdentities.has(detail.identity))
++      .map((detail) => ({ identity: detail.identity, value: detail.value })),
++  };
++}
++
++/** 합집합 총액만 필요한 호출용 — 내부 계산은 resolveCompositeUnionTotal 하나뿐이다. */
++export function deriveCompositeUnionTotal(
++  generalA: ShareComponentNode,
++  generalB: ShareComponentNode,
++  details: readonly ShareComponentNode[],
++): number | null {
++  return resolveCompositeUnionTotal(generalA, generalB, details)?.total ?? null;
+ }
+ 
+ /**
+@@ -438,6 +549,9 @@ function resolveShareComponents(nodes: readonly ShareComponentNode[]): ShareComp
+   const componentValue = new Map<string, number>();
+   const contributions: number[] = [];
+   const parentChecks: ShareParentCheck[] = [];
++  const contributionKindOfIdentity = new Map<string, FinancialFactContributionKind>();
++  const compositeUnions: CompositeUnionBreakdown[] = [];
++  const contributionGroups: ShareContributionGroup[] = [];
+   const orderedGroups = [...groupIndexes.values()]
+     .map((indexes) => indexes.map((index) => sorted[index]!).sort((a, b) => a.identity.localeCompare(b.identity)));
+   for (const group of orderedGroups) {
+@@ -453,7 +567,9 @@ function resolveShareComponents(nodes: readonly ShareComponentNode[]): ShareComp
+       componentKeyOfIdentity.set(node.identity, node.identity);
+       baseRoleOfComponent.set(node.identity, "COMPONENT");
+       componentValue.set(node.identity, node.value);
++      contributionKindOfIdentity.set(node.identity, "COMPONENT");
+       contributions.push(node.value);
++      contributionGroups.push({ kind: "COMPONENT", componentKeys: [node.identity], value: node.value });
+       continue;
+     }
+     if (details.length === 0) {
+@@ -465,7 +581,9 @@ function resolveShareComponents(nodes: readonly ShareComponentNode[]): ShareComp
+       const key = generals[0]!.identity;
+       baseRoleOfComponent.set(key, "COMPONENT");
+       componentValue.set(key, generals[0]!.value);
++      contributionKindOfIdentity.set(key, "COMPONENT");
+       contributions.push(generals[0]!.value);
++      contributionGroups.push({ kind: "COMPONENT", componentKeys: [key], value: generals[0]!.value });
+       continue;
+     }
+     if (compositeGenerals.length >= 2) {
+@@ -473,19 +591,42 @@ function resolveShareComponents(nodes: readonly ShareComponentNode[]): ShareComp
+       // 복합 라벨이 셋 이상이거나 다른 범위 라벨과 섞인 경우 같은 수량만으로는 전체 합집합을 확정하지 않는다.
+       if (generals.length !== 2) return held("share-granularity-overlap-unproven");
+       const [generalA, generalB] = compositeGenerals as [ShareComponentNode, ShareComponentNode];
+-      const unionTotal = deriveCompositeUnionTotal(generalA, generalB, details);
+-      if (unionTotal === null) return held("share-granularity-overlap-unproven");
++      const union = resolveCompositeUnionTotal(generalA, generalB, details);
++      if (union === null) return held("share-granularity-overlap-unproven");
++      const intersectionIdentities = new Set(union.intersection.map((entry) => entry.identity));
++      // EXT-R10-09: 두 복합 범위 라벨은 TOTAL(부분 범위 합계)이지만 확정 총액은 합집합 하나뿐이다.
++      //   셀의 기여 의미를 분리해 하류가 역할만 보고 TOTAL 합산(60만)·COMPONENT 합산(20만)을 확정값으로 쓰지 않게 한다.
+       for (const node of details) {
+         componentKeyOfIdentity.set(node.identity, node.identity);
+         baseRoleOfComponent.set(node.identity, "COMPONENT");
+         componentValue.set(node.identity, node.value);
++        contributionKindOfIdentity.set(node.identity, intersectionIdentities.has(node.identity) ? "INTERSECTION_DEDUCTION" : "COMPONENT");
+       }
+       for (const node of compositeGenerals) {
+         componentKeyOfIdentity.set(node.identity, node.identity);
+         baseRoleOfComponent.set(node.identity, "TOTAL");
+         componentValue.set(node.identity, node.value);
++        contributionKindOfIdentity.set(node.identity, "PARTIAL_RANGE_SUBTOTAL");
+       }
+-      contributions.push(unionTotal);
++      compositeUnions.push({
++        kind: "composite-union",
++        confirmedUnionTotal: union.total,
++        rangeSubtotals: compositeGenerals
++          .map((node) => ({ identity: node.identity, value: node.value }))
++          .sort((a, b) => a.identity.localeCompare(b.identity)),
++        intersectionDeduction: {
++          identities: union.intersection.map((entry) => entry.identity),
++          values: union.intersection.map((entry) => entry.value),
++          sum: union.intersection.reduce((sum, entry) => sum + entry.value, 0),
++        },
++        detailComponents: union.detailComponents,
++      });
++      contributions.push(union.total);
++      contributionGroups.push({
++        kind: "COMPOSITE_UNION",
++        componentKeys: [...compositeGenerals.map((node) => node.identity), ...details.map((node) => node.identity)],
++        value: union.total,
++      });
+       continue;
+     }
+     if (details.length === 1) {
+@@ -496,7 +637,9 @@ function resolveShareComponents(nodes: readonly ShareComponentNode[]): ShareComp
+       for (const node of group) componentKeyOfIdentity.set(node.identity, key);
+       baseRoleOfComponent.set(key, "COMPONENT");
+       componentValue.set(key, detail.value);
++      contributionKindOfIdentity.set(key, "COMPONENT");
+       contributions.push(detail.value);
++      contributionGroups.push({ kind: "COMPONENT", componentKeys: [key], value: detail.value });
+       continue;
+     }
+     // details.length >= 2: 상위 합계 후보 — 세부끼리는 위 ①에서 UNKNOWN 이 없으므로 모두 DISTINCT 다.
+@@ -509,13 +652,20 @@ function resolveShareComponents(nodes: readonly ShareComponentNode[]): ShareComp
+       componentKeyOfIdentity.set(node.identity, node.identity);
+       baseRoleOfComponent.set(node.identity, "COMPONENT");
+       componentValue.set(node.identity, node.value);
++      contributionKindOfIdentity.set(node.identity, "COMPONENT");
+     }
+     const totalKey = generals[0]!.identity;
+     for (const node of generals) componentKeyOfIdentity.set(node.identity, totalKey);
+     baseRoleOfComponent.set(totalKey, "TOTAL");
+     componentValue.set(totalKey, generalValue);
++    contributionKindOfIdentity.set(totalKey, "PARENT_TOTAL");
+     // 이 연결 요소의 기여액은 상위 합계 1회 — 세부 합계와 같은 값이므로 이중 합산하지 않는다(EXT-R8-02).
+     contributions.push(generalValue);
++    contributionGroups.push({
++      kind: "PARENT_TOTAL",
++      componentKeys: [totalKey, ...details.map((node) => node.identity)],
++      value: generalValue,
++    });
+     parentChecks.push({
+       parentIdentity: totalKey,
+       memberIdentities: group.map((node) => node.identity),
+@@ -538,6 +688,9 @@ function resolveShareComponents(nodes: readonly ShareComponentNode[]): ShareComp
+       contributions,
+       parentCheck: parentChecks[0] ?? null,
+       parentChecks,
++      contributionKindOfIdentity,
++      compositeUnions,
++      contributionGroups,
+     },
+   };
+ }
+@@ -647,6 +800,100 @@ function held(
+ const numericAfter = (cells: readonly FinancialCellEvidence[]): FinancialCellEvidence[] =>
+   cells.filter((cell) => cell.revisionSide === "AFTER" && typeof cell.numericValue === "number" && Number.isFinite(cell.numericValue));
+ 
++/* ───────────────────────── EXT-R10-09: 집계 의미 분해 ───────────────────────── */
++
++/**
++ * 신주 수 확정 결과를 의미 분해로 풀어쓴다(EXT-R10-09).
++ *   · confirmedTotal  : 유일한 확정 집계 결과(aggregation.value 와 같다).
++ *   · contributions   : 확정 총액에 더해지는 기여(countsTowardConfirmedTotal)와 부분 범위 합계·교집합 차감·반복 근거를 분리.
++ *   · roleReaggregationSafe : aggregationRole(TOTAL/COMPONENT) 만 다시 합산해도 확정 총액과 같은가.
++ *     부분 범위 TOTAL(복합 합집합·상위 합계)이 있으면 false — 하류 역할 합산 금지(확정 총액은 confirmedTotal 하나뿐).
++ */
++function buildShareAggregationBreakdown(assignment: ShareComponentAssignment, total: number): FinancialFactAggregationBreakdown {
++  const contributions: FinancialFactContributionEntry[] = [];
++  for (const group of assignment.contributionGroups) {
++    if (group.kind === "COMPONENT") {
++      const key = group.componentKeys[0]!;
++      contributions.push({
++        identity: key, value: group.value,
++        kind: assignment.contributionKindOfIdentity.get(key) ?? "COMPONENT",
++        countsTowardConfirmedTotal: true,
++      });
++      continue;
++    }
++    if (group.kind === "PARENT_TOTAL") {
++      const parentKey = group.componentKeys[0]!;
++      contributions.push({ identity: parentKey, value: group.value, kind: "PARENT_TOTAL", countsTowardConfirmedTotal: true });
++      for (const identity of group.componentKeys.slice(1)) {
++        contributions.push({
++          identity, value: assignment.componentValue.get(identity) ?? 0,
++          kind: assignment.contributionKindOfIdentity.get(identity) ?? "COMPONENT",
++          countsTowardConfirmedTotal: false,
++        });
++      }
++      continue;
++    }
++    // COMPOSITE_UNION — 확정 기여는 합집합 하나뿐이고, 부분 범위 합계와 교집합 차감은 가산 기여가 아니다.
++    const unionKey = `union(${group.componentKeys.slice(0, 2).join(",")})`;
++    contributions.push({ identity: unionKey, value: group.value, kind: "COMPOSITE_UNION_CONFIRMED_TOTAL", countsTowardConfirmedTotal: true });
++    for (const identity of group.componentKeys) {
++      contributions.push({
++        identity, value: assignment.componentValue.get(identity) ?? 0,
++        kind: assignment.contributionKindOfIdentity.get(identity) ?? "COMPONENT",
++        countsTowardConfirmedTotal: false,
++      });
++    }
++  }
++  const hasComposite = assignment.compositeUnions.length > 0;
++  const hasParentTotal = assignment.contributionGroups.some((group) => group.kind === "PARENT_TOTAL");
++  const roleReaggregationSafe = !hasComposite && !hasParentTotal;
++  return {
++    resultKind: hasComposite ? "composite-union" : hasParentTotal ? "parent-vs-components" : "single-component",
++    confirmedTotal: total,
++    contributions,
++    compositeUnion: assignment.compositeUnions[0] ?? null,
++    roleReaggregationSafe,
++    roleReaggregationNote: roleReaggregationSafe
++      ? "모든 셀이 독립 구성요소다 — 역할 합산 = 확정 총액."
++      : "부분 범위 TOTAL·교집합 차감·상위 합계가 있다 — aggregationRole 만의 재합산은 금지하고 aggregation.value(breakdown.confirmedTotal)만 확정 수로 쓴다.",
++  };
++}
++
++type ShareRoleReaggregationResult =
++  | { readonly ok: true; readonly total: number; readonly componentIdentities: readonly string[] }
++  | { readonly ok: false; readonly reason: "COMPOSITE_UNION_REQUIRES_CONFIRMED_TOTAL" | "PARTIAL_TOTAL_REQUIRES_CONFIRMED_TOTAL" | "UNSAFE_INTEGER" | "UNKNOWN_CONTRIBUTION" };
++
++/**
++ * 하류가 `aggregationRole` 만 보고 신주 수를 다시 합산하려는 호출을 막는 단일 통로(EXT-R10-09).
++ *   · 부분 범위 합계(TOTAL)나 교집합 차감 근거가 있는 셀 묶음은 역할 합산을 거부한다 — 확정값은 aggregateNewShares().value 뿐이다.
++ *   · 역할 합산이 안전한 경우(전부 독립 COMPONENT)에만 대표 셀의 값을 1회씩 더해 돌려준다.
++ */
++export function reaggregateShareEvidenceByRole(cells: readonly FinancialCellEvidence[]): ShareRoleReaggregationResult {
++  const confirmedCells = cells.filter((cell) => cell.authority === "CONFIRMED" && cell.fieldRole === "NEW_SHARES" && cell.revisionSide === "AFTER" && typeof cell.numericValue === "number");
++  if (confirmedCells.some((cell) => cell.aggregationContribution === "PARTIAL_RANGE_SUBTOTAL" || cell.aggregationContribution === "INTERSECTION_DEDUCTION")) {
++    return { ok: false, reason: "COMPOSITE_UNION_REQUIRES_CONFIRMED_TOTAL" };
++  }
++  if (confirmedCells.some((cell) => cell.aggregationContribution === "PARENT_TOTAL")) {
++    return { ok: false, reason: "PARTIAL_TOTAL_REQUIRES_CONFIRMED_TOTAL" };
++  }
++  const seen = new Set<string>();
++  const identities: string[] = [];
++  const values: number[] = [];
++  for (const cell of confirmedCells) {
++    const contribution = cell.aggregationContribution ?? "UNKNOWN";
++    if (contribution === "UNKNOWN" || cell.aggregationRole === "UNKNOWN") return { ok: false, reason: "UNKNOWN_CONTRIBUTION" };
++    if (cell.aggregationRole === "REPEATED_EVIDENCE" || contribution === "REPEATED_EVIDENCE") continue;
++    const identity = shareSecurityIdentityOf(cell.label) ?? "UNKNOWN_SHARE_CLASS";
++    if (seen.has(identity)) return { ok: false, reason: "PARTIAL_TOTAL_REQUIRES_CONFIRMED_TOTAL" };
++    seen.add(identity);
++    identities.push(identity);
++    values.push(cell.numericValue as number);
++  }
++  const sum = checkedSafeIntegerSum(values);
++  if (!sum.ok) return { ok: false, reason: "UNSAFE_INTEGER" };
++  return { ok: true, total: sum.value, componentIdentities: identities };
++}
++
+ /* ───────────────────────── 신주 수 (EXT-R6-05) ───────────────────────── */
+ 
+ /**
+@@ -758,6 +1005,7 @@ export function aggregateNewShares(cells: readonly FinancialCellEvidence[]): Fin
+     conflicts: [],
+     crossCheck,
+     crossChecks,
++    breakdown: buildShareAggregationBreakdown(assignment, resolution.total),
+   };
+ }
+ 
+@@ -1066,8 +1314,13 @@ export function annotateAggregationRoles(records: readonly TableEventAttribution
+       });
+     });
+   });
++  type CellContributionKind = Exclude<FinancialFactContributionKind, "COMPOSITE_UNION_CONFIRMED_TOTAL">;
+   const roleOf = new Map<string, Role>();
+-  const assign = (entry: RoleEntry, role: Role): void => { roleOf.set(`${entry.record}:${entry.cell}`, role); };
++  const contributionOf = new Map<string, CellContributionKind>();
++  const assign = (entry: RoleEntry, role: Role, contribution: CellContributionKind): void => {
++    roleOf.set(`${entry.record}:${entry.cell}`, role);
++    contributionOf.set(`${entry.record}:${entry.cell}`, contribution);
++  };
+   // 비주식(조달금액·용도 등) 역할 — 종전 계약 그대로.
+   const groups = new Map<string, RoleEntry[]>();
+   // 신주 수 역할 — 집계기와 같은 신원·입도 해석(resolveShareComponents — 가산 가능한 수량)을 쓴다(EXT-R7-02·03, EXT-R8-02·03).
+@@ -1097,22 +1350,26 @@ export function annotateAggregationRoles(records: readonly TableEventAttribution
+   }
+   for (const list of groups.values()) {
+     if (list.some((entry) => !Number.isFinite(entry.value))) {
+-      for (const entry of list) assign(entry, "UNKNOWN");
++      for (const entry of list) assign(entry, "UNKNOWN", "UNKNOWN");
+       continue;
+     }
+     const distinct = new Set(list.map((entry) => entry.value));
+     if (distinct.size > 1) {
+-      for (const entry of list) assign(entry, "UNKNOWN");
++      for (const entry of list) assign(entry, "UNKNOWN", "UNKNOWN");
+       continue;
+     }
+-    list.forEach((entry, index) => assign(entry, index === 0 ? entry.base : "REPEATED_EVIDENCE"));
++    list.forEach((entry, index) => assign(
++      entry,
++      index === 0 ? entry.base : "REPEATED_EVIDENCE",
++      index === 0 ? (entry.base === "TOTAL" ? "DIRECT_TOTAL" : "COMPONENT") : "REPEATED_EVIDENCE",
++    ));
+   }
+   //    같은 값의 축약은 단일 세부 증권과 그를 덮는 범위 라벨 하나(또는 단일 라벨 혼자)인 경우로 한정한다 —
+   //    입력 순서가 아니라 대표 신원(component == identity) 셀에 기본 역할을 준다.
+   const shareIdentityOfEntry = (entry: RoleEntry): string => shareSecurityIdentityOf(entry.label) ?? "UNKNOWN_SHARE_CLASS";
+   for (const list of shareGroups.values()) {
+     if (list.some((entry) => !Number.isFinite(entry.value) || !Number.isSafeInteger(entry.value))) {
+-      for (const entry of list) assign(entry, "UNKNOWN");
++      for (const entry of list) assign(entry, "UNKNOWN", "UNKNOWN");
+       continue;
+     }
+     const byIdentity = new Map<string, Set<number>>();
+@@ -1123,13 +1380,13 @@ export function annotateAggregationRoles(records: readonly TableEventAttribution
+       byIdentity.set(identity, set);
+     }
+     if ([...byIdentity.values()].some((set) => set.size > 1)) {
+-      for (const entry of list) assign(entry, "UNKNOWN");
++      for (const entry of list) assign(entry, "UNKNOWN", "UNKNOWN");
+       continue;
+     }
+     const nodes: ShareComponentNode[] = [...byIdentity.entries()].map(([identity, set]) => ({ identity, value: [...set][0]! }));
+     const resolution = resolveShareComponents(nodes);
+     if (resolution.kind === "held") {
+-      for (const entry of list) assign(entry, "UNKNOWN");
++      for (const entry of list) assign(entry, "UNKNOWN", "UNKNOWN");
+       continue;
+     }
+     // 대표 셀은 입력 순서가 아니라 구성요소 대표 신원(component == identity)인 첫 셀이다 — 순서 반전에도 역할이 같다(EXT-R9-03).
+@@ -1138,16 +1395,20 @@ export function annotateAggregationRoles(records: readonly TableEventAttribution
+       const identity = shareIdentityOfEntry(entry);
+       const component = resolution.assignment.componentKeyOfIdentity.get(identity) ?? identity;
+       if (identity !== component || seen.has(component)) {
+-        assign(entry, "REPEATED_EVIDENCE");
++        assign(entry, "REPEATED_EVIDENCE", "REPEATED_EVIDENCE");
+         continue;
+       }
+       seen.add(component);
+-      assign(entry, resolution.assignment.baseRoleOfComponent.get(component) ?? entry.base);
++      assign(
++        entry,
++        resolution.assignment.baseRoleOfComponent.get(component) ?? entry.base,
++        (resolution.assignment.contributionKindOfIdentity.get(component) ?? "UNKNOWN") as CellContributionKind,
++      );
+     }
+   }
+   for (const list of priceGroups.values()) {
+     if (list.some((entry) => !Number.isFinite(entry.value) || !Number.isSafeInteger(entry.value))) {
+-      for (const entry of list) assign(entry, "UNKNOWN");
++      for (const entry of list) assign(entry, "UNKNOWN", "UNKNOWN");
+       continue;
+     }
+     const byIdentity = new Map<string, Set<number>>();
+@@ -1158,13 +1419,13 @@ export function annotateAggregationRoles(records: readonly TableEventAttribution
+       byIdentity.set(identity, set);
+     }
+     if ([...byIdentity.values()].some((set) => set.size > 1)) {
+-      for (const entry of list) assign(entry, "UNKNOWN");
++      for (const entry of list) assign(entry, "UNKNOWN", "UNKNOWN");
+       continue;
+     }
+     const nodes: ShareComponentNode[] = [...byIdentity.entries()].map(([identity, set]) => ({ identity, value: [...set][0]! }));
+     const resolution = resolvePriceComponents(nodes);
+     if (resolution.kind === "held") {
+-      for (const entry of list) assign(entry, "UNKNOWN");
++      for (const entry of list) assign(entry, "UNKNOWN", "UNKNOWN");
+       continue;
+     }
+     // 대표 셀은 입력 순서가 아니라 구성요소 대표 신원(component == identity)인 첫 셀이다 — 순서 반전에도 역할이 같다(EXT-R9-04).
+@@ -1173,23 +1434,25 @@ export function annotateAggregationRoles(records: readonly TableEventAttribution
+       const identity = shareIdentityOfEntry(entry);
+       const baseRole = resolution.assignment.baseRoleOfIdentity.get(identity) ?? "UNKNOWN";
+       if (baseRole === "UNKNOWN") {
+-        assign(entry, "UNKNOWN");
++        assign(entry, "UNKNOWN", "UNKNOWN");
+         continue;
+       }
+       const component = resolution.assignment.componentKeyOfIdentity.get(identity) ?? identity;
+       if (identity !== component || seen.has(component)) {
+-        assign(entry, "REPEATED_EVIDENCE");
++        assign(entry, "REPEATED_EVIDENCE", "REPEATED_EVIDENCE");
+         continue;
+       }
+       seen.add(component);
+-      assign(entry, "COMPONENT");
++      assign(entry, "COMPONENT", "COMPONENT");
+     }
+   }
+   return records.map((record, r) => ({
+     ...record,
+     financialCells: (record.financialCells ?? []).map((cell, c) => {
+       const role = roleOf.get(`${r}:${c}`);
+-      return role ? { ...cell, aggregationRole: role } : cell;
++      if (!role) return cell;
++      const contribution = contributionOf.get(`${r}:${c}`);
++      return contribution ? { ...cell, aggregationRole: role, aggregationContribution: contribution } : { ...cell, aggregationRole: role };
+     }),
+   }));
+ }
+diff --git a/artifacts/api-server/src/dart-bot/parse/table-event-attribution.ts b/artifacts/api-server/src/dart-bot/parse/table-event-attribution.ts
+index a807d51..bb4f8eb 100644
+--- a/artifacts/api-server/src/dart-bot/parse/table-event-attribution.ts
++++ b/artifacts/api-server/src/dart-bot/parse/table-event-attribution.ts
+@@ -354,6 +354,21 @@ export interface FinancialCellEvidence {
+   readonly componentRef: string | null;
+   /** D-03 P2-R6-A(EXT-R5-03): 집계 역할 — 총액·구성요소·반복 기재·미상(상충). */
+   readonly aggregationRole: "TOTAL" | "COMPONENT" | "REPEATED_EVIDENCE" | "UNKNOWN";
++  /**
++   * D-03 P2-R11-A(EXT-R10-09): 역할만 보고 하류가 재합산하지 않도록 기여 의미를 분리한다.
++   *   DIRECT_TOTAL(직접 총액) · COMPONENT(독립 구성요소) · PARENT_TOTAL(세부 합으로 검증된 상위 합계) ·
++   *   PARTIAL_RANGE_SUBTOTAL(포함배제에 쓰인 부분 범위 합계 — 확정 총액 아님) ·
++   *   INTERSECTION_DEDUCTION(포함배제 교집합 차감 근거) · REPEATED_EVIDENCE(반복 근거) · UNKNOWN(미확정).
++   * 확정 집계 결과는 `aggregateNewShares().value`(breakdown.confirmedTotal) 하나뿐이다.
++   */
++  readonly aggregationContribution?:
++    | "DIRECT_TOTAL"
++    | "COMPONENT"
++    | "PARENT_TOTAL"
++    | "PARTIAL_RANGE_SUBTOTAL"
++    | "INTERSECTION_DEDUCTION"
++    | "REPEATED_EVIDENCE"
++    | "UNKNOWN";
+   readonly revisionSide: "AFTER" | "BEFORE" | "UNRESOLVED";
+   readonly fieldRole: FinancialFieldRole;
+   readonly label: string;
+diff --git a/artifacts/api-server/src/lib/correction-history-snapshot.ts b/artifacts/api-server/src/lib/correction-history-snapshot.ts
+index 14b05cd..8feb0ae 100644
+--- a/artifacts/api-server/src/lib/correction-history-snapshot.ts
++++ b/artifacts/api-server/src/lib/correction-history-snapshot.ts
+@@ -131,7 +131,9 @@ export type CorrectionHistoryAttributionIssue =
+   /** EXT-R9-09: v3 봉투인데 이력 행의 공시·접수번호 신원이 없어 출처를 대조할 수 없다. */
+   | "ORIGIN_PROVENANCE_ABSENT"
+   /** EXT-R9-09: 과거 v2 봉투(출처 미결박) — 내용은 보존하되 자동 쓰기 복원 권한은 주지 않는다. */
+-  | "UNVERIFIED_LEGACY_V2";
++  | "UNVERIFIED_LEGACY_V2"
++  /** EXT-R10-12: v3 봉투가 결박한 개별 정정 이력 행 id(originCorrectionId)가 이 행 id 와 다르다(동일 공시 내 행 간 스냅샷 교환). */
++  | "ORIGIN_ROW_ID_MISMATCH";
+ 
+ export type CorrectionHistoryAttribution = {
+   status: CorrectionHistoryAttributionStatus;
+@@ -173,7 +175,12 @@ const ENVELOPE_CORE_KEYS = [
+ ] as const;
+ /** v3 코어 = v2 코어 + 공시 출처(생성 시점 서버가 결정한 접수번호·공시 id). */
+ const ENVELOPE_V3_ORIGIN_KEYS = ["originReceiptNo", "originDisclosureId"] as const;
+-const ENVELOPE_V3_CORE_KEYS: readonly string[] = [...ENVELOPE_CORE_KEYS, ...ENVELOPE_V3_ORIGIN_KEYS];
++/**
++ * EXT-R10-12: 개별 정정 이력 행 신원 결박(선택) — 라우트는 INSERT 후 행 id 를 받아 이 키로 다시 씰한다.
++ *   없으면 공시 출처 결박(disclosure scope)만이며 개별 이력 행 결박은 하지 않는다(스코프를 분리해 표시).
++ */
++const ENVELOPE_V3_OPTIONAL_ROW_KEYS = ["originCorrectionId"] as const;
++const ENVELOPE_V3_CORE_KEYS: readonly string[] = [...ENVELOPE_CORE_KEYS, ...ENVELOPE_V3_ORIGIN_KEYS, ...ENVELOPE_V3_OPTIONAL_ROW_KEYS];
+ const ENVELOPE_ALLOWED_KEYS: readonly string[] = [...ENVELOPE_CORE_KEYS, CORRECTION_HISTORY_INTEGRITY_KEY];
+ const ENVELOPE_V3_ALLOWED_KEYS: readonly string[] = [...ENVELOPE_V3_CORE_KEYS, CORRECTION_HISTORY_INTEGRITY_KEY];
+ const ENVELOPE_REQUIRED_KEYS: readonly string[] = [
+@@ -186,12 +193,21 @@ const ENVELOPE_REQUIRED_KEYS: readonly string[] = [
+ 
+ /**
+  * 봉투가 결박하는 증거 범위.
+- *   V3_ROW_BOUND      — 생성 시점 공시·접수번호를 씰에 포함하고, 조회·복원 시 이력 행 신원과 대조한다(EXT-R9-09).
++ *   V3_ROW_BOUND      — v3 봉투의 공시 행(disclosure row)·접수번호 출처 결박(EXT-R9-09). 이름은 역사적 표기(V3_ROW_BOUND)이며,
++ *                       이 값 하나만으로 개별 정정 이력 행(event row) 결박을 주장하지 않는다 — 그것은 `eventRowBinding` 이 따로 말한다(EXT-R10-12).
+  *   V2_CONTENT_ONLY   — 내용만 보호하며 행·공시 출처는 결박하지 않는다(과거 v2 행 — 자동 쓰기 복원 불가 상태).
+  *   NONE              — 봉투 없음.
+  */
+ export type CorrectionHistoryAttributionBinding = "V3_ROW_BOUND" | "V2_CONTENT_ONLY" | "NONE";
+ 
++/**
++ * EXT-R10-12 — 동일 공시 안의 개별 정정 이력 행(event row) 신원 결박 여부(공시 출처 결박과 별도 축).
++ *   EXACT_ROW_ID_BOUND     — v3 봉투에 originCorrectionId(이 이력 행 id)를 씰로 결박해 대조한다(신규 라우트 쓰기).
++ *   DISCLOSURE_SCOPE_ONLY  — 출처(접수번호·공시 id)만 결박됐고 개별 이력 행은 결박되지 않았다(종전 v3 수동 봉투).
++ *   NOT_APPLICABLE         — v2·레거시·봉투 없음.
++ */
++export type CorrectionEventBinding = "EXACT_ROW_ID_BOUND" | "DISCLOSURE_SCOPE_ONLY" | "NOT_APPLICABLE";
++
+ /** v2 봉투(출처 미결박) — 내용은 신뢰하지만 자동 쓰기 복원 권한은 주지 않는다. */
+ export type CorrectionHistoryEnvelope = {
+   __d03CorrectionHistory: 2;
+@@ -213,6 +229,8 @@ export type CorrectionHistoryEnvelopeV3 = {
+   restoreOfCorrectionId: number | null;
+   originReceiptNo: string;
+   originDisclosureId: number;
++  /** EXT-R10-12: 생성된 개별 정정 이력 행 id(선택 — 있으면 씰 대상). */
++  originCorrectionId?: number;
+   integrity: string;
+ };
+ 
+@@ -296,6 +314,9 @@ function originDisclosureIdentity(value: unknown): number | null {
+   return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
+ }
+ 
++/** EXT-R10-12: 개별 정정 이력 행 id — 양의 안전 정수만 유효하다. */
++const originCorrectionIdentity = originDisclosureIdentity;
++
+ /**
+  * 신규 정정 기록용 버전 봉투 — 저장 직후 실제 저장 행에서 읽은 afterStored 를 그대로 보존한다.
+  *
+@@ -314,6 +335,8 @@ export function encodeCorrectionHistoryEnvelope(input: {
+   originReceiptNo?: string | null;
+   /** 생성 시점 공시 id(서버가 행에서 결정) — 주어지면 v3. */
+   originDisclosureId?: number | null;
++  /** EXT-R10-12: 생성된 개별 정정 이력 행 id — 주어지면 v3 씰에 함께 결박한다. */
++  originCorrectionId?: number | null;
+ }): CorrectionHistoryEnvelope | CorrectionHistoryEnvelopeV3 {
+   if (!isPlainJsonObject(input.submittedDraft) || !isPlainJsonObject(input.afterStored)) {
+     throw new Error("이력 봉투의 submittedDraft·afterStored 는 JSON 객체여야 합니다.");
+@@ -324,7 +347,7 @@ export function encodeCorrectionHistoryEnvelope(input: {
+   if (!validCorrectionHistoryOperationLink(input.operation, input.restoreOfCorrectionId)) {
+     throw new Error("OPERATION_TARGET_LINK_MISMATCH: EDIT 은 restoreOfCorrectionId=null, RESTORE 는 양의 안전 정수여야 합니다.");
+   }
+-  const hasOriginRequest = input.originReceiptNo !== undefined || input.originDisclosureId !== undefined;
++  const hasOriginRequest = input.originReceiptNo !== undefined || input.originDisclosureId !== undefined || input.originCorrectionId !== undefined;
+   if (hasOriginRequest) {
+     // 출처를 주겠다고 한 호출은 두 값이 모두 유효해야 한다 — 부분 출처로 v3 를 만들지 않는다(불명확 출처 금지).
+     const originReceiptNo = originReceiptIdentity(input.originReceiptNo);
+@@ -332,6 +355,14 @@ export function encodeCorrectionHistoryEnvelope(input: {
+     if (originReceiptNo === null || originDisclosureId === null) {
+       throw new Error("ORIGIN_PROVENANCE_ABSENT: 공시 출처(originReceiptNo·originDisclosureId)는 둘 다 유효해야 합니다.");
+     }
++    // 개별 정정 이력 행 id 는 선택이지만, 주겠다고 한 값이 유효하지 않으면 씰하지 않고 거부한다.
++    let originCorrectionId: number | null = null;
++    if (input.originCorrectionId !== undefined && input.originCorrectionId !== null) {
++      originCorrectionId = originCorrectionIdentity(input.originCorrectionId);
++      if (originCorrectionId === null) {
++        throw new Error("ORIGIN_ROW_ID_INVALID: originCorrectionId 는 양의 안전 정수여야 합니다.");
++      }
++    }
+     const core: Record<string, unknown> = {
+       [CORRECTION_HISTORY_ENVELOPE_KEY]: CORRECTION_HISTORY_ENVELOPE_VERSION_V3,
+       submittedDraft: input.submittedDraft,
+@@ -341,6 +372,7 @@ export function encodeCorrectionHistoryEnvelope(input: {
+       restoreOfCorrectionId: input.restoreOfCorrectionId,
+       originReceiptNo,
+       originDisclosureId,
++      ...(originCorrectionId !== null ? { originCorrectionId } : {}),
+     };
+     return {
+       __d03CorrectionHistory: CORRECTION_HISTORY_ENVELOPE_VERSION_V3,
+@@ -351,6 +383,7 @@ export function encodeCorrectionHistoryEnvelope(input: {
+       restoreOfCorrectionId: input.restoreOfCorrectionId,
+       originReceiptNo,
+       originDisclosureId,
++      ...(originCorrectionId !== null ? { originCorrectionId } : {}),
+       integrity: computeEnvelopeIntegrity(core, ENVELOPE_V3_CORE_KEYS, CORRECTION_HISTORY_SEAL_DOMAIN_V3),
+     };
+   }
+@@ -387,6 +420,8 @@ export type DecodedCorrectionHistory =
+     originReceiptNo: string | null;
+     /** 봉투가 결박한 생성 시점 공시 id(v3 만). */
+     originDisclosureId: number | null;
++    /** EXT-R10-12: 봉투가 결박한 개별 정정 이력 행 id(v3 + originCorrectionId 가 있을 때만). */
++    originCorrectionId: number | null;
+     issue: null;
+   }
+   | {
+@@ -399,6 +434,7 @@ export type DecodedCorrectionHistory =
+     envelopeVersion: null;
+     originReceiptNo: null;
+     originDisclosureId: null;
++    originCorrectionId: null;
+     issue: null;
+   }
+   | {
+@@ -411,6 +447,7 @@ export type DecodedCorrectionHistory =
+     envelopeVersion: null;
+     originReceiptNo: null;
+     originDisclosureId: null;
++    originCorrectionId: null;
+     issue: CorrectionHistoryEnvelopeIssue;
+   };
+ 
+@@ -444,6 +481,7 @@ export function decodeCorrectionHistoryRecord(record: {
+       envelopeVersion: null,
+       originReceiptNo: null,
+       originDisclosureId: null,
++      originCorrectionId: null,
+       issue,
+     });
+ 
+@@ -479,6 +517,13 @@ export function decodeCorrectionHistoryRecord(record: {
+     if (isV3 && (originReceiptNo === null || originDisclosureId === null)) {
+       return malformed("INVALID_ENVELOPE_SHAPE");
+     }
++    // EXT-R10-12: originCorrectionId 는 선택 키 — 있는데 유효한 양의 안전 정수가 아니면 형상 오류로 격리한다.
++    const originCorrectionId = isV3 && hasOwn(envelope, "originCorrectionId")
++      ? originCorrectionIdentity(envelope.originCorrectionId)
++      : null;
++    if (isV3 && hasOwn(envelope, "originCorrectionId") && originCorrectionId === null) {
++      return malformed("INVALID_ENVELOPE_SHAPE");
++    }
+     if (!validCorrectionHistoryOperationLink(operation, restoreOf)) {
+       return malformed("OPERATION_TARGET_LINK_MISMATCH");
+     }
+@@ -511,6 +556,7 @@ export function decodeCorrectionHistoryRecord(record: {
+       envelopeVersion: isV3 ? 3 : 2,
+       originReceiptNo,
+       originDisclosureId,
++      originCorrectionId,
+       issue: null,
+     };
+   }
+@@ -524,6 +570,7 @@ export function decodeCorrectionHistoryRecord(record: {
+     envelopeVersion: null,
+     originReceiptNo: null,
+     originDisclosureId: null,
++    originCorrectionId: null,
+     issue: null,
+   };
+ }
+@@ -565,6 +612,10 @@ export type ExtractionCorrectionHistoryView<T extends ExtractionCorrectionHistor
+   /** v3 봉투가 기록한 생성 시점 공시 식별자(조회·복원 대조 근거). */
+   originReceiptNo: string | null;
+   originDisclosureId: number | null;
++  /** EXT-R10-12: v3 봉투가 결박한 개별 정정 이력 행 id(없으면 null — 공시 출처 결박만). */
++  originCorrectionId: number | null;
++  /** EXT-R10-12: 공시 출처 결박과 별도로 개별 정정 이력 행 결박 여부를 분리해 표시한다. */
++  eventRowBinding: CorrectionEventBinding;
+ };
+ 
+ const ATTRIBUTION_VERIFIED: CorrectionHistoryAttribution = { status: "verified", issue: null };
+@@ -611,6 +662,12 @@ function isV3Envelope(decoded: { envelopeVersion?: 2 | 3 | null }): boolean {
+   return decoded.envelopeVersion === 3;
+ }
+ 
++/** EXT-R10-12: 공시 출처 결박(v3)과 별개로 개별 정정 이력 행 결박 여부를 판정한다. */
++function eventBindingOf(decoded: { envelopeVersion?: 2 | 3 | null; originCorrectionId?: number | null }): CorrectionEventBinding {
++  if (!isV3Envelope(decoded)) return "NOT_APPLICABLE";
++  return decoded.originCorrectionId != null ? "EXACT_ROW_ID_BOUND" : "DISCLOSURE_SCOPE_ONLY";
++}
++
+ /**
+  * 직접 스냅샷 봉투 1건의 행 범위 귀속을 판정한다(EXT-R6-12).
+  *   · 행 신원(id + receiptNo) 없음             → unverified / ROW_IDENTITY_ABSENT
+@@ -632,6 +689,7 @@ function evaluateDirectAttribution(
+     envelopeVersion: 2 | 3;
+     originReceiptNo: string | null;
+     originDisclosureId: number | null;
++    originCorrectionId: number | null;
+   },
+   context: {
+     scopeReceiptNo: string | null;
+@@ -661,12 +719,17 @@ function evaluateDirectAttribution(
+     }
+   }
+   if (isV3Envelope(decoded)) {
+-    // EXT-R9-09: v3 봉투는 이 이력 행의 공시·접수번호와 셔을 대상에 포함한 생성 출처를 대조한다 —
++    // EXT-R9-09: v3 봉투는 이 이력 행의 공시·접수번호와 씰 대상에 포함한 생성 출처를 대조한다 —
+     //   다른 공시에서 복사된 봉투는 행 메타데이터가 맞아도 거부된다(HT-17 해소).
+     if (disclosureId === null) return { status: "unverified", issue: "ORIGIN_PROVENANCE_ABSENT" };
+     if (decoded.originReceiptNo !== receipt || decoded.originDisclosureId !== disclosureId) {
+       return { status: "unverified", issue: "ORIGIN_PROVENANCE_MISMATCH" };
+     }
++    // EXT-R10-12: 공시 출처가 같은 것과 개별 정정 이력 행이 같은 것은 다르다 —
++    //   씰에 originCorrectionId 가 결박돼 있으면 이 행 id 와 대조해 동일 공시 내 행 간 스냅샷 교환을 거부한다.
++    if (decoded.originCorrectionId !== null && decoded.originCorrectionId !== rowId) {
++      return { status: "unverified", issue: "ORIGIN_ROW_ID_MISMATCH" };
++    }
+   }
+   if (decoded.operation === "RESTORE" && decoded.restoreOfCorrectionId !== null) {
+     const target = context.rowsById.get(decoded.restoreOfCorrectionId);
+@@ -748,6 +811,8 @@ export function describeExtractionCorrectionHistory<T extends ExtractionCorrecti
+           envelopeVersion: decoded.envelopeVersion,
+           originReceiptNo: decoded.originReceiptNo,
+           originDisclosureId: decoded.originDisclosureId,
++          originCorrectionId: decoded.originCorrectionId,
++          eventRowBinding: eventBindingOf(decoded),
+         };
+       }
+       // EXT-R9-09: 과거 v2 봉투(출처 미결박)는 내용 스냅샷만 보존하고 자동 쓰기 복원 권한을 주지 않는다.
+@@ -771,6 +836,8 @@ export function describeExtractionCorrectionHistory<T extends ExtractionCorrecti
+           envelopeVersion: 2 as const,
+           originReceiptNo: null,
+           originDisclosureId: null,
++          originCorrectionId: null,
++          eventRowBinding: "NOT_APPLICABLE" as const,
+         };
+       }
+       const restorable = context.expectedSource === null || decoded.source === context.expectedSource;
+@@ -794,6 +861,8 @@ export function describeExtractionCorrectionHistory<T extends ExtractionCorrecti
+         envelopeVersion: 3 as const,
+         originReceiptNo: decoded.originReceiptNo,
+         originDisclosureId: decoded.originDisclosureId,
++        originCorrectionId: decoded.originCorrectionId,
++        eventRowBinding: eventBindingOf(decoded),
+       };
+     }
+     const basis: CorrectionHistoryBasis = decoded.kind === "malformed"
+@@ -820,6 +889,8 @@ export function describeExtractionCorrectionHistory<T extends ExtractionCorrecti
+       envelopeVersion: null,
+       originReceiptNo: null,
+       originDisclosureId: null,
++      originCorrectionId: null,
++      eventRowBinding: "NOT_APPLICABLE" as const,
+     };
+   });
+ }
+@@ -836,6 +907,10 @@ export type CorrectionRestoreDecision =
+     attributionIssue: CorrectionHistoryAttributionIssue | null;
+     /** 봉투 버전(3 만 직접 복원 허용). */
+     envelopeVersion: 2 | 3;
++    /** EXT-R10-12: 봉투가 결박한 개별 정정 이력 행 id(없으면 null). */
++    originCorrectionId: number | null;
++    /** EXT-R10-12: 공시 출처 결박과 별도인 개별 이력 행 결박 여부. */
++    eventRowBinding: CorrectionEventBinding;
+     /** 실제 쓰기 복원 권한: kind==="direct" && attributionStatus==="verified" 일 때만 true. */
+     authorized: boolean;
+   }
+@@ -942,6 +1017,8 @@ export function resolveCorrectionRestoreTarget(
+         attributionStatus: attribution.status,
+         attributionIssue: attribution.issue,
+         envelopeVersion: decoded.envelopeVersion,
++        originCorrectionId: decoded.originCorrectionId,
++        eventRowBinding: eventBindingOf(decoded),
+         authorized: false,
+       };
+     }
+@@ -958,6 +1035,8 @@ export function resolveCorrectionRestoreTarget(
+     attributionStatus: attribution.status,
+     attributionIssue: attribution.issue,
+     envelopeVersion: decoded.envelopeVersion,
++    originCorrectionId: decoded.originCorrectionId,
++    eventRowBinding: eventBindingOf(decoded),
+     authorized: attribution.status === "verified",
+   };
+   }
+diff --git a/artifacts/api-server/src/routes/admin/power-map.ts b/artifacts/api-server/src/routes/admin/power-map.ts
+index 5ef7141..cbdd23e 100644
+--- a/artifacts/api-server/src/routes/admin/power-map.ts
++++ b/artifacts/api-server/src/routes/admin/power-map.ts
+@@ -4435,22 +4435,29 @@ router.post("/admin/power-map/disclosures/:receiptNo/extraction-corrections", re
+     }
+     // D-03 P2-R5-C(EXT-R4-10): 이력은 저장 "뒤"에 기록한다. afterStored 는 같은 트랜잭션에서 저장 직후
+     // 다시 읽은 대상 원천 저장 행의 extracted 스냅샷이며, 제출 초안(submittedDraft)과 분리해 봉투에 보존한다.
+-    await tx.insert(dartDisclosureExtractionCorrections).values({
++    const pmEnvelopeInput = {
++      submittedDraft: historySubmittedDraft,
++      afterStored: afterStoredRow,
++      source: query.data.sourceType,
++      operation: historyOperation,
++      restoreOfCorrectionId: historyRestoreOf,
++      // EXT-R9-09: 생성 시점 공시 출처를 서버가 결정해 v3 봉투로 결박한다.
++      originReceiptNo: params.data.receiptNo,
++      originDisclosureId: query.data.sourceType === "disclosure" ? source.id : normalRows[0]?.id ?? null,
++    };
++    const [insertedCorrection] = await tx.insert(dartDisclosureExtractionCorrections).values({
+       disclosureId: query.data.sourceType === "disclosure" ? source.id : normalRows[0]?.id ?? null,
+       receiptNo: params.data.receiptNo,
+       previousExtracted: source.extracted,
+-      correctedExtracted: encodeCorrectionHistoryEnvelope({
+-        submittedDraft: historySubmittedDraft,
+-        afterStored: afterStoredRow,
+-        source: query.data.sourceType,
+-        operation: historyOperation,
+-        restoreOfCorrectionId: historyRestoreOf,
+-        // EXT-R9-09: 생성 시점 공시 출처를 서버가 결정해 v3 봉투로 결박한다.
+-        originReceiptNo: params.data.receiptNo,
+-        originDisclosureId: query.data.sourceType === "disclosure" ? source.id : normalRows[0]?.id ?? null,
+-      }) as unknown as Record<string, unknown>,
++      correctedExtracted: encodeCorrectionHistoryEnvelope(pmEnvelopeInput) as unknown as Record<string, unknown>,
+       reason: body.data.reason.trim(),
+-    });
++    }).returning({ id: dartDisclosureExtractionCorrections.id });
++    // EXT-R10-12: 생성된 개별 정정 이력 행 id 를 씰에 다시 결박한다(동일 공시 내 다른 이력 행 간 스냅샷 교환 차단).
++    if (insertedCorrection) {
++      await tx.update(dartDisclosureExtractionCorrections)
++        .set({ correctedExtracted: encodeCorrectionHistoryEnvelope({ ...pmEnvelopeInput, originCorrectionId: insertedCorrection.id }) as unknown as Record<string, unknown> })
++        .where(eq(dartDisclosureExtractionCorrections.id, insertedCorrection.id));
++    }
+     return { kind: "saved" as const, row: { ...source, extracted: preparedFinal.extracted } };
+   });
+   if (result.kind === "invalid") {
+diff --git a/artifacts/api-server/src/routes/admin/reports.ts b/artifacts/api-server/src/routes/admin/reports.ts
+index 1516162..ec151b3 100644
+--- a/artifacts/api-server/src/routes/admin/reports.ts
++++ b/artifacts/api-server/src/routes/admin/reports.ts
+@@ -961,22 +961,29 @@ router.post("/admin/reports/:id/extraction-corrections", requireAdmin, requireCs
+           .where(eq(dartPowerMapDisclosures.id, backfillRow.id));
+       }
+       // 이력은 저장 "뒤"에 기록한다 — afterStored 는 같은 트랜잭션에서 저장 직후 다시 읽은 실제 저장 행의 값이다.
+-      await tx.insert(dartDisclosureExtractionCorrections).values({
++      const restoreEnvelopeInput = {
++        submittedDraft: snapshot,
++        afterStored: restoredRow.extracted as Record<string, unknown>,
++        source: "disclosure" as const,
++        operation: "RESTORE" as const,
++        restoreOfCorrectionId: restoreTargetRow.id,
++        // EXT-R9-09: 생성 시점 공시 출처를 서버가 결정해 v3 봉투로 결박한다(다른 공시 봉투 복사 거부).
++        originReceiptNo: row.receiptNo,
++        originDisclosureId: row.id,
++      };
++      const [insertedRestore] = await tx.insert(dartDisclosureExtractionCorrections).values({
+         disclosureId: row.id,
+         receiptNo: row.receiptNo,
+         previousExtracted: row.extracted,
+-        correctedExtracted: encodeCorrectionHistoryEnvelope({
+-          submittedDraft: snapshot,
+-          afterStored: restoredRow.extracted as Record<string, unknown>,
+-          source: "disclosure",
+-          operation: "RESTORE",
+-          restoreOfCorrectionId: restoreTargetRow.id,
+-          // EXT-R9-09: 생성 시점 공시 출처를 서버가 결정해 v3 봉투로 결박한다(다른 공시 봉투 복사 거부).
+-          originReceiptNo: row.receiptNo,
+-          originDisclosureId: row.id,
+-        }) as unknown as Record<string, unknown>,
++        correctedExtracted: encodeCorrectionHistoryEnvelope(restoreEnvelopeInput) as unknown as Record<string, unknown>,
+         reason,
+-      });
++      }).returning({ id: dartDisclosureExtractionCorrections.id });
++      // EXT-R10-12: 생성된 개별 정정 이력 행 id 를 씰에 다시 결박한다(동일 공시 내 다른 이력 행 간 스냅샷 교환 차단).
++      if (insertedRestore) {
++        await tx.update(dartDisclosureExtractionCorrections)
++          .set({ correctedExtracted: encodeCorrectionHistoryEnvelope({ ...restoreEnvelopeInput, originCorrectionId: insertedRestore.id }) as unknown as Record<string, unknown> })
++          .where(eq(dartDisclosureExtractionCorrections.id, insertedRestore.id));
++      }
+       return { kind: "saved" as const, row: restoredRow };
+     }
+     // F6: 정규화·병합 뒤 최종 저장 객체(정정 extracted + 세력지도 사본 병합본) 재검증.
+@@ -1026,22 +1033,29 @@ router.post("/admin/reports/:id/extraction-corrections", requireAdmin, requireCs
+     }
+     // D-03 P2-R5-C(EXT-R4-10): 이력은 저장 "뒤"에 기록한다. afterStored 는 같은 트랜잭션에서 저장 직후
+     // 다시 읽은 실제 저장 행의 extracted 스냅샷이며, submittedDraft(요청 초안)와 분리해 봉투에 보존한다.
+-    await tx.insert(dartDisclosureExtractionCorrections).values({
++    const editEnvelopeInput = {
++      submittedDraft: body.data.extracted,
++      afterStored: updatedRow.extracted as Record<string, unknown>,
++      source: "disclosure" as const,
++      operation: "EDIT" as const,
++      restoreOfCorrectionId: null,
++      // EXT-R9-09: 생성 시점 공시 출처를 서버가 결정해 v3 봉투로 결박한다.
++      originReceiptNo: row.receiptNo,
++      originDisclosureId: row.id,
++    };
++    const [insertedEdit] = await tx.insert(dartDisclosureExtractionCorrections).values({
+       disclosureId: row.id,
+       receiptNo: row.receiptNo,
+       previousExtracted: row.extracted,
+-      correctedExtracted: encodeCorrectionHistoryEnvelope({
+-        submittedDraft: body.data.extracted,
+-        afterStored: updatedRow.extracted as Record<string, unknown>,
+-        source: "disclosure",
+-        operation: "EDIT",
+-        restoreOfCorrectionId: null,
+-        // EXT-R9-09: 생성 시점 공시 출처를 서버가 결정해 v3 봉투로 결박한다.
+-        originReceiptNo: row.receiptNo,
+-        originDisclosureId: row.id,
+-      }) as unknown as Record<string, unknown>,
++      correctedExtracted: encodeCorrectionHistoryEnvelope(editEnvelopeInput) as unknown as Record<string, unknown>,
+       reason,
+-    });
++    }).returning({ id: dartDisclosureExtractionCorrections.id });
++    // EXT-R10-12: 생성된 개별 정정 이력 행 id 를 씰에 다시 결박한다(동일 공시 내 다른 이력 행 간 스냅샷 교환 차단).
++    if (insertedEdit) {
++      await tx.update(dartDisclosureExtractionCorrections)
++        .set({ correctedExtracted: encodeCorrectionHistoryEnvelope({ ...editEnvelopeInput, originCorrectionId: insertedEdit.id }) as unknown as Record<string, unknown> })
++        .where(eq(dartDisclosureExtractionCorrections.id, insertedEdit.id));
++    }
+     return { kind: "saved" as const, row: updatedRow };
+   });
+ 
+diff --git a/artifacts/api-server/src/routes/admin/shared.ts b/artifacts/api-server/src/routes/admin/shared.ts
+index 255106b..b71a258 100644
+--- a/artifacts/api-server/src/routes/admin/shared.ts
++++ b/artifacts/api-server/src/routes/admin/shared.ts
+@@ -1976,9 +1976,18 @@ export type FinancialConsistencyWarning = {
+    * NUMERICALLY_EQUIVALENT — 금액 동치는 초과 여부 비교만 같게 만들 뿐 시점 입증이 아니다.
+    */
+   denominatorTimepointVerification?: "SINGLE_SOURCE" | "NUMERICALLY_EQUIVALENT";
+-  /** 소유권 합산 가능 범위(EXT-R8-04) — 불확실하면 totalInvestmentAmount 는 가능한 최소 합계, 이 필드가 최대 합계다. */
++  /**
++   * 소유권 합산 가능 범위(EXT-R8-04 → EXT-R10-11) — possibleTotalMin 은 가능한 업무 해석 중 **실현 가능한 최소 합계**,
++   * possibleTotalMax 는 최대 합계다. 충돌 금액이 있을 때는 conservativeLowerBound(수학적 보수 하한)와 다를 수 있다.
++   */
+   possibleTotalMin?: number;
+   possibleTotalMax?: number;
++  /** EXT-R10-11: 실제 합계가 절대 이 값 아래로 내려가지 않는 보수적 하한(충돌 금액의 최소 주장을 그대로 쓴 수학 경계). */
++  conservativeLowerBound?: number;
++  /** EXT-R10-11: possibleTotalMin 계산 방식 — EXACT(실현 가능 해석 전수 비교) 또는 CONSERVATIVE_ONLY(보수 하한값만 제공). */
++  feasibleMinStatus?: "EXACT" | "CONSERVATIVE_ONLY";
++  /** EXT-R10-11: totalInvestmentAmount 가 확정 금액이 아니라 미확정 보수 하한임을 명시하는 의미 표지. */
++  totalInvestmentAmountKind?: "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND";
+   /** 소유 단위(그룹) 근거 상태(EXT-R8-04·EXT-R9-05~07): PROVEN(근거로 분리/중복 제거) · UNVERIFIED(그룹 신원 미확인) · CONFLICT(같은 그룹 근거에 다른 금액 · 상충 후보 · 같은 셀 다른 그룹). */
+   ownershipEvidenceStatus?: "PROVEN" | "UNVERIFIED" | "CONFLICT";
+   /**
+@@ -2009,9 +2018,37 @@ export type FinancialConsistencyConflict = {
+   acknowledgementTrust?: { baseline: FinancialConsistencyMarkerTrust; carried: FinancialConsistencyMarkerTrust };
+ };
+ 
++/** EXT-R10-10: 공동 소유 단위 하나의 금액 근거 요약 — 명시적 0원·미기재(null)·보류(HELD)를 구분한다. */
++export type FinancialOwnershipAmountUnit = {
++  unitKey: string;
++  /** 명시적 금액 근거(0 포함, 중복 제거·정렬). */
++  explicitAmounts: number[];
++  positiveAmounts: number[];
++  /** 명시적 0원 주장 행 수. */
++  zeroAmountClaims: number;
++  /** 금액 미기재(null)·보류 아님 행 수. */
++  missingAmountRows: number;
++  /** amountStatus HELD/CONFLICT 로 금액이 보류된 행 수. */
++  heldAmountRows: number;
++  amountConflict: boolean;
++  zeroPositiveConflict: boolean;
++  rows: string[];
++};
++
++export type FinancialOwnershipAmountSummary = {
++  units: FinancialOwnershipAmountUnit[];
++  unresolved: {
++    positiveBuckets: Array<{ amount: number; rows: number; conflict: boolean }>;
++    zeroAmountRows: number;
++    missingOrHeldRows: number;
++  };
++};
++
+ export type FinancialConsistencyAssessment = {
+   state: FinancialConsistencyState;
+   warnings: FinancialConsistencyWarning[];
++  /** EXT-R10-10: 공동 소유 단위별 명시 금액 근거(0원·미기재·보류 구분) 진단 — 경고 유무와 무관하게 계산된다. */
++  ownershipAmountSummary?: FinancialOwnershipAmountSummary;
+   denominator: {
+     kind: "positive" | "zero" | "missing" | "timepoint_mismatch" | "invalid";
+     amount: number | null;
+@@ -2357,6 +2394,10 @@ type ConsistencyRowEvidence = {
+   ownershipRef: string | null;
+   /** 정규화 이름(compactIdentityName) — 이름·금액 중복 후보 판정용. */
+   compactName: string;
++  /** EXT-R10-10: 투자금액 원본 명시값(0 포함, 유한수) — 없으면 null. amount(양수만)와 구분한다. */
++  explicitAmount: number | null;
++  /** EXT-R10-10: amountStatus 가 HELD/CONFLICT 로 금액 보류된 행인가. */
++  amountHeld: boolean;
+ };
+ 
+ /**
+@@ -2427,6 +2468,11 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+     const name = typeof row.name === "string" && row.name.trim() ? row.name.trim() : undefined;
+     const allocationRowKey = typeof row.allocationRowKey === "string" && row.allocationRowKey.trim() ? row.allocationRowKey.trim() : undefined;
+     const amount = positiveFiniteNumber(row.investmentAmount);
++    // EXT-R10-10: 명시적 0원은 양수 합계에는 안 들어가지만 금액 근거(충돌 판정)에는 포함한다 — 미기재(null)·HELD 와 구분.
++    const explicitAmountRaw = finiteNumber(row.investmentAmount);
++    const explicitAmount = explicitAmountRaw !== null && explicitAmountRaw >= 0 ? explicitAmountRaw : null;
++    const amountStatusText = typeof row.amountStatus === "string" ? row.amountStatus.trim().toUpperCase() : "";
++    const amountHeld = amountStatusText === "HELD" || amountStatusText === "CONFLICT";
+     const declaredRatio = finiteNumber(row.investmentRatio);
+     const ownershipMarker = rowOwnershipMarker(row);
+     const compactName = compactIdentityName(row.name);
+@@ -2486,6 +2532,8 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+       nameFallback,
+       ownershipRef,
+       compactName,
++      explicitAmount,
++      amountHeld,
+     });
+     // ① 명시 비율 자체의 계약 범위 위반 — 분모(조달금액)와 독립으로 검사한다(EXT-R6-09).
+     if (declaredRatio !== null && declaredRatio > 100) {
+@@ -2587,6 +2635,77 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+   const deriveRatio = (amount: number): number | undefined => (
+     denominator.amount !== null && denominator.amount > 0 ? roundRatioPercent((amount / denominator.amount) * 100) : undefined
+   );
++  // ── EXT-R10-10: 공동 소유 단위 금액 근거를 명시적 0원·미기재(null)·보류(HELD)로 구분해 모은다 ──
++  //   합계 기여(양수)와 근거 일관성(0 포함)을 분리한다 — 0원끼리는 정상 0, 0원 vs 양수는 CONFLICT.
++  type JointUnitEvidence = {
++    unitKey: string;
++    explicitAmounts: number[];
++    positiveAmounts: number[];
++    zeroRows: ConsistencyRowEvidence[];
++    missingRows: ConsistencyRowEvidence[];
++    heldRows: ConsistencyRowEvidence[];
++    rows: ConsistencyRowEvidence[];
++  };
++  const unitBuilds = new Map<string, JointUnitEvidence>();
++  const unresolvedByAmount = new Map<number, { rows: ConsistencyRowEvidence[]; conflict: boolean }>();
++  const unresolvedPositiveJointRows: ResolvedJointRow[] = [];
++  const unresolvedZeroRows: ConsistencyRowEvidence[] = [];
++  const unresolvedMissingOrHeldRows: ConsistencyRowEvidence[] = [];
++  for (const item of resolvedJointRows) {
++    const row = item.row;
++    const explicit = row.explicitAmount;
++    if (item.status === "PROVEN" && item.unitKey !== null) {
++      const unit = unitBuilds.get(item.unitKey) ?? { unitKey: item.unitKey, explicitAmounts: [], positiveAmounts: [], zeroRows: [], missingRows: [], heldRows: [], rows: [] };
++      unit.rows.push(row);
++      if (explicit !== null) {
++        if (!unit.explicitAmounts.includes(explicit)) unit.explicitAmounts.push(explicit);
++        if (explicit > 0) { if (!unit.positiveAmounts.includes(explicit)) unit.positiveAmounts.push(explicit); }
++        else if (explicit === 0) unit.zeroRows.push(row);
++      } else if (!row.amountHeld) {
++        unit.missingRows.push(row);
++      }
++      if (row.amountHeld) unit.heldRows.push(row);
++      unitBuilds.set(item.unitKey, unit);
++    } else if (explicit !== null && explicit > 0) {
++      unresolvedPositiveJointRows.push(item);
++      const bucket = unresolvedByAmount.get(explicit) ?? { rows: [], conflict: false };
++      bucket.rows.push(row);
++      if (item.status === "CONFLICT") bucket.conflict = true;
++      unresolvedByAmount.set(explicit, bucket);
++    } else if (explicit === 0) {
++      unresolvedZeroRows.push(row);
++    } else {
++      unresolvedMissingOrHeldRows.push(row);
++    }
++  }
++  const jointUnitEvidence: JointUnitEvidence[] = [...unitBuilds.values()]
++    .map((unit) => ({
++      ...unit,
++      explicitAmounts: [...unit.explicitAmounts].sort((a, b) => a - b),
++      positiveAmounts: [...unit.positiveAmounts].sort((a, b) => a - b),
++    }))
++    .sort((a, b) => a.unitKey.localeCompare(b.unitKey));
++  const unresolvedBuckets = [...unresolvedByAmount.entries()]
++    .sort((a, b) => a[0] - b[0])
++    .map(([amount, bucket]) => ({ amount, rows: bucket.rows, conflict: bucket.conflict }));
++  const ownershipAmountSummary: FinancialOwnershipAmountSummary = {
++    units: jointUnitEvidence.map((unit) => ({
++      unitKey: unit.unitKey,
++      explicitAmounts: [...unit.explicitAmounts],
++      positiveAmounts: [...unit.positiveAmounts],
++      zeroAmountClaims: unit.zeroRows.length,
++      missingAmountRows: unit.missingRows.length,
++      heldAmountRows: unit.heldRows.length,
++      amountConflict: unit.explicitAmounts.length > 1,
++      zeroPositiveConflict: unit.explicitAmounts.includes(0) && unit.positiveAmounts.length > 0,
++      rows: rowTokens(unit.rows),
++    })),
++    unresolved: {
++      positiveBuckets: unresolvedBuckets.map((bucket) => ({ amount: bucket.amount, rows: bucket.rows.length, conflict: bucket.conflict })),
++      zeroAmountRows: unresolvedZeroRows.length,
++      missingOrHeldRows: unresolvedMissingOrHeldRows.length,
++    },
++  };
+   if (denominator.kind === "invalid") {
+     // EXT-R7-06 반례 B — 음수 분모는 확인된 0원과 구분한다. 0원으로 설명하거나 초과 모순으로 확정하지 않는다.
+     // EXT-R8-06 §12.4 — 안전 정수 범위 밖·비정수 분모도 확인된 금액으로 보지 않는다(무효 분모).
+@@ -2709,57 +2828,43 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+       // EXT-R7-06 반례 C: 비교 전에 금액 소유권을 먼저 확정한다 — 공동·그룹·사건 총액은 개인 투자금액이 아니다.
+       const individualRows = positiveRows.filter((row) => !isJointOwnershipClass(row.ownershipClass));
+       const jointRows = positiveRows.filter((row) => isJointOwnershipClass(row.ownershipClass));
+-      // 소유 단위 집계 — 같은 단위(unitKey)의 금액은 1회 단위로 묶는다(EXT-R8-04). 금액이 있는 행만 합산한다.
+-      const jointUnits = new Map<string, { amounts: Set<number>; rows: ConsistencyRowEvidence[] }>();
+-      const unresolvedPositiveJointRows: ResolvedJointRow[] = [];
+-      for (const item of resolvedJointRows) {
+-        if ((item.row.amount ?? 0) <= 0) continue;
+-        if (item.status === "PROVEN" && item.unitKey !== null) {
+-          const unit = jointUnits.get(item.unitKey) ?? { amounts: new Set<number>(), rows: [] };
+-          unit.amounts.add(item.row.amount as number);
+-          unit.rows.push(item.row);
+-          jointUnits.set(item.unitKey, unit);
+-        } else {
+-          unresolvedPositiveJointRows.push(item);
+-        }
+-      }
+-      const sortedJointUnitKeys = [...jointUnits.keys()].sort();
++      // 소유 단위 집계(EXT-R8-04 → EXT-R10-10) — 확정 단위의 명시 금액은 0원 포함 근거 집합(충돌 판정)과
++      //   양수 기여 집합(합계)을 분리한다. 금액 미기재(null)·보류(HELD)는 0원으로 승격하지 않고 별도 보존한다.
+       const unitMinValues: number[] = [];
+       const unitMaxValues: number[] = [];
+       const attestedUnitAmounts = new Set<number>();
+       const ownershipUnitTokens: string[] = [];
+-      let unitAmountConflict = false;
+-      for (const unitKey of sortedJointUnitKeys) {
+-        const unit = jointUnits.get(unitKey)!;
+-        const amounts = [...unit.amounts].sort((a, b) => a - b);
+-        if (amounts.length > 1) unitAmountConflict = true;
++      const unitAmountConflict = jointUnitEvidence.some((unit) => unit.explicitAmounts.length > 1);
++      for (const unit of jointUnitEvidence) {
++        const amounts = unit.explicitAmounts;
+         for (const amount of amounts) attestedUnitAmounts.add(amount);
+-        unitMinValues.push(amounts[0]!);
+-        unitMaxValues.push(amounts[amounts.length - 1]!);
+-        ownershipUnitTokens.push(`ref:${unitKey}|amts:${amounts.join(",")}|rows:${rowTokens(unit.rows).join(";")}`);
++        unitMinValues.push(amounts.length > 0 ? amounts[0]! : 0);
++        unitMaxValues.push(amounts.length > 0 ? amounts[amounts.length - 1]! : 0);
++        const extras = [
++          unit.missingRows.length > 0 ? `missing:${unit.missingRows.length}` : null,
++          unit.heldRows.length > 0 ? `held:${unit.heldRows.length}` : null,
++        ].filter((entry): entry is string => entry !== null).join("|");
++        ownershipUnitTokens.push(`ref:${unit.unitKey}|amts:${amounts.join(",")}|rows:${rowTokens(unit.rows).join(";")}${extras ? `|${extras}` : ""}`);
+       }
+       // EXT-R9-05(§9.2~9.3): 미확인·충돌 공동 행은 금액 버킷으로 보수적 범위를 계산한다 —
+-      //   같은 금액 버킷은 이미 확인된 소유 단위(같은 금액)와 중복일 수 있으므로 하한에 더하지 않는다(중복 시 하한 0).
++      //   같은 금액 버킷은 이미 확인된 소유 단위(같은 금액)와 중복일 수 있으므로 보수 하한에 더하지 않는다.
+       //   해당 금액을 주장하는 확인 단위가 없으면 같은 금액은 하나의 단위로 중복 가능하므로 1회분만 더한다.
+-      const unresolvedByAmount = new Map<number, { rows: ConsistencyRowEvidence[]; conflict: boolean }>();
+-      for (const item of unresolvedPositiveJointRows) {
+-        const amount = item.row.amount as number;
+-        const bucket = unresolvedByAmount.get(amount) ?? { rows: [], conflict: false };
+-        bucket.rows.push(item.row);
+-        if (item.status === "CONFLICT") bucket.conflict = true;
+-        unresolvedByAmount.set(amount, bucket);
+-      }
+       const unresolvedMinValues: number[] = [];
+       const unresolvedMaxValues: number[] = [];
+-      for (const amount of [...unresolvedByAmount.keys()].sort((a, b) => a - b)) {
+-        const bucket = unresolvedByAmount.get(amount)!;
+-        if (!attestedUnitAmounts.has(amount)) unresolvedMinValues.push(amount);
+-        for (let i = 0; i < bucket.rows.length; i += 1) unresolvedMaxValues.push(amount);
+-        ownershipUnitTokens.push(`unresolved|amt:${amount}|rows:${rowTokens(bucket.rows).join(";")}`);
++      for (const bucket of unresolvedBuckets) {
++        if (!attestedUnitAmounts.has(bucket.amount)) unresolvedMinValues.push(bucket.amount);
++        for (let i = 0; i < bucket.rows.length; i += 1) unresolvedMaxValues.push(bucket.amount);
++        ownershipUnitTokens.push(`unresolved|amt:${bucket.amount}|rows:${rowTokens(bucket.rows).join(";")}`);
+       }
+       ownershipUnitTokens.sort();
+       const unresolvedAmbiguityCodes = new Set<string>();
+       for (const item of [...resolvedJointRows, ...jointConflictRows]) for (const code of item.ambiguityCodes) unresolvedAmbiguityCodes.add(code);
++      // EXT-R10-10: 같은 소유 단위의 명시적 0원 vs 양수 충돌·보류 금액 근거를 코드로 보존한다.
++      if (jointUnitEvidence.some((unit) => unit.explicitAmounts.includes(0) && unit.positiveAmounts.length > 0)) {
++        unresolvedAmbiguityCodes.add("EXPLICIT_ZERO_VS_POSITIVE_CONFLICT");
++      }
++      const heldEvidenceUnits = jointUnitEvidence.filter((unit) => unit.heldRows.length > 0);
++      if (heldEvidenceUnits.length > 0) unresolvedAmbiguityCodes.add("JOINT_UNIT_AMOUNT_HELD");
+ 
+       // ── R10B-15: 키 없는 레거시 행이 같은 이름·같은 금액의 키 있는 개인 행과 겹치면 근거 보존과 금액 집계를 분리한다 ──
+       //   같은 대상의 중복 근거일 수 있으므로 최소 합계에는 넣지 않고 최대 합계에만 넣는다(이중 합산 확정 금지).
+@@ -2781,11 +2886,46 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+       if (duplicateLegacyRows.length > 0) unresolvedAmbiguityCodes.add("DUPLICATE_LEGACY_ROW_CANDIDATE");
+       const ownershipEvidenceStatus: "PROVEN" | "UNVERIFIED" | "CONFLICT" = (unitAmountConflict || jointConflictRows.length > 0)
+         ? "CONFLICT"
+-        : (unresolvedPositiveJointRows.length > 0 || duplicateLegacyRows.length > 0) ? "UNVERIFIED" : "PROVEN";
++        : (unresolvedPositiveJointRows.length > 0 || duplicateLegacyRows.length > 0 || heldEvidenceUnits.length > 0) ? "UNVERIFIED" : "PROVEN";
+ 
+       // ── EXT-R9-08 ②·①: 안전 정수 합계는 물리 행 중복 제거(소유 단위 축약) 뒤에 검사하고, 실패 시 부정확한 합계를 확정 필드에 쓰지 않는다 ──
+       const jointMin = safeAmountSum([...unitMinValues, ...unresolvedMinValues]);
+       const jointMax = safeAmountSum([...unitMaxValues, ...unresolvedMaxValues]);
++      // ── EXT-R10-11: 충돌 금액이 있으면 보수적 하한(수학 경계)과 실현 가능한 최소 합계를 구분한다 ──
++      //   단위 G 가 {70억, 90억} 을 주장하고 미확인 90억이 있으면: G=70억 → 90억 독립(160억), G=90억 → 90억 중복(90억).
++      //   수학 하한 70억과 달리 실현 가능한 최소 합계는 90억이다. 선택 조합이 1024 이하일 때만 전수 비교한다.
++      const conflictChoices = jointUnitEvidence.filter((unit) => unit.explicitAmounts.length > 1).map((unit) => unit.explicitAmounts);
++      const fixedUnitValues = jointUnitEvidence.filter((unit) => unit.explicitAmounts.length === 1).map((unit) => unit.explicitAmounts[0]!);
++      const combinationCount = conflictChoices.reduce((count, choices) => count * choices.length, 1);
++      let feasibleMinJoint: number | null = jointMin;
++      let feasibleMinStatus: "EXACT" | "CONSERVATIVE_ONLY" = "EXACT";
++      if (conflictChoices.length > 0) {
++        if (combinationCount <= 1024) {
++          const bucketAmounts = unresolvedBuckets.map((bucket) => bucket.amount);
++          let best: number | null = null;
++          const search = (index: number, chosen: number[]): void => {
++            if (index === conflictChoices.length) {
++              const values = [...fixedUnitValues, ...chosen];
++              const chosenSet = new Set(values);
++              const addends = bucketAmounts.filter((amount) => !chosenSet.has(amount));
++              const total = safeAmountSum([...values, ...addends]);
++              if (total !== null && (best === null || total < best)) best = total;
++              return;
++            }
++            for (const choice of conflictChoices[index]!) {
++              chosen.push(choice);
++              search(index + 1, chosen);
++              chosen.pop();
++            }
++          };
++          search(0, []);
++          feasibleMinJoint = best;
++          if (feasibleMinJoint === null) { feasibleMinStatus = "CONSERVATIVE_ONLY"; feasibleMinJoint = jointMin; }
++        } else {
++          feasibleMinStatus = "CONSERVATIVE_ONLY";
++          feasibleMinJoint = jointMin;
++        }
++      }
+       const individualMinSum = safeAmountSum(individualDefiniteRows.map((row) => row.amount as number));
+       const individualMaxSum = safeAmountSum([
+         ...individualDefiniteRows.map((row) => row.amount as number),
+@@ -2793,7 +2933,8 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+       ]);
+       const comparedTotalAmount = individualMinSum !== null && jointMin !== null ? safeAddAmount(individualMinSum, jointMin) : null;
+       const comparedMaxAmount = individualMaxSum !== null && jointMax !== null ? safeAddAmount(individualMaxSum, jointMax) : null;
+-      if (comparedTotalAmount === null || comparedMaxAmount === null) {
++      const feasibleMinTotal = individualMinSum !== null && feasibleMinJoint !== null ? safeAddAmount(individualMinSum, feasibleMinJoint) : null;
++      if (comparedTotalAmount === null || comparedMaxAmount === null || feasibleMinTotal === null) {
+         // EXT-R8-06 §12.4 → EXT-R9-08: 안전 정수 범위를 벗어난 금액·합계는 숫자 덧셈으로 초과를 확정하지 않고, 부정확한 합계·비율을 필드에 남기지 않는다(보류).
+         const unsafeBasis = consistencyRowIdentityBasis(positiveRows);
+         warnings.push({
+@@ -2823,6 +2964,7 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+       } else {
+         const comparedMin = comparedTotalAmount;
+         const comparedMax = comparedMaxAmount;
++        const feasibleMin = feasibleMinTotal;
+         for (const row of individualRows) {
+           const amount = row.amount as number;
+           if (amount > limit) {
+@@ -2866,7 +3008,9 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+         //   EXT-R9-07(§9.5): 금액 근거 충돌(CONFLICT)은 조달액 초과 여부와 무관하게 독립 보고한다.
+         const overlapRowsExist = jointRows.length > 0 || duplicateLegacyRows.length > 0 || jointConflictRows.length > 0;
+         const conflictEvidence = ownershipEvidenceStatus === "CONFLICT";
+-        if (comparedMax > limit || conflictEvidence) {
++        // EXT-R10-10: 같은 소유 단위에 금액 보류(HELD) 근거가 남아 있으면 이내라도 근거 보존을 위해 보고한다.
++        const heldEvidenceExists = heldEvidenceUnits.length > 0;
++        if (comparedMax > limit || conflictEvidence || heldEvidenceExists) {
+           const derived = deriveRatio(comparedMin);
+           const comparedRows: ConsistencyRowEvidence[] = [...individualRows, ...jointRows];
+           const components: FinancialConsistencyComponent[] = comparedRows.map((row) => ({
+@@ -2894,8 +3038,11 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+               factScope,
+               scopeReason: "joint_or_duplicate_ownership",
+               totalInvestmentAmount: comparedMin,
+-              possibleTotalMin: comparedMin,
++              conservativeLowerBound: comparedMin,
++              possibleTotalMin: feasibleMin,
+               possibleTotalMax: comparedMax,
++              feasibleMinStatus,
++              totalInvestmentAmountKind: "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND",
+               fundingAmount: limit,
+               fundingComparison,
+               denominatorRole: denominator.source,
+@@ -2918,8 +3065,11 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+               identity: financialIdentityKey(identityPayload),
+               target: "recipientDetails",
+               totalInvestmentAmount: comparedMin,
+-              possibleTotalMin: comparedMin,
++              conservativeLowerBound: comparedMin,
++              possibleTotalMin: feasibleMin,
+               possibleTotalMax: comparedMax,
++              feasibleMinStatus,
++              totalInvestmentAmountKind: "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND",
+               fundingAmount: limit,
+               fundingComparison,
+               denominatorSource: denominator.source,
+@@ -2937,6 +3087,11 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+               code: "TOTAL_INVESTMENT_EXCEEDS_FUNDING",
+               factScope,
+               totalInvestmentAmount: comparedMin,
++              conservativeLowerBound: comparedMin,
++              possibleTotalMin: feasibleMin,
++              possibleTotalMax: comparedMax,
++              feasibleMinStatus: "EXACT" as const,
++              totalInvestmentAmountKind: "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND" as const,
+               fundingAmount: limit,
+               denominatorRole: denominator.source,
+               ...denominatorIdentityExtras,
+@@ -2950,6 +3105,11 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+               identity: financialIdentityKey(identityPayload),
+               target: "recipientDetails",
+               totalInvestmentAmount: comparedMin,
++              conservativeLowerBound: comparedMin,
++              possibleTotalMin: feasibleMin,
++              possibleTotalMax: comparedMax,
++              feasibleMinStatus: "EXACT" as const,
++              totalInvestmentAmountKind: "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND" as const,
+               fundingAmount: limit,
+               fundingComparison,
+               denominatorSource: denominator.source,
+@@ -3000,7 +3160,7 @@ export function assessFinancialConsistency(extracted: unknown): FinancialConsist
+   else if (warnings.some((warning) => warning.classification === "INVALID_DECLARED_RATIO")) state = "INVALID_DECLARED_RATIO";
+   else if (warnings.some((warning) => warning.classification === "INVALID_DENOMINATOR_AMOUNT") || denominator.kind === "invalid") state = "INVALID_DENOMINATOR_AMOUNT";
+   else if (denominator.kind === "missing") state = "MISSING_DENOMINATOR";
+-  return { state, warnings, denominator, currencyScope };
++  return { state, warnings, denominator, currencyScope, ownershipAmountSummary };
+ }
+ 
+ /**
+diff --git a/artifacts/api-server/test/d03-r11a-finance-v3-zj.test.mjs b/artifacts/api-server/test/d03-r11a-finance-v3-zj.test.mjs
+new file mode 100644
+index 0000000..6fd4f4d
+--- /dev/null
++++ b/artifacts/api-server/test/d03-r11a-finance-v3-zj.test.mjs
+@@ -0,0 +1,314 @@
++/**
++ * D-03 P2-R11-A — 금융 신원·포함배제 의미 대응 (외부 감사 v8.41 §9.3·§9.4).
++ *
++ * EXT-R10-08: 포함배제 교집합 계산의 종류 번호 키(Map<number, number>)와 전체 증권 신원의 관계 — ZJ-01~06.
++ *   같은 종류 번호(`제2종`)는 증권 신원의 부분 키일 뿐이다. 서로 다른 세부 신원이 같은 번호로 오면
++ *   어느 수량이 교집합인지 확정할 수 없으므로 덮어쓰지 않고 보류한다.
++ * EXT-R10-09: 합집합 확정값(40만)과 부분 범위 TOTAL(30만×2)·교집합 차감 근거(20만)를 분리하고,
++ *   aggregationRole 만의 하류 재합산을 거부하는 단일 통로(reaggregateShareEvidenceByRole)를 검증한다.
++ *
++ * 실제 제품 판독기(`parseReportDocumentHtml`·`analyzeDocumentSemantics`)와 순수 집계 모듈
++ * (`src/.../financial-fact-identity.ts` — Node 타입 스트리핑으로 직접 import)을 쓴다.
++ * 경계: 운영 DB·외부 네트워크 없음. 공개 `structured` 계약·기존 시험 기대값 무변경.
++ *
++ * 사용: node --experimental-strip-types --test test/d03-r11a-finance-v3-zj.test.mjs (node ./build.mjs 이후)
++ */
++import assert from "node:assert/strict";
++import test from "node:test";
++
++process.env.NODE_ENV = "test";
++process.env.DATABASE_URL ||= "postgres://r11a:r11a@127.0.0.1:5499/r11a";
++
++const DIST = new URL("../dist/", import.meta.url).href;
++const { parseReportDocumentHtml, analyzeDocumentSemantics } = await import(`${DIST}dart-bot/dart-client.mjs`);
++const identity = await import("../src/dart-bot/parse/financial-fact-identity.ts");
++const snapshot = await import(`${DIST}lib/correction-history-snapshot.mjs`);
++
++const RC = "20261230000551";
++const T = (rows) => `<TABLE>${rows.map((row) => `<TR>${row.map((cell) => (/^<T[DH]/i.test(cell) ? cell : `<TD>${cell}</TD>`)).join("")}</TR>`).join("")}</TABLE>`;
++const mk = (body) => `<DOCUMENT><BODY>${body}</BODY></DOCUMENT>`;
++const PAD = `<P>${"가".repeat(450)}</P>`;
++const TITLE = `<P>(2026.12.30) 주요사항보고서(유상증자결정)</P>`;
++const parse = (xml) => parseReportDocumentHtml(xml, RC).structured;
++const attributionOf = (xml) => analyzeDocumentSemantics(xml).attribution;
++const recordsOf = (attr) => attr.tableAttributions ?? [];
++
++let cellSeq = 0;
++const cell = (over = {}) => {
++  cellSeq += 1;
++  return {
++    documentRef: "doc", eventRef: "et0", tableRef: "et0", rowRef: `r${cellSeq}`,
++    cellRef: `r${cellSeq}c1`, anchorRow: cellSeq, anchorColumn: 1,
++    eventGroupRef: "c2:share#0", shareClass: null, componentRef: null, aggregationRole: "UNKNOWN",
++    revisionSide: "AFTER", fieldRole: "NEW_SHARES", label: "보통주식", unit: "주", currency: null,
++    rawValue: "300000", numericValue: 300_000, authority: "CONFIRMED",
++    ...over,
++  };
++};
++const share = (label, numericValue, over = {}) => cell({
++  fieldRole: "NEW_SHARES", label, unit: "주", currency: null, numericValue, rawValue: String(numericValue), ...over,
++});
++const annotate = (cells) => identity.annotateAggregationRoles([
++  { financialCells: cells.map((c) => ({ ...c, authority: "CONFIRMED" })) },
++])[0].financialCells;
++const rolesOf = (cells, role) => Object.fromEntries(annotate(cells)
++  .filter((c) => c.fieldRole === role && c.authority === "CONFIRMED" && c.revisionSide === "AFTER" && c.aggregationRole !== "UNKNOWN")
++  .map((c) => [c.label, c.aggregationRole]));
++const contributionsOf = (cells) => annotate(cells).map((c) => ({
++  label: c.label, role: c.aggregationRole, contribution: c.aggregationContribution,
++}));
++
++/* ═══════════════ EXT-R10-08 — 종류 번호 vs 전체 증권 신원 (ZJ-01~06) ═══════════════ */
++
++test("ZJ-01: 동일 종류 번호·동일 신원·동일 수량 — 반복 근거 1회로만 센다", () => {
++  const cells = [
++    share("제1종·제2종 우선주식", 300_000),
++    share("제2종·제3종 우선주식", 300_000),
++    share("제2종우선주식", 200_000),
++    share("제2종우선주식", 200_000), // 같은 신원·같은 수량의 반복 근거(다른 물리 셀)
++  ];
++  const agg = identity.aggregateNewShares(cells);
++  assert.equal(agg.status, "resolved");
++  assert.equal(agg.value, 400_000, "제2종 20만은 교집합으로 한 번만 차감 — 10+20+10 = 40만");
++  assert.equal(agg.repeatedEvidence.length, 1, "같은 신원·같은 수량의 중복 근거만 반복으로 센다");
++  assert.equal(agg.evidence.length, 4);
++  assert.equal(agg.breakdown.confirmedTotal, 400_000);
++  const contrib = contributionsOf(cells);
++  const detailRoles = contrib.filter((c) => c.label === "제2종우선주식").map((c) => c.role);
++  assert.deepEqual(detailRoles, ["COMPONENT", "REPEATED_EVIDENCE"]);
++  assert.equal(contrib.find((c) => c.label === "제2종우선주식").contribution, "INTERSECTION_DEDUCTION");
++  assert.equal(contrib.filter((c) => c.contribution === "REPEATED_EVIDENCE").length, 1);
++});
++
++test("ZJ-02: 동일 종류 번호·동일 신원·상이한 수량 — 충돌 보류(첫 값 자동 선택 금지)", () => {
++  const cells = [
++    share("제1종·제2종 우선주식", 300_000),
++    share("제2종·제3종 우선주식", 300_000),
++    share("제2종우선주식", 200_000),
++    share("제2종우선주식", 250_000),
++  ];
++  const agg = identity.aggregateNewShares(cells);
++  assert.equal(agg.status, "held-conflict");
++  assert.equal(agg.value, null);
++  assert.equal(agg.reason, "same-security-values-conflict");
++  assert.ok(agg.conflicts.includes("same-security-values-conflict"));
++  assert.equal(agg.breakdown ?? null, null, "보류에는 확정 집계 분해가 없다");
++  assert.deepEqual(rolesOf(cells, "NEW_SHARES"), {}, "보류 사례는 확정 역할을 표시하지 않는다");
++  // 함수 직접 호출: 같은 종류 번호의 같은 신원이라도 수량이 다르면 덮어쓰지 않고 보류한다.
++  assert.equal(identity.resolveCompositeUnionTotal(
++    { identity: "제1종·제2종우선주식", value: 300_000 },
++    { identity: "제2종·제3종우선주식", value: 300_000 },
++    [
++      { identity: "제2종우선주식", value: 200_000 },
++      { identity: "제2종우선주식", value: 250_000 },
++    ],
++  ), null);
++});
++
++test("ZJ-03: 동일 종류 번호·서로 다른 증권 역할 — 종류 번호만으로 동일 증권 취급하지 않는다(신원 충돌 보류)", () => {
++  // 감사 §9.3 반례: 제2종 전환우선주 / 제2종 상환우선주 / 제2종 상환전환우선주 는 같은 번호 2 를 쓰지만 다른 증권일 수 있다.
++  const a = share("제1종·제2종 우선주식", 300_000);
++  const b = share("제2종·제3종 우선주식", 300_000);
++  const cells = [a, b, share("제2종 전환우선주식", 200_000), share("제2종 상환우선주식", 100_000)];
++  const agg = identity.aggregateNewShares(cells);
++  assert.equal(agg.status, "held-conflict");
++  assert.equal(agg.value, null, "제2종 X·Y 중 어느 수량이 교집합인지 확정할 수 없다 — 40만·50만 어느 쪽도 확정 금지");
++  assert.equal(agg.reason, "share-identity-unproven");
++  assert.equal(agg.evidence.length, 4);
++  assert.equal(agg.repeatedEvidence.length, 0);
++  assert.deepEqual(rolesOf(cells, "NEW_SHARES"), {});
++  // 함수 직접 호출: 같은 번호의 다른 신원이 오면 덮어쓰지 않고 null(보류).
++  const direct = identity.resolveCompositeUnionTotal(
++    { identity: "제1종·제2종우선주식", value: 300_000 },
++    { identity: "제2종·제3종우선주식", value: 300_000 },
++    [
++      { identity: "제2종전환우선주식", value: 200_000 },
++      { identity: "제2종상환우선주식", value: 200_000 },
++    ],
++  );
++  assert.equal(direct, null, "같은 종류 번호의 다른 신원은 값이 같아도 덮어쓰지 않는다(교정 전: 200,000 키 덮어쓰기로 40만을 확정)");
++  const singleDetail = identity.resolveCompositeUnionTotal(
++    { identity: "제1종·제2종우선주식", value: 300_000 },
++    { identity: "제2종·제3종우선주식", value: 300_000 },
++    [{ identity: "제2종전환우선주식", value: 200_000 }],
++  );
++  assert.equal(singleDetail?.total, 400_000, "교집합 종류 번호의 세부 신원이 하나로 확정되면 포함배제 성립");
++  assert.deepEqual(singleDetail.intersection.map((entry) => entry.identity), ["제2종전환우선주식"]);
++});
++
++test("ZJ-04: 동일 번호 근거의 입력 순서 반전 — 결과·차감 근거가 같다(순서 의존 0)", () => {
++  const valid = [
++    share("제1종·제2종 우선주식", 300_000),
++    share("제2종·제3종 우선주식", 300_000),
++    share("제2종우선주식", 200_000),
++  ];
++  const describe = (list) => {
++    const agg = identity.aggregateNewShares(list);
++    return {
++      status: agg.status, value: agg.value, reason: agg.reason,
++      breakdown: agg.breakdown ?? null,
++      contribution: contributionsOf(list).map((c) => `${c.label}:${c.role}:${c.contribution}`).sort(),
++    };
++  };
++  assert.deepEqual(describe([...valid].reverse()), describe(valid));
++  const conflictDetails = [
++    { identity: "제2종전환우선주식", value: 200_000 },
++    { identity: "제2종상환우선주식", value: 100_000 },
++  ];
++  const A = { identity: "제1종·제2종우선주식", value: 300_000 };
++  const B = { identity: "제2종·제3종우선주식", value: 300_000 };
++  assert.equal(identity.resolveCompositeUnionTotal(A, B, conflictDetails), null);
++  assert.equal(identity.resolveCompositeUnionTotal(A, B, [...conflictDetails].reverse()), null);
++  // 같은 신원·같은 수량 반복의 순서 반전도 같은 교집합 근거.
++  const repeatedNodes = [
++    { identity: "제2종우선주식", value: 200_000 },
++    { identity: "제2종우선주식", value: 200_000 },
++  ];
++  const forward = identity.resolveCompositeUnionTotal(A, B, repeatedNodes);
++  const backward = identity.resolveCompositeUnionTotal(A, B, [...repeatedNodes].reverse());
++  assert.deepEqual(backward, forward);
++  assert.equal(forward?.total, 400_000);
++});
++
++test("ZJ-05: 동일 번호·다른 사건 — 사건 간 교집합 금지(복수 사건 그룹 보류)", () => {
++  const cells = [
++    share("제1종·제2종 우선주식", 300_000, { eventGroupRef: "c2:share#0" }),
++    share("제2종·제3종 우선주식", 300_000, { eventGroupRef: "c2:share#1" }),
++    share("제2종우선주식", 200_000, { eventGroupRef: "c2:share#0" }),
++  ];
++  const agg = identity.aggregateNewShares(cells);
++  assert.equal(agg.status, "held-multiple-event-groups");
++  assert.equal(agg.value, null, "다른 사건의 범위 라벨을 한 교집합으로 묶지 않는다");
++  assert.equal(agg.reason, "multiple-confirmed-event-groups");
++  assert.deepEqual(agg.eventGroups.sort(), ["c2:share#0", "c2:share#1"]);
++  assert.equal(agg.breakdown ?? null, null);
++});
++
++test("ZJ-06: 실제 동일 사건·동일 증권의 정확한 교집합 — 정상 포함배제 결과를 유지한다", () => {
++  const cells = [
++    share("제1종·제2종 우선주식", 300_000, { eventGroupRef: "c2:share#0" }),
++    share("제2종·제3종 우선주식", 300_000, { eventGroupRef: "c2:share#0" }),
++    share("제2종우선주식", 200_000, { eventGroupRef: "c2:share#0" }),
++  ];
++  const agg = identity.aggregateNewShares(cells);
++  assert.equal(agg.status, "resolved");
++  assert.equal(agg.value, 400_000);
++  assert.equal(agg.crossChecks.length, 0, "포함배제 확정은 상위 합계 교차검증이 아니라 breakdown 으로 분해한다");
++  assert.equal(agg.breakdown.resultKind, "composite-union");
++  assert.equal(agg.breakdown.compositeUnion.confirmedUnionTotal, 400_000);
++  assert.equal(agg.breakdown.compositeUnion.intersectionDeduction.sum, 200_000);
++});
++
++/* ═══════════════ EXT-R10-09 — 확정 합집합 vs 부분 TOTAL 하류 재집계 차단 ═══════════════ */
++
++test("R11-09A: 확정 40만과 부분 범위 합계(30만×2)·교집합 차감(20만)을 분리한다 — 역할 단순 합산은 60만/20만/30만으로 어긋난다", () => {
++  const cells = [
++    share("제1종·제2종 우선주식", 300_000),
++    share("제2종·제3종 우선주식", 300_000),
++    share("제2종우선주식", 200_000),
++  ];
++  const agg = identity.aggregateNewShares(cells);
++  assert.equal(agg.value, 400_000);
++  const bd = agg.breakdown;
++  assert.equal(bd.resultKind, "composite-union");
++  assert.equal(bd.confirmedTotal, 400_000);
++  assert.equal(bd.roleReaggregationSafe, false, "부분 범위 TOTAL 이 있는 결과는 역할 재합산 금지");
++  assert.match(bd.roleReaggregationNote, /aggregation\.value/);
++  const additive = bd.contributions.filter((entry) => entry.countsTowardConfirmedTotal);
++  assert.equal(additive.length, 1, "확정 총액에 더해지는 기여는 합집합 하나뿐");
++  assert.equal(additive[0].kind, "COMPOSITE_UNION_CONFIRMED_TOTAL");
++  assert.equal(additive[0].value, 400_000);
++  const subtotals = bd.contributions.filter((entry) => entry.kind === "PARTIAL_RANGE_SUBTOTAL");
++  assert.deepEqual(subtotals.map((entry) => entry.value), [300_000, 300_000]);
++  assert.equal(subtotals.every((entry) => entry.countsTowardConfirmedTotal === false), true);
++  const deduction = bd.contributions.filter((entry) => entry.kind === "INTERSECTION_DEDUCTION");
++  assert.deepEqual(deduction.map((entry) => entry.identity), ["제2종우선주식"]);
++  assert.equal(deduction[0].value, 200_000);
++  assert.equal(deduction[0].countsTowardConfirmedTotal, false);
++  assert.deepEqual(bd.compositeUnion.rangeSubtotals.map((entry) => entry.value), [300_000, 300_000]);
++  assert.deepEqual(bd.compositeUnion.intersectionDeduction.values, [200_000]);
++  assert.equal(bd.compositeUnion.intersectionDeduction.sum, 200_000);
++  // 감사 표의 하류 재산출 4가지와 확정값의 차이를 명시한다.
++  const values = cells.map((c) => c.numericValue);
++  const totalSum = values[0] + values[1];
++  const componentSum = values[2];
++  assert.equal(totalSum, 600_000);
++  assert.equal(componentSum, 200_000);
++  assert.equal(values[0], 300_000);
++  assert.notEqual(totalSum, agg.value);
++  assert.notEqual(componentSum, agg.value);
++  // 셀 주석: 역할은 기존 호환(TOTAL/TOTAL/COMPONENT)이되 기여 의미가 분리돼 있다.
++  const annotated = annotate(cells);
++  const byLabel = Object.fromEntries(annotated.map((c) => [c.label, [c.aggregationRole, c.aggregationContribution]]));
++  assert.deepEqual(byLabel["제1종·제2종 우선주식"], ["TOTAL", "PARTIAL_RANGE_SUBTOTAL"]);
++  assert.deepEqual(byLabel["제2종·제3종 우선주식"], ["TOTAL", "PARTIAL_RANGE_SUBTOTAL"]);
++  assert.deepEqual(byLabel["제2종우선주식"], ["COMPONENT", "INTERSECTION_DEDUCTION"]);
++});
++
++test("R11-09B: 역할만 보고 재합산하려는 하류 호출은 거부되고, 독립 구성요소만 있을 때만 허용된다", () => {
++  const composite = [
++    share("제1종·제2종 우선주식", 300_000),
++    share("제2종·제3종 우선주식", 300_000),
++    share("제2종우선주식", 200_000),
++  ];
++  const blocked = identity.reaggregateShareEvidenceByRole(annotate(composite));
++  assert.equal(blocked.ok, false);
++  assert.equal(blocked.reason, "COMPOSITE_UNION_REQUIRES_CONFIRMED_TOTAL");
++  // 상위 합계(부모 TOTAL)도 역할 합산은 이중 합산이 될 수 있어 거부한다.
++  const parent = [
++    share("제1종우선주식", 100_000),
++    share("제2종우선주식", 200_000),
++    share("제1종·제2종 우선주식", 300_000),
++  ];
++  const parentBlocked = identity.reaggregateShareEvidenceByRole(annotate(parent));
++  assert.equal(parentBlocked.ok, false);
++  assert.equal(parentBlocked.reason, "PARTIAL_TOTAL_REQUIRES_CONFIRMED_TOTAL");
++  // 독립 구성요소만 있으면 역할 재합산이 확정 총액과 일치한다.
++  const independent = [share("보통주식", 100_000), share("제1종우선주식", 200_000)];
++  const allowed = identity.reaggregateShareEvidenceByRole(annotate(independent));
++  assert.equal(allowed.ok, true);
++  assert.equal(allowed.total, identity.aggregateNewShares(independent).value);
++  assert.equal(allowed.total, 300_000);
++  // 보류(충돌) 셀 묶음은 UNKNOWN_CONTRIBUTION 으로 거부한다.
++  const held = [share("보통주식", 100_000), share("보통주식", 200_000)];
++  const heldResult = identity.reaggregateShareEvidenceByRole(annotate(held));
++  assert.equal(heldResult.ok, false);
++});
++
++test("R11-09C: 확정 40만이 추출 → 저장·재수집 JSON 왕복 → 정정 스냅샷 → 재파싱 경로에서 그대로 유지된다", () => {
++  const xml = mk(`${TITLE}${PAD}${T([
++    ["1. 신주의 종류와 수", "정정 전", "정정 후"],
++    ["제1종·제2종 우선주식 (주)", "270,000", "제1종·제2종 우선주식 (주)", "300,000"],
++    ["제2종·제3종 우선주식 (주)", "270,000", "제2종·제3종 우선주식 (주)", "300,000"],
++    ["제2종우선주식 (주)", "180,000", "제2종우선주식 (주)", "200,000"],
++  ])}`);
++  const structured = parse(xml);
++  assert.equal(structured.newShares, 400_000, "추출 결과");
++  // 최초 저장·재수집: JSON 직렬화 왕복 뒤에도 같은 값.
++  const stored = JSON.parse(JSON.stringify({ newShares: structured.newShares, extracted: structured }));
++  assert.equal(stored.newShares, 400_000, "저장·재조회 JSON 왕복");
++  assert.equal(stored.extracted.newShares, 400_000);
++  // 정정 이력 스냅샷(v3, 행 결박) 왕복 뒤에도 같은 값.
++  const env = snapshot.encodeCorrectionHistoryEnvelope({
++    submittedDraft: { newShares: structured.newShares },
++    afterStored: { newShares: structured.newShares },
++    source: "disclosure", operation: "EDIT", restoreOfCorrectionId: null,
++    originReceiptNo: RC, originDisclosureId: 77, originCorrectionId: 5,
++  });
++  const decoded = snapshot.decodeCorrectionHistoryRecord({ correctedExtracted: env, id: 5 });
++  assert.equal(decoded.kind, "direct");
++  assert.equal(decoded.afterStored.newShares, 400_000, "정정 스냅샷");
++  // 재파싱(재수집)도 같은 값.
++  assert.equal(parse(xml).newShares, 400_000, "재수집 재파싱");
++  // 근거 표시 계층에서도 확정값은 역할 합이 아니라 기여 의미로 분리돼 있다.
++  const after = recordsOf(attributionOf(xml)).flatMap((record) => (record.financialCells ?? [])
++    .filter((c) => c.authority === "CONFIRMED" && c.fieldRole === "NEW_SHARES" && c.revisionSide === "AFTER"));
++  assert.equal(after.length, 3);
++  assert.deepEqual(
++    after.map((c) => c.aggregationContribution).sort(),
++    ["INTERSECTION_DEDUCTION", "PARTIAL_RANGE_SUBTOTAL", "PARTIAL_RANGE_SUBTOTAL"],
++  );
++  const annotateFromParse = identity.annotateAggregationRoles(recordsOf(attributionOf(xml)));
++  const blocked = identity.reaggregateShareEvidenceByRole(annotateFromParse.flatMap((r) => r.financialCells ?? []));
++  assert.equal(blocked.ok, false, "종단 판독기 산출 셀에서도 역할 재합산 차단");
++});
+diff --git a/artifacts/api-server/test/d03-r11a-history-binding-hb.test.mjs b/artifacts/api-server/test/d03-r11a-history-binding-hb.test.mjs
+new file mode 100644
+index 0000000..1647114
+--- /dev/null
++++ b/artifacts/api-server/test/d03-r11a-history-binding-hb.test.mjs
+@@ -0,0 +1,221 @@
++/**
++ * D-03 P2-R11-A — 공시 신원 결박과 개별 정정 이력 행 신원 범위 분리 (외부 감사 v8.41 §11.3).
++ *
++ * EXT-R10-12: v3 봉투의 공시 출처 결박(originReceiptNo·originDisclosureId)과 동일 공시 안의
++ *   개별 정정 이력 행(event row) 결박(originCorrectionId)을 별도 축으로 분리한다.
++ *   · attributionBinding V3_ROW_BOUND = 공시 행(disclosure row) 출처 결박(역사적 이름).
++ *   · eventRowBinding = EXACT_ROW_ID_BOUND(행 id 씰 결박) | DISCLOSURE_SCOPE_ONLY(공시 출처만) | NOT_APPLICABLE.
++ *   HB-01~06: 같은 공시·같은 출처의 서로 다른 이력 행 사이 스냅샷 교환을 행 id 결박으로 검출한다.
++ *
++ * 실제 dist 모듈(`dist/lib/correction-history-snapshot.mjs`)을 직접 검증한다. DB·네트워크 없음.
++ *
++ * 사용: node ./build.mjs 이후 node --test test/d03-r11a-history-binding-hb.test.mjs
++ */
++import assert from "node:assert/strict";
++import test from "node:test";
++
++const DIST = new URL("../dist/", import.meta.url).href;
++const mod = await import(`${DIST}lib/correction-history-snapshot.mjs`);
++const {
++  encodeCorrectionHistoryEnvelope, decodeCorrectionHistoryRecord,
++  describeExtractionCorrectionHistory, resolveCorrectionRestoreTarget, isCorrectionRestoreAuthorized,
++} = mod;
++
++const R1 = "209912310000101";
++const R2 = "209912310000202";
++const D1 = 101;
++const D2 = 202;
++const draft = { legacyNote: "제출 초안" };
++const stored = { legacyNote: "실제 저장 결과" };
++const storedB = { legacyNote: "다른 저장 결과" };
++const restored = { legacyNote: "복원 직후" };
++const restoredB = { legacyNote: "복원 직후 B" };
++const t0 = new Date("2026-12-30T09:00:00.000Z");
++
++const row = (id, correctedExtracted, overrides = {}) => ({
++  id, receiptNo: R1, disclosureId: D1, previousExtracted: { legacyNote: "직전" },
++  correctedExtracted, reason: `사유 ${id}`, createdAt: new Date(t0.getTime() + id * 1000), ...overrides,
++});
++/** 행 id 까지 씰로 결박한 v3 봉투(신규 라우트 쓰기 계약). */
++const editForRow = (rowId, o = {}) => encodeCorrectionHistoryEnvelope({
++  submittedDraft: draft, afterStored: stored, source: "disclosure", operation: "EDIT", restoreOfCorrectionId: null,
++  originReceiptNo: R1, originDisclosureId: D1, originCorrectionId: rowId, ...o,
++});
++const restoreForRow = (rowId, restoreOf, o = {}) => encodeCorrectionHistoryEnvelope({
++  submittedDraft: stored, afterStored: restored, source: "disclosure", operation: "RESTORE", restoreOfCorrectionId: restoreOf,
++  originReceiptNo: R1, originDisclosureId: D1, originCorrectionId: rowId, ...o,
++});
++/** 출처만 결박한 종전 v3 봉투(originCorrectionId 없음 — 공시 스코프만). */
++const disclosureOnlyEdit = (o = {}) => encodeCorrectionHistoryEnvelope({
++  submittedDraft: draft, afterStored: stored, source: "disclosure", operation: "EDIT", restoreOfCorrectionId: null,
++  originReceiptNo: R1, originDisclosureId: D1, ...o,
++});
++const baseCtx = { expectedSource: "disclosure", expectedReceiptNo: R1, expectedDisclosureId: D1, scopeComplete: true };
++
++test("HB-01: 동일 공시·동일 원천의 서로 다른 EDIT 행 사이 스냅샷 교환 — 행 id 불일치로 거부", () => {
++  // 정상 대조군: 각 행이 자기 id 에 결박된 봉투를 들고 있으면 verified · 행 결박 표시.
++  const normalA = row(2, editForRow(2));
++  const normalB = row(3, editForRow(3));
++  const normal = describeExtractionCorrectionHistory([normalB, normalA], baseCtx);
++  assert.equal(normal.every((v) => v.attributionStatus === "verified" && v.restorable === true), true);
++  assert.equal(normal.every((v) => v.eventRowBinding === "EXACT_ROW_ID_BOUND"), true);
++  assert.equal(normal.every((v) => v.attributionBinding === "V3_ROW_BOUND"), true);
++  const okDecision = resolveCorrectionRestoreTarget(normalA, { ...baseCtx, scopeRows: [normalA, normalB] });
++  assert.equal(okDecision.kind, "direct");
++  assert.equal(okDecision.authorized, true);
++  assert.equal(okDecision.eventRowBinding, "EXACT_ROW_ID_BOUND");
++  assert.equal(okDecision.originCorrectionId, 2);
++
++  // 교환: 행 2 가 행 3 의 봉투를, 행 3 이 행 2 의 봉투를 든다 — 공시 출처는 같지만 개별 이력 행이 다르다.
++  const swappedA = row(2, editForRow(3));
++  const swappedB = row(3, editForRow(2));
++  const view = describeExtractionCorrectionHistory([swappedB, swappedA], baseCtx);
++  for (const item of view) {
++    assert.equal(item.attributionStatus, "unverified");
++    assert.equal(item.attributionIssue, "ORIGIN_ROW_ID_MISMATCH");
++    assert.equal(item.afterStored, null, "다른 이력 행의 스냅샷을 노출하지 않는다");
++    assert.equal(item.restorable, false);
++    assert.equal(item.restoreBlockedReason, "ATTRIBUTION_MISMATCH");
++    assert.equal(item.originCorrectionId !== null, true);
++    assert.equal(item.eventRowBinding, "EXACT_ROW_ID_BOUND");
++  }
++  const denied = resolveCorrectionRestoreTarget(swappedA, { ...baseCtx, scopeRows: [swappedA, swappedB] });
++  assert.equal(denied.kind, "unverified");
++  assert.equal(denied.issue, "ORIGIN_ROW_ID_MISMATCH");
++  assert.equal(isCorrectionRestoreAuthorized(denied), false);
++});
++
++test("HB-02: 동일 공시의 서로 다른 RESTORE 이력 사이 교환 — 행 id 불일치로 거부", () => {
++  const target = row(8, editForRow(8));
++  const restoreA = row(10, restoreForRow(10, 8, { afterStored: restored }));
++  const restoreB = row(11, restoreForRow(11, 8, { afterStored: restoredB }));
++  const okA = resolveCorrectionRestoreTarget(restoreA, { ...baseCtx, scopeRows: [restoreA, restoreB, target] });
++  assert.equal(okA.kind, "direct");
++  assert.equal(okA.authorized, true);
++  assert.equal(okA.operation, "RESTORE");
++  // 교환: 행 10 이 행 11 의 RESTORE 봉투를 든다.
++  const swapped = row(10, restoreForRow(11, 8, { afterStored: restoredB }));
++  const view = describeExtractionCorrectionHistory([swapped, restoreB, target], baseCtx)[0];
++  assert.equal(view.attributionStatus, "unverified");
++  assert.equal(view.attributionIssue, "ORIGIN_ROW_ID_MISMATCH");
++  assert.equal(view.afterStored, null);
++  const denied = resolveCorrectionRestoreTarget(swapped, { ...baseCtx, scopeRows: [swapped, restoreB, target] });
++  assert.equal(denied.kind, "unverified");
++  assert.equal(denied.issue, "ORIGIN_ROW_ID_MISMATCH");
++  assert.equal(isCorrectionRestoreAuthorized(denied), false);
++});
++
++test("HB-03: 같은 공시 내 다른 정정 사유·시각을 가진 이력 — 행 결박이 있으면 각자 검증되고 교환은 검출된다", () => {
++  const r1 = row(4, editForRow(4), { reason: "사유 A", createdAt: new Date(t0.getTime() + 4000) });
++  const r2 = row(5, editForRow(5), { reason: "사유 B", createdAt: new Date(t0.getTime() + 9000) });
++  const view = describeExtractionCorrectionHistory([r2, r1], baseCtx);
++  assert.equal(view[0].attributionStatus, "verified");
++  assert.equal(view[1].attributionStatus, "verified");
++  assert.equal(view[0].reason, "사유 B");
++  assert.equal(view[1].reason, "사유 A");
++  // 교환 시: 사유 B 행이 사유 A 시점 봉투를 들면 행 id 불일치.
++  const swapped = row(5, editForRow(4), { reason: "사유 B" });
++  assert.equal(describeExtractionCorrectionHistory([swapped], baseCtx)[0].attributionIssue, "ORIGIN_ROW_ID_MISMATCH");
++  // 공시 출처만 결박한 종전 v3(originCorrectionId 없음)는 행 결박을 주장하지 않는다 — 스코프 분리 표시.
++  const disclosureOnly = row(5, disclosureOnlyEdit(), { reason: "사유 B" });
++  const dv = describeExtractionCorrectionHistory([disclosureOnly], baseCtx)[0];
++  assert.equal(dv.attributionStatus, "verified", "공시 출처 결박은 유효");
++  assert.equal(dv.eventRowBinding, "DISCLOSURE_SCOPE_ONLY", "개별 이력 행 결박은 없음 — 같은 계약으로 주장하지 않는다");
++  assert.equal(dv.originCorrectionId, null);
++  assert.equal(dv.attributionBinding, "V3_ROW_BOUND");
++});
++
++test("HB-04: 같은 공시의 과거 정정 스냅샷이 신규 이력에 연결 — 과거 행 id 결박이 새 행에서 불일치", () => {
++  const past = row(2, editForRow(2));
++  const fresh = row(6, editForRow(2, { submittedDraft: { legacyNote: "과거 스냅샷 재사용" } }));
++  const view = describeExtractionCorrectionHistory([fresh, past], baseCtx)[0];
++  assert.equal(view.attributionStatus, "unverified");
++  assert.equal(view.attributionIssue, "ORIGIN_ROW_ID_MISMATCH");
++  assert.equal(view.afterStored, null);
++  assert.equal(view.restorable, false);
++  const denied = resolveCorrectionRestoreTarget(fresh, { ...baseCtx, scopeRows: [fresh, past] });
++  assert.equal(denied.kind, "unverified");
++  assert.equal(denied.issue, "ORIGIN_ROW_ID_MISMATCH");
++  // 새 행이 자기 id 로 정상 결박되면 검증된다.
++  const proper = row(6, editForRow(6));
++  assert.equal(describeExtractionCorrectionHistory([proper], baseCtx)[0].attributionStatus, "verified");
++});
++
++test("HB-05: 정상적으로 동일한 내용이 두 번 정정된 경우 — 각 행이 자기 id 로 결박되면 둘 다 verified(거짓 양성 0)", () => {
++  const first = editForRow(7);
++  const second = editForRow(8); // 같은 초안·같은 저장 결과라도 행 id 가 다르면 씰·계보가 다르다
++  assert.notEqual(first.integrity, second.integrity, "행 id 가 씰에 포함돼 같은 내용도 씰이 다르다");
++  const r7 = row(7, first);
++  const r8 = row(8, second);
++  const view = describeExtractionCorrectionHistory([r8, r7], baseCtx);
++  assert.equal(view[0].attributionStatus, "verified");
++  assert.equal(view[0].restorable, true);
++  assert.equal(view[1].attributionStatus, "verified");
++  assert.equal(view[1].restorable, true);
++  assert.deepEqual(view[0].afterStored, view[1].afterStored);
++  // 두 행이 같은 봉투를 복제하면(한쪽이 다른 행 봉투) 그 행만 불일치.
++  const duplicated = row(8, first);
++  const mixed = describeExtractionCorrectionHistory([duplicated, r7], baseCtx);
++  assert.equal(mixed[0].attributionIssue, "ORIGIN_ROW_ID_MISMATCH");
++  assert.equal(mixed[1].attributionStatus, "verified");
++});
++
++test("HB-06: 동일 접수번호의 disclosure 와 backfill 이력 — 행별 결박·원천별 독립 처리, 교환은 검출", () => {
++  const disclosureRow = row(11, editForRow(11, { source: "disclosure" }));
++  const backfillRow = row(12, editForRow(12, { source: "backfill" }));
++  const agnostic = describeExtractionCorrectionHistory([backfillRow, disclosureRow], { ...baseCtx, expectedSource: null });
++  assert.deepEqual(agnostic.map((v) => [v.attributionStatus, v.restorable, v.eventRowBinding]), [
++    ["verified", true, "EXACT_ROW_ID_BOUND"],
++    ["verified", true, "EXACT_ROW_ID_BOUND"],
++  ]);
++  const asDisclosure = describeExtractionCorrectionHistory([backfillRow, disclosureRow], baseCtx);
++  assert.equal(asDisclosure[0].restorable, false);
++  assert.equal(asDisclosure[0].restoreBlockedReason, "SOURCE_MISMATCH", "원천 분리는 행 결박과 별개 축으로 유지");
++  assert.equal(asDisclosure[1].restorable, true);
++  assert.equal(resolveCorrectionRestoreTarget(backfillRow, { ...baseCtx, expectedSource: "backfill" }).kind, "direct");
++  assert.equal(resolveCorrectionRestoreTarget(backfillRow, baseCtx).kind, "source_mismatch");
++  // 같은 접수번호의 두 원천 이력 행 사이 봉투 교환 → 행 id 불일치.
++  const swappedBackfill = row(12, editForRow(11, { source: "backfill" }));
++  const swapView = describeExtractionCorrectionHistory([swappedBackfill], { ...baseCtx, expectedSource: null })[0];
++  assert.equal(swapView.attributionStatus, "unverified");
++  assert.equal(swapView.attributionIssue, "ORIGIN_ROW_ID_MISMATCH");
++});
++
++test("HB-S1: 행 id 결박 씰 무결성 — originCorrectionId 변조·형상 오류·부분 출처 거부, 종전 v3 는 호환", () => {
++  const env = editForRow(9);
++  assert.equal(env.originCorrectionId, 9);
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: env, id: 9 }).originCorrectionId, 9);
++  // 행 id 변조 → 씰 불일치.
++  const tampered = { ...env, originCorrectionId: 10 };
++  const decodedTampered = decodeCorrectionHistoryRecord({ correctedExtracted: tampered, id: 10 });
++  assert.equal(decodedTampered.kind, "malformed");
++  assert.equal(decodedTampered.issue, "ENVELOPE_INTEGRITY_MISMATCH");
++  // 형상 오류(0·문자열·소수·안전 정수 밖) → INVALID_ENVELOPE_SHAPE.
++  for (const bad of [0, -1, "9", 1.5, 9007199254740993]) {
++    assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: { ...env, originCorrectionId: bad }, id: 9 }).issue, "INVALID_ENVELOPE_SHAPE", String(bad));
++  }
++  // 인코딩 거부: 잘못된 행 id · 행 id 만 단독 제공.
++  assert.throws(() => encodeCorrectionHistoryEnvelope({
++    submittedDraft: draft, afterStored: stored, source: "disclosure", operation: "EDIT", restoreOfCorrectionId: null,
++    originReceiptNo: R1, originDisclosureId: D1, originCorrectionId: 0,
++  }), /ORIGIN_ROW_ID_INVALID/);
++  assert.throws(() => encodeCorrectionHistoryEnvelope({
++    submittedDraft: draft, afterStored: stored, source: "disclosure", operation: "EDIT", restoreOfCorrectionId: null,
++    originCorrectionId: 5,
++  }), /ORIGIN_PROVENANCE_ABSENT/);
++  // 종전 v3(originCorrectionId 없음) 호환 — 공시 스코프만, 행 결박 없음.
++  const legacyV3 = disclosureOnlyEdit();
++  assert.equal("originCorrectionId" in legacyV3, false);
++  const decoded = decodeCorrectionHistoryRecord({ correctedExtracted: legacyV3, id: 9 });
++  assert.equal(decoded.kind, "direct");
++  assert.equal(decoded.originCorrectionId, null);
++  const view = describeExtractionCorrectionHistory([row(9, legacyV3)], baseCtx)[0];
++  assert.equal(view.attributionStatus, "verified");
++  assert.equal(view.eventRowBinding, "DISCLOSURE_SCOPE_ONLY");
++  // v2 에 originCorrectionId 를 덧붙이면 허용 키 위반.
++  const v2 = encodeCorrectionHistoryEnvelope({ submittedDraft: draft, afterStored: stored, source: "disclosure", operation: "EDIT", restoreOfCorrectionId: null });
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: { ...v2, originCorrectionId: 5 }, id: 5 }).issue, "UNEXPECTED_ENVELOPE_KEY");
++  // 다른 공시(출처 불일치)는 행 id 보다 먼저 출처 불일치로 격리된다.
++  const foreign = row(9, env, { receiptNo: R2, disclosureId: D2 });
++  assert.equal(describeExtractionCorrectionHistory([foreign], { ...baseCtx, expectedReceiptNo: R2, expectedDisclosureId: D2 })[0].attributionIssue, "ORIGIN_PROVENANCE_MISMATCH");
++});
+diff --git a/artifacts/api-server/test/d03-r11a-ownership-ow.test.mjs b/artifacts/api-server/test/d03-r11a-ownership-ow.test.mjs
+new file mode 100644
+index 0000000..5f1b3a9
+--- /dev/null
++++ b/artifacts/api-server/test/d03-r11a-ownership-ow.test.mjs
+@@ -0,0 +1,242 @@
++/**
++ * D-03 P2-R11-A — 공동 소유 단위 0원 충돌·충돌 금액 하한 의미 (외부 감사 v8.41 §10.4·§10.5).
++ *
++ * EXT-R10-10: 같은 소유 단위의 명시적 0원 vs 양수 충돌 검출 — OW-01~06.
++ *   명시적 금액 근거 집합(0원 포함, 충돌 판정)과 양수 기여 집합(합계)을 분리한다.
++ *   명시적 0원 ≠ 금액 미기재(null) ≠ 금액 보류(HELD).
++ * EXT-R10-11: 충돌 금액이 있을 때 보수적 하한(conservativeLowerBound)과 실현 가능한 최소 합계
++ *   (possibleTotalMin)를 구분하고, totalInvestmentAmount 가 미확정 보수 하한임을 표지한다.
++ *
++ * `assessFinancialConsistency` 는 `routes/admin/shared.ts` 의 순수 함수다. 이 시험은 esbuild 로 그 모듈 하나만
++ * 번들해 실제 제품 함수를 직접 호출한다(DB·네트워크 없음). 기존 공개 계약·기존 시험 기대값 무변경.
++ *
++ * 사용: node --experimental-strip-types --test test/d03-r11a-ownership-ow.test.mjs
++ */
++import assert from "node:assert/strict";
++import test from "node:test";
++import { build } from "esbuild";
++import { rmSync } from "node:fs";
++import { fileURLToPath } from "node:url";
++
++process.env.NODE_ENV = "test";
++process.env.DATABASE_URL ||= "postgres://r11a:r11a@127.0.0.1:5499/r11a";
++
++const outfile = fileURLToPath(new URL(`./.r11a-shared-${process.pid}.mjs`, import.meta.url));
++await build({
++  entryPoints: [fileURLToPath(new URL("../src/routes/admin/shared.ts", import.meta.url))],
++  bundle: true, platform: "node", format: "esm", target: "node22", outfile, logLevel: "error",
++  external: ["pino", "pino-http", "pino-pretty", "thread-stream", "pino-file"],
++  banner: {
++    js: "import { createRequire as __cr } from \"node:module\"; const require = __cr(import.meta.url);"
++      + " const __filename = new URL(import.meta.url).pathname; const __dirname = __filename.replace(/\\/[^/]+$/, \"\");",
++  },
++});
++const { assessFinancialConsistency } = await import(`file://${outfile}`);
++test.after(() => { try { rmSync(outfile, { force: true }); } catch { /* 정리 실패 무시 */ } });
++
++const EOK = 100_000_000; // 1억
++const won = (eok) => eok * EOK;
++const row = (over = {}) => ({
++  name: "그룹 G", allocationRowKey: "ROW-A", ownership: "GROUP_TOTAL", investmentAmount: won(70), ...over,
++});
++const extracted = (recipientDetails, fundingAmount) => ({ fundingAmount, legacyNote: "R11A", recipientDetails });
++const overlapOf = (assessment) => assessment.warnings.find((w) => w.code === "UNVERIFIED_SCOPE_OWNERSHIP_OVERLAP");
++const unit = (assessment, unitKey) => assessment.ownershipAmountSummary.units.find((u) => u.unitKey === unitKey);
++
++/* ═══════════════ EXT-R10-10 — 명시적 0원 vs 양수 충돌 (OW-01~06) ═══════════════ */
++
++test("OW-01: 동일 그룹 0원·70억 — 명시적 0원을 금액 근거 집합에 포함해 CONFLICT 를 검출한다", () => {
++  const input = extracted([
++    row({ allocationRowKey: "ROW-OW01A", ownershipRef: "G-OW01", investmentAmount: 0 }),
++    row({ allocationRowKey: "ROW-OW01B", ownershipRef: "G-OW01", investmentAmount: won(70) }),
++  ], won(200));
++  const assessment = assessFinancialConsistency(input);
++  // 교정 전: `(amount ?? 0) <= 0 continue` 로 0원 행이 제외되어 금액 집합 {70억} 하나 → 충돌 누락·WITHIN.
++  const w = overlapOf(assessment);
++  assert.ok(w, "0원과 70억은 같은 그룹 전체 금액에 대한 서로 다른 주장 — 근거 충돌 경고");
++  assert.equal(w.ownershipEvidenceStatus, "CONFLICT");
++  assert.equal(w.fundingComparison, "WITHIN", "금액은 조달 이내여도 근거 충돌은 독립 보고");
++  assert.ok(w.ownershipAmbiguityCodes.includes("EXPLICIT_ZERO_VS_POSITIVE_CONFLICT"));
++  assert.equal(w.conservativeLowerBound, 0);
++  assert.equal(w.possibleTotalMin, 0);
++  assert.equal(w.possibleTotalMax, won(70));
++  assert.equal(assessment.state, "UNVERIFIED_SCOPE");
++  const u = unit(assessment, "group:G-OW01");
++  assert.deepEqual(u.explicitAmounts, [0, won(70)]);
++  assert.deepEqual(u.positiveAmounts, [won(70)]);
++  assert.equal(u.zeroAmountClaims, 1);
++  assert.equal(u.amountConflict, true);
++  assert.equal(u.zeroPositiveConflict, true);
++  assert.equal(u.missingAmountRows, 0);
++  assert.equal(u.heldAmountRows, 0);
++});
++
++test("OW-02: 동일 그룹 0원·0원 — 정상 0원 유지(충돌 아님)", () => {
++  const input = extracted([
++    row({ allocationRowKey: "ROW-OW02A", ownershipRef: "G-OW02", investmentAmount: 0 }),
++    row({ allocationRowKey: "ROW-OW02B", ownershipRef: "G-OW02", investmentAmount: 0 }),
++  ], won(200));
++  const assessment = assessFinancialConsistency(input);
++  assert.deepEqual(assessment.warnings, [], "0원끼리는 상충이 아니다");
++  assert.equal(assessment.state, "CONSISTENT");
++  const u = unit(assessment, "group:G-OW02");
++  assert.deepEqual(u.explicitAmounts, [0]);
++  assert.deepEqual(u.positiveAmounts, []);
++  assert.equal(u.zeroAmountClaims, 2);
++  assert.equal(u.amountConflict, false);
++  assert.equal(u.zeroPositiveConflict, false);
++  // 0원은 양수 기여로 승격되지 않는다 — 저장된 0원 행 자체는 그대로 남는다.
++  assert.equal(input.recipientDetails.every((r) => r.investmentAmount === 0), true);
++});
++
++test("OW-03: 동일 그룹 null·70억 — 금액 미기재(null)는 0원도 충돌도 아니다", () => {
++  const input = extracted([
++    row({ allocationRowKey: "ROW-OW03A", ownershipRef: "G-OW03", investmentAmount: null }),
++    row({ allocationRowKey: "ROW-OW03B", ownershipRef: "G-OW03", investmentAmount: won(70) }),
++  ], won(200));
++  const assessment = assessFinancialConsistency(input);
++  assert.deepEqual(assessment.warnings, [], "미기재 행은 서로 다른 금액 주장이 아니다");
++  assert.equal(assessment.state, "CONSISTENT");
++  const u = unit(assessment, "group:G-OW03");
++  assert.deepEqual(u.explicitAmounts, [won(70)]);
++  assert.equal(u.zeroAmountClaims, 0, "null 을 명시적 0원으로 세지 않는다");
++  assert.equal(u.missingAmountRows, 1, "미기재 근거는 별도 보존");
++  assert.equal(u.amountConflict, false);
++  assert.equal(u.zeroPositiveConflict, false);
++});
++
++test("OW-04: 동일 그룹 HELD·70억 — 보류(HELD) 근거를 0원·미기재와 구분하고 보존 보고한다", () => {
++  const input = extracted([
++    row({ allocationRowKey: "ROW-OW04A", ownershipRef: "G-OW04", amountStatus: "HELD", investmentAmount: null }),
++    row({ allocationRowKey: "ROW-OW04B", ownershipRef: "G-OW04", investmentAmount: won(70) }),
++  ], won(200));
++  const assessment = assessFinancialConsistency(input);
++  const w = overlapOf(assessment);
++  assert.ok(w, "같은 단위의 HELD 금액 보류 근거가 있으면 조달 이내라도 근거 보존을 보고한다");
++  assert.equal(w.ownershipEvidenceStatus, "UNVERIFIED");
++  assert.equal(w.fundingComparison, "WITHIN");
++  assert.ok(w.ownershipAmbiguityCodes.includes("JOINT_UNIT_AMOUNT_HELD"));
++  assert.ok(!w.ownershipAmbiguityCodes.includes("EXPLICIT_ZERO_VS_POSITIVE_CONFLICT"), "HELD 를 0원 충돌로 오인하지 않는다");
++  assert.equal(w.conservativeLowerBound, won(70));
++  assert.equal(w.possibleTotalMin, won(70));
++  assert.equal(w.possibleTotalMax, won(70));
++  const u = unit(assessment, "group:G-OW04");
++  assert.equal(u.heldAmountRows, 1);
++  assert.equal(u.missingAmountRows, 0, "HELD 를 금액 미기재로 승격하지 않는다");
++  assert.equal(u.zeroAmountClaims, 0);
++  assert.deepEqual(u.explicitAmounts, [won(70)]);
++});
++
++test("OW-05: 서로 다른 그룹 0원·70억 — 독립 정상값(충돌 아님)", () => {
++  const input = extracted([
++    row({ allocationRowKey: "ROW-OW05A", ownershipRef: "G-OW05A", investmentAmount: 0 }),
++    row({ allocationRowKey: "ROW-OW05B", ownershipRef: "G-OW05B", investmentAmount: won(70) }),
++  ], won(200));
++  const assessment = assessFinancialConsistency(input);
++  assert.deepEqual(assessment.warnings, [], "다른 소유 단위의 0원과 70억은 각각 독립 정상값");
++  assert.equal(assessment.state, "CONSISTENT");
++  const a = unit(assessment, "group:G-OW05A");
++  const b = unit(assessment, "group:G-OW05B");
++  assert.deepEqual(a.explicitAmounts, [0]);
++  assert.deepEqual(b.explicitAmounts, [won(70)]);
++  assert.equal(a.amountConflict, false);
++  assert.equal(b.amountConflict, false);
++  assert.equal(a.zeroPositiveConflict || b.zeroPositiveConflict, false);
++});
++
++test("OW-06: 두 행 순서 반전 — 판정·신원·요약이 같다", () => {
++  const rows01 = [
++    row({ allocationRowKey: "ROW-OW06A", ownershipRef: "G-OW06", investmentAmount: 0 }),
++    row({ allocationRowKey: "ROW-OW06B", ownershipRef: "G-OW06", investmentAmount: won(70) }),
++  ];
++  const rows04 = [
++    row({ allocationRowKey: "ROW-OW06C", ownershipRef: "G-OW06H", amountStatus: "HELD", investmentAmount: null }),
++    row({ allocationRowKey: "ROW-OW06D", ownershipRef: "G-OW06H", investmentAmount: won(70) }),
++  ];
++  const warningSignature = (w) => ({
++    code: w.code, classification: w.classification, identity: w.identity,
++    ownershipEvidenceStatus: w.ownershipEvidenceStatus, fundingComparison: w.fundingComparison,
++    ownershipAmbiguityCodes: w.ownershipAmbiguityCodes ?? [],
++    conservativeLowerBound: w.conservativeLowerBound, possibleTotalMin: w.possibleTotalMin, possibleTotalMax: w.possibleTotalMax,
++    feasibleMinStatus: w.feasibleMinStatus, totalInvestmentAmountKind: w.totalInvestmentAmountKind,
++  });
++  for (const rows of [rows01, rows04]) {
++    const forward = assessFinancialConsistency(extracted(rows, won(200)));
++    const backward = assessFinancialConsistency(extracted([...rows].reverse(), won(200)));
++    assert.equal(forward.warnings.length, 1);
++    assert.equal(backward.warnings.length, 1);
++    assert.deepEqual(warningSignature(backward.warnings[0]), warningSignature(forward.warnings[0]), "경고 신원·판정 순서 불변");
++    assert.deepEqual(backward.ownershipAmountSummary, forward.ownershipAmountSummary, "요약 순서 불변");
++    assert.equal(backward.state, forward.state);
++  }
++});
++
++/* ═══════════════ EXT-R10-11 — 보수적 하한 vs 실현 가능한 최소 합계 ═══════════════ */
++
++test("R11-11A: 그룹 {70억,90억} + 미확인 90억 — 하한 70억이 아니라 실현 가능한 최소 90억을 구분한다", () => {
++  const input = extracted([
++    row({ allocationRowKey: "ROW-11A1", ownershipRef: "G-11A", investmentAmount: won(70) }),
++    row({ allocationRowKey: "ROW-11A2", ownershipRef: "G-11A", investmentAmount: won(90) }),
++    row({ allocationRowKey: "ROW-11AU", investmentAmount: won(90) }), // 소유 근거 없는 미확인 공동 행
++  ], won(200));
++  const assessment = assessFinancialConsistency(input);
++  const w = overlapOf(assessment);
++  assert.ok(w);
++  assert.equal(w.ownershipEvidenceStatus, "CONFLICT");
++  assert.equal(w.conservativeLowerBound, won(70), "수학적 보수 하한(충돌 주장 최소 70억)");
++  assert.equal(w.possibleTotalMin, won(90), "실현 가능한 해석: G=90억·미확인 90억 중복 → 90억 (G=70억·독립 → 160억)");
++  assert.equal(w.possibleTotalMax, won(180), "최대: G=90억 + 미확인 90억 독립");
++  assert.equal(w.feasibleMinStatus, "EXACT");
++  assert.equal(w.totalInvestmentAmount, won(70), "기존 호환 필드는 보수 하한");
++  assert.equal(w.totalInvestmentAmountKind, "UNCONFIRMED_CONSERVATIVE_LOWER_BOUND", "확정 금액으로 재사용 금지 표지");
++  assert.equal(w.fundingComparison, "WITHIN");
++  assert.equal(w.derivedRatioPercent, 35, "하한 70억 / 조달 200억");
++});
++
++test("R11-11B: 그룹 {70억} + 미확인 90억 — 실현 가능 최소 = 보수 하한 = 160억", () => {
++  const input = extracted([
++    row({ allocationRowKey: "ROW-11B1", ownershipRef: "G-11B", investmentAmount: won(70) }),
++    row({ allocationRowKey: "ROW-11BU", investmentAmount: won(90) }),
++  ], won(100));
++  const assessment = assessFinancialConsistency(input);
++  const w = overlapOf(assessment);
++  assert.ok(w);
++  assert.equal(w.ownershipEvidenceStatus, "UNVERIFIED");
++  assert.equal(w.conservativeLowerBound, won(160));
++  assert.equal(w.possibleTotalMin, won(160));
++  assert.equal(w.possibleTotalMax, won(160));
++  assert.equal(w.fundingComparison, "DEFINITE_EXCESS");
++  assert.equal(w.feasibleMinStatus, "EXACT");
++});
++
++test("R11-11C: R10B-07 회귀 — 그룹 {70억,90억} + 미확인 60억: 최소 130억~최대 150억 유지", () => {
++  const input = extracted([
++    row({ allocationRowKey: "ROW-11C1", ownershipRef: "G-11C", investmentAmount: won(70) }),
++    row({ allocationRowKey: "ROW-11C2", ownershipRef: "G-11C", investmentAmount: won(90) }),
++    row({ allocationRowKey: "ROW-11CU", investmentAmount: won(60) }),
++  ], won(200));
++  const assessment = assessFinancialConsistency(input);
++  const w = overlapOf(assessment);
++  assert.ok(w);
++  assert.equal(w.ownershipEvidenceStatus, "CONFLICT");
++  assert.equal(w.conservativeLowerBound, won(130));
++  assert.equal(w.possibleTotalMin, won(130));
++  assert.equal(w.possibleTotalMax, won(150));
++  assert.equal(w.feasibleMinStatus, "EXACT");
++});
++
++test("R11-11D: R10B-01 회귀 — 명시 그룹 60억 + 미확인 60억: 60억~120억 유지", () => {
++  const input = extracted([
++    row({ allocationRowKey: "ROW-11D1", ownershipRef: "G-11D", investmentAmount: won(60) }),
++    row({ allocationRowKey: "ROW-11DU", investmentAmount: won(60) }),
++  ], won(100));
++  const assessment = assessFinancialConsistency(input);
++  const w = overlapOf(assessment);
++  assert.ok(w);
++  assert.equal(w.ownershipEvidenceStatus, "UNVERIFIED");
++  assert.equal(w.conservativeLowerBound, won(60));
++  assert.equal(w.possibleTotalMin, won(60));
++  assert.equal(w.possibleTotalMax, won(120));
++  assert.equal(w.fundingComparison, "POSSIBLE_EXCESS");
++  assert.equal(w.derivedRatioPercent, 60);
++});
+diff --git a/artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs b/artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs
+new file mode 100644
+index 0000000..54fa2a2
+--- /dev/null
++++ b/artifacts/api-server/test/d03-r11a-v3-semantic-mapping.test.mjs
+@@ -0,0 +1,420 @@
++/**
++ * D-03 P2-R11-A — v2 → v3 계약 전환으로 가려진 16건 업무 의미 대응 (외부 감사 v8.41 §12).
++ *
++ * EXT-R10-13 (BLOCKER): 기존 동결 시험 16건(r5c 4·r6c 3·r7c 5·r8c 4)은 v2 봉투 형식 단언 때문에 실패하지만,
++ *   그 시험이 보호하던 업무 목적(복원 권한·원천 일치·귀속 범위·이력 계보)은 현행 v3 봉투에서 별도로 입증돼야 한다.
++ *   이 파일은 감사 권고의 3분류를 새 시험으로 구현한다.
++ *     · FROZEN-V2  — 기존 4파일 16건 실패는 그대로 동결(삭제·기대 교체 금지). 파일: d03-r5c/r6c/r7c/r8c. 아래 매핑 JSON 참조.
++ *     · LEGACY-V2  — LV2-01~04: 과거 v2 봉투는 내용 표시만, 자동 쓰기 복원 차단(UNVERIFIED_LEGACY_V2) 정책 검증.
++ *     · SEMANTIC-V3 — SV3-01~16: 각 동결 시험이 보호하던 업무 의미를 현행 v3(공시 출처 + 개별 행 id 결박)에서 검증.
++ *       각 시험은 차단 사유가 UNVERIFIED_LEGACY_V2 가 아니라 원래의 업무 분기(SOURCE_MISMATCH·FOREIGN_SCOPE 등)에
++ *       실제로 도달함을 단언한다 — 교정 전에는 v2 게이트가 앞을 막아 이 분기에 도달하지 못했다.
++ *
++ * 실제 dist 모듈(`dist/lib/correction-history-snapshot.mjs`)을 직접 검증한다. DB·네트워크 없음.
++ * 사용: node ./build.mjs 이후 node --test test/d03-r11a-v3-semantic-mapping.test.mjs
++ */
++import assert from "node:assert/strict";
++import test from "node:test";
++
++const DIST = new URL("../dist/", import.meta.url).href;
++const mod = await import(`${DIST}lib/correction-history-snapshot.mjs`);
++const {
++  encodeCorrectionHistoryEnvelope, decodeCorrectionHistoryRecord,
++  describeExtractionCorrectionHistory, resolveCorrectionRestoreTarget, isCorrectionRestoreAuthorized,
++} = mod;
++
++const R1 = "209912310000101";
++const R2 = "209912310000202";
++const D1 = 101;
++const D2 = 202;
++const draft = { legacyNote: "제출 초안", marketCapRatio: 10 };
++const stored = { legacyNote: "실제 저장 결과", lowestAdjustmentPrice: 9000 };
++const restored = { legacyNote: "복원 직후 저장 결과", lowestAdjustmentPrice: 9000 };
++const t0 = new Date("2026-12-30T09:00:00.000Z");
++
++const row = (id, correctedExtracted, overrides = {}) => ({
++  id, receiptNo: R1, disclosureId: D1, previousExtracted: { legacyNote: "직전" },
++  correctedExtracted, reason: `사유 ${id}`, createdAt: new Date(t0.getTime() + id * 1000), ...overrides,
++});
++/** 현행 v3 봉투 — 공시 출처 + 개별 이력 행 id 결박. */
++const v3Edit = (rowId, o = {}) => encodeCorrectionHistoryEnvelope({
++  submittedDraft: draft, afterStored: stored, source: "disclosure", operation: "EDIT", restoreOfCorrectionId: null,
++  originReceiptNo: R1, originDisclosureId: D1, originCorrectionId: rowId, ...o,
++});
++const v3Restore = (rowId, restoreOf, o = {}) => encodeCorrectionHistoryEnvelope({
++  submittedDraft: stored, afterStored: restored, source: "disclosure", operation: "RESTORE", restoreOfCorrectionId: restoreOf,
++  originReceiptNo: R1, originDisclosureId: D1, originCorrectionId: rowId, ...o,
++});
++/** 과거 v2 봉투 — 출처 미결박(자동 쓰기 복원 불가 상태). */
++const v2Edit = (o = {}) => encodeCorrectionHistoryEnvelope({
++  submittedDraft: draft, afterStored: stored, source: "disclosure", operation: "EDIT", restoreOfCorrectionId: null, ...o,
++});
++const baseCtx = { expectedSource: "disclosure", expectedReceiptNo: R1, expectedDisclosureId: D1, scopeComplete: true };
++
++/* ═══════════════ LEGACY-V2 — 과거 v2 봉투 조회·복원 차단 정책 (LV2-01~04) ═══════════════ */
++
++test("LV2-01: 과거 v2 봉투는 내용 스냅샷만 표시하고 자동 쓰기 복원 권한을 주지 않는다(UNVERIFIED_LEGACY_V2)", () => {
++  const legacyRow = row(2, v2Edit());
++  const view = describeExtractionCorrectionHistory([legacyRow], baseCtx)[0];
++  assert.equal(view.afterStoredBasis, "DIRECT_SNAPSHOT");
++  assert.deepEqual(view.afterStored, stored);
++  assert.equal(view.restorable, false);
++  assert.equal(view.restoreBlockedReason, "UNVERIFIED_LEGACY_V2");
++  assert.equal(view.attributionBinding, "V2_CONTENT_ONLY");
++  assert.equal(view.eventRowBinding, "NOT_APPLICABLE");
++  assert.equal(view.envelopeVersion, 2);
++  assert.equal(view.attributionStatus, "verified", "v2 는 공시 출처를 대조하지 않지만 기존 행 범위 귀속 계약은 유지");
++  const decision = resolveCorrectionRestoreTarget(legacyRow, { ...baseCtx, scopeRows: [legacyRow] });
++  assert.equal(decision.kind, "unverified");
++  assert.equal(decision.issue, "UNVERIFIED_LEGACY_V2");
++  assert.equal(isCorrectionRestoreAuthorized(decision), false);
++});
++
++test("LV2-02: 과거 v2 의 원천 불일치는 원천 분기까지 가지 않고 v2 차단이 먼저 적용된다(가려짐 경계 보존)", () => {
++  const legacyBackfill = row(5, v2Edit({ source: "backfill" }));
++  const view = describeExtractionCorrectionHistory([legacyBackfill], baseCtx)[0];
++  assert.equal(view.restorable, false);
++  assert.equal(view.restoreBlockedReason, "UNVERIFIED_LEGACY_V2", "교정 전 시험이 원천 분기를 확인했다면 v2 게이트가 그 앞을 막는다");
++  const decision = resolveCorrectionRestoreTarget(legacyBackfill, { ...baseCtx, scopeRows: [legacyBackfill] });
++  assert.equal(decision.kind, "unverified");
++  assert.equal(decision.issue, "UNVERIFIED_LEGACY_V2");
++});
++
++test("LV2-03: 과거 v2 의 다른 공시 참조도 같은 v2 차단으로 보인다 — 업무 분기 검증은 SEMANTIC-V3 가 따로 입증", () => {
++  const r10 = row(10, encodeCorrectionHistoryEnvelope({
++    submittedDraft: stored, afterStored: restored, source: "disclosure", operation: "RESTORE", restoreOfCorrectionId: 7,
++  }));
++  // 조회 순서상 대상이 범위 밖(partial)으로 보이는 v2 RESTORE 도 원천·대상 분기 대신 v2 차단으로 표시된다.
++  const view = describeExtractionCorrectionHistory([r10], { expectedSource: "disclosure" });
++  assert.equal(view[0].restoreBlockedReason, "UNVERIFIED_LEGACY_V2");
++  assert.equal(view[0].attributionIssue, "RESTORE_TARGET_OUT_OF_VIEW", "귀속은 partial 이지만 쓰기 복원은 v2 차단이 먼저다");
++  assert.equal(view[0].restorable, false);
++  assert.equal(view[0].eventRowBinding, "NOT_APPLICABLE");
++});
++
++test("LV2-04: v2 봉투에 v3 출처 키를 덧붙이면 허용 키 위반으로 격리된다", () => {
++  const mixed = { ...v2Edit(), originReceiptNo: R1, originDisclosureId: D1 };
++  const decoded = decodeCorrectionHistoryRecord({ correctedExtracted: mixed, id: 2 });
++  assert.equal(decoded.kind, "malformed");
++  assert.equal(decoded.issue, "UNEXPECTED_ENVELOPE_KEY");
++  const mixedRow = { ...v2Edit(), originCorrectionId: 2 };
++  assert.equal(decodeCorrectionHistoryRecord({ correctedExtracted: mixedRow, id: 2 }).issue, "UNEXPECTED_ENVELOPE_KEY");
++});
++
++/* ═══════════════ SEMANTIC-V3 — 동결 16건이 보호하던 업무 의미 (SV3-01~16) ═══════════════ */
++
++test("SV3-01 ← r5c H-13/질의: v3 직접 스냅샷 행만 afterStored 노출 · restorable=true · 추정 참조 null", () => {
++  const env = v3Edit(2);
++  const rows = describeExtractionCorrectionHistory([row(2, env)], baseCtx);
++  assert.equal(rows[0].afterStoredBasis, "DIRECT_SNAPSHOT");
++  assert.deepEqual(rows[0].afterStored, stored);
++  assert.deepEqual(rows[0].correctedExtracted, draft, "API 호환: correctedExtracted 는 제출 초안(봉투 해제)");
++  assert.equal(rows[0].snapshotSource, "disclosure");
++  assert.equal(rows[0].restorable, true);
++  assert.equal(rows[0].restoreBlockedReason, null);
++  assert.equal(rows[0].inferredReferenceCorrectionId, null);
++  assert.equal(rows[0].attributionStatus, "verified");
++  assert.equal(rows[0].attributionBinding, "V3_ROW_BOUND");
++  assert.equal(rows[0].eventRowBinding, "EXACT_ROW_ID_BOUND");
++});
++
++test("SV3-02 ← r5c H-03/질의: 원천 불일치(backfill 이력 → disclosure 기대)는 DIRECT 여도 restorable=false·SOURCE_MISMATCH", () => {
++  const env = v3Edit(5, { source: "backfill" });
++  const rows = describeExtractionCorrectionHistory([row(5, env)], baseCtx);
++  assert.equal(rows[0].afterStoredBasis, "DIRECT_SNAPSHOT");
++  assert.equal(rows[0].snapshotSource, "backfill");
++  assert.equal(rows[0].restorable, false);
++  assert.equal(rows[0].restoreBlockedReason, "SOURCE_MISMATCH", "v2 차단이 아니라 원천 분기 도달");
++  assert.notEqual(rows[0].attributionIssue, "UNVERIFIED_LEGACY_V2");
++  const agnostic = describeExtractionCorrectionHistory([row(5, env)], { ...baseCtx, expectedSource: null });
++  assert.equal(agnostic[0].restorable, true);
++  assert.equal(agnostic[0].restoreBlockedReason, null);
++});
++
++test("SV3-03 ← r5c H-13/판정: DIRECT + 원천 일치에서만 direct 결정(스냅샷·연산·복원 대상 id 반환)", () => {
++  const r9 = row(9, v3Restore(9, 7));
++  const r7 = row(7, v3Edit(7));
++  const d = resolveCorrectionRestoreTarget(r9, { ...baseCtx, scopeRows: [r9, r7] });
++  assert.equal(d.kind, "direct");
++  assert.deepEqual(d.snapshot, restored);
++  assert.equal(d.operation, "RESTORE");
++  assert.equal(d.restoreOfCorrectionId, 7);
++  assert.equal(d.source, "disclosure");
++  assert.equal(d.attributionStatus, "verified");
++  assert.equal(d.authorized, true);
++  assert.equal(isCorrectionRestoreAuthorized(d), true);
++  assert.equal(resolveCorrectionRestoreTarget(null, { expectedSource: "disclosure" }), null);
++  // 행 신원 없는 합성 호출은 내용 direct 호환만 유지, 쓰기 권한은 거부(HT-20 계약).
++  const synthetic = resolveCorrectionRestoreTarget({ correctedExtracted: v3Edit(2) }, { expectedSource: "disclosure", hasLaterRow: true });
++  assert.equal(synthetic.kind, "direct");
++  assert.equal(synthetic.attributionStatus, "unverified");
++  assert.equal(synthetic.attributionIssue, "ROW_IDENTITY_ABSENT");
++  assert.equal(synthetic.authorized, false);
++});
++
++test("SV3-04 ← r5c H-03/판정: DIRECT + 원천 불일치는 source_mismatch 결정", () => {
++  const r5 = row(5, v3Edit(5, { source: "backfill" }));
++  const d = resolveCorrectionRestoreTarget(r5, { ...baseCtx, scopeRows: [r5] });
++  assert.equal(d.kind, "source_mismatch");
++  assert.equal(d.snapshotSource, "backfill");
++  assert.equal(d.expectedSource, "disclosure");
++});
++
++test("SV3-05 ← r6c EXT-R5-11/정상 RESTORE: 선행 이력을 가리키는 v3 RESTORE 봉투는 direct 로 유지된다", () => {
++  const env = v3Restore(10, 3, { source: "backfill" });
++  const decoded = decodeCorrectionHistoryRecord({ correctedExtracted: env, id: 10 });
++  assert.equal(decoded.kind, "direct");
++  assert.equal(decoded.operation, "RESTORE");
++  assert.equal(decoded.restoreOfCorrectionId, 3);
++  assert.equal(decoded.envelopeVersion, 3);
++  const rows = [row(10, env), row(3, v3Edit(3, { source: "backfill" }))];
++  const described = describeExtractionCorrectionHistory(rows, { expectedSource: "backfill", expectedReceiptNo: R1, expectedDisclosureId: D1, scopeComplete: true });
++  assert.equal(described[0].afterStoredBasis, "DIRECT_SNAPSHOT");
++  assert.equal(described[0].restorationOperation, "RESTORE");
++  assert.equal(described[0].restoreOfCorrectionId, 3);
++  assert.equal(described[0].restorable, true);
++  const decision = resolveCorrectionRestoreTarget(rows[0], { expectedSource: "backfill", expectedReceiptNo: R1, expectedDisclosureId: D1, scopeComplete: true, scopeRows: rows });
++  assert.equal(decision.kind, "direct");
++  assert.equal(decision.operation, "RESTORE");
++  assert.equal(decision.restoreOfCorrectionId, 3);
++  assert.equal(decision.authorized, true);
++  assert.deepEqual(decision.snapshot, restored);
++});
++
++test("SV3-06 ← r6c EXT-R5-12/형상: v3 봉투의 허용 외 키·필수 키 누락·버전 불일치·형상 오류를 코드별로 격리한다", () => {
++  const env = v3Edit(2);
++  const issueOf = (raw) => decodeCorrectionHistoryRecord({ correctedExtracted: raw, id: 2 }).issue;
++  assert.equal(issueOf({ ...env, adminNote: "x" }), "UNEXPECTED_ENVELOPE_KEY");
++  const missing = { ...env };
++  delete missing.submittedDraft;
++  assert.equal(issueOf(missing), "INVALID_ENVELOPE_SHAPE");
++  for (const version of [1, 4, "3", null]) {
++    assert.equal(issueOf({ ...env, __d03CorrectionHistory: version }), "UNSUPPORTED_ENVELOPE_VERSION", `version=${String(version)}`);
++  }
++  assert.equal(issueOf({ ...env, __d03CorrectionHistory: 2 }), "UNEXPECTED_ENVELOPE_KEY", "v3 봉투를 v2 로 낮추면 출처 키가 허용 외 키");
++  assert.equal(issueOf({ ...env, afterStored: [] }), "INVALID_ENVELOPE_SHAPE");
++  assert.equal(issueOf({ ...env, submittedDraft: "x" }), "INVALID_ENVELOPE_SHAPE");
++  assert.equal(issueOf({ ...env, integrity: "" }), "ENVELOPE_INTEGRITY_MISSING");
++  const noReceipt = { ...env };
++  delete noReceipt.originReceiptNo;
++  assert.equal(issueOf(noReceipt), "INVALID_ENVELOPE_SHAPE", "v3 는 출처가 없으면 형상 오류");
++  assert.equal(issueOf({ ...env, originDisclosureId: null }), "INVALID_ENVELOPE_SHAPE");
++  assert.equal(issueOf({ ...env, originCorrectionId: 0 }), "INVALID_ENVELOPE_SHAPE");
++  assert.equal(issueOf({ ...v2Edit(), originReceiptNo: R1 }), "UNEXPECTED_ENVELOPE_KEY", "v2 는 출처 키를 허용하지 않는다");
++});
++
++test("SV3-07 ← r6c EXT-R5-13/원천 신뢰: 씰로 보호된 source 가 기대 원천과 다르면 조회 restorable=false·복원 source_mismatch", () => {
++  const env = v3Edit(7, { source: "backfill" });
++  const r7 = row(7, env);
++  const mismatch = describeExtractionCorrectionHistory([r7], baseCtx);
++  assert.equal(mismatch[0].afterStoredBasis, "DIRECT_SNAPSHOT");
++  assert.equal(mismatch[0].snapshotSource, "backfill");
++  assert.equal(mismatch[0].restorable, false);
++  assert.equal(mismatch[0].restoreBlockedReason, "SOURCE_MISMATCH");
++  const decision = resolveCorrectionRestoreTarget(r7, { ...baseCtx, scopeRows: [r7] });
++  assert.equal(decision.kind, "source_mismatch");
++  assert.equal(decision.snapshotSource, "backfill");
++  assert.equal(decision.expectedSource, "disclosure");
++  const ok = resolveCorrectionRestoreTarget(r7, { expectedSource: "backfill", expectedReceiptNo: R1, expectedDisclosureId: D1, scopeComplete: true, scopeRows: [r7] });
++  assert.equal(ok.kind, "direct");
++  assert.equal(ok.source, "backfill");
++  assert.deepEqual(ok.snapshot, stored);
++  assert.equal(ok.authorized, true);
++  const agnostic = describeExtractionCorrectionHistory([r7], { ...baseCtx, expectedSource: null });
++  assert.equal(agnostic[0].restorable, true);
++  assert.equal(agnostic[0].snapshotSource, "backfill");
++});
++
++test("SV3-08 ← r7c HT-01: 동일 공시·동일 원천의 정상 직접 스냅샷 → 귀속 verified·DIRECT_SNAPSHOT·restorable", () => {
++  const env = v3Edit(2);
++  const rows = [row(2, env)];
++  const d = describeExtractionCorrectionHistory(rows, baseCtx);
++  assert.equal(d[0].afterStoredBasis, "DIRECT_SNAPSHOT");
++  assert.equal(d[0].restorable, true);
++  assert.equal(d[0].restoreBlockedReason, null);
++  assert.equal(d[0].attributionStatus, "verified");
++  assert.equal(d[0].attributionIssue, null);
++  assert.deepEqual(d[0].afterStored, stored);
++  const dec = resolveCorrectionRestoreTarget(rows[0], { ...baseCtx, scopeRows: rows });
++  assert.equal(dec.kind, "direct");
++  assert.equal(dec.attributionStatus, "verified");
++  assert.equal(dec.attributionIssue, null);
++  assert.deepEqual(dec.snapshot, stored);
++  assert.equal(dec.authorized, true);
++});
++
++test("SV3-09 ← r7c HT-02: 동일 공시·다른 원천 → 귀속 verified, 원천 불일치로 restorable=false·SOURCE_MISMATCH", () => {
++  const env = v3Edit(2, { source: "backfill" });
++  const rows = [row(2, env)];
++  const d = describeExtractionCorrectionHistory(rows, { expectedSource: "disclosure", expectedReceiptNo: R1 });
++  assert.equal(d[0].afterStoredBasis, "DIRECT_SNAPSHOT");
++  assert.equal(d[0].snapshotSource, "backfill");
++  assert.equal(d[0].restorable, false);
++  assert.equal(d[0].restoreBlockedReason, "SOURCE_MISMATCH");
++  assert.equal(d[0].attributionStatus, "verified");
++  assert.equal(d[0].attributionIssue, null);
++  const dec = resolveCorrectionRestoreTarget(rows[0], { expectedSource: "disclosure", expectedReceiptNo: R1, scopeRows: rows });
++  assert.equal(dec.kind, "source_mismatch");
++  assert.equal(dec.snapshotSource, "backfill");
++  const ok = describeExtractionCorrectionHistory(rows, { expectedSource: "backfill", expectedReceiptNo: R1 });
++  assert.equal(ok[0].restorable, true);
++  assert.equal(ok[0].attributionStatus, "verified");
++});
++
++test("SV3-10 ← r7c HT-05: 선행 ID 이지만 다른 공시의 이력을 참조 → RESTORE_TARGET_FOREIGN_SCOPE", () => {
++  const r10 = row(10, v3Restore(10, 7));
++  const targetForeign = row(7, v3Edit(7, { originReceiptNo: R2, originDisclosureId: D2 }), { receiptNo: R2, disclosureId: D2 });
++  const rows = [r10, row(9, v3Edit(9)), targetForeign];
++  const d = describeExtractionCorrectionHistory(rows, { expectedSource: "disclosure" });
++  assert.equal(d[0].attributionStatus, "unverified");
++  assert.equal(d[0].attributionIssue, "RESTORE_TARGET_FOREIGN_SCOPE");
++  assert.equal(d[0].afterStored, null);
++  assert.equal(d[0].restorable, false);
++  assert.equal(d[0].restoreBlockedReason, "ATTRIBUTION_MISMATCH");
++  assert.equal(d[2].attributionIssue, "RECEIPT_SCOPE_MISMATCH");
++  const dec = resolveCorrectionRestoreTarget(r10, { expectedSource: "disclosure", expectedReceiptNo: R1, expectedDisclosureId: D1, scopeComplete: true, scopeRows: rows });
++  assert.equal(dec.kind, "unverified");
++  assert.equal(dec.issue, "RESTORE_TARGET_FOREIGN_SCOPE");
++  // 같은 disclosure_id 라도 접수번호가 다르면 다른 공시 이력 참조로 거부.
++  const foreignSameDisclosure = row(7, v3Edit(7, { originReceiptNo: R2, originDisclosureId: D1 }), { receiptNo: R2, disclosureId: D1 });
++  const dSame = describeExtractionCorrectionHistory([r10, foreignSameDisclosure], { expectedSource: "disclosure", expectedReceiptNo: R1 });
++  assert.equal(dSame[0].attributionStatus, "unverified");
++  assert.equal(dSame[0].attributionIssue, "RESTORE_TARGET_FOREIGN_SCOPE");
++  assert.equal(dSame[0].restorable, false);
++  // 같은 접수번호·같은 원천 대상이면 verified.
++  const okRows = [r10, row(7, v3Edit(7))];
++  const ok = describeExtractionCorrectionHistory(okRows, baseCtx);
++  assert.equal(ok[0].attributionStatus, "verified");
++  assert.equal(ok[0].restorable, true);
++});
++
++test("SV3-11 ← r7c HT-07: 이력 ID를 전달하지 않는 호출부 — describe fail-closed, resolve 내용 direct + 귀속 미검증 플래그", () => {
++  const env = v3Edit(2);
++  const noIdRow = {
++    receiptNo: R1, disclosureId: D1, previousExtracted: { legacyNote: "직전" }, correctedExtracted: env,
++    reason: "사유", createdAt: t0,
++  };
++  const dNoId = describeExtractionCorrectionHistory([noIdRow], baseCtx);
++  assert.equal(dNoId[0].attributionStatus, "unverified");
++  assert.equal(dNoId[0].attributionIssue, "ROW_IDENTITY_ABSENT");
++  assert.equal(dNoId[0].afterStored, null);
++  assert.equal(dNoId[0].afterStoredBasis, "UNVERIFIED");
++  assert.equal(dNoId[0].restorable, false);
++  assert.equal(dNoId[0].restoreBlockedReason, "ATTRIBUTION_MISMATCH");
++  const dNoReceipt = describeExtractionCorrectionHistory([row(2, env, { receiptNo: "" })], baseCtx);
++  assert.equal(dNoReceipt[0].attributionStatus, "unverified");
++  assert.equal(dNoReceipt[0].attributionIssue, "ROW_IDENTITY_ABSENT");
++  assert.equal(dNoReceipt[0].restorable, false);
++  const raw = decodeCorrectionHistoryRecord({ correctedExtracted: env });
++  assert.equal(raw.kind, "direct");
++  const dec = resolveCorrectionRestoreTarget({ correctedExtracted: env }, { expectedSource: "disclosure", hasLaterRow: true });
++  assert.equal(dec.kind, "direct");
++  assert.equal(dec.attributionStatus, "unverified");
++  assert.equal(dec.attributionIssue, "ROW_IDENTITY_ABSENT");
++  assert.equal(dec.authorized, false);
++  const full = row(2, env);
++  const dec2 = resolveCorrectionRestoreTarget(full, { ...baseCtx, scopeRows: [full] });
++  assert.equal(dec2.kind, "direct");
++  assert.equal(dec2.attributionStatus, "verified");
++  assert.equal(dec2.attributionIssue, null);
++  assert.equal(dec2.authorized, true);
++});
++
++test("SV3-12 ← r7c HT-08: 레거시 이력과 신규 이력 혼재 조회 — 행별 귀속·신뢰 근거 분리", () => {
++  const rows = [
++    row(4, v3Restore(4, 3)),
++    row(3, v3Edit(3)),
++    row(2, { legacyNote: "레거시 초안 #2" }),
++    row(1, { legacyNote: "레거시 초안 #1" }),
++  ];
++  const d = describeExtractionCorrectionHistory(rows, baseCtx);
++  assert.equal(d[0].attributionStatus, "verified");
++  assert.equal(d[0].attributionIssue, null);
++  assert.equal(d[0].afterStoredBasis, "DIRECT_SNAPSHOT");
++  assert.equal(d[0].restorationOperation, "RESTORE");
++  assert.equal(d[0].restoreOfCorrectionId, 3);
++  assert.equal(d[0].restorable, true);
++  assert.equal(d[1].attributionStatus, "verified");
++  assert.equal(d[1].afterStoredBasis, "DIRECT_SNAPSHOT");
++  assert.equal(d[1].restorable, true);
++  for (const legacy of [d[2], d[3]]) {
++    assert.equal(legacy.attributionStatus, "not_applicable");
++    assert.equal(legacy.attributionIssue, null);
++    assert.equal(legacy.afterStoredBasis, "NEXT_BEFORE_INFERRED");
++    assert.equal(legacy.afterStored, null);
++    assert.equal(legacy.restorable, false);
++    assert.equal(legacy.restoreBlockedReason, "INFERRED_BASIS");
++    assert.equal(legacy.eventRowBinding, "NOT_APPLICABLE");
++  }
++  const rows2 = [row(4, { legacyNote: "레거시 최신" }), row(3, v3Edit(3))];
++  const d2 = describeExtractionCorrectionHistory(rows2, { expectedSource: "disclosure", expectedReceiptNo: R1, expectedDisclosureId: D1 });
++  assert.equal(d2[0].afterStoredBasis, "CURRENT_INFERRED");
++  assert.equal(d2[0].attributionStatus, "not_applicable");
++  assert.equal(d2[0].restorable, false);
++  assert.equal(d2[1].attributionStatus, "verified");
++  assert.equal(d2[1].restorable, true);
++});
++
++test("SV3-13 ← r8c HT-09·HT-10: 범위 안 직접 조회 verified authorized / 최근 50건 밖은 조회 partial 은닉 후 정확 조회로 복원", () => {
++  const r10 = row(10, v3Restore(10, 7));
++  const rows = [r10, row(7, v3Edit(7))];
++  const d = describeExtractionCorrectionHistory(rows, baseCtx)[0];
++  assert.equal(d.attributionStatus, "verified");
++  assert.equal(d.restorable, true);
++  const dec = resolveCorrectionRestoreTarget(r10, { ...baseCtx, scopeRows: rows });
++  assert.equal(dec.kind, "direct");
++  assert.equal(dec.authorized, true);
++  assert.equal(isCorrectionRestoreAuthorized(dec), true);
++
++  const r100 = row(100, v3Restore(100, 2));
++  const bigList = Array.from({ length: 50 }, (_, i) => row(99 - i, v3Edit(99 - i)));
++  const loose = describeExtractionCorrectionHistory([r100, ...bigList], { ...baseCtx, scopeComplete: false })[0];
++  assert.equal(loose.attributionStatus, "partial");
++  assert.equal(loose.attributionIssue, "RESTORE_TARGET_OUT_OF_VIEW");
++  assert.equal(loose.restorable, false);
++  assert.equal(loose.afterStored, null);
++  assert.equal(loose.afterStoredBasis, "UNVERIFIED");
++  const exact = resolveCorrectionRestoreTarget(r100, { ...baseCtx, scopeRows: [r100, row(2, v3Edit(2))] });
++  assert.equal(exact.kind, "direct");
++  assert.equal(exact.authorized, true);
++  const looseDecision = resolveCorrectionRestoreTarget(r100, { ...baseCtx, scopeComplete: false });
++  assert.equal(looseDecision.kind, "unverified");
++  assert.equal(looseDecision.issue, "RESTORE_TARGET_OUT_OF_VIEW");
++  assert.equal("snapshot" in looseDecision, false);
++});
++
++test("SV3-14 ← r8c HT-18: RESTORE가 RESTORE를 참조 — 대상이 범위 안 직접 스냅샷이면 1단계 신뢰, 범위 밖이면 거부", () => {
++  const r10 = row(10, v3Restore(10, 9));
++  const r9 = row(9, v3Restore(9, 8));
++  const r8 = row(8, v3Edit(8));
++  const inScope = resolveCorrectionRestoreTarget(r10, { ...baseCtx, scopeRows: [r10, r9, r8] });
++  assert.equal(inScope.kind, "direct");
++  assert.equal(inScope.authorized, true);
++  const outScope = resolveCorrectionRestoreTarget(r10, { ...baseCtx, scopeRows: [r10] });
++  assert.equal(outScope.kind, "unverified");
++  assert.equal(outScope.issue, "RESTORE_TARGET_MISSING");
++});
++
++test("SV3-15 ← r8c HT-20: 행 신원 없는 직접 복원 호출 — 내용 direct 는 단위 호환으로만, 쓰기 권한은 authorized=false", () => {
++  const env = v3Edit(2);
++  const dec = resolveCorrectionRestoreTarget({ correctedExtracted: env }, { expectedSource: "disclosure" });
++  assert.equal(dec.kind, "direct");
++  assert.equal(dec.attributionStatus, "unverified");
++  assert.equal(dec.attributionIssue, "ROW_IDENTITY_ABSENT");
++  assert.equal(dec.authorized, false);
++  assert.equal(isCorrectionRestoreAuthorized(dec), false);
++  assert.equal(isCorrectionRestoreAuthorized(null), false);
++  assert.equal(isCorrectionRestoreAuthorized({ kind: "unverified" }), false);
++});
++
++test("SV3-16 ← r8c HT-21: 정상 disclosure·backfill 동일 접수번호 → 원천별 독립 처리", () => {
++  const rows = [row(2, v3Edit(2, { source: "backfill" })), row(1, v3Edit(1, { source: "disclosure" }))];
++  const agnostic = describeExtractionCorrectionHistory(rows, { ...baseCtx, expectedSource: null });
++  assert.deepEqual(agnostic.map((x) => [x.attributionStatus, x.restorable]), [["verified", true], ["verified", true]]);
++  const asDisclosure = describeExtractionCorrectionHistory(rows, baseCtx);
++  assert.equal(asDisclosure[0].restorable, false);
++  assert.equal(asDisclosure[0].restoreBlockedReason, "SOURCE_MISMATCH");
++  assert.equal(asDisclosure[1].restorable, true);
++  assert.equal(resolveCorrectionRestoreTarget(rows[0], { ...baseCtx, expectedSource: "backfill" }).kind, "direct");
++  assert.equal(resolveCorrectionRestoreTarget(rows[0], baseCtx).kind, "source_mismatch");
++});

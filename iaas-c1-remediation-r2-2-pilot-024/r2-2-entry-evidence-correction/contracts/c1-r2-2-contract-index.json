@@ -1,0 +1,251 @@
+{
+ "record_type": "IAAS_C1_R2_2_CONTRACT_INDEX",
+ "schema": "iaas-c1-r2-2.contract-index.1",
+ "generated_at_kst": "2026-12-31T21:00:00+09:00",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.2",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-023",
+ "source_round": 4,
+ "boundary": {
+  "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.2",
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-023",
+  "source_round": 4,
+  "source_commit": "dd2727a04ec8ebb019f2fa4669d8a769edbb12c8",
+  "parent_reference_commit": "c90dbcafc27fb422e255cb0178a4c62b76d1ba03",
+  "status": "R2_2_DESIGN_ONLY_NOT_IMPLEMENTED_NOT_APPROVED",
+  "approval_issued": false,
+  "real_execution_layer_ready": false,
+  "pre_a": "NOT_RUN",
+  "hk_d7": "NOT_ISSUED",
+  "real_product_663": "NOT_RUN",
+  "execution": "BLOCKED",
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "iaas_only": true,
+  "c1_implementation": "NOT_IMPLEMENTED"
+ },
+ "application_order": [
+  "1. PILOT-022 부모 원본: rhk103/DART- commit c90dbcafc27fb422e255cb0178a4c62b76d1ba03 (iaas-c1-remediation-r2-pilot-022/) — 무변경 참조",
+  "2. PILOT-023 유효 정정: rhk103/DART- commit dd2727a04ec8ebb019f2fa4669d8a769edbb12c8 (iaas-c1-remediation-r2-1-pilot-023/) — 무변경 참조. R2.1 PATCH-01~07 적용 뷰가 R2.2 패치의 베이스다.",
+  "3. R2.2 추가 정정(누적 적용): PILOT-024로 게시되는 본 패키지의 PATCH-R2-2-01~03을 R2.1 적용 뷰 사본 위에 적용한다(완전 교체 아님).",
+  "4. 최종 유효 적용 뷰: cumulative_applied_view(PATCH-R2-2-01 -> anchor cadence, PATCH-R2-2-02 -> eligibility separation, PATCH-R2-2-03 -> single execution sequence). R2.2 계약 4종이 위 항목의 대응 규범을 대체한다."
+ ],
+ "astra_requests": {
+  "R2.2-MR-01": {
+   "paths": [
+    "contracts/c1-r2-2-first-entry-and-ledger-rollback-contract.json",
+    "contracts/c1-r2-2-first-entry-and-ledger-rollback-contract.json#state_evaluation_rules",
+    "patches/PATCH-R2-2-03.json",
+    "evidence/entry-state-truth-table.json",
+    "evidence/entry-state-inputs-r4-ce.json"
+   ]
+  },
+  "R2.2-MR-02": {
+   "paths": [
+    "contracts/c1-r2-2-anchor-a2-reason-payload-contract.json",
+    "patches/PATCH-R2-2-01.json",
+    "fixtures/fixture-recovery-resolution-pre-a1.json",
+    "fixtures/fixture-first-dispatch-zero-receipts.json",
+    "fixtures/fixture-candidate-progress.json",
+    "fixtures/fixture-pre-final-acceptance.json",
+    "fixtures/fixture-anchor-reobservation.json"
+   ]
+  },
+  "R2.2-MR-03": {
+   "paths": [
+    "contracts/c1-r2-2-credential-lifecycle-and-single-execution-sequence-order-contract.json",
+    "patches/PATCH-R2-2-02.json",
+    "patches/PATCH-R2-2-03.json",
+    "evidence/applied-views-r2-2.json"
+   ]
+  },
+  "R2.2-MR-04": {
+   "paths": [
+    "verify_r2_2_integrated.py",
+    "evidence/verification-result.json",
+    "evidence/entry-state-truth-table.json",
+    "evidence/r4-ce-01-12-state-evaluation.json",
+    "SHA256SUMS.txt"
+   ]
+  }
+ },
+ "contracts": [
+  {
+   "path": "contracts/c1-r2-2-first-entry-and-ledger-rollback-contract.json",
+   "sha256": "848c5a8261585ecdf407dddae5367370cf166617d491f37a73c15795244ca021",
+   "bytes": 29085,
+   "findings": [
+    "C1R21-N01"
+   ],
+   "astra_request": "R2.2-MR-01",
+   "summary_ko": "N01: START_AUTHORIZED와 EFFECT 분리, 독립 최초 진입 증명 FEP-01~06, 상태 평가 규칙 DER-01_R2_2~14_R2_2, HSA-P1/P2 확장(bound_run_identity·start_authorization_seq·prestart 스냅샷)"
+  },
+  {
+   "path": "contracts/c1-r2-2-anchor-a2-reason-payload-contract.json",
+   "sha256": "3285c70bb2d32cbbc95d012c5ec5b690356915dad8bb5751891c06ad8cfe5268",
+   "bytes": 14655,
+   "findings": [
+    "C1R21-N02"
+   ],
+   "astra_request": "R2.2-MR-02",
+   "summary_ko": "N02: A2 사유별 완전 payload 계약, A1 이전 RECOVERY_RESOLUTION 적용 제외·대체 근거, 영수증 0 FIRST_DISPATCH_FIXED 허용, 재열람 vs 신규 발급"
+  },
+  {
+   "path": "contracts/c1-r2-2-credential-lifecycle-and-single-execution-sequence-order-contract.json",
+   "sha256": "2cbb4987b0160d0ab2479e2edc1dbc59b7bae507892101fe56de0bf5de68e805",
+   "bytes": 8442,
+   "findings": [
+    "C1R21-N03"
+   ],
+   "astra_request": "R2.2-MR-03",
+   "summary_ko": "N03: S04-G1 실효 권한 검증 결과(ES04) 생산 순서와 소비 자격 평가 순서 단일 시퀀스 고정, S08 entry gate·DISPATCH_ELIGIBLE 진입/종료 순서"
+  },
+  {
+   "path": "contracts/c1-r2-2-state-verifier-contract.json",
+   "sha256": "3a1cba7c10bf8a780fcf270db40d7943e016e7e192810e5d825872e325571627",
+   "bytes": 7065,
+   "findings": [
+    "C1R21-N04"
+   ],
+   "astra_request": "R2.2-MR-04",
+   "summary_ko": "N04: 상태 기반 통합 검사기 요구 의미(정적 구조와 정상 상태 충족 가능성 분리), S08 필수 원소 목록, R4-CE-01~12 커버리지"
+  }
+ ],
+ "patches": [
+  {
+   "path": "patches/PATCH-R2-2-01.json",
+   "sha256": "8d169ab507efb2c4dbd68189c9d5998ace58d8af3322ff284afe61c6f90ba3ec",
+   "bytes": 8046,
+   "findings": [
+    "C1R21-N02"
+   ],
+   "summary_ko": "A2 공통 필수 증거 제거 -> 사유별 완전 payload·재열람 구분 (R2.1 PATCH-03 적용 뷰 위 누적)",
+   "target_original": "downloads/iaas-c1-r2-a-sequence-ledger-20261231/contracts/c1-r2a-anchor-cadence-contract.json",
+   "base_r2_1_patch_id": "PATCH-03",
+   "base_r2_1_view_sha256": "59c05e0a95f264a76f258bba42340cef06989ededc70383da2098a256bd84fe7",
+   "cumulative_applied_view_sha256": "d53c94d01fd9a0f2d981844bef115a0137c9136def7440159b5513d0bf742f49",
+   "cumulative_applied_view_bytes": 22641
+  },
+  {
+   "path": "patches/PATCH-R2-2-02.json",
+   "sha256": "1c0eabf6e3a8df790d945f35b5ade22a0dd2149606619e3255f94a178234b161",
+   "bytes": 16844,
+   "findings": [
+    "C1R21-N01",
+    "C1R21-N03"
+   ],
+   "summary_ko": "CONSUMPTION/DISPATCH 자격 원소 + 최초 진입 확인 원소, atoms 갱신, S04-G1 순서 규칙 (R2.1 PATCH-04 적용 뷰 위 누적)",
+   "target_original": "downloads/iaas-c1-r2-a-sequence-ledger-20261231/contracts/c1-r2a-eligibility-separation-contract.json",
+   "base_r2_1_patch_id": "PATCH-04",
+   "base_r2_1_view_sha256": "9ce4eb1ff45ecb17e8ef5993756ba6e2cfa0d8a3d632cbb7b7934bbbe1ede5d6",
+   "cumulative_applied_view_sha256": "567f317d8b3a1516ef26cd2feb63458529fd9212cd6164e95fa6fc97800a09f7",
+   "cumulative_applied_view_bytes": 23167
+  },
+  {
+   "path": "patches/PATCH-R2-2-03.json",
+   "sha256": "3b6762842b5aef14eca49b0167d8105be86d6f69c2036e34985518a9771fdf11",
+   "bytes": 9615,
+   "findings": [
+    "C1R21-N01",
+    "C1R21-N03",
+    "C1R21-N04"
+   ],
+   "summary_ko": "S04 최초 진입 확인·S04-G1a/G1b 선행 순서, S08 entry gate 3원소 추가·DISPATCH_ELIGIBLE 종료 재확인, SR-11~13 (R2.1 PATCH-06 적용 뷰 위 누적)",
+   "target_original": "downloads/iaas-c1-r2-a-sequence-ledger-20261231/contracts/c1-r2a-single-execution-sequence.json",
+   "base_r2_1_patch_id": "PATCH-06",
+   "base_r2_1_view_sha256": "ef6017b7fe54e242a3c130dceb3741a7c1e91f2020779fa4454c17f0ab700260",
+   "cumulative_applied_view_sha256": "1ec521216f8461fab057ee6c4ada9e21f998b2744f03e27941d5a3bf9e0d0206",
+   "cumulative_applied_view_bytes": 32675
+  }
+ ],
+ "fixtures": [
+  {
+   "path": "fixtures/fixture-recovery-resolution-pre-a1.json",
+   "sha256": "590331fa424a3cc4c93adba03350401ce0dd9be0fe88c7d286308d82a236d47c",
+   "bytes": 4596,
+   "fixture_id": "FIX-RECOVERY-RESOLUTION-PRE-A1",
+   "counterexample": "R4-CE-03"
+  },
+  {
+   "path": "fixtures/fixture-first-dispatch-zero-receipts.json",
+   "sha256": "fcd177b593457bf85db83b89a228ce7df4f2629ad84554c97a8b508451b564f8",
+   "bytes": 4012,
+   "fixture_id": "FIX-FIRST-DISPATCH-ZERO-RECEIPTS",
+   "counterexample": "R4-CE-04"
+  },
+  {
+   "path": "fixtures/fixture-candidate-progress.json",
+   "sha256": "3f19adf9c86dbc7aea40ea5f1392018abb3388700470b6671a0fc3c0f3ef41ea",
+   "bytes": 2703,
+   "fixture_id": "FIX-CANDIDATE-PROGRESS",
+   "counterexample": "R2.2-MR-02"
+  },
+  {
+   "path": "fixtures/fixture-pre-final-acceptance.json",
+   "sha256": "df03656aa765d7266e0df895b2a026ae83c47804fc38036681838ff50e395c0c",
+   "bytes": 3154,
+   "fixture_id": "FIX-PRE-FINAL-ACCEPTANCE",
+   "counterexample": "R2.2-MR-02"
+  },
+  {
+   "path": "fixtures/fixture-anchor-reobservation.json",
+   "sha256": "e158d749d77bbb36a8ded47a94279c5e4a86406029c5096abc261827687129f0",
+   "bytes": 2679,
+   "fixture_id": "FIX-ANCHOR-REOBSERVATION",
+   "counterexample": "R4-CE-11"
+  }
+ ],
+ "reports": [
+  {
+   "path": "00-R2-2-CHANGELOG.md",
+   "role": "R2.2 변경 정본(N01~N04 해소·적용 순서·R2.1 대비 delta·DG 현황·투명 고지)"
+  },
+  {
+   "path": "01-FINDINGS-CLOSURE-MATRIX.json",
+   "role": "C1R21-N01~N04 폐쇄 매트릭스(변경 파일·패치·검사·R4-CE·잔여 한계)"
+  },
+  {
+   "path": "02-DIFF-SUMMARY-R2-2.md",
+   "role": "R2.1 적용 뷰 대비 R2.2 적용 뷰 차이표(패치별 포인터·해시)"
+  },
+  {
+   "path": "03-R4-COUNTEREXAMPLES-R2-2.md",
+   "role": "R4-CE-01~12 상태 기반 결과 표(정상 모델 수락·결함 모델 거부)"
+  },
+  {
+   "path": "verify_r2_2_integrated.py",
+   "role": "R2.2 통합 검사기(상태 기반 평가·정상 경로 도달 가능성·R2.1 회귀)"
+  },
+  {
+   "path": "run_r4_ce_state_evaluation.py",
+   "role": "R4-CE-01~12 상태 평가 단독 실행 스크립트"
+  },
+  {
+   "path": "evidence/entry-state-inputs-r4-ce.json",
+   "role": "R4-CE-01~12 입력 상태·fixture 참조"
+  },
+  {
+   "path": "evidence/entry-state-truth-table.json",
+   "role": "S04/S08 entry 상태 진실표(계약 규칙으로 계산)"
+  },
+  {
+   "path": "evidence/r4-ce-01-12-state-evaluation.json",
+   "role": "R4-CE-01~12 상태 계산 결과(정상 모델·결함 모델·부작용·재사용·자동재개 상태)"
+  },
+  {
+   "path": "evidence/applied-views-r2-2.json",
+   "role": "R2.1·R2.2 적용 뷰 해시·바이트 기록"
+  },
+  {
+   "path": "evidence/verification-result.json",
+   "role": "통합 검사기 실행 결과"
+  },
+  {
+   "path": "evidence/preservation-905-recheck.json",
+   "role": "보존 905엔트리/44,750,230B 재해시 결과"
+  },
+  {
+   "path": "SHA256SUMS.txt",
+   "role": "자기 제외 전 파일 체크섬(검증 후 생성 결과 파일 evidence/sha256sums-check.txt 제외)"
+  }
+ ]
+}

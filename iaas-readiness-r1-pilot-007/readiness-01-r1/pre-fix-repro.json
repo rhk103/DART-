@@ -1,0 +1,252 @@
+{
+ "record_type": "IAAS_READINESS_01_R1_PRE_FIX_REPRO",
+ "generated_at_utc": "2026-12-29T06:59:22.903250Z",
+ "purpose": "Readiness-01 R1 교정 전 필수 결함 재현(제품 실행 0, 기존 산출물 읽기 전용).",
+ "old_readiness_dir": "/workspace/downloads/iaas-independent-execution-readiness-01",
+ "old_readiness_dir_untouched": true,
+ "items": [
+  {
+   "id": "RDR1-N01",
+   "finding": "실제 모드에서 SUITE-02 중첩 자식을 스스로 차단 (rc 64 vs 요구 rc 1)",
+   "method": "STATIC_CONDITION_REPRO",
+   "reproduced": true,
+   "evidence": {
+    "old_wrapper_sha256": "10dd8ed94a3a994223ada5357fd91fb41634bdbd570da1de3c17b35c1e20767c",
+    "old_wrapper_lines": {
+     "if_not_synthetic_guard": [
+      201
+     ],
+     "forbidden_args_check": [
+      209
+     ],
+     "nested_mode_definition": [
+      194
+     ],
+     "synthetic_flag_propagated_to_nested_argv": [
+      340
+     ]
+    },
+    "frozen_e2e_lines": {
+     "nested_simulate_fail_call": [
+      3887
+     ],
+     "require_child_rc_1": [
+      3895
+     ]
+    },
+    "input": {
+     "reentry_frozen_args": [
+      "--simulate-fail",
+      "--no-out"
+     ],
+     "synthetic": false,
+     "top_level_external_invocation": false
+    },
+    "old_predicted_reentry_exit_code": 64,
+    "required_reentry_exit_code": 1,
+    "why_synthetic_passed": "draft nested_argv 에 --allow-unpinned-source-for-synthetic-validation 를 전파하여 재진입 자식도 synthetic=true → 금지 인수 검사 생략"
+   }
+  },
+  {
+   "id": "RDR1-N02",
+   "finding": "중첩 프로세스 예외 시 원본 미치환 명령 자동 fallback",
+   "method": "EXECUTABLE_CODE_REPRO (old draft _SubprocessProxy read-only import)",
+   "reproduced": true,
+   "evidence": {
+    "old_wrapper_sha256": "10dd8ed94a3a994223ada5357fd91fb41634bdbd570da1de3c17b35c1e20767c",
+    "old_wrapper_lines": {
+     "try_except_pass": [
+      146,
+      276,
+      367
+     ]
+    },
+    "simulated_exception": "OSError on redirected re-entry command",
+    "calls_observed": [
+     {
+      "argv": [
+       "REDIRECTED_WRAPPER",
+       "--frozen-dir",
+       "X",
+       "--",
+       "--simulate-fail",
+       "--no-out"
+      ]
+     },
+     {
+      "argv": [
+       "python3",
+       "-I",
+       "-B",
+       "-S",
+       "/workspace/downloads/iaas-offline-e2e-integration-01-v012/e2e_integration_tests.py",
+       "--simulate-fail",
+       "--no-out"
+      ]
+     }
+    ],
+    "old_return_value": "ORIGINAL_UNREMAPPED_COMMAND_EXECUTED",
+    "old_fallback_original_command_executions": 1,
+    "required_fallback_original_command_executions": 0
+   }
+  },
+  {
+   "id": "RDR1-N03",
+   "finding": "manifest_ok=false 와 원본 rc=0 동시 발생 시 래퍼가 0 반환",
+   "method": "STATIC_AST_AND_EXPRESSION_REPRO",
+   "reproduced": true,
+   "evidence": {
+    "old_wrapper_sha256": "10dd8ed94a3a994223ada5357fd91fb41634bdbd570da1de3c17b35c1e20767c",
+    "final_return_statements": [
+     {
+      "line": 493,
+      "expr": "rc if rc == 0 else max(rc, 1)"
+     }
+    ],
+    "old_return_for_rc0_manifest_ok_false": 0,
+    "required_return_for_rc0_manifest_ok_false": "NON_ZERO",
+    "old_manifest_ok_expression_line": "manifest_ok = bool(",
+    "evidence_fields_not_in_manifest_ok_direct_condition": [
+     "checks_rows_fields_ok",
+     "integrity_ok_after_readback",
+     "temp_root_cleaned_after",
+     "only_temp_area_root_changed"
+    ]
+   }
+  },
+  {
+   "id": "RDR1-N08",
+   "finding": "Runtime 실행 위치 인자가 candidate 디렉터리가 아닌 루트 디렉터리",
+   "method": "STATIC_AND_IMPORT_PROBE (no product execution)",
+   "reproduced": true,
+   "evidence": {
+    "old_candidate_sha256": "8cbdebf6b2bd42847675c70b0bada5d883be216acdce0454b7e2d4cc0f1eea9e",
+    "old_runtime_command_draft": [
+     "/usr/local/bin/python3.12",
+     "-I",
+     "-B",
+     "-S",
+     "/workspace/downloads/iaas-runtime-build-v0284/runtime_build_tests.py",
+     "/workspace/downloads/iaas-runtime-build-v0284"
+    ],
+    "old_positional_target": "/workspace/downloads/iaas-runtime-build-v0284",
+    "root_dir_has_env_verify_py": false,
+    "candidate_dir_has_env_verify_py": true,
+    "find_spec_env_verify_in_old_target": "NOT_FOUND",
+    "find_spec_env_verify_in_corrected_target": "FOUND",
+    "frozen_runtime_tests_line": [
+     36
+    ],
+    "required_target": "/workspace/downloads/iaas-runtime-build-v0284/candidate"
+   }
+  },
+  {
+   "id": "RDR1-N09",
+   "finding": "Adapter 원시 결과 배열 키가 checks[] 가 아니라 results[]",
+   "method": "STATIC_JSON_CROSS_CHECK",
+   "reproduced": true,
+   "evidence": {
+    "old_candidate_sha256": "8cbdebf6b2bd42847675c70b0bada5d883be216acdce0454b7e2d4cc0f1eea9e",
+    "old_adapter_detail_source": "checks[] (128 rows) + artifact_readback_ok",
+    "frozen_adapter_test_results_keys": [
+     "integrity",
+     "results",
+     "summary"
+    ],
+    "has_results_key": true,
+    "results_len": 128,
+    "has_checks_key": false,
+    "source_line_hint": [
+     2447,
+     2460
+    ]
+   }
+  },
+  {
+   "id": "RDR1-N10",
+   "finding": "Mailbox TRACK_C 단독 치환으로 Z-04 고정 trace 재독해·T-05 분류·중첩 자식 경계 해결 불가",
+   "method": "STATIC_SOURCE_CROSS_CHECK",
+   "reproduced": true,
+   "evidence": {
+    "old_candidate_sha256": "8cbdebf6b2bd42847675c70b0bada5d883be216acdce0454b7e2d4cc0f1eea9e",
+    "old_mailbox_result_capture_mode": "CLI_REDIRECT_OUTPUTS_PLUS_TEMP_REMAP_WRAPPER (TBW: same class of approved path-remap wrapper as E2E; design in READY-04, wrapper for mailbox not yet drafted/pinned)",
+    "old_wrapper_pins_draft": {
+     "e2e_collector_wrapper.draft.py": {
+      "sha256": "10dd8ed94a3a994223ada5357fd91fb41634bdbd570da1de3c17b35c1e20767c",
+      "status": "DRAFT_NOT_APPROVED"
+     },
+     "mailbox_temp_remap_wrapper": {
+      "status": "NOT_YET_DRAFTED_SEE_READY_04"
+     }
+    },
+    "frozen_mailbox_lines": {
+     "z04_fixed_reread": [
+      5568
+     ],
+     "classify_deliverables_prefix": [
+      147
+     ],
+     "suite02_nested_child": [
+      5586
+     ]
+    },
+    "hypothetical_new_trace_path": "/workspace/downloads/iaas-real-exec-02/results/mailbox/mailbox-e2e-demo-trace.json",
+    "old_classification_of_new_trace_write": "external",
+    "old_T05_external_write_events_after_track_c_only_remap": 1,
+    "required_external_write_events": 0,
+    "nested_child_reexecutes_frozen_script": true
+   }
+  },
+  {
+   "id": "RDR1-N11",
+   "finding": "G1~G5 기계 판독형 phase_split 15개 배열 전부 공란",
+   "method": "STATIC_JSON_COUNT",
+   "reproduced": true,
+   "evidence": {
+    "old_candidate_sha256": "8cbdebf6b2bd42847675c70b0bada5d883be216acdce0454b7e2d4cc0f1eea9e",
+    "old_empty_phase_arrays": 15,
+    "old_per_gate_counts": {
+     "ELR1-F07-G1": {
+      "PRE_EXEC": 0,
+      "IN_EXEC": 0,
+      "POST_EXEC": 0
+     },
+     "ELR1-F07-G2": {
+      "PRE_EXEC": 0,
+      "IN_EXEC": 0,
+      "POST_EXEC": 0
+     },
+     "ELR1-F07-G3": {
+      "PRE_EXEC": 0,
+      "IN_EXEC": 0,
+      "POST_EXEC": 0
+     },
+     "ELR1-F07-G4": {
+      "PRE_EXEC": 0,
+      "IN_EXEC": 0,
+      "POST_EXEC": 0
+     },
+     "ELR1-F07-G5": {
+      "PRE_EXEC": 0,
+      "IN_EXEC": 0,
+      "POST_EXEC": 0
+     }
+    },
+    "r1_candidate_empty_phase_arrays": 0
+   }
+  }
+ ],
+ "summary": {
+  "items": 7,
+  "reproduced": 7,
+  "required_minimum": [
+   "RDR1-N01",
+   "RDR1-N02",
+   "RDR1-N03",
+   "RDR1-N08",
+   "RDR1-N09",
+   "RDR1-N10",
+   "RDR1-N11"
+  ]
+ }
+}

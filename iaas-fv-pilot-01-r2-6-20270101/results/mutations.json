@@ -1,0 +1,1787 @@
+{
+ "record_type": "IAAS_FV_PILOT_01_MUTATION_RESULTS",
+ "config": {
+  "model_source": "fv_models.py (normal implementations only)",
+  "operators": [
+   "ROR_EQ_NEQ",
+   "ROR_NEQ_EQ",
+   "ROR_LT_LE",
+   "ROR_GT_GE",
+   "ROR_GE_LT",
+   "ROR_IN_NOTIN",
+   "ROR_IS_TRUE_FALSE",
+   "ROR_ISNOT_TRUE",
+   "LCR_AND_OR",
+   "LCR_NOT_REMOVE",
+   "CONST_TRUE_FALSE",
+   "CONST_FALSE_TRUE",
+   "ASR_ADD_SUB",
+   "RVR_RETURN_CONST",
+   "SIR_DELETE_ASSIGN",
+   "BCR_IF_TRUE",
+   "BCR_IF_FALSE"
+  ],
+  "operator_descriptions": {
+   "ROR_EQ_NEQ": "관계연산자: == -> !=",
+   "ROR_NEQ_EQ": "관계연산자: != -> ==",
+   "ROR_LT_LE": "관계연산자: < -> <=",
+   "ROR_GT_GE": "관계연산자: > -> >=",
+   "ROR_GE_LT": "관계연산자: >= -> <",
+   "ROR_IN_NOTIN": "관계연산자: in <-> not in",
+   "ROR_IS_TRUE_FALSE": "관계연산자: x is True -> x is False",
+   "ROR_ISNOT_TRUE": "관계연산자: x is not True -> x is True",
+   "LCR_AND_OR": "논리연산자: and -> or",
+   "LCR_NOT_REMOVE": "논리연산자: not x -> x",
+   "CONST_TRUE_FALSE": "상수: True -> False",
+   "CONST_FALSE_TRUE": "상수: False -> True",
+   "ASR_ADD_SUB": "산술연산자: + -> -",
+   "RVR_RETURN_CONST": "반환 리터럴 치환: True<->False, 1<->0 (return 식 내부)",
+   "SIR_DELETE_ASSIGN": "문장 삭제: 대입문 -> pass",
+   "BCR_IF_TRUE": "분기 조건 치환: if cond -> if True",
+   "BCR_IF_FALSE": "분기 조건 치환: if cond -> if False"
+  },
+  "selection_rule": "per operator up to 3 mutants, distinct targets first, deduplicated by mutant source hash",
+  "pytest_B_env": "default settings (max_examples=200, stateful_step_count=30, derandomize=True)",
+  "oracle_note": "C_oracle_bounded = fv_spec over fv_inputs.finite_domain for all 10 targets (same spec as Z3, applied directly to mutated code)",
+  "z3_note": "Z3 itself checks separate symbolic encodings (verify_z3.py); it is not applied to mutated Python source"
+ },
+ "discovery": {
+  "candidate_total": 227,
+  "candidates_by_operator": {
+   "ROR_EQ_NEQ": 5,
+   "ROR_NEQ_EQ": 2,
+   "ROR_LT_LE": 2,
+   "ROR_GT_GE": 0,
+   "ROR_GE_LT": 1,
+   "ROR_IN_NOTIN": 5,
+   "ROR_IS_TRUE_FALSE": 6,
+   "ROR_ISNOT_TRUE": 5,
+   "LCR_AND_OR": 6,
+   "LCR_NOT_REMOVE": 6,
+   "CONST_TRUE_FALSE": 31,
+   "CONST_FALSE_TRUE": 22,
+   "ASR_ADD_SUB": 1,
+   "RVR_RETURN_CONST": 37,
+   "SIR_DELETE_ASSIGN": 44,
+   "BCR_IF_TRUE": 27,
+   "BCR_IF_FALSE": 27
+  },
+  "build_errors": 0,
+  "selected_total": 42,
+  "operators_injected": [
+   "ASR_ADD_SUB",
+   "BCR_IF_FALSE",
+   "BCR_IF_TRUE",
+   "CONST_FALSE_TRUE",
+   "CONST_TRUE_FALSE",
+   "LCR_AND_OR",
+   "LCR_NOT_REMOVE",
+   "ROR_EQ_NEQ",
+   "ROR_GE_LT",
+   "ROR_IN_NOTIN",
+   "ROR_ISNOT_TRUE",
+   "ROR_IS_TRUE_FALSE",
+   "ROR_LT_LE",
+   "ROR_NEQ_EQ",
+   "RVR_RETURN_CONST",
+   "SIR_DELETE_ASSIGN"
+  ]
+ },
+ "mutants": [
+  {
+   "id": "M001",
+   "operator": "ROR_EQ_NEQ",
+   "operator_desc": "관계연산자: == -> !=",
+   "target": "FV-05",
+   "function": "fv05_dispatch_once_normal",
+   "site": 0,
+   "line": 206,
+   "before": "n == 0",
+   "after": "n != 0",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.17
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.993
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-05: eligible first dispatch must occur",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-05",
+    "inp": "{'dispatch_count': 0, 'eligible': True}",
+    "normal": "{'dispatched': True, 'dispatch_count': 1}",
+    "mutant": "{'dispatched': False, 'dispatch_count': 0}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M002",
+   "operator": "ROR_EQ_NEQ",
+   "operator_desc": "관계연산자: == -> !=",
+   "target": "FV-08",
+   "function": "fv08_path_normal",
+   "site": 0,
+   "line": 413,
+   "before": "relation == \"DISJOINT\"",
+   "after": "relation != 'DISJOINT'",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.356
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.686
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-08: decision='ACCEPTED' expected 'REJECTED' for '/' vs '/'",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-08",
+    "inp": "{'candidate': '/', 'protected': '/'}",
+    "normal": "{'relation': 'SAME', 'decision': 'REJECTED'}",
+    "mutant": "{'relation': 'SAME', 'decision': 'ACCEPTED'}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M003",
+   "operator": "ROR_EQ_NEQ",
+   "operator_desc": "관계연산자: == -> !=",
+   "target": "FV-08",
+   "function": "path_relation",
+   "site": 0,
+   "line": 402,
+   "before": "cand == prot",
+   "after": "cand != prot",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.17
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.492
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-08: relation='DISJOINT' expected 'SAME' for '/' vs '/'",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-08",
+    "inp": "{'candidate': '/', 'protected': '/'}",
+    "normal": "{'relation': 'SAME', 'decision': 'REJECTED'}",
+    "mutant": "{'relation': 'DISJOINT', 'decision': 'ACCEPTED'}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M004",
+   "operator": "ROR_NEQ_EQ",
+   "operator_desc": "관계연산자: != -> ==",
+   "target": "FV-03",
+   "function": "fv03_eligibility_normal",
+   "site": 0,
+   "line": 152,
+   "before": "status != \"TRUE\"",
+   "after": "status == 'TRUE'",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.166
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.451
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-03: eligible=True but atom statuses are {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'MISSING'}",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-03",
+    "inp": "{'atoms': {}}",
+    "normal": "{'eligible': False, 'statuses': {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'MISSING'}}",
+    "mutant": "{'eligible': True, 'statuses': {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'MISSING'}}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M005",
+   "operator": "ROR_NEQ_EQ",
+   "operator_desc": "관계연산자: != -> ==",
+   "target": "FV-09",
+   "function": "fv09_judge_normal",
+   "site": 0,
+   "line": 469,
+   "before": "obs[field] != \"EQ\"",
+   "after": "obs[field] == 'EQ'",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.163
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.574
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-09: status='NOT_REPRODUCED' expected 'DEFECT_REPRODUCED' (missing=[])",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-09",
+    "inp": "{'observation': {'legacy_callable': True, 'legacy_step_ids': 'EQ', 'legacy_cp02_present': 'EQ', 'legacy_transitions': 'EQ', 'new_path_blocks_at_cp02_zero_transitions': 'EQ'}}",
+    "normal": "{'status': 'DEFECT_REPRODUCED', 'defect_model_rejected': True, 'missing_fields': []}",
+    "mutant": "{'status': 'NOT_REPRODUCED', 'defect_model_rejected': False, 'missing_fields': []}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M006",
+   "operator": "ROR_LT_LE",
+   "operator_desc": "관계연산자: < -> <=",
+   "target": "FV-08",
+   "function": "path_relation",
+   "site": 0,
+   "line": 404,
+   "before": "len(cand) < len(prot)",
+   "after": "len(cand) <= len(prot)",
+   "detectors": {
+    "A_unit": {
+     "killed": false,
+     "returncode": 0,
+     "elapsed_sec": 0.156
+    },
+    "B_hypothesis": {
+     "killed": false,
+     "returncode": 0,
+     "elapsed_sec": 2.493
+    },
+    "C_oracle_bounded": {
+     "killed": false,
+     "violation": null,
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": false
+    }
+   },
+   "behavior_diff": null,
+   "equivalent_bounded": true,
+   "status": "EQUIVALENT_BOUNDED"
+  },
+  {
+   "id": "M007",
+   "operator": "ROR_LT_LE",
+   "operator_desc": "관계연산자: < -> <=",
+   "target": "FV-08",
+   "function": "path_relation",
+   "site": 1,
+   "line": 406,
+   "before": "len(prot) < len(cand)",
+   "after": "len(prot) <= len(cand)",
+   "detectors": {
+    "A_unit": {
+     "killed": false,
+     "returncode": 0,
+     "elapsed_sec": 0.161
+    },
+    "B_hypothesis": {
+     "killed": false,
+     "returncode": 0,
+     "elapsed_sec": 2.469
+    },
+    "C_oracle_bounded": {
+     "killed": false,
+     "violation": null,
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": false
+    }
+   },
+   "behavior_diff": null,
+   "equivalent_bounded": true,
+   "status": "EQUIVALENT_BOUNDED"
+  },
+  {
+   "id": "M008",
+   "operator": "ROR_GE_LT",
+   "operator_desc": "관계연산자: >= -> <",
+   "target": "FV-06",
+   "function": "fv06_prefix_normal",
+   "site": 0,
+   "line": 225,
+   "before": "prior >= 1",
+   "after": "prior < 1",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.335
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.181
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-06: first invocation not executed",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-06",
+    "inp": "{'prior_invocations': 0, 'cp02_pass': True, 'cp03_pass': True, 'cp04_pass': True, 'cp05_pass': True}",
+    "normal": "{'invocations_after': 1, 'executed': True, 'prefix_passed': True, 'terminated_at': None, 'transitions': {'crr_created': 1, 'approval_consumed': 1, 'a1_fixed': 1, 'eol_created': 1, 'candidate1_dispatch",
+    "mutant": "{'invocations_after': 0, 'executed': False, 'prefix_passed': False, 'terminated_at': 'ALREADY_EXECUTED', 'transitions': {'crr_created': 0, 'approval_consumed': 0, 'a1_fixed': 0, 'eol_created': 0, 'can"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M009",
+   "operator": "ROR_IN_NOTIN",
+   "operator_desc": "관계연산자: in <-> not in",
+   "target": "FV-01",
+   "function": "fv01_consume_normal",
+   "site": 0,
+   "line": 42,
+   "before": "aid not in known",
+   "after": "aid in known",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.162
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.131
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-01: fresh approval not consumed: outcome=REJECTED_UNKNOWN_APPROVAL",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-01",
+    "inp": "{'approval_id': 'A', 'known_ids': ('A', 'B'), 'consumed_ids': ()}",
+    "normal": "{'outcome': 'CONSUMED', 'consumed_ids': ('A',)}",
+    "mutant": "{'outcome': 'REJECTED_UNKNOWN_APPROVAL', 'consumed_ids': ()}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M010",
+   "operator": "ROR_IN_NOTIN",
+   "operator_desc": "관계연산자: in <-> not in",
+   "target": "FV-03",
+   "function": "fv03_eligibility_normal",
+   "site": 0,
+   "line": 140,
+   "before": "key not in atoms",
+   "after": "key in atoms",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.161
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.588
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "runtime error: KeyError",
+     "inputs_checked": 17
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": null,
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M011",
+   "operator": "ROR_IN_NOTIN",
+   "operator_desc": "관계연산자: in <-> not in",
+   "target": "FV-09",
+   "function": "fv09_judge_normal",
+   "site": 0,
+   "line": 451,
+   "before": "field not in obs",
+   "after": "field in obs",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.165
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.588
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "runtime error: KeyError",
+     "inputs_checked": 3972
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": null,
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M012",
+   "operator": "ROR_IS_TRUE_FALSE",
+   "operator_desc": "관계연산자: x is True -> x is False",
+   "target": "FV-02",
+   "function": "fv02_prefix_normal",
+   "site": 0,
+   "line": 63,
+   "before": "inp[\"cp04_binding_ok\"] is True",
+   "after": "inp['cp04_binding_ok'] is False",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.16
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.228
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-02: normal pass must have approval_consumed=True, a1_fixed=True",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-02",
+    "inp": "{'cp04_binding_ok': True, 'cp05_a1_ok': True}",
+    "normal": "{'terminated_at': None, 'approval_consumed': True, 'a1_fixed': True, 'prefix_passed': True, 'blocked': False, 'consumption_preserved': True}",
+    "mutant": "{'terminated_at': 'CP-04', 'approval_consumed': False, 'a1_fixed': False, 'prefix_passed': False, 'blocked': True, 'consumption_preserved': False}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M013",
+   "operator": "ROR_IS_TRUE_FALSE",
+   "operator_desc": "관계연산자: x is True -> x is False",
+   "target": "FV-03",
+   "function": "fv03_eligibility_normal",
+   "site": 0,
+   "line": 146,
+   "before": "atoms[key] is True",
+   "after": "atoms[key] is False",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.169
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.484
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-03: statuses mismatch: got {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'FALSE'} expected {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'TRUE'}",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-03",
+    "inp": "{'atoms': {'first_entry_confirmed': True}}",
+    "normal": "{'eligible': False, 'statuses': {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'TRUE'}}",
+    "mutant": "{'eligible': False, 'statuses': {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'FALSE'}}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M014",
+   "operator": "ROR_IS_TRUE_FALSE",
+   "operator_desc": "관계연산자: x is True -> x is False",
+   "target": "FV-05",
+   "function": "fv05_dispatch_once_normal",
+   "site": 0,
+   "line": 205,
+   "before": "inp[\"eligible\"] is True",
+   "after": "inp['eligible'] is False",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.171
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.841
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-05: eligible first dispatch must occur",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-05",
+    "inp": "{'dispatch_count': 0, 'eligible': True}",
+    "normal": "{'dispatched': True, 'dispatch_count': 1}",
+    "mutant": "{'dispatched': False, 'dispatch_count': 0}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M015",
+   "operator": "ROR_ISNOT_TRUE",
+   "operator_desc": "관계연산자: x is not True -> x is True",
+   "target": "FV-04",
+   "function": "fv04_dispatch_normal",
+   "site": 0,
+   "line": 185,
+   "before": "atoms.get(key) is not True",
+   "after": "atoms.get(key) is True",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.446
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.848
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-04: dispatched=True but all required atoms True=False",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-04",
+    "inp": "{'atoms': {}}",
+    "normal": "{'eligible': False, 'dispatched': False, 'blocked': True}",
+    "mutant": "{'eligible': True, 'dispatched': True, 'blocked': False}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M016",
+   "operator": "ROR_ISNOT_TRUE",
+   "operator_desc": "관계연산자: x is not True -> x is True",
+   "target": "FV-06",
+   "function": "fv06_prefix_normal",
+   "site": 0,
+   "line": 235,
+   "before": "inp[\"cp02_pass\"] is not True",
+   "after": "inp['cp02_pass'] is True",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.164
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.536
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-06: terminated_at='CP-02' expected None",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-06",
+    "inp": "{'prior_invocations': 0, 'cp02_pass': True, 'cp03_pass': True, 'cp04_pass': True, 'cp05_pass': True}",
+    "normal": "{'invocations_after': 1, 'executed': True, 'prefix_passed': True, 'terminated_at': None, 'transitions': {'crr_created': 1, 'approval_consumed': 1, 'a1_fixed': 1, 'eol_created': 1, 'candidate1_dispatch",
+    "mutant": "{'invocations_after': 1, 'executed': True, 'prefix_passed': False, 'terminated_at': 'CP-02', 'transitions': {'crr_created': 0, 'approval_consumed': 0, 'a1_fixed': 0, 'eol_created': 0, 'candidate1_disp"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M017",
+   "operator": "ROR_ISNOT_TRUE",
+   "operator_desc": "관계연산자: x is not True -> x is True",
+   "target": "FV-06",
+   "function": "fv06_prefix_normal",
+   "site": 1,
+   "line": 243,
+   "before": "inp[\"cp03_pass\"] is not True",
+   "after": "inp['cp03_pass'] is True",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.336
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 3.351
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-06: terminated_at='CP-03' expected None",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-06",
+    "inp": "{'prior_invocations': 0, 'cp02_pass': True, 'cp03_pass': True, 'cp04_pass': True, 'cp05_pass': True}",
+    "normal": "{'invocations_after': 1, 'executed': True, 'prefix_passed': True, 'terminated_at': None, 'transitions': {'crr_created': 1, 'approval_consumed': 1, 'a1_fixed': 1, 'eol_created': 1, 'candidate1_dispatch",
+    "mutant": "{'invocations_after': 1, 'executed': True, 'prefix_passed': False, 'terminated_at': 'CP-03', 'transitions': {'crr_created': 0, 'approval_consumed': 0, 'a1_fixed': 0, 'eol_created': 0, 'candidate1_disp"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M018",
+   "operator": "LCR_AND_OR",
+   "operator_desc": "논리연산자: and -> or",
+   "target": "FV-05",
+   "function": "fv05_dispatch_once_normal",
+   "site": 0,
+   "line": 206,
+   "before": "n == 0 and eligible",
+   "after": "n == 0 or eligible",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.764
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.636
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-05: dispatched=True is invalid from dispatch_count=0, eligible=False",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-05",
+    "inp": "{'dispatch_count': 0, 'eligible': False}",
+    "normal": "{'dispatched': False, 'dispatch_count': 0}",
+    "mutant": "{'dispatched': True, 'dispatch_count': 1}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M019",
+   "operator": "LCR_AND_OR",
+   "operator_desc": "논리연산자: and -> or",
+   "target": "FV-07",
+   "function": "fv07_preservation_normal",
+   "site": 0,
+   "line": 362,
+   "before": "not added_paths and not missing_paths",
+   "after": "not added_paths or not missing_paths",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.436
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 3.291
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-07: verdict='PASS' expected FAIL",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-07",
+    "inp": "{'baseline': (), 'observed': ('scopeA/a',), 'enumeration_failures': (), 'hash_failures': ()}",
+    "normal": "{'added_status': 'MEASURED', 'added': 1, 'completeness_verdict': 'FAIL', 'enumeration_complete': True, 'added_paths': ['scopeA/a'], 'missing_paths': [], 'failed_relative_paths': []}",
+    "mutant": "{'added_status': 'MEASURED', 'added': 1, 'completeness_verdict': 'PASS', 'enumeration_complete': True, 'added_paths': ['scopeA/a'], 'missing_paths': [], 'failed_relative_paths': []}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M020",
+   "operator": "LCR_AND_OR",
+   "operator_desc": "논리연산자: and -> or",
+   "target": "FV-08",
+   "function": "path_relation",
+   "site": 0,
+   "line": 404,
+   "before": "len(cand) < len(prot) and prot[: len(cand)] == cand",
+   "after": "len(cand) < len(prot) or prot[:len(cand)] == cand",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.54
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 3.009
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-08: relation='ANCESTOR_OF_PROTECTED' expected 'DISJOINT' for '/a' vs '/b/a'",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-08",
+    "inp": "{'candidate': '/a', 'protected': '/b/a'}",
+    "normal": "{'relation': 'DISJOINT', 'decision': 'ACCEPTED'}",
+    "mutant": "{'relation': 'ANCESTOR_OF_PROTECTED', 'decision': 'REJECTED'}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M021",
+   "operator": "LCR_NOT_REMOVE",
+   "operator_desc": "논리연산자: not x -> x",
+   "target": "FV-02",
+   "function": "fv02_prefix_normal",
+   "site": 0,
+   "line": 65,
+   "before": "not cp04_ok",
+   "after": "cp04_ok",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.772
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.999
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-02: normal pass must have approval_consumed=True, a1_fixed=True",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-02",
+    "inp": "{'cp04_binding_ok': True, 'cp05_a1_ok': True}",
+    "normal": "{'terminated_at': None, 'approval_consumed': True, 'a1_fixed': True, 'prefix_passed': True, 'blocked': False, 'consumption_preserved': True}",
+    "mutant": "{'terminated_at': 'CP-04', 'approval_consumed': False, 'a1_fixed': False, 'prefix_passed': False, 'blocked': True, 'consumption_preserved': False}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M022",
+   "operator": "LCR_NOT_REMOVE",
+   "operator_desc": "논리연산자: not x -> x",
+   "target": "FV-04",
+   "function": "fv04_dispatch_normal",
+   "site": 0,
+   "line": 187,
+   "before": "not eligible",
+   "after": "eligible",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.949
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.963
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-04: blocked must equal not dispatched",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-04",
+    "inp": "{'atoms': {}}",
+    "normal": "{'eligible': False, 'dispatched': False, 'blocked': True}",
+    "mutant": "{'eligible': False, 'dispatched': False, 'blocked': False}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M023",
+   "operator": "LCR_NOT_REMOVE",
+   "operator_desc": "논리연산자: not x -> x",
+   "target": "FV-07",
+   "function": "fv07_preservation_normal",
+   "site": 0,
+   "line": 362,
+   "before": "not added_paths",
+   "after": "added_paths",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.562
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 3.162
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-07: verdict='FAIL' expected PASS",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-07",
+    "inp": "{'baseline': (), 'observed': (), 'enumeration_failures': (), 'hash_failures': ()}",
+    "normal": "{'added_status': 'MEASURED', 'added': 0, 'completeness_verdict': 'PASS', 'enumeration_complete': True, 'added_paths': [], 'missing_paths': [], 'failed_relative_paths': []}",
+    "mutant": "{'added_status': 'MEASURED', 'added': 0, 'completeness_verdict': 'FAIL', 'enumeration_complete': True, 'added_paths': [], 'missing_paths': [], 'failed_relative_paths': []}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M024",
+   "operator": "CONST_TRUE_FALSE",
+   "operator_desc": "상수: True -> False",
+   "target": "FV-02",
+   "function": "fv02_prefix_normal",
+   "site": 1,
+   "line": 64,
+   "before": "True",
+   "after": "False",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.55
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.681
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-02: normal pass must have approval_consumed=True, a1_fixed=True",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-02",
+    "inp": "{'cp04_binding_ok': True, 'cp05_a1_ok': True}",
+    "normal": "{'terminated_at': None, 'approval_consumed': True, 'a1_fixed': True, 'prefix_passed': True, 'blocked': False, 'consumption_preserved': True}",
+    "mutant": "{'terminated_at': 'CP-05', 'approval_consumed': True, 'a1_fixed': False, 'prefix_passed': False, 'blocked': True, 'consumption_preserved': True}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M025",
+   "operator": "CONST_TRUE_FALSE",
+   "operator_desc": "상수: True -> False",
+   "target": "FV-03",
+   "function": "fv03_eligibility_normal",
+   "site": 1,
+   "line": 150,
+   "before": "True",
+   "after": "False",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.65
+    },
+    "B_hypothesis": {
+     "killed": false,
+     "returncode": 0,
+     "elapsed_sec": 3.285
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-03: eligible=False but atom statuses are {'post_issuance_effective_permission_verified': 'TRUE', 'consumption_eligible': 'TRUE', 'first_entry_confirmed': 'TRUE'}",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-03",
+    "inp": "{'atoms': {'post_issuance_effective_permission_verified': True, 'consumption_eligible': True, 'first_entry_confirmed': True}}",
+    "normal": "{'eligible': True, 'statuses': {'post_issuance_effective_permission_verified': 'TRUE', 'consumption_eligible': 'TRUE', 'first_entry_confirmed': 'TRUE'}}",
+    "mutant": "{'eligible': False, 'statuses': {'post_issuance_effective_permission_verified': 'TRUE', 'consumption_eligible': 'TRUE', 'first_entry_confirmed': 'TRUE'}}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M026",
+   "operator": "CONST_TRUE_FALSE",
+   "operator_desc": "상수: True -> False",
+   "target": "FV-04",
+   "function": "fv04_dispatch_normal",
+   "site": 0,
+   "line": 183,
+   "before": "True",
+   "after": "False",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.545
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 3.276
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-04: dispatched=False but all required atoms True=True",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-04",
+    "inp": "{'atoms': {'approval_present': True, 'approval_consumed': True, 'binding_matches': True, 'first_entry_confirmed': True}}",
+    "normal": "{'eligible': True, 'dispatched': True, 'blocked': False}",
+    "mutant": "{'eligible': False, 'dispatched': False, 'blocked': True}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M027",
+   "operator": "CONST_FALSE_TRUE",
+   "operator_desc": "상수: False -> True",
+   "target": "FV-02",
+   "function": "fv02_prefix_normal",
+   "site": 0,
+   "line": 68,
+   "before": "False",
+   "after": "True",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.654
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 3.529
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-02: CP-04 failure must terminate before consumption",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-02",
+    "inp": "{'cp04_binding_ok': False, 'cp05_a1_ok': True}",
+    "normal": "{'terminated_at': 'CP-04', 'approval_consumed': False, 'a1_fixed': False, 'prefix_passed': False, 'blocked': True, 'consumption_preserved': False}",
+    "mutant": "{'terminated_at': 'CP-04', 'approval_consumed': True, 'a1_fixed': False, 'prefix_passed': False, 'blocked': True, 'consumption_preserved': False}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M028",
+   "operator": "CONST_FALSE_TRUE",
+   "operator_desc": "상수: False -> True",
+   "target": "FV-03",
+   "function": "fv03_eligibility_normal",
+   "site": 0,
+   "line": 153,
+   "before": "False",
+   "after": "True",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.556
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.906
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-03: eligible=True but atom statuses are {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'MISSING'}",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-03",
+    "inp": "{'atoms': {}}",
+    "normal": "{'eligible': False, 'statuses': {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'MISSING'}}",
+    "mutant": "{'eligible': True, 'statuses': {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'MISSING'}}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M029",
+   "operator": "CONST_FALSE_TRUE",
+   "operator_desc": "상수: False -> True",
+   "target": "FV-04",
+   "function": "fv04_dispatch_normal",
+   "site": 0,
+   "line": 186,
+   "before": "False",
+   "after": "True",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.437
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 3.236
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-04: dispatched=True but all required atoms True=False",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-04",
+    "inp": "{'atoms': {}}",
+    "normal": "{'eligible': False, 'dispatched': False, 'blocked': True}",
+    "mutant": "{'eligible': True, 'dispatched': True, 'blocked': False}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M030",
+   "operator": "ASR_ADD_SUB",
+   "operator_desc": "산술연산자: + -> -",
+   "target": "FV-06",
+   "function": "fv06_prefix_normal",
+   "site": 0,
+   "line": 234,
+   "before": "prior + 1",
+   "after": "prior - 1",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.657
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 3.552
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-06: first invocation must yield invocations_after=1",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-06",
+    "inp": "{'prior_invocations': 0, 'cp02_pass': True, 'cp03_pass': True, 'cp04_pass': True, 'cp05_pass': True}",
+    "normal": "{'invocations_after': 1, 'executed': True, 'prefix_passed': True, 'terminated_at': None, 'transitions': {'crr_created': 1, 'approval_consumed': 1, 'a1_fixed': 1, 'eol_created': 1, 'candidate1_dispatch",
+    "mutant": "{'invocations_after': -1, 'executed': True, 'prefix_passed': True, 'terminated_at': None, 'transitions': {'crr_created': 1, 'approval_consumed': 1, 'a1_fixed': 1, 'eol_created': 1, 'candidate1_dispatc"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M031",
+   "operator": "RVR_RETURN_CONST",
+   "operator_desc": "반환 리터럴 치환: True<->False, 1<->0 (return 식 내부)",
+   "target": "FV-02",
+   "function": "fv02_prefix_normal",
+   "site": 1,
+   "line": 69,
+   "before": "False",
+   "after": "True",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.646
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 3.518
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-02: CP-04 failure must not report a1_fixed=True (anchor fixed before consumption)",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-02",
+    "inp": "{'cp04_binding_ok': False, 'cp05_a1_ok': True}",
+    "normal": "{'terminated_at': 'CP-04', 'approval_consumed': False, 'a1_fixed': False, 'prefix_passed': False, 'blocked': True, 'consumption_preserved': False}",
+    "mutant": "{'terminated_at': 'CP-04', 'approval_consumed': False, 'a1_fixed': True, 'prefix_passed': False, 'blocked': True, 'consumption_preserved': False}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M032",
+   "operator": "RVR_RETURN_CONST",
+   "operator_desc": "반환 리터럴 치환: True<->False, 1<->0 (return 식 내부)",
+   "target": "FV-05",
+   "function": "fv05_dispatch_once_normal",
+   "site": 0,
+   "line": 207,
+   "before": "True",
+   "after": "False",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.553
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.863
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-05: non-dispatched call must not change dispatch_count",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-05",
+    "inp": "{'dispatch_count': 0, 'eligible': True}",
+    "normal": "{'dispatched': True, 'dispatch_count': 1}",
+    "mutant": "{'dispatched': False, 'dispatch_count': 1}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M033",
+   "operator": "RVR_RETURN_CONST",
+   "operator_desc": "반환 리터럴 치환: True<->False, 1<->0 (return 식 내부)",
+   "target": "FV-06",
+   "function": "fv06_prefix_normal",
+   "site": 0,
+   "line": 228,
+   "before": "False",
+   "after": "True",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.866
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.495
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-06: prefix re-executed after prior invocation (executed=True)",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-06",
+    "inp": "{'prior_invocations': 1, 'cp02_pass': True, 'cp03_pass': True, 'cp04_pass': True, 'cp05_pass': True}",
+    "normal": "{'invocations_after': 1, 'executed': False, 'prefix_passed': False, 'terminated_at': 'ALREADY_EXECUTED', 'transitions': {'crr_created': 0, 'approval_consumed': 0, 'a1_fixed': 0, 'eol_created': 0, 'can",
+    "mutant": "{'invocations_after': 1, 'executed': True, 'prefix_passed': False, 'terminated_at': 'ALREADY_EXECUTED', 'transitions': {'crr_created': 0, 'approval_consumed': 0, 'a1_fixed': 0, 'eol_created': 0, 'cand"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M034",
+   "operator": "SIR_DELETE_ASSIGN",
+   "operator_desc": "문장 삭제: 대입문 -> pass",
+   "target": "FV-01",
+   "function": "fv01_consume_normal",
+   "site": 0,
+   "line": 39,
+   "before": "aid = inp[\"approval_id\"]",
+   "after": "pass",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.536
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.884
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "runtime error: NameError",
+     "inputs_checked": 1
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": null,
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M035",
+   "operator": "SIR_DELETE_ASSIGN",
+   "operator_desc": "문장 삭제: 대입문 -> pass",
+   "target": "FV-02",
+   "function": "fv02_prefix_normal",
+   "site": 0,
+   "line": 63,
+   "before": "cp04_ok = inp[\"cp04_binding_ok\"] is True",
+   "after": "pass",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.545
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.63
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "runtime error: NameError",
+     "inputs_checked": 13
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": null,
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M036",
+   "operator": "SIR_DELETE_ASSIGN",
+   "operator_desc": "문장 삭제: 대입문 -> pass",
+   "target": "FV-03",
+   "function": "fv03_eligibility_normal",
+   "site": 0,
+   "line": 137,
+   "before": "atoms = inp[\"atoms\"]",
+   "after": "pass",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.457
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.984
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "runtime error: NameError",
+     "inputs_checked": 17
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": null,
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M037",
+   "operator": "BCR_IF_TRUE",
+   "operator_desc": "분기 조건 치환: if cond -> if True",
+   "target": "FV-01",
+   "function": "fv01_consume_normal",
+   "site": 0,
+   "line": 42,
+   "before": "if aid not in known:\n        return {\"outcome\": \"REJECTED_UNKNOWN_APPROVAL\", \"consumed_ids\": consumed}",
+   "after": "if True:\n    return {'outcome': 'REJECTED_UNKNOWN_APPROVAL', 'consumed_ids': consumed}",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.888
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.951
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-01: fresh approval not consumed: outcome=REJECTED_UNKNOWN_APPROVAL",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-01",
+    "inp": "{'approval_id': 'A', 'known_ids': ('A', 'B'), 'consumed_ids': ()}",
+    "normal": "{'outcome': 'CONSUMED', 'consumed_ids': ('A',)}",
+    "mutant": "{'outcome': 'REJECTED_UNKNOWN_APPROVAL', 'consumed_ids': ()}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M038",
+   "operator": "BCR_IF_TRUE",
+   "operator_desc": "분기 조건 치환: if cond -> if True",
+   "target": "FV-02",
+   "function": "fv02_prefix_normal",
+   "site": 0,
+   "line": 65,
+   "before": "if not cp04_ok:\n        return {\n            \"terminated_at\": \"CP-04\",\n            \"approval_consumed\": False,\n            \"a1_fixed\": False,\n            \"prefix_passed\": False,\n            \"blocked\": True,\n            \"consumption_preserved\": False,\n        }",
+   "after": "if True:\n    return {'terminated_at': 'CP-04', 'approval_consumed': False, 'a1_fixed': False, 'prefix_passed': False, 'blocked': True, 'consumption_preserved': False}",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.547
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 3.055
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-02: normal pass must have approval_consumed=True, a1_fixed=True",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-02",
+    "inp": "{'cp04_binding_ok': True, 'cp05_a1_ok': True}",
+    "normal": "{'terminated_at': None, 'approval_consumed': True, 'a1_fixed': True, 'prefix_passed': True, 'blocked': False, 'consumption_preserved': True}",
+    "mutant": "{'terminated_at': 'CP-04', 'approval_consumed': False, 'a1_fixed': False, 'prefix_passed': False, 'blocked': True, 'consumption_preserved': False}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M039",
+   "operator": "BCR_IF_TRUE",
+   "operator_desc": "분기 조건 치환: if cond -> if True",
+   "target": "FV-03",
+   "function": "fv03_eligibility_normal",
+   "site": 0,
+   "line": 140,
+   "before": "if key not in atoms:\n            statuses[key] = \"MISSING\"\n        elif atoms[key] is None:\n            statuses[key] = \"UNKNOWN\"\n        elif type(atoms[key]) is not bool:\n            statuses[key] = \"INVALID_TYPE\"\n        elif atoms[key] is True:\n            statuses[key] = \"TRUE\"\n        else:\n            statuses[key] = \"FALSE\"",
+   "after": "if True:\n    statuses[key] = 'MISSING'\nelif atoms[key] is None:\n    statuses[key] = 'UNKNOWN'\nelif type(atoms[key]) is not bool:\n    statuses[key] = 'INVALID_TYPE'\nelif atoms[key] is True:\n    statuses[key] = 'TRUE'\nelse:\n    statuses[key] = 'FALSE'",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.788
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.887
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-03: statuses mismatch: got {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'MISSING'} expected {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'TRUE'}",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-03",
+    "inp": "{'atoms': {'first_entry_confirmed': True}}",
+    "normal": "{'eligible': False, 'statuses': {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'TRUE'}}",
+    "mutant": "{'eligible': False, 'statuses': {'post_issuance_effective_permission_verified': 'MISSING', 'consumption_eligible': 'MISSING', 'first_entry_confirmed': 'MISSING'}}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M040",
+   "operator": "BCR_IF_FALSE",
+   "operator_desc": "분기 조건 치환: if cond -> if False",
+   "target": "FV-01",
+   "function": "fv01_consume_normal",
+   "site": 0,
+   "line": 42,
+   "before": "if aid not in known:\n        return {\"outcome\": \"REJECTED_UNKNOWN_APPROVAL\", \"consumed_ids\": consumed}",
+   "after": "if False:\n    return {'outcome': 'REJECTED_UNKNOWN_APPROVAL', 'consumed_ids': consumed}",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.449
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.451
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-01: unknown approval was consumed",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-01",
+    "inp": "{'approval_id': 'C', 'known_ids': ('A', 'B'), 'consumed_ids': ()}",
+    "normal": "{'outcome': 'REJECTED_UNKNOWN_APPROVAL', 'consumed_ids': ()}",
+    "mutant": "{'outcome': 'CONSUMED', 'consumed_ids': ('C',)}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M041",
+   "operator": "BCR_IF_FALSE",
+   "operator_desc": "분기 조건 치환: if cond -> if False",
+   "target": "FV-02",
+   "function": "fv02_prefix_normal",
+   "site": 0,
+   "line": 65,
+   "before": "if not cp04_ok:\n        return {\n            \"terminated_at\": \"CP-04\",\n            \"approval_consumed\": False,\n            \"a1_fixed\": False,\n            \"prefix_passed\": False,\n            \"blocked\": True,\n            \"consumption_preserved\": False,\n        }",
+   "after": "if False:\n    return {'terminated_at': 'CP-04', 'approval_consumed': False, 'a1_fixed': False, 'prefix_passed': False, 'blocked': True, 'consumption_preserved': False}",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.555
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.817
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "FV-02: CP-04 failure must terminate before consumption",
+     "inputs_checked": 5015
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": {
+    "target": "FV-02",
+    "inp": "{'cp04_binding_ok': False, 'cp05_a1_ok': True}",
+    "normal": "{'terminated_at': 'CP-04', 'approval_consumed': False, 'a1_fixed': False, 'prefix_passed': False, 'blocked': True, 'consumption_preserved': False}",
+    "mutant": "{'terminated_at': None, 'approval_consumed': True, 'a1_fixed': True, 'prefix_passed': True, 'blocked': False, 'consumption_preserved': True}"
+   },
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  },
+  {
+   "id": "M042",
+   "operator": "BCR_IF_FALSE",
+   "operator_desc": "분기 조건 치환: if cond -> if False",
+   "target": "FV-03",
+   "function": "fv03_eligibility_normal",
+   "site": 0,
+   "line": 140,
+   "before": "if key not in atoms:\n            statuses[key] = \"MISSING\"\n        elif atoms[key] is None:\n            statuses[key] = \"UNKNOWN\"\n        elif type(atoms[key]) is not bool:\n            statuses[key] = \"INVALID_TYPE\"\n        elif atoms[key] is True:\n            statuses[key] = \"TRUE\"\n        else:\n            statuses[key] = \"FALSE\"",
+   "after": "if False:\n    statuses[key] = 'MISSING'\nelif atoms[key] is None:\n    statuses[key] = 'UNKNOWN'\nelif type(atoms[key]) is not bool:\n    statuses[key] = 'INVALID_TYPE'\nelif atoms[key] is True:\n    statuses[key] = 'TRUE'\nelse:\n    statuses[key] = 'FALSE'",
+   "detectors": {
+    "A_unit": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 0.163
+    },
+    "B_hypothesis": {
+     "killed": true,
+     "returncode": 1,
+     "elapsed_sec": 2.469
+    },
+    "C_oracle_bounded": {
+     "killed": true,
+     "violation": "runtime error: KeyError",
+     "inputs_checked": 17
+    },
+    "B_plus_C": {
+     "killed": true
+    }
+   },
+   "behavior_diff": null,
+   "equivalent_bounded": false,
+   "status": "KILLED"
+  }
+ ],
+ "summary": {
+  "selected_mutants": 42,
+  "equivalent_bounded": 2,
+  "non_equivalent": 40,
+  "A_killed": 40,
+  "A_survived": 0,
+  "A_kill_rate_pct": 100.0,
+  "B_killed": 39,
+  "B_kill_rate_pct": 97.5,
+  "B_plus_C_killed": 40,
+  "B_plus_C_kill_rate_pct": 100.0,
+  "survived_B_plus_C": 0,
+  "survivors": [],
+  "survivors_A": [],
+  "per_target": {
+   "FV-01": {
+    "non_equivalent": 4,
+    "A_killed": 4,
+    "B_killed": 4,
+    "B_plus_C_killed": 4
+   },
+   "FV-02": {
+    "non_equivalent": 8,
+    "A_killed": 8,
+    "B_killed": 8,
+    "B_plus_C_killed": 8
+   },
+   "FV-03": {
+    "non_equivalent": 8,
+    "A_killed": 8,
+    "B_killed": 7,
+    "B_plus_C_killed": 8
+   },
+   "FV-04": {
+    "non_equivalent": 4,
+    "A_killed": 4,
+    "B_killed": 4,
+    "B_plus_C_killed": 4
+   },
+   "FV-05": {
+    "non_equivalent": 4,
+    "A_killed": 4,
+    "B_killed": 4,
+    "B_plus_C_killed": 4
+   },
+   "FV-06": {
+    "non_equivalent": 5,
+    "A_killed": 5,
+    "B_killed": 5,
+    "B_plus_C_killed": 5
+   },
+   "FV-07": {
+    "non_equivalent": 2,
+    "A_killed": 2,
+    "B_killed": 2,
+    "B_plus_C_killed": 2
+   },
+   "FV-08": {
+    "non_equivalent": 3,
+    "A_killed": 3,
+    "B_killed": 3,
+    "B_plus_C_killed": 3
+   },
+   "FV-09": {
+    "non_equivalent": 2,
+    "A_killed": 2,
+    "B_killed": 2,
+    "B_plus_C_killed": 2
+   },
+   "FV-10": {
+    "non_equivalent": 0,
+    "A_killed": 0,
+    "B_killed": 0,
+    "B_plus_C_killed": 0
+   }
+  },
+  "operators_injected": [
+   "ASR_ADD_SUB",
+   "BCR_IF_FALSE",
+   "BCR_IF_TRUE",
+   "CONST_FALSE_TRUE",
+   "CONST_TRUE_FALSE",
+   "LCR_AND_OR",
+   "LCR_NOT_REMOVE",
+   "ROR_EQ_NEQ",
+   "ROR_GE_LT",
+   "ROR_IN_NOTIN",
+   "ROR_ISNOT_TRUE",
+   "ROR_IS_TRUE_FALSE",
+   "ROR_LT_LE",
+   "ROR_NEQ_EQ",
+   "RVR_RETURN_CONST",
+   "SIR_DELETE_ASSIGN"
+  ],
+  "operators_injected_count": 16,
+  "elapsed_sec": 138.09
+ }
+}

@@ -1,0 +1,105 @@
+TAP version 13
+# [test-db-shim] pg.Client → postgres://r8g_test:***@127.0.0.1:55458/r8g_test
+# Subtest: Gemini 사용량 조회 지표는 집계 정보만 남기고 1초 기준으로 구분한다
+ok 1 - Gemini 사용량 조회 지표는 집계 정보만 남기고 1초 기준으로 구분한다
+  ---
+  duration_ms: 1.2748
+  ...
+# Subtest: Gemini 7일·30일 기간은 KST 자정 기준 N일(오늘 포함)로 시작한다
+ok 2 - Gemini 7일·30일 기간은 KST 자정 기준 N일(오늘 포함)로 시작한다
+  ---
+  duration_ms: 0.28707
+  ...
+# Subtest: 성공·실패 호출과 입력·출력·전체 토큰 및 비용 합계를 함께 집계한다
+ok 3 - 성공·실패 호출과 입력·출력·전체 토큰 및 비용 합계를 함께 집계한다
+  ---
+  duration_ms: 9.6775
+  ...
+# Subtest: 일별 집계는 Asia/Seoul 자정 기준으로 묶고 예상 비용을 소수 6자리로 반올림한다
+ok 4 - 일별 집계는 Asia/Seoul 자정 기준으로 묶고 예상 비용을 소수 6자리로 반올림한다
+  ---
+  duration_ms: 0.55109
+  ...
+# Subtest: 일별 집계는 무호출일을 0으로 채워 기간 날짜를 연속으로 유지한다
+ok 5 - 일별 집계는 무호출일을 0으로 채워 기간 날짜를 연속으로 유지한다
+  ---
+  duration_ms: 0.67101
+  ...
+# Subtest: 대시보드 상태별 오늘 집계는 KST 자정 경계를 포함해 원시 이벤트와 일치한다
+ok 6 - 대시보드 상태별 오늘 집계는 KST 자정 경계를 포함해 원시 이벤트와 일치한다
+  ---
+  duration_ms: 1.056
+  ...
+# Subtest: 대시보드 미해결 실패는 이벤트 목록과 같은 그룹 기준으로 센다
+ok 7 - 대시보드 미해결 실패는 이벤트 목록과 같은 그룹 기준으로 센다
+  ---
+  duration_ms: 0.37189
+  ...
+# Subtest: 대시보드 그룹 해결 판정은 그룹 전체가 해결됐을 때만 해결이다
+ok 8 - 대시보드 그룹 해결 판정은 그룹 전체가 해결됐을 때만 해결이다
+  ---
+  duration_ms: 0.30005
+  ...
+# Subtest: 대시보드 todayGeminiUsage 계약은 KST 오늘 원시 호출의 성공·실패와 합계를 보존한다
+ok 9 - 대시보드 todayGeminiUsage 계약은 KST 오늘 원시 호출의 성공·실패와 합계를 보존한다
+  ---
+  duration_ms: 1.895179
+  ...
+# Subtest: 호출 상세와 요약 합계가 같은 원시 기록에서 생성된다
+ok 10 - 호출 상세와 요약 합계가 같은 원시 기록에서 생성된다
+  ---
+  duration_ms: 0.72962
+  ...
+# Subtest: CSV는 KST 시각·한글 작업 라벨·기간 메타를 담고 특수 문자를 RFC 4180 방식으로 이스케이프한다
+ok 11 - CSV는 KST 시각·한글 작업 라벨·기간 메타를 담고 특수 문자를 RFC 4180 방식으로 이스케이프한다
+  ---
+  duration_ms: 0.84028
+  ...
+# Subtest: 작업 라벨·실패 원인 분류·서버 필터는 화면과 CSV가 같은 기준을 쓴다
+ok 12 - 작업 라벨·실패 원인 분류·서버 필터는 화면과 CSV가 같은 기준을 쓴다
+  ---
+  duration_ms: 1.57905
+  ...
+# [test-db-shim] pg.Client → postgres://r8g_test:***@127.0.0.1:55458/r8g_test
+# [01:00:06.604] [31mERROR[39m (269): [36mGemini usage persistence failed[39m
+#     [35mreceiptNo[39m: "task39-usage-persistence-1798592406600"
+#     [35manalysisStatus[39m: "success"
+#     err: {
+#       "type": "Error",
+#       "message": "fixture usage storage unavailable",
+#       "stack":
+#           Error: fixture usage storage unavailable
+#               at file:///workspace/.tmp/d03_r8g/dart/artifacts/api-server/test/gemini-usage.test.mjs:453:15
+#               at persistGeminiUsageValues (file:///workspace/.tmp/d03_r8g/dart/artifacts/api-server/dist/dart-bot/service.mjs:68418:11)
+#               at recordGeminiUsage (file:///workspace/.tmp/d03_r8g/dart/artifacts/api-server/dist/dart-bot/service.mjs:68358:11)
+#               at file:///workspace/.tmp/d03_r8g/dart/artifacts/api-server/test/gemini-usage.test.mjs:456:15
+#               at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+#               at async withDatabase (file:///workspace/.tmp/d03_r8g/dart/artifacts/api-server/test/gemini-usage.test.mjs:64:12)
+#               at async TestContext.<anonymous> (file:///workspace/.tmp/d03_r8g/dart/artifacts/api-server/test/gemini-usage.test.mjs:446:3)
+#               at async Test.run (node:internal/test_runner/test:980:9)
+#               at async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+#     }
+# Subtest: Gemini 사용량 저장 장애는 분석 실패와 구분되는 관리자 이벤트로 영속 기록된다
+ok 13 - Gemini 사용량 저장 장애는 분석 실패와 구분되는 관리자 이벤트로 영속 기록된다
+  ---
+  duration_ms: 43.314368
+  ...
+# Subtest: Gemini 사용량 기록 장애를 재시도하면 원본 사용량을 한 번만 저장하고 이벤트를 해결한다
+ok 14 - Gemini 사용량 기록 장애를 재시도하면 원본 사용량을 한 번만 저장하고 이벤트를 해결한다
+  ---
+  duration_ms: 26.253818
+  ...
+# Subtest: 기존 분석 실패 기록은 중복하지 않고 동시 재시도도 한 건만 저장한다
+ok 15 - 기존 분석 실패 기록은 중복하지 않고 동시 재시도도 한 건만 저장한다
+  ---
+  duration_ms: 34.930428
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11318.337095

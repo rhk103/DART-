@@ -1,0 +1,160 @@
+{
+ "record_type": "IAAS_REAL_EXECUTION_BRIDGE_01_R6_PRE_FIX_COUNTEREXAMPLES",
+ "schema": "reb.r6.pre-fix-counterexamples.1",
+ "generated_at_kst": "2026-12-30T19:13:19+09:00",
+ "baseline": "R5 /workspace/downloads/iaas-real-execution-bridge-01-r5 (read-only import + static read)",
+ "formal_defect_ids": [
+  "REB6-N01",
+  "REB6-N02",
+  "REB6-N03",
+  "REB6-N04"
+ ],
+ "observation_ids": [
+  "REB6-OBS-01"
+ ],
+ "counterexample_count": 5,
+ "defect_reproduced_count": 5,
+ "all_defects_reproduced": true,
+ "r5_baseline_file_count": 37,
+ "r5_sha256sums_entries": 36,
+ "r5_sha256_matched": 36,
+ "r5_sha256_all_match": true,
+ "r5_sha256sums_sha256": "69b562599016c3fcd953d9b69a24a7a6f601d5fcda593ecdb896d94427edb7dd",
+ "r4_baseline_file_count": 35,
+ "r4_sha256sums_entries": 34,
+ "r4_sha256_all_match": true,
+ "r3_baseline_file_count": 35,
+ "r3_sha256sums_entries": 34,
+ "r3_sha256_all_match": true,
+ "r2_baseline_file_count": 32,
+ "r2_sha256sums_entries": 31,
+ "r2_sha256_all_match": true,
+ "r1_baseline_file_count": 28,
+ "r1_sha256sums_entries": 27,
+ "r1_sha256_all_match": true,
+ "r5_originals_untouched": true,
+ "prefix_tmp_root": "/workspace/.tmp/iaas_bridge_01_r6/prefix",
+ "counterexamples": [
+  {
+   "id": "REB6-N01",
+   "severity": "High",
+   "title": "교체 대상 파일 식별과 작업 소유권 혼동(호출자 dev/ino 소유권 인정)",
+   "reproduced": true,
+   "evidence_type": "EXECUTED_OBSERVATION (R5 guard read-only import; sandbox under R6 tmp only)",
+   "observation": {
+    "r5_existing_plain_file_no_guard_create_record": true,
+    "r5_caller_supplied_identity_matches_current": true,
+    "r5_replace_error": null,
+    "r5_replace_succeeded": true,
+    "r5_ownership_source": "CALLER_SUPPLIED_OWNED_IDENTITY",
+    "r5_content_after": "TOK2",
+    "r5_same_inode_modified_in_place": true,
+    "r5_guard_has_work_unit_registry": false
+   },
+   "r5_source_refs": [
+    "bridge_output_guard.py:L563-572 (caller-supplied owned_identity becomes ownership)",
+    "bridge_output_guard.py:L547-616 (guarded_replace_text accepts CALLER_SUPPLIED_OWNED_IDENTITY)"
+   ]
+  },
+  {
+   "id": "REB6-N02",
+   "severity": "Medium",
+   "title": "실패 정리의 마지막 객체 확인과 삭제 일관성 부족",
+   "reproduced": true,
+   "evidence_type": "EXECUTED_OBSERVATION (R5 guard read-only import; hook swaps path at unlink step)",
+   "observation": {
+    "r5_cleanup_outcome": "REMOVED_OWN_CREATED_OBJECT",
+    "r5_cleanup_removed": true,
+    "r5_cleanup_residual_preserved": false,
+    "r5_foreign_object_still_present_after_cleanup": false,
+    "r5_foreign_object_content_after": null,
+    "r5_our_created_object_moved_aside_exists": true,
+    "r5_cleanup_uses_dirfd_no_follow_or_quarantine": false
+   },
+   "r5_source_refs": [
+    "bridge_output_guard.py:L396-456 (cleanup closes fd, lstat(path), then os.unlink(path))"
+   ]
+  },
+  {
+   "id": "REB6-N03",
+   "severity": "High",
+   "title": "사후 조회 내용 불일치를 VERIFIED 및 최종 수용 성공으로 표시 가능",
+   "reproduced": true,
+   "evidence_type": "EXECUTED_OBSERVATION (R5 pipeline read-only import; in-memory forged post-read result)",
+   "observation": {
+    "r5_completed": true,
+    "r5_transaction_committed": true,
+    "r5_post_state_confirmed": false,
+    "r5_post_state_reason": "FINAL_ACCEPTANCE_RECORD_CONTENT_MISMATCH",
+    "r5_post_state_mismatch_reasons": [
+     "INJECTED_R5_POST_COMMIT_CONTENT_MISMATCH"
+    ],
+    "r5_post_commit_reread_verified": true,
+    "r5_post_read_state": "POST_COMMIT_REREAD_VERIFIED",
+    "r5_final_acceptance_confirmed": true
+   },
+   "r5_source_refs": [
+    "bridge_pipeline.py:L1191-1201 (read exception-free => VERIFIED=True unconditionally)",
+    "bridge_pipeline.py:L1207-1208 (completed=True, final_acceptance_confirmed=True unconditionally)"
+   ]
+  },
+  {
+   "id": "REB6-N04",
+   "severity": "Medium",
+   "title": "회복 결과에서 기록 부재와 내용 불일치 재혼합",
+   "reproduced": true,
+   "evidence_type": "EXECUTED_OBSERVATION (R5 ledger read-only import; tampered sandbox ledger)",
+   "observation": {
+    "r5_final_acceptance_state_confirmed": false,
+    "r5_final_acceptance_state_record_present": true,
+    "r5_final_acceptance_state_reason": "FINAL_ACCEPTANCE_RECORD_CONTENT_MISMATCH",
+    "r5_final_acceptance_state_mismatch_reasons": [
+     "SEALED_RECEIPT_COMPLETION_EVENT_MISMATCH",
+     "CONFIRMATION_EVENT_HASH_RELATION_MISMATCH"
+    ],
+    "r5_recover_action": "COMPLETED_FINAL_ACCEPTANCE_UNCONFIRMED_REQUIRES_INDEPENDENT_REVERIFICATION",
+    "r5_recover_record_present": false,
+    "r5_recover_reason_code": "FINAL_ACCEPTANCE_CONFIRMED_RECORD_ABSENT",
+    "r5_recover_mismatch_reasons": null,
+    "r5_recover_checks": null
+   },
+   "r5_source_refs": [
+    "bridge_ledger.py:L1085-1093 (all non-confirmed cases return record_present=False + RECORD_ABSENT)"
+   ]
+  },
+  {
+   "id": "REB6-OBS-01",
+   "severity": "Low",
+   "title": "명시적 seq와 검증된 사건 배열 위치의 계약 표현 불일치",
+   "reproduced": true,
+   "evidence_type": "EXECUTED_OBSERVATION (R5 phase/approval read-only import; explicit seq removed)",
+   "observation": {
+    "r5_contract_tie_break_requires_event_seq": true,
+    "r5_contract_has_canonical_sequence_source": false,
+    "r5_events_have_explicit_seq_field": false,
+    "r5_check_phase_order_ok_without_explicit_seq": true,
+    "r5_order_proven_without_explicit_seq": true,
+    "r5_link_pre_b_proof": {
+     "left_stage": "PRE_A_APPROVAL_LINK",
+     "right_stage": "PRE_B",
+     "left_at_utc": "2026-12-30T10:11:34.694814+00:00",
+     "right_at_utc": "2026-12-30T10:11:34.694814+00:00",
+     "comparable": true,
+     "equal": true,
+     "proven": true,
+     "method": "STAGE_EVENT_SEQUENCE_ORDER",
+     "left_seq": 2,
+     "right_seq": 3
+    },
+    "r5_proof_has_sequence_source_field": false,
+    "r5_seq_field_only_checked_when_present": true
+   },
+   "r5_source_refs": [
+    "bridge_approval.py:L450-455 (seq field checked only when present)",
+    "bridge_approval.py:L751-758 (tie proof uses event_seq map built from array index idx)",
+    "bridge_phase_evidence.py:L89-97 (contract says tie_break_requires_event_seq True without defining array position)"
+   ]
+  }
+ ],
+ "prefix_temp_root_residue": 0
+}

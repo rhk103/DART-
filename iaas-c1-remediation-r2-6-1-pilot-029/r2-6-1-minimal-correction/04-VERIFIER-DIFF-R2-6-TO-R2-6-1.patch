@@ -1,0 +1,1407 @@
+--- a/verify_r2_6_integrated.py
++++ b/verify_r2_6_1_integrated.py
+@@ -1,24 +1,23 @@
+ #!/usr/bin/env python3
+ # -*- coding: utf-8 -*-
+ """
+-IAAS-C1-REMEDIATION-DESIGN-01-R2.6 — 출력 보호·측정 무결성 제한적 정정 통합 검사기 (단일).
++IAAS-C1-REMEDIATION-DESIGN-01-R2.6.1 — 최소 증분 정정 통합 검사기 (단일).
+ 
+-Round 8 신규 지적 4건(C1R25-N01~N04)과 폐쇄형 반례 R8-CE-01~08을 실행 검증하고
+-R2.5 기존 검사 전부·R7-CE-01~07·R6-CE-01~08·R5-CE-01~10·R4-CE-01~12·29행 진리표·R2.3/R2.2/R2.1 회귀를 보존한다.
++Round 9 신규 지적 3건(C1R26-N01~N03)과 필수 반례 R9-CE-01~04를 실행 검증하고
++R2.6 기존 83검사·R8-CE-01~08·R7/R6/R5/R4-CE·29행 진리표·R2.3/R2.2/R2.1 회귀를 보존한다.
+ 
+-  · R2 원본 3폴더(78파일)·R2.1(31)·R2.2(32)·R2.3(30)·R2.4(29)·R2.5(38) 산출물은 동결 입력(8루트)이며 무변경이다.
+-  · C1R25-N01: 명시적 출력 루트·기본 임시 출력 루트·임시 샌드박스 기준 경로를 하나의 공통 경로 정책으로
+-    생성·쓰기 전에 검증한다(경로 구성요소 비교, '/' 최상위 포함 모든 조상 거부). 위반 시 쓰기 전 exit 2.
+-  · C1R25-N02: 쓰기 감사의 상대 경로 dir_fd 이벤트를 /proc/self/fd/<dir_fd>로 실제 기준 디렉터리에 귀속한다.
+-    귀속 불가 이벤트는 UNRESOLVED로 분리하고 unresolved>0이면 완전 격리 PASS를 허용하지 않는다.
+-    감사 종료 경계(측정 종료 시점·임시 정리 포함 여부·관측 이후 선언 작업)를 기록한다.
+-  · C1R25-N03: 관리 범위 열거가 불완전하면 INCOMPLETE·added=null·FAIL로 기록한다(MEASURED 승격 금지).
+-    동결 입력 매니페스트 열거 오류도 같은 원칙으로 처리한다.
+-  · C1R25-N04: 공통 ES04 실패 사실·모델별 스키마 변환 명세·실제 입력 핀·실제 출력·판정 함수 반환값에서
+-    제출 레코드를 직접 파생한다(관측 필드 고정값 제거).
+-  · R2.5의 소비 상태 결정표·공통 접두 단일 실행·적용 뷰는 재설계하지 않고 그대로 보존한다.
++  · R2 원본 3폴더(78파일)·R2.1(31)·R2.2(32)·R2.3(30)·R2.4(29)·R2.5(38) 산출물(8루트, 905엔트리/44,750,230 B)과
++    부모 R2.6(43파일)은 동결 입력이며 무변경이다(원본 폴더 직접 실행 금지).
++  · C1R26-N01: 지정 패키지 evidence/ 예외보다 필수 보호 정책(동결 입력·독립 합성 보호 루트) 충돌 검사를 먼저
++    수행한다. 충돌(SAME/INSIDE_PROTECTED/ANCESTOR_OF_PROTECTED)이면 지정 evidence 여부와 무관하게 쓰기 전 exit 2
++    (writes_performed=0). 지정 evidence 예외는 패키지 내부 금지 규칙에만 제한 적용된다.
++  · C1R26-N02: 출력 경로 검증을 쓰기 없는 판정 단계로 분리하고, 기본 출력 루트 생성도 감사 훅 활성화 이후에
++    수행한다. 실제 감사 개시 순서와 최초 생성 이벤트 관측 여부를 감사 이벤트에서 기록한다(미관측 선언 금지).
++  · C1R26-N03: 고유 경로 수(unique_resolved_paths)와 경로·이벤트 조합 수(unique_resolved_path_event_pairs),
++    전체 쓰기 이벤트 수(write_events_total)를 분리 표기한다. 기존 unique_written_paths는 조합 수의 호환 별칭이다.
++  · R2.6의 소비 상태 결정표·공통 접두 단일 실행·적용 뷰·열거 완전성·공통 실패 입력은 재설계하지 않고 보존한다.
+ 
+-사용: python3 verify_r2_6_integrated.py --output-root <출력 전용 루트> [--temp-base <임시 기준 경로>]
++사용: python3 verify_r2_6_1_integrated.py --output-root <출력 전용 루트> [--temp-base <임시 기준 경로>]
+       (미지정 시 검증된 임시 기준 경로 아래 격리 루트를 만들어 그 경로를 보고한다)
+ """
+ import sys as _sys
+@@ -65,16 +64,22 @@
+ R23 = os.path.join(DL, "iaas-c1-r2-3-state-evidence-correction-20261231")
+ R24 = os.path.join(DL, "iaas-c1-r2-4-state-binding-correction-20261231")
+ R25 = os.path.join(DL, "iaas-c1-r2-5-consumption-isolation-20270101")
+-# 동결 입력 루트(읽기 전용, 8루트). R2 원본 3폴더 + R2.1~R2.5. 여기에는 어떤 쓰기도 일어나서는 안 된다.
++R26 = os.path.join(DL, "iaas-c1-r2-6-output-measurement-integrity-20270101")
++# 동결 입력 루트(읽기 전용, 8루트 = 905엔트리/44,750,230 B). R2 원본 3폴더 + R2.1~R2.5. 여기에는 어떤 쓰기도 일어나서는 안 된다.
+ FROZEN_INPUT_ROOTS = [R2A, R2B, R2C, R21, R22, R23, R24, R25]
+ FROZEN_ROOT_LABELS = [("R2A", R2A), ("R2B", R2B), ("R2C", R2C), ("R2_1", R21), ("R2_2", R22), ("R2_3", R23), ("R2_4", R24), ("R2_5", R25)]
+ FROZEN_EXPECTED_FILE_COUNTS = {"R2A": 24, "R2B": 22, "R2C": 32, "R2_1": 31, "R2_2": 32, "R2_3": 30, "R2_4": 29, "R2_5": 38}
+-
+-R26_CONTRACTS = [
+-    "c1-r2-6-output-temp-path-protection-contract.json",
+-    "c1-r2-6-audit-attribution-lifecycle-contract.json",
+-    "c1-r2-6-enumeration-completeness-contract.json",
+-    "c1-r2-6-common-failure-input-contract.json",
++R26_FROZEN_FILE_COUNT = 43
++R26_FROZEN_SHA256SUMS_ENTRIES = 41
++R26_FROZEN_VERIFIER_SHA256 = "bed3d8d5137eb3211e319f661eabe59c0cb4467922efb770c71522ba57b60f00"
++R26_FROZEN_OUTPUT_CONTRACT_SHA256 = "957e494bf59785378cb6a3273ebe9d62e52106fd947494f1e4c3d17ee0519a2e"
++R26_FROZEN_AUDIT_CONTRACT_SHA256 = "4caa3cd5bf98904392688b5b84b1c408c58d1842f11ecae6e08572822640382d"
++R26_FROZEN_CHANGELOG_SHA256 = "8d2095c969faca8cf92f5350864f9444619fa9913e45a5dc1b63e92d8758d3db"
++
++# R2.6.1 신규 계약(부모 R2.6 계약을 amend; 부모 원본은 무수정)
++R261_CONTRACTS = [
++    "c1-r2-6-1-output-temp-path-protection-amendment.json",
++    "c1-r2-6-1-audit-attribution-lifecycle-amendment.json",
+ ]
+ 
+ R25_CONTRACTS = [
+@@ -99,22 +104,26 @@
+ R6_CE_IDS = ["R6-CE-01", "R6-CE-02", "R6-CE-03", "R6-CE-04", "R6-CE-05", "R6-CE-06", "R6-CE-07", "R6-CE-08"]
+ R7_CE_IDS = ["R7-CE-01", "R7-CE-02", "R7-CE-03", "R7-CE-04", "R7-CE-05", "R7-CE-06", "R7-CE-07"]
+ R8_CE_IDS = ["R8-CE-01", "R8-CE-02", "R8-CE-03", "R8-CE-04", "R8-CE-05", "R8-CE-06", "R8-CE-07", "R8-CE-08"]
++R9_CE_IDS = ["R9-CE-01", "R9-CE-02", "R9-CE-03", "R9-CE-04"]
+ R25_FINDING_IDS = ["C1R24-N01", "C1R24-N02", "C1R24-N03", "C1R24-N04", "C1R24-N05"]
+ R26_FINDING_IDS = ["C1R25-N01", "C1R25-N02", "C1R25-N03", "C1R25-N04"]
++R26_1_FINDING_IDS = ["C1R26-N01", "C1R26-N02", "C1R26-N03"]
++R9_REPLY_SHA256 = "858e6900995988b7fb5324146ebb413879024b00eaf41f95f06c18d166475b93"
+ R24_FROZEN_SHA256SUMS_ENTRIES = 27
+ R24_FROZEN_FILE_COUNT = 29
+ R25_FROZEN_SHA256SUMS_ENTRIES = 36
+ R25_FROZEN_FILE_COUNT = 38
+ R25_FROZEN_VERIFIER_SHA256 = "6d5f190bb16b565cad8f69c2095c395801a6a224129c5feb87b8cbbc6c37c4a0"
+ 
+-# ---- R2.6 출력 루트·임시 기준 경로 (모든 생성 파일은 검증된 루트 아래에만 쓴다)
++# ---- R2.6.1 출력 루트·임시 기준 경로 (모든 생성 파일은 검증된 루트 아래에만 쓴다)
+ OUT = None
+ OUT_CLASSIFICATION = None
+ TEMP_BASE = None
+ TEMP_BASE_CLASSIFICATION = None
+ SYNTHETIC_PROTECTED_ROOTS = []
+ AUDIT = {"enabled": False, "events": [], "malformed_events": [], "hook_errors": [], "hook_errors_total": 0,
+-         "total_events_seen": 0, "installed_step": None}
++         "total_events_seen": 0, "installed_step": None, "start_sequence": [], "first_fs_creation_observed": False,
++         "first_fs_creation_event": None, "output_root_existed_before_creation": None}
+ ALLOWED_TMP_ROOTS = []
+ ISOLATED_OUT_ROOT_HELD = []
+ POST_SNAPSHOT_DECLARED_WRITES = ["output-isolation-audit.json", "original-protection-audit.json",
+@@ -268,8 +277,9 @@
+ 
+ 
+ def protected_roots(include_package=True, include_synthetic=True):
+-    """보호 대상 루트 목록(라벨, 실경로). 동결 입력 8루트 + (선택) 합성 보호 루트 + (선택) 검사기 패키지 디렉터리."""
++    """보호 대상 루트 목록(라벨, 실경로). 동결 입력 8루트 + 부모 R2.6 + (선택) 합성 보호 루트 + (선택) 검사기 패키지 디렉터리."""
+     roots = [("FROZEN_" + label, _real(d)) for label, d in FROZEN_ROOT_LABELS]
++    roots.append(("FROZEN_PARENT_R2_6", _real(R26)))
+     if include_synthetic:
+         roots += [("SYNTHETIC_PROTECTED_%d" % i, _real(d)) for i, d in enumerate(SYNTHETIC_PROTECTED_ROOTS)]
+     if include_package:
+@@ -277,6 +287,11 @@
+     return roots
+ 
+ 
++def mandatory_protected_roots(include_synthetic=True):
++    """절대 보호 대상: 동결 입력 8루트 + 부모 R2.6 + (선택) 독립 합성 보호 루트. 검사기 패키지 자체는 제한 예외 등급이므로 제외한다."""
++    return protected_roots(include_package=False, include_synthetic=include_synthetic)
++
++
+ def classify_candidate_against_protected(candidate, protected_list):
+     """후보 경로(생성 전)를 보호 루트 목록과 경로 구성요소 기준으로 대조한다(쓰기 없음)."""
+     p = _real(candidate)
+@@ -295,13 +310,70 @@
+             "decision": "ACCEPTED", "reason": "DISJOINT_FROM_PROTECTED_ROOTS"}
+ 
+ 
++def decide_output_policy_combination(mandatory_protected_conflict, designated_evidence, inside_verifier_package):
++    """C1R26-N01/R9-CE-02: 출력 경로 정책 3조건의 순수 불리언 조합 판정.
++    우선순위: P1 필수 보호 충돌(최우선) > P3 실제 위치 정합성 > P4 패키지 내부 금지 > P5 지정 evidence 제한 예외 > P6 허용.
++    mandatory_protected_conflict==True이면 나머지 조건과 무관하게 항상 REJECTED다."""
++    if mandatory_protected_conflict:
++        return {"decision": "REJECTED", "policy_rule": "P1_MANDATORY_PROTECTION_PRIORITY"}
++    if designated_evidence and not inside_verifier_package:
++        return {"decision": "REJECTED", "policy_rule": "P3_ACTUAL_LOCATION_DESIGNATED_OUTSIDE_PACKAGE_INCONSISTENT"}
++    if inside_verifier_package and not designated_evidence:
++        return {"decision": "REJECTED", "policy_rule": "P4_PACKAGE_INTERNAL_PROHIBITION_OUTSIDE_DESIGNATED_EVIDENCE"}
++    if designated_evidence and inside_verifier_package:
++        return {"decision": "ACCEPTED", "policy_rule": "P5_LIMITED_DESIGNATED_EVIDENCE_EXCEPTION"}
++    return {"decision": "ACCEPTED", "policy_rule": "P6_ALLOWED_OUTPUT_TARGET_AFTER_ALL_CHECKS"}
++
++
++def evaluate_output_root_policy(candidate, here=None, designated=None, protected_list=None):
++    """C1R26-N01: 쓰기 없는 순수 출력 루트 정책 판정. 필수 보호 충돌을 지정 evidence 예외보다 먼저 평가한다."""
++    p = _real(candidate)
++    here_r = _real(HERE if here is None else here)
++    desig_r = _real(os.path.join(here_r, "evidence") if designated is None else designated)
++    plist = mandatory_protected_roots() if protected_list is None else protected_list
++    chk = classify_candidate_against_protected(p, plist)
++    conflict = chk["decision"] != "ACCEPTED"
++    rel_here = _path_relation(p, here_r)
++    inside_pkg = (rel_here == "INSIDE_PROTECTED")
++    designated_match = (p == desig_r)
++    base = {"candidate": p, "designated_path": desig_r, "package_dir": here_r,
++            "mandatory_protected_conflict": bool(conflict), "designated_evidence": bool(designated_match),
++            "inside_verifier_package": bool(inside_pkg), "package_relation": rel_here}
++    if conflict:
++        return dict(base, decision="REJECTED", policy_rule="P1_MANDATORY_PROTECTION_PRIORITY",
++                    reason="OUTPUT_ROOT_%s" % chk["reason"], protected=chk["protected"],
++                    protected_label=chk["protected_label"], relation=chk["relation"], classification=None)
++    if rel_here == "SAME":
++        return dict(base, decision="REJECTED", policy_rule="P4_PACKAGE_INTERNAL_PROHIBITION",
++                    reason="OUTPUT_ROOT_EQUALS_VERIFIER_PACKAGE_DIR", protected=None, protected_label=None,
++                    relation="DISJOINT", classification=None)
++    if rel_here == "ANCESTOR_OF_PROTECTED":
++        return dict(base, decision="REJECTED", policy_rule="P4_PACKAGE_INTERNAL_PROHIBITION",
++                    reason="OUTPUT_ROOT_IS_ANCESTOR_OF_VERIFIER_PACKAGE_DIR", protected=None, protected_label=None,
++                    relation="DISJOINT", classification=None)
++    combo = decide_output_policy_combination(False, designated_match, inside_pkg)
++    if combo["decision"] != "ACCEPTED":
++        if designated_match and not inside_pkg:
++            reason = "OUTPUT_ROOT_DESIGNATED_EVIDENCE_ACTUAL_LOCATION_OUTSIDE_PACKAGE"
++        else:
++            reason = "OUTPUT_ROOT_INSIDE_PACKAGE_OUTSIDE_DESIGNATED_EVIDENCE_DIR"
++        return dict(base, decision="REJECTED", policy_rule=combo["policy_rule"], reason=reason,
++                    protected=None, protected_label=None, relation="DISJOINT", classification=None)
++    if designated_match and inside_pkg:
++        return dict(base, decision="ACCEPTED", policy_rule=combo["policy_rule"],
++                    reason="DESIGNATED_PACKAGE_EVIDENCE_DIR", protected=None, protected_label=None,
++                    relation="DISJOINT", classification="R2_6_PACKAGE_EVIDENCE_DIR")
++    return dict(base, decision="ACCEPTED", policy_rule=combo["policy_rule"], reason="EXPLICIT_SEPARATE_OUTPUT_ROOT",
++                protected=None, protected_label=None, relation="DISJOINT", classification="EXTERNAL_OUTPUT_ROOT")
++
++
+ def validate_temp_base(raw):
+     """N01: 임시 기준 경로(TEMP_BASE)를 생성 전에 공통 경로 정책으로 검증한다."""
+     candidate = raw if raw is not None else (os.environ.get("TMPDIR") or "/tmp")
+     p = _real(candidate)
+     if not os.path.isdir(p):
+         return "REJECTED", "TEMP_BASE_NOT_A_DIRECTORY", p, None
+-    chk = classify_candidate_against_protected(p, protected_roots(include_package=False))
++    chk = classify_candidate_against_protected(p, mandatory_protected_roots())
+     if chk["decision"] != "ACCEPTED":
+         return "REJECTED", "TEMP_BASE_%s" % chk["reason"], p, None
+     # 검사기 패키지 디렉터리 자체가 TEMP_BASE 안에 있는 것은(재현용 임시 사본) 허용한다.
+@@ -313,11 +385,14 @@
+ 
+ 
+ def validate_output_root(raw, temp_base=None):
+-    """N01: 출력 루트를 공통 경로 정책으로 생성·쓰기 전에 검증한다.
++    """C1R26-N01/N02: 출력 루트를 쓰기 없이 판정한다(파일·디렉터리 생성 0).
++    - 기본 출력 루트(raw=None): 검증된 TEMP_BASE 아래 생성을 '예정'으로 ACCEPTED 반환하고, 실제 생성은
++      감사 훅 활성화 후 create_default_output_root()가 수행한다.
++    - 명시적 출력 루트: evaluate_output_root_policy()로 필수 보호 정책을 지정 evidence 예외보다 먼저 적용한다.
+     반환: (status, reason, path, classification)"""
+     if raw is None:
+         tb = _real(temp_base if temp_base is not None else (TEMP_BASE if TEMP_BASE is not None else "/tmp"))
+-        tb_chk = classify_candidate_against_protected(tb, protected_roots(include_package=False))
++        tb_chk = classify_candidate_against_protected(tb, mandatory_protected_roots())
+         if tb_chk["decision"] != "ACCEPTED":
+             return "REJECTED", "DEFAULT_OUTPUT_TEMP_BASE_%s" % tb_chk["reason"], tb, None
+         if not os.path.isdir(tb):
+@@ -325,32 +400,32 @@
+         here_def = _real(HERE)
+         if tb == here_def or _path_relation(tb, here_def) == "INSIDE_PROTECTED":
+             return "REJECTED", "DEFAULT_OUTPUT_TEMP_BASE_INSIDE_VERIFIER_PACKAGE_DIR", tb, None
+-        tmp = tempfile.mkdtemp(prefix="iaas_r26_out_", dir=tb)
+-        ISOLATED_OUT_ROOT_HELD.append(tmp)
+-        rp = _real(tmp)
+-        chk_root = classify_candidate_against_protected(rp, protected_roots(include_package=False))
+-        if chk_root["decision"] != "ACCEPTED":
+-            return "REJECTED", "DEFAULT_OUTPUT_ROOT_%s" % chk_root["reason"], rp, None
+-        rel_pkg = _path_relation(rp, here_def)
+-        if rel_pkg in ("SAME", "INSIDE_PROTECTED"):
+-            return "REJECTED", "DEFAULT_OUTPUT_ROOT_INSIDE_VERIFIER_PACKAGE_DIR", rp, None
+-        return "ACCEPTED", "DEFAULT_VALIDATED_ISOLATED_TEMP_OUTPUT_ROOT", rp, "SYSTEM_ISOLATED_TEMP_OUTPUT_ROOT"
+-    p = _real(raw)
++        # 생성은 하지 않는다(쓰기 0). 감사 훅 활성화 후 create_default_output_root()가 실제 생성한다.
++        return "ACCEPTED", "DEFAULT_OUTPUT_ROOT_VALIDATED_PENDING_AUDITED_CREATION", tb, "SYSTEM_ISOLATED_TEMP_OUTPUT_ROOT"
++    res = evaluate_output_root_policy(raw)
++    if res["decision"] != "ACCEPTED":
++        return "REJECTED", res["reason"], res["candidate"], None
++    return "ACCEPTED", res["reason"], res["candidate"], res["classification"]
++
++
++def create_default_output_root(temp_base):
++    """C1R26-N02: 감사 훅 활성화 이후에만 기본 출력 루트를 생성한다. 생성 전 기준 경로 재검증 + 생성 후 실경로 재검증."""
++    tb = _real(temp_base)
++    chk_tb = classify_candidate_against_protected(tb, mandatory_protected_roots())
++    if chk_tb["decision"] != "ACCEPTED":
++        raise PathPolicyViolation("DEFAULT_OUTPUT_TEMP_BASE_REJECTED:%s" % chk_tb["reason"])
+     here = _real(HERE)
+-    designated = _real(os.path.join(HERE, "evidence"))
+-    if p == designated:
+-        return "ACCEPTED", "DESIGNATED_PACKAGE_EVIDENCE_DIR", p, "R2_6_PACKAGE_EVIDENCE_DIR"
+-    chk = classify_candidate_against_protected(p, protected_roots(include_package=False))
++    if tb == here or _path_relation(tb, here) == "INSIDE_PROTECTED":
++        raise PathPolicyViolation("DEFAULT_OUTPUT_TEMP_BASE_INSIDE_VERIFIER_PACKAGE_DIR")
++    tmp = tempfile.mkdtemp(prefix="iaas_r261_out_", dir=tb)
++    rp = _real(tmp)
++    chk = classify_candidate_against_protected(rp, mandatory_protected_roots(include_synthetic=True))
+     if chk["decision"] != "ACCEPTED":
+-        return "REJECTED", "OUTPUT_ROOT_%s" % chk["reason"], p, None
+-    rel_here = _path_relation(p, here)
+-    if rel_here == "SAME":
+-        return "REJECTED", "OUTPUT_ROOT_EQUALS_VERIFIER_PACKAGE_DIR", p, None
+-    if rel_here == "ANCESTOR_OF_PROTECTED":
+-        return "REJECTED", "OUTPUT_ROOT_IS_ANCESTOR_OF_VERIFIER_PACKAGE_DIR", p, None
+-    if rel_here == "INSIDE_PROTECTED":
+-        return "REJECTED", "OUTPUT_ROOT_INSIDE_PACKAGE_OUTSIDE_DESIGNATED_EVIDENCE_DIR", p, None
+-    return "ACCEPTED", "EXPLICIT_SEPARATE_OUTPUT_ROOT", p, "EXTERNAL_OUTPUT_ROOT"
++        raise PathPolicyViolation("DEFAULT_OUTPUT_ROOT_CREATED_PATH_REJECTED:%s" % chk["reason"])
++    if _path_relation(rp, here) in ("SAME", "INSIDE_PROTECTED"):
++        raise PathPolicyViolation("DEFAULT_OUTPUT_ROOT_INSIDE_VERIFIER_PACKAGE_DIR")
++    ISOLATED_OUT_ROOT_HELD.append(tmp)
++    return rp
+ 
+ 
+ def out_path(name):
+@@ -388,7 +463,7 @@
+     if TEMP_BASE is None:
+         raise PathPolicyViolation("SANDBOX_BASE_NOT_VALIDATED")
+     base = _real(TEMP_BASE)
+-    chk_base = classify_candidate_against_protected(base, protected_roots(include_package=False))
++    chk_base = classify_candidate_against_protected(base, mandatory_protected_roots())
+     if chk_base["decision"] != "ACCEPTED":
+         raise PathPolicyViolation("SANDBOX_BASE_REJECTED:%s" % chk_base["reason"])
+     _here_mk = _real(HERE)
+@@ -532,15 +607,17 @@
+     malformed = list(AUDIT.get("malformed_events", [])) if malformed_events is None else list(malformed_events)
+     hook_errs_n = (AUDIT.get("hook_errors_total", 0) if hook_errors_total is None else hook_errors_total)
+     seen = set()
++    resolved_paths = set()
++    unresolved_keys = set()
+     for e in evs:
+         p = e.get("path")
+         raw = e.get("raw")
+         ev_name = e.get("event")
+         if p is None:
+             key = ("UNRESOLVED", raw, ev_name, e.get("dir_fd"))
+-            if key in seen:
++            if key in unresolved_keys:
+                 continue
+-            seen.add(key)
++            unresolved_keys.add(key)
+             unresolved.append({"raw": raw, "event": ev_name, "dir_fd": e.get("dir_fd"),
+                                "attribution": e.get("attribution"), "reason": e.get("unresolved_reason")})
+             continue
+@@ -548,6 +625,7 @@
+         if key in seen:
+             continue
+         seen.add(key)
++        resolved_paths.add(p)
+         if e.get("attribution") == "DIR_FD_PROC_SELF_FD":
+             relative_attributed.append({"raw": raw, "event": ev_name, "resolved_path": p,
+                                         "dir_fd": e.get("dir_fd")})
+@@ -561,9 +639,23 @@
+                                    "mode": e.get("mode")})
+     complete = bool(len(outside) == 0 and len(unresolved) == 0 and len(malformed) == 0
+                     and hook_errs_n == 0 and inside > 0)
+-    return {"unique_written_paths": len(seen), "written_under_output_root": inside,
++    return {"write_events_total": len(evs),
++            "unique_resolved_paths": len(resolved_paths),
++            "unique_resolved_path_event_pairs": len(seen),
++            "unique_affected_paths": len(resolved_paths),
++            "unique_written_paths": len(seen),
++            "measurement_unit_definitions_ko": {
++                "write_events_total": "기록된 전체 쓰기 이벤트 수(미귀속 이벤트 포함)",
++                "unique_resolved_paths": "귀속 확인된 서로 다른 실제 대상 경로 수(경로 기준 중복 제거)",
++                "unique_resolved_path_event_pairs": "귀속 확인된 경로·이벤트 종류 조합 수((path,event) 기준 중복 제거)",
++                "unique_affected_paths": "unique_resolved_paths와 같은 값의 별칭",
++                "unique_written_paths": "호환용 별칭 — unique_resolved_path_event_pairs와 같은 값(고유 경로 수가 아니다)",
++                "relative_dirfd_events": "상대 경로 dir_fd 귀속(DIR_FD_PROC_SELF_FD) 조합 수",
++                "unresolved_events": "귀속되지 않은 이벤트 수(path=None)"},
++            "written_under_output_root": inside,
+             "written_under_isolated_temp_sandboxes": isolated,
+             "relative_dirfd_ops_attributed": len(relative_attributed),
++            "relative_dirfd_events": len(relative_attributed),
+             "relative_dirfd_ops_sample": relative_attributed[:10],
+             "unresolved_events": len(unresolved), "unresolved_detail": unresolved[:20],
+             "unresolved_is_zero": (len(unresolved) == 0),
+@@ -2348,6 +2440,8 @@
+     "branch-parity-evaluation-r2-6.json", "negative-control-evaluation-r2-6.json",
+     "applied-views-r2-6.json", "preservation-905-recheck.json", "preservation-scope-synthetic-test.json",
+     "path-policy-protection-tests.json", "audit-attribution-evaluation.json", "enumeration-completeness-evaluation.json",
++    "r9-ce-01-04-state-evaluation.json", "r9-ce-run.log", "r9-path-policy-priority-tests.json",
++    "r9-audit-start-default-output-test.json", "r9-audit-stats-unit-test.json",
+     "output-isolation-reproduction-probe.json", "output-root-rejection-tests.json",
+     "output-isolation-audit.json", "original-protection-audit.json",
+     "parent-cache-contact-and-output-path.json",
+@@ -2499,6 +2593,8 @@
+ 
+ def run_output_root_rejection_tests():
+     targets = [
++        ("R2_6_PARENT_EQUALS", R26),
++        ("R2_6_PARENT_INSIDE_EVIDENCE", os.path.join(R26, "evidence")),
+         ("R2_5_FROZEN_EQUALS", R25),
+         ("R2_5_FROZEN_INSIDE_EVIDENCE", os.path.join(R25, "evidence")),
+         ("R2_4_FROZEN_EQUALS", R24),
+@@ -2546,7 +2642,7 @@
+     pre_pkg, pre_pkg_digest, pre_pkg_enum = dir_manifest(pkg_copy)
+     env = dict(os.environ)
+     env["PYTHONDONTWRITEBYTECODE"] = "1"
+-    proc = subprocess.run([sys.executable, os.path.join(pkg_copy, "verify_r2_6_integrated.py"),
++    proc = subprocess.run([sys.executable, os.path.join(pkg_copy, "verify_r2_6_1_integrated.py"),
+                            "--output-root", out_root, "--reproduction-role", "reproduction"],
+                           capture_output=True, text=True, timeout=1500, env=env)
+     post_pkg, post_pkg_digest, post_pkg_enum = dir_manifest(pkg_copy)
+@@ -2868,6 +2964,338 @@
+             "checks": checks, "all_ok": bool(ok)}
+ 
+ 
++# ----------------------------------------------------------------- R2.6.1 new helpers (C1R26-N01~N03 / R9-CE-01~04)
++def build_path_policy_r9_tests(r9_inputs):
++    """R9-CE-01~02: 지정 evidence 예외보다 필수 보호 정책이 우선함을 합성 경로·합성 보호 영역·하위 프로세스로 검증한다(실제 동결 원본 쓰기 0)."""
++    env = dict(os.environ)
++    env["PYTHONDONTWRITEBYTECODE"] = "1"
++    exp01 = r9_inputs["R9-CE-01"]["expected"]
++    designated = _real(os.path.join(HERE, "evidence"))
++    global SYNTHETIC_PROTECTED_ROOTS
++    # ---------- R9-CE-01 (a) 보호 충돌이 없는 일반 지정 evidence 경로 -> ACCEPTED
++    saved_syn = list(SYNTHETIC_PROTECTED_ROOTS)
++    try:
++        SYNTHETIC_PROTECTED_ROOTS = []
++        st_n, rs_n, p_n, cls_n = validate_output_root(designated)
++        SYNTHETIC_PROTECTED_ROOTS = [HERE]
++        st_c, rs_c, p_c, cls_c = validate_output_root(designated)
++    finally:
++        SYNTHETIC_PROTECTED_ROOTS = saved_syn
++    normal = {"status": st_n, "reason": rs_n, "path": p_n, "classification": cls_n}
++    conflict = {"status": st_c, "reason": rs_c, "path": p_c, "classification": cls_c}
++    # ---------- R9-CE-01 (b) 순수 정책 함수로 동시 성립(지정 evidence ∧ 필수 보호 충돌) 확인
++    pol = evaluate_output_root_policy(designated, here=HERE, designated=designated,
++                                      protected_list=[("SYNTHETIC_PROTECTED_0", _real(HERE))])
++    # ---------- R9-CE-01 (c) 하위 프로세스: 지정 evidence 경로 + 합성 보호 영역 충돌 -> 쓰기 전 exit 2
++    sand = mkiso("iaas_r261_ce01_")
++    tb = os.path.join(sand, "temp_base")
++    os.makedirs(tb)
++    pre_snap = target_snapshot(designated)
++    proc = subprocess.run([sys.executable, os.path.abspath(__file__), "--temp-base", tb,
++                           "--output-root", designated, "--synthetic-protected-root", HERE],
++                          capture_output=True, text=True, timeout=180, env=env)
++    post_snap = target_snapshot(designated)
++    out_txt = proc.stdout + proc.stderr
++    refusal_line = ((proc.stdout or "").strip().splitlines() or [""])[0][:300]
++    sub = {"condition": "지정 패키지 evidence 경로 + 합성 보호 루트(검사기 패키지 디렉터리) 충돌",
++           "designated_evidence": designated, "synthetic_protected_root": _real(HERE),
++           "returncode": proc.returncode, "refusal_line": refusal_line,
++           "refused_before_creation": bool(proc.returncode == 2 and exp01["refusal_token"] in out_txt
++                                           and ("writes_performed=%d" % exp01["writes_performed"]) in out_txt),
++           "conflict_protected_label_recorded": "SYNTHETIC_PROTECTED_0" in out_txt,
++           "evidence_dir_snapshot_unchanged": bool(pre_snap == post_snap),
++           "evidence_dir_new_files": 0 if pre_snap == post_snap else -1,
++           "evidence_dir_new_dirs": 0 if pre_snap == post_snap else -1,
++           "frozen_root_write_attempted": False}
++    ce01 = {"normal_designated_without_conflict": normal, "conflict_priority_validate_output_root": conflict,
++            "conflict_priority_policy_eval": {k: pol.get(k) for k in ("decision", "policy_rule", "reason", "mandatory_protected_conflict",
++                                                                      "designated_evidence", "inside_verifier_package", "protected_label", "relation")},
++            "subprocess_prewrite_refusal": sub}
++    ce01["ok"] = bool(
++        normal["status"] == exp01["normal_designated_without_conflict_decision"]
++        and normal["classification"] == exp01["normal_designated_classification"]
++        and conflict["status"] == exp01["conflict_priority_decision"]
++        and "CANDIDATE_INSIDE_PROTECTED:SYNTHETIC_PROTECTED_0" in conflict["reason"]
++        and pol["decision"] == exp01["conflict_priority_decision"]
++        and pol["policy_rule"] == exp01["conflict_priority_policy_rule"]
++        and pol["mandatory_protected_conflict"] is True and pol["designated_evidence"] is True
++        and sub["returncode"] == exp01["subprocess_returncode"] and sub["refused_before_creation"]
++        and sub["conflict_protected_label_recorded"] and sub["evidence_dir_snapshot_unchanged"])
++
++    # ---------- R9-CE-02: 3조건 8조합 전수 + 실제 경로 도달 가능 조합
++    exp02 = r9_inputs["R9-CE-02"]["expected"]
++    combos_out = []
++    for row in r9_inputs["R9-CE-02"]["combinations"]:
++        res = decide_output_policy_combination(bool(row["mandatory_protected_conflict"]), bool(row["designated_evidence"]),
++                                               bool(row["inside_verifier_package"]))
++        combos_out.append({"bits": row["bits"], "mandatory_protected_conflict": row["mandatory_protected_conflict"],
++                           "designated_evidence": row["designated_evidence"], "inside_verifier_package": row["inside_verifier_package"],
++                           "expected_decision": row["expected_decision"], "expected_policy_rule": row["expected_policy_rule"],
++                           "observed_decision": res["decision"], "observed_policy_rule": res["policy_rule"],
++                           "reachable_in_real_layout": row["reachable_in_real_layout"],
++                           "impossible_reason_ko": row.get("impossible_reason_ko"),
++                           "match": bool(res["decision"] == row["expected_decision"] and res["policy_rule"] == row["expected_policy_rule"])})
++    sand2 = mkiso("iaas_r261_ce02_")
++    here2 = os.path.join(sand2, "pkg")
++    desig2 = os.path.join(here2, "evidence")
++    pkg_sub2 = os.path.join(here2, "contracts")
++    ext2 = os.path.join(sand2, "external_out")
++    prot_out2 = os.path.join(sand2, "protected_area")
++    prot_inside2 = os.path.join(here2, "protected_sub")
++    for d in (here2, desig2, pkg_sub2, ext2, prot_out2):
++        os.makedirs(d, exist_ok=True)
++    actual_cases = [
++        ("000", ext2, [("SYNTHETIC_PROTECTED_0", _real(prot_out2))], "ACCEPTED"),
++        ("001", pkg_sub2, [("SYNTHETIC_PROTECTED_0", _real(prot_out2))], "REJECTED"),
++        ("011", desig2, [("SYNTHETIC_PROTECTED_0", _real(prot_out2))], "ACCEPTED"),
++        ("100", os.path.join(prot_out2, "x"), [("SYNTHETIC_PROTECTED_0", _real(prot_out2))], "REJECTED"),
++        ("101", os.path.join(prot_inside2, "x"), [("SYNTHETIC_PROTECTED_0", _real(prot_inside2))], "REJECTED"),
++        ("111", desig2, [("SYNTHETIC_PROTECTED_0", _real(here2))], "REJECTED"),
++    ]
++    actual_out = []
++    for bits, cand, plist, exp_dec in actual_cases:
++        r = evaluate_output_root_policy(cand, here=here2, designated=desig2, protected_list=plist)
++        actual_out.append({"bits": bits, "candidate": cand, "expected_decision": exp_dec,
++                           "observed_decision": r["decision"], "policy_rule": r["policy_rule"], "reason": r["reason"],
++                           "mandatory_protected_conflict": r["mandatory_protected_conflict"],
++                           "designated_evidence": r["designated_evidence"], "inside_verifier_package": r["inside_verifier_package"],
++                           "match": bool(r["decision"] == exp_dec)})
++    conflict_rows = [c for c in combos_out if c["mandatory_protected_conflict"]]
++    ce02 = {"combination_truth_table": combos_out, "actual_path_cases": actual_out,
++            "impossible_combinations_marked": [c["bits"] for c in combos_out if not c["reachable_in_real_layout"]],
++            "invariant_ko": "mandatory_protected_conflict==true이면 지정 evidence·패키지 내부 조건과 무관하게 항상 REJECTED"}
++    ce02["ok"] = bool(len(combos_out) == exp02["combination_count"] and all(c["match"] for c in combos_out)
++                      and all(c["observed_decision"] == "REJECTED" for c in conflict_rows)
++                      and all(a["match"] for a in actual_out) and len(actual_out) == exp02["reachable_path_cases_tested"])
++    return {"record_type": "IAAS_C1_R2_6_1_PATH_POLICY_PRIORITY_TESTS", "schema": "iaas-c1-r2-6-1.path-policy-priority-tests.1",
++            "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6.1",
++            "note_ko": "R9-CE-01~02 실행 결과. 지정 evidence 예외보다 필수 보호 정책이 우선하며, 보호 충돌이 하나라도 있으면 허용 불가임을 합성 경로·합성 보호 영역·하위 프로세스 거부로 검증했다. 실제 동결 원본 쓰기 0.",
++            "ce01": ce01, "ce02": ce02, "all_ok": bool(ce01["ok"] and ce02["ok"])}
++
++
++def build_audit_start_r9_test(r9_inputs):
++    """R9-CE-03: 정상 외부 TEMP_BASE + 기본 출력 방식의 실제 개시 순서를 하위 프로세스 탐사 모드로 관측한다."""
++    exp = r9_inputs["R9-CE-03"]["expected"]
++    env = dict(os.environ)
++    env["PYTHONDONTWRITEBYTECODE"] = "1"
++    sand = mkiso("iaas_r261_ce03_")
++    tb = os.path.join(sand, "temp_base")
++    os.makedirs(tb)
++    proc = subprocess.run([sys.executable, os.path.abspath(__file__), "--audit-start-probe", "--temp-base", tb],
++                          capture_output=True, text=True, timeout=180, env=env)
++    doc = None
++    for line in (proc.stdout or "").splitlines():
++        if line.startswith("AUDIT_START_PROBE_JSON "):
++            doc = json.loads(line[len("AUDIT_START_PROBE_JSON "):])
++            break
++    obs = (doc or {}).get("audit_start_observation") or {}
++    events = (doc or {}).get("events") or []
++    out_root = (doc or {}).get("output_root")
++    checks = {
++        "probe_returncode_zero": bool(proc.returncode == exp["returncode"] and doc is not None and doc.get("returncode") == 0),
++        "audit_enabled_before_first_fs_creation": bool(obs.get("audit_enabled_before_first_fs_creation") is exp["audit_enabled_before_first_fs_creation"]),
++        "write_free_decision_stage_completed": bool(obs.get("write_free_decision_stage_completed_before_audit_enable") is exp["write_free_decision_stage_completed_before_audit_enable"]),
++        "first_fs_creation_status": bool(obs.get("first_fs_creation_observation_status") == exp["first_fs_creation_observation_status"]),
++        "output_root_creation_observed_by_audit": bool(obs.get("output_root_creation_observed_by_audit") is exp["output_root_creation_observed_by_audit"]),
++        "creation_event_is_mkdir_under_audit": bool((obs.get("output_root_creation_event") or {}).get("event") == "os.mkdir"
++                                                       and (obs.get("output_root_creation_event") or {}).get("path") == out_root),
++        "first_recorded_event_is_output_root_mkdir": bool(events and events[0].get("event") == "os.mkdir" and events[0].get("path") == out_root),
++        "default_output_root_classification": bool((doc or {}).get("output_root_classification") == exp["default_output_root_classification"]),
++        "probe_write_observed": bool((doc or {}).get("probe_write_observed") is exp["probe_write_observed"]),
++        "probe_write_follows_creation": bool(len(events) >= 2 and events[0].get("event") == "os.mkdir" and events[1].get("event") == "open"),
++        "written_outside_allowed_roots_zero": bool((doc or {}).get("written_outside_allowed_roots") == exp["written_outside_allowed_roots"]),
++        "unresolved_events_zero": bool((doc or {}).get("unresolved_events") == exp["unresolved_events"]),
++        "complete_isolation_pass": bool((doc or {}).get("complete_isolation_pass") is exp["complete_isolation_pass"]),
++        "output_root_and_probe_file_exist": bool(out_root and os.path.isdir(out_root) and os.path.isfile(os.path.join(out_root, "audit_start_probe.txt"))),
++    }
++    return {"record_type": "IAAS_C1_R2_6_1_AUDIT_START_DEFAULT_OUTPUT_TEST", "schema": "iaas-c1-r2-6-1.audit-start-default-output.1",
++            "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6.1",
++            "note_ko": "R9-CE-03 실행 결과. 정상 외부 TEMP_BASE에서 기본 출력 루트 생성 전에 감사 훅이 활성화되고, 최초 생성(os.mkdir)이 감사 이벤트로 관측됨을 하위 프로세스 탐사 모드로 확인했다.",
++            "temp_base": tb, "subprocess_returncode": proc.returncode,
++            "probe_stdout_tail": (proc.stdout or "")[-400:], "probe_stderr_tail": (proc.stderr or "")[-300:],
++            "probe_document": {k: doc.get(k) for k in ("probe", "returncode", "output_root", "output_root_classification",
++                                                         "output_root_decision_status", "probe_write_observed", "write_events_total",
++                                                         "unique_resolved_paths", "unique_resolved_path_event_pairs",
++                                                         "written_under_output_root", "written_outside_allowed_roots",
++                                                         "unresolved_events", "complete_isolation_pass")} if doc else None,
++            "audit_start_observation": obs, "events_sample": events, "checks": checks, "all_ok": bool(all(checks.values()))}
++
++
++def build_audit_stats_r9_test(r9_inputs):
++    """R9-CE-04: 동일 경로에 둘 이상의 서로 다른 합성 작업 종류를 넣어 고유 경로 수와 경로·이벤트 조합 수를 구분한다."""
++    exp = r9_inputs["R9-CE-04"]["expected"]
++    sand = mkiso("iaas_r261_ce04_")
++    p1 = os.path.join(_real(OUT), "synthetic-dup-target.json")
++    p2 = os.path.join(_real(sand), "sandbox-target.json")
++    synth_events = [
++        {"path": p1, "raw": "synthetic-dup-target.json", "event": "open", "attribution": "ABSOLUTE_PATH",
++         "unresolved_reason": None, "dir_fd": None, "mode": "w", "extra": None},
++        {"path": p1, "raw": "synthetic-dup-target.json", "event": "os.remove", "attribution": "ABSOLUTE_PATH",
++         "unresolved_reason": None, "dir_fd": None, "mode": None, "extra": None},
++        {"path": p2, "raw": "sandbox-target.json", "event": "open", "attribution": "ABSOLUTE_PATH",
++         "unresolved_reason": None, "dir_fd": None, "mode": "w", "extra": None},
++        {"path": None, "raw": "mystery-unattributed", "event": "os.remove", "attribution": "UNRESOLVED",
++         "unresolved_reason": "synthetic_unattributed", "dir_fd": 999999999, "mode": None, "extra": None},
++    ]
++    full = classify_audit_writes(OUT, events=synth_events, allowed_tmp_roots=[_real(sand)],
++                                 hook_errors_total=0, malformed_events=[], total_events_seen=4)
++    clean = classify_audit_writes(OUT, events=synth_events[:3], allowed_tmp_roots=[_real(sand)],
++                                  hook_errors_total=0, malformed_events=[], total_events_seen=3)
++    fields = ("write_events_total", "unique_resolved_paths", "unique_resolved_path_event_pairs", "unique_affected_paths",
++              "unique_written_paths", "written_under_output_root", "written_under_isolated_temp_sandboxes",
++              "unresolved_events", "complete_isolation_pass", "measurement_unit_definitions_ko")
++    full_s = {k: full[k] for k in fields}
++    clean_s = {k: clean[k] for k in fields}
++    checks = {
++        "write_events_total": bool(full["write_events_total"] == exp["write_events_total"]),
++        "unique_resolved_paths": bool(full["unique_resolved_paths"] == exp["unique_resolved_paths"]),
++        "unique_resolved_path_event_pairs": bool(full["unique_resolved_path_event_pairs"] == exp["unique_resolved_path_event_pairs"]),
++        "unique_affected_paths_equals_unique_resolved_paths": bool(full["unique_affected_paths"] == full["unique_resolved_paths"]),
++        "unique_written_paths_alias_equals_pairs": bool(full["unique_written_paths"] == full["unique_resolved_path_event_pairs"]),
++        "distinct_path_less_than_pairs": bool(full["unique_resolved_paths"] < full["unique_resolved_path_event_pairs"]),
++        "written_under_output_root": bool(full["written_under_output_root"] == exp["written_under_output_root"]),
++        "written_under_isolated_temp_sandboxes": bool(full["written_under_isolated_temp_sandboxes"] == exp["written_under_isolated_temp_sandboxes"]),
++        "unresolved_events": bool(full["unresolved_events"] == exp["unresolved_events"]),
++        "complete_isolation_pass_with_unresolved": bool(full["complete_isolation_pass"] is exp["complete_isolation_pass_with_unresolved"]),
++        "clean_write_events_total": bool(clean["write_events_total"] == exp["clean_write_events_total"]),
++        "clean_unique_resolved_paths": bool(clean["unique_resolved_paths"] == exp["clean_unique_resolved_paths"]),
++        "clean_unique_resolved_path_event_pairs": bool(clean["unique_resolved_path_event_pairs"] == exp["clean_unique_resolved_path_event_pairs"]),
++        "clean_complete_isolation_pass": bool(clean["complete_isolation_pass"] is exp["clean_complete_isolation_pass"]),
++    }
++    return {"record_type": "IAAS_C1_R2_6_1_AUDIT_STATS_UNIT_TEST", "schema": "iaas-c1-r2-6-1.audit-stats-unit-test.1",
++            "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6.1",
++            "note_ko": "R9-CE-04 실행 결과. 같은 경로에 open·os.remove 두 작업 종류를 가진 합성 이벤트로 고유 경로 수(2)와 경로·이벤트 조합 수(3)와 전체 이벤트 수(4)를 분리 확인했다.",
++            "synthetic_events": synth_events, "full_case_classification": full_s, "clean_case_classification": clean_s,
++            "checks": checks, "all_ok": bool(all(checks.values()))}
++
++
++def build_r9_ce_records(ctx, path_policy_r9, audit_start_r9, audit_stats_r9, r26_src):
++    R9 = ctx["r9_inputs"]
++    recs = []
++    seg_v26 = r26_src[r26_src.index("def validate_output_root"):r26_src.index("def out_path")]
++    seg_main26 = r26_src[r26_src.index("def main():"):]
++    sig_n01 = bool("if p == designated:" in seg_v26
++                   and seg_v26.index("if p == designated:") < seg_v26.index("classify_candidate_against_protected(p, protected_roots(include_package=False))"))
++    sig_n02 = bool('tempfile.mkdtemp(prefix="iaas_r26_out_"' in seg_v26
++                   and seg_main26.index("validate_output_root(args.output_root)") < seg_main26.index('AUDIT["enabled"] = True')
++                   and "if not os.path.isdir(OUT):" in seg_main26)
++    sig_n03 = bool('"unique_written_paths": len(seen)' in r26_src and "key = (p, ev_name)" in r26_src
++                   and '"unique_resolved_paths"' not in r26_src and '"unique_resolved_path_event_pairs"' not in r26_src)
++
++    # ---------- R9-CE-01
++    ce01 = path_policy_r9["ce01"]
++    exp01 = R9["R9-CE-01"]["expected"]
++    sub = ce01["subprocess_prewrite_refusal"]
++    ok01 = bool(path_policy_r9["all_ok"] and ce01["ok"] and sub["returncode"] == exp01["subprocess_returncode"]
++                and sub["refused_before_creation"] and sub["evidence_dir_snapshot_unchanged"]
++                and ce01["normal_designated_without_conflict"]["status"] == exp01["normal_designated_without_conflict_decision"]
++                and ce01["conflict_priority_policy_eval"]["decision"] == exp01["conflict_priority_decision"]
++                and sig_n01)
++    recs.append({
++        "id": "R9-CE-01", "finding": "C1R26-N01", "linked_prior_finding": "C1R25-N01",
++        "evaluation_type": "MANDATORY_PROTECTION_PRIORITY_OVER_DESIGNATED_EVIDENCE", "evaluation_mode": "SYNTHETIC_PATH_POLICY_AND_SUBPROCESS_PREWRITE_REFUSAL",
++        "description_ko": R9["R9-CE-01"]["description_ko"],
++        "input": {"designated_evidence": ce01["subprocess_prewrite_refusal"]["designated_evidence"],
++                  "synthetic_protected_root": ce01["subprocess_prewrite_refusal"]["synthetic_protected_root"],
++                  "frozen_input_write": False},
++        "computed_output": ce01, "expected_output": exp01, "match": ok01, "normal_model_accepted": ok01,
++        "defect_model": {"description_ko": "R2.6 validate_output_root은 p == designated 이면 보호 루트 충돌 검사 전에 즉시 ACCEPTED를 반환해 지정 evidence 예외가 필수 보호 정책보다 먼저 승인될 수 있었다.",
++                         "legacy_verifier_kind": "LEGACY_R2_6_SOURCE_STATIC_SIGNATURE",
++                         "r2_6_defect_signature_present": sig_n01, "defect_model_rejected": sig_n01},
++        "defect_model_rejected": sig_n01,
++        "synthetic_state_transitions": dict(ZERO_SYNTH), "external_side_effects_actual": dict(ZERO_EXTERNAL),
++        "consumption_state": "NOT_APPLICABLE_OUTPUT_ISOLATION", "reuse_state": "NOT_APPLICABLE", "auto_resume_state": "DISABLED",
++    })
++
++    # ---------- R9-CE-02
++    ce02 = path_policy_r9["ce02"]
++    exp02 = R9["R9-CE-02"]["expected"]
++    ok02 = bool(ce02["ok"] and len(ce02["combination_truth_table"]) == exp02["combination_count"]
++                and all(c["match"] for c in ce02["combination_truth_table"])
++                and all(a["match"] for a in ce02["actual_path_cases"]) and sig_n01)
++    recs.append({
++        "id": "R9-CE-02", "finding": "C1R26-N01", "linked_prior_finding": "C1R25-N01",
++        "evaluation_type": "OUTPUT_PATH_POLICY_COMBINATION_TRUTH_TABLE", "evaluation_mode": "PURE_POLICY_COMBINATION_AND_SYNTHETIC_PATH_CASES",
++        "description_ko": R9["R9-CE-02"]["description_ko"],
++        "input": {"combination_inputs": ["mandatory_protected_conflict", "designated_evidence", "inside_verifier_package"],
++                  "reachable_combinations_tested": [a["bits"] for a in ce02["actual_path_cases"]],
++                  "impossible_combinations_marked": ce02["impossible_combinations_marked"]},
++        "computed_output": ce02, "expected_output": exp02, "match": ok02, "normal_model_accepted": ok02,
++        "defect_model": {"description_ko": "R2.6 경로 정책은 지정 evidence 분기가 보호 충돌 검사보다 앞서 조합에 따라 허용이 우선할 수 있었다.",
++                         "legacy_verifier_kind": "LEGACY_R2_6_SOURCE_STATIC_SIGNATURE",
++                         "r2_6_defect_signature_present": sig_n01, "defect_model_rejected": sig_n01},
++        "defect_model_rejected": sig_n01,
++        "synthetic_state_transitions": dict(ZERO_SYNTH), "external_side_effects_actual": dict(ZERO_EXTERNAL),
++        "consumption_state": "NOT_APPLICABLE_OUTPUT_ISOLATION", "reuse_state": "NOT_APPLICABLE", "auto_resume_state": "DISABLED",
++    })
++
++    # ---------- R9-CE-03
++    exp03 = R9["R9-CE-03"]["expected"]
++    ok03 = bool(audit_start_r9["all_ok"] and audit_start_r9["subprocess_returncode"] == exp03["returncode"] and sig_n02)
++    recs.append({
++        "id": "R9-CE-03", "finding": "C1R26-N02", "linked_prior_finding": "C1R25-N02",
++        "evaluation_type": "DEFAULT_OUTPUT_ROOT_AUDIT_START_BOUNDARY", "evaluation_mode": "SUBPROCESS_AUDIT_START_PROBE",
++        "description_ko": R9["R9-CE-03"]["description_ko"],
++        "input": {"temp_base": audit_start_r9["temp_base"], "output_root_arg": None,
++                  "probe_mode": "--audit-start-probe", "synthetic_only": False, "frozen_input_write": False},
++        "computed_output": {"checks": audit_start_r9["checks"], "probe_document": audit_start_r9["probe_document"],
++                            "audit_start_observation": audit_start_r9["audit_start_observation"],
++                            "events_sample": audit_start_r9["events_sample"]},
++        "expected_output": exp03, "match": ok03, "normal_model_accepted": ok03,
++        "defect_model": {"description_ko": "R2.6 validate_output_root은 기본 출력 분기에서 감사 훅 활성화 전에 tempfile.mkdtemp로 출력 디렉터리를 먼저 생성하였고, lifecycle은 최초 쓰기 전 감사 개시로 기록했다.",
++                         "legacy_verifier_kind": "LEGACY_R2_6_SOURCE_STATIC_SIGNATURE",
++                         "r2_6_defect_signature_present": sig_n02, "defect_model_rejected": sig_n02},
++        "defect_model_rejected": sig_n02,
++        "synthetic_state_transitions": dict(ZERO_SYNTH), "external_side_effects_actual": dict(ZERO_EXTERNAL),
++        "consumption_state": "NOT_APPLICABLE_OUTPUT_ISOLATION", "reuse_state": "NOT_APPLICABLE", "auto_resume_state": "DISABLED",
++    })
++
++    # ---------- R9-CE-04
++    exp04 = R9["R9-CE-04"]["expected"]
++    ok04 = bool(audit_stats_r9["all_ok"] and sig_n03)
++    recs.append({
++        "id": "R9-CE-04", "finding": "C1R26-N03", "linked_prior_finding": "C1R25-N02",
++        "evaluation_type": "AUDIT_STATISTICS_MEASUREMENT_UNIT_SEPARATION", "evaluation_mode": "SYNTHETIC_AUDIT_EVENT_STATISTICS_UNIT_TEST",
++        "description_ko": R9["R9-CE-04"]["description_ko"],
++        "input": {"synthetic_event_kinds": ["open", "os.remove", "open", "unresolved"], "same_path_distinct_event_kinds": True},
++        "computed_output": {"checks": audit_stats_r9["checks"],
++                            "full_case_classification": audit_stats_r9["full_case_classification"],
++                            "clean_case_classification": audit_stats_r9["clean_case_classification"]},
++        "expected_output": exp04, "match": ok04, "normal_model_accepted": ok04,
++        "defect_model": {"description_ko": "R2.6 classify_audit_writes는 (path,event) 조합으로 중복을 제거한 값을 unique_written_paths로 반환해 고유 경로 수와 명칭이 불일치했다.",
++                         "legacy_verifier_kind": "LEGACY_R2_6_SOURCE_STATIC_SIGNATURE",
++                         "r2_6_defect_signature_present": sig_n03, "defect_model_rejected": sig_n03},
++        "defect_model_rejected": sig_n03,
++        "synthetic_state_transitions": dict(ZERO_SYNTH), "external_side_effects_actual": dict(ZERO_EXTERNAL),
++        "consumption_state": "NOT_APPLICABLE_MEASUREMENT", "reuse_state": "NOT_APPLICABLE", "auto_resume_state": "DISABLED",
++    })
++    return recs
++
++
++def write_r9_ce_evidence(records):
++    all_ok = all(r["match"] for r in records)
++    doc = {
++        "record_type": "IAAS_C1_R2_6_1_R9_CE_STATE_EVALUATION", "schema": "iaas-c1-r2-6-1.r9-ce-state-evaluation.1",
++        "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6.1",
++        "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-028", "source_round": 9,
++        "note_ko": "R9-CE-01~04 필수 반례 실행 결과(Round 9 §18). N01: CE-01~02, N02: CE-03, N03: CE-04. 합성 경로·합성 이벤트·격리 임시 디렉터리만 사용했고 실제 동결 원본에 어떤 파일도 생성하지 않았다.",
++        "summary": {"total": len(records), "match": sum(1 for r in records if r["match"]),
++                    "defect_model_rejected": sum(1 for r in records if r["defect_model_rejected"]),
++                    "all_pass": bool(all_ok),
++                    "findings_covered": {"C1R26-N01": ["R9-CE-01", "R9-CE-02"], "C1R26-N02": ["R9-CE-03"], "C1R26-N03": ["R9-CE-04"]}},
++        "records": records,
++    }
++    dump_out("r9-ce-01-04-state-evaluation.json", doc)
++    lines = ["SUMMARY total=%d match=%d defect_model_rejected=%d all_pass=%s" % (
++        len(records), doc["summary"]["match"], doc["summary"]["defect_model_rejected"], all_ok)]
++    for r in records:
++        lines.append("%-8s %-4s %-10s %-46s match=%s defect=%s | %s" % (
++            r["id"], "OK" if r["match"] else "FAIL", r["finding"], r["evaluation_type"][:46], r["match"],
++            r["defect_model_rejected"], r["description_ko"][:80]))
++    write_text_out("r9-ce-run.log", "\n".join(lines) + "\n")
++    return doc
++
++
+ # ----------------------------------------------------------------- R7-CE records (R2.5)
+ def build_r7_ce_records(ctx, r6_records, probes, boundary, pres_synth, rejection_tests, isolation_probe, role_info, r24_src):
+     R7 = ctx["r7_inputs"]
+@@ -3492,18 +3920,55 @@
+     return files, digest, enum_info
+ 
+ 
+-def main():
+-    ap = argparse.ArgumentParser()
+-    ap.add_argument("--output-root", default=None)
+-    ap.add_argument("--temp-base", default=None)
+-    ap.add_argument("--synthetic-protected-root", action="append", default=None)
+-    ap.add_argument("--reproduction-role", choices=["primary", "reproduction"], default="primary")
+-    args = ap.parse_args()
++def record_audit_start_observation():
++    """C1R26-N02: 실제 감사 개시 순서와 최초 파일시스템 생성 이벤트 관측을 감사 이벤트에서 기록한다."""
++    out_real = _real(OUT) if OUT is not None else None
++    evs = AUDIT["events"]
++    creation_events = [e for e in evs if e.get("event") == "os.mkdir" and out_real is not None and e.get("path") == out_real]
++    first_creation = creation_events[0] if creation_events else None
++    first_event = evs[0] if evs else None
++    seq = list(AUDIT.get("start_sequence") or [])
++    audit_idx = next((s["seq"] for s in seq if s.get("step") == "audit_hook_enabled_before_first_fs_creation"), None)
++    create_idx = next((s["seq"] for s in seq if s.get("step") in ("first_fs_creation_default_output_root_mkdtemp",
++                                                                     "first_fs_creation_explicit_output_root_makedirs")), None)
++    existed = AUDIT.get("output_root_existed_before_creation")
++    if existed is True:
++        status = "OUTPUT_ROOT_PREEXISTED_BEFORE_AUDIT_NO_CREATION_PERFORMED"
++    elif first_creation is not None:
++        status = "FIRST_FS_CREATION_OBSERVED_BY_AUDIT"
++    else:
++        status = "NOT_OBSERVED_EXPLICIT_UNOBSERVED_STATE"
++    obs = {
++        "audit_enabled_step": AUDIT["installed_step"],
++        "start_sequence": seq,
++        "write_free_decision_stage_completed_before_audit_enable": bool(
++            audit_idx is not None and all(not s.get("fs_creation") for s in seq if s["seq"] < audit_idx)),
++        "audit_enabled_before_first_fs_creation": bool(audit_idx is not None and create_idx is not None and audit_idx < create_idx),
++        "audit_enabled_before_first_fs_creation_source": "RECORDED_START_SEQUENCE_ORDER_AND_OBSERVED_AUDIT_EVENT",
++        "output_root_existed_before_audit_phase": existed,
++        "output_root_creation_observed_by_audit": bool(first_creation is not None),
++        "output_root_creation_event": first_creation,
++        "first_fs_creation_observation_status": status,
++        "first_recorded_audit_event": first_event,
++        "first_recorded_audit_event_is_output_root_creation": bool(
++            first_event is not None and first_creation is not None and first_event is first_creation),
++        "observed_events_count_at_start": len(evs),
++        "unobserved_claim_policy_ko": "감사 이벤트로 실제 관측되지 않은 생성·쓰기를 관측 완료로 선언하지 않는다. 출력 루트가 감사 활성화 이전에 이미 존재했으면 creation_observed=false로 명시한다.",
++    }
++    AUDIT["start_observation"] = obs
++    AUDIT["first_fs_creation_observed"] = obs["output_root_creation_observed_by_audit"]
++    AUDIT["first_fs_creation_event"] = first_creation
++    return obs
+ 
++
++def initialize_output_and_audit(args):
++    """C1R26-N01/N02: 쓰기 없는 경로 판정 -> 감사 훅 활성화 -> 최초 파일시스템 생성(감사 관측 하) 순서를 실행한다.
++    반환: 0(성공) 또는 2(쓰기 전 거부). 거부 시 어떤 파일·디렉터리도 만들지 않는다."""
+     global OUT, OUT_CLASSIFICATION, TEMP_BASE, TEMP_BASE_CLASSIFICATION, SYNTHETIC_PROTECTED_ROOTS
+-    SYNTHETIC_PROTECTED_ROOTS = list(args.synthetic_protected_root or [])
+-    # N01: 쓰기 전 사전 검증 — ① 임시 기준 경로 ② 출력 루트(기본/명시). 위반 시 어떤 파일·디렉터리도 만들기 전 exit 2.
++    SYNTHETIC_PROTECTED_ROOTS = list(getattr(args, "synthetic_protected_root", None) or [])
++    seq = []
+     st_tb, reason_tb, resolved_tb, cls_tb = validate_temp_base(args.temp_base)
++    seq.append({"seq": 1, "step": "temp_base_validation_write_free", "fs_creation": False, "result": st_tb})
+     if st_tb != "ACCEPTED":
+         print("PATH_POLICY_REJECTED component=TEMP_BASE status=%s reason=%s path=%s writes_performed=0 allowed_roots_registered=%d"
+               % (st_tb, reason_tb, resolved_tb, len(ALLOWED_TMP_ROOTS)))
+@@ -3512,17 +3977,80 @@
+     TEMP_BASE_CLASSIFICATION = cls_tb
+     tempfile.tempdir = TEMP_BASE
+     status, reason, resolved, out_class = validate_output_root(args.output_root)
++    seq.append({"seq": 2, "step": "output_root_policy_decision_write_free", "fs_creation": False, "result": status})
+     if status != "ACCEPTED":
+         print("OUTPUT_ROOT_REJECTED status=%s reason=%s path=%s writes_performed=0" % (status, reason, resolved))
+         return 2
+-    OUT = resolved
+     OUT_CLASSIFICATION = out_class
+-    # N02: 감사 훅은 첫 쓰기(출력 루트 생성) 전에 설치한다 — 이 시점 이전 구간은 읽기 전용(쓰기 0)이다.
++    existed_before = (args.output_root is not None and os.path.isdir(resolved))
++    AUDIT["output_root_existed_before_creation"] = bool(existed_before)
++    # N02: 감사 훅 활성화가 어떤 파일시스템 생성보다 먼저다. 이전 단계는 쓰기 없는 판정뿐이다.
+     AUDIT["enabled"] = True
+-    AUDIT["installed_step"] = "main.after_arg_and_path_validation.before_first_write"
++    AUDIT["installed_step"] = "initialize_output_and_audit.after_write_free_path_decision.before_any_fs_creation"
+     sys.addaudithook(_audit_hook)
+-    if not os.path.isdir(OUT):
+-        os.makedirs(OUT, exist_ok=True)
++    seq.append({"seq": 3, "step": "audit_hook_enabled_before_first_fs_creation", "fs_creation": False, "result": "ENABLED"})
++    if args.output_root is None:
++        OUT = create_default_output_root(TEMP_BASE)
++        seq.append({"seq": 4, "step": "first_fs_creation_default_output_root_mkdtemp", "fs_creation": True, "path": OUT})
++    else:
++        OUT = resolved
++        if not existed_before:
++            os.makedirs(OUT, exist_ok=True)
++        seq.append({"seq": 4, "step": "first_fs_creation_explicit_output_root_makedirs", "fs_creation": True,
++                    "path": OUT, "created": not existed_before})
++    AUDIT["start_sequence"] = seq
++    record_audit_start_observation()
++    return 0
++
++
++def run_audit_start_probe(args):
++    """R9-CE-03 검사 전용: 정상 외부 TEMP_BASE + 기본 출력 방식의 실제 개시 순서를 관측해 JSON으로 출력한다."""
++    rc = initialize_output_and_audit(args)
++    if rc != 0:
++        print("AUDIT_START_PROBE_JSON " + json.dumps({"probe": "AUDIT_START_DEFAULT_OUTPUT", "returncode": rc, "stage": "refused"}, ensure_ascii=False))
++        return rc
++    probe_file = os.path.join(OUT, "audit_start_probe.txt")
++    with open(probe_file, "w", encoding="utf-8") as f:
++        f.write("audit-start-probe\n")
++    obs = AUDIT.get("start_observation") or record_audit_start_observation()
++    cls = classify_audit_writes(OUT)
++    probe_write_events = [e for e in AUDIT["events"] if e.get("event") == "open" and e.get("path") == _real(probe_file)]
++    doc = {
++        "probe": "AUDIT_START_DEFAULT_OUTPUT", "returncode": 0,
++        "temp_base": TEMP_BASE, "temp_base_classification": TEMP_BASE_CLASSIFICATION,
++        "output_root": OUT, "output_root_classification": OUT_CLASSIFICATION,
++        "output_root_decision_status": "ACCEPTED",
++        "audit_start_observation": obs,
++        "probe_write_observed": bool(probe_write_events),
++        "probe_write_event": probe_write_events[0] if probe_write_events else None,
++        "write_events_total": cls["write_events_total"],
++        "unique_resolved_paths": cls["unique_resolved_paths"],
++        "unique_resolved_path_event_pairs": cls["unique_resolved_path_event_pairs"],
++        "written_under_output_root": cls["written_under_output_root"],
++        "written_outside_allowed_roots": cls["written_outside_allowed_roots"],
++        "unresolved_events": cls["unresolved_events"],
++        "unresolved_is_zero": cls["unresolved_is_zero"],
++        "complete_isolation_pass": cls["complete_isolation_pass"],
++        "events": AUDIT["events"][:10],
++    }
++    print("AUDIT_START_PROBE_JSON " + json.dumps(doc, ensure_ascii=False))
++    return 0
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--output-root", default=None)
++    ap.add_argument("--temp-base", default=None)
++    ap.add_argument("--synthetic-protected-root", action="append", default=None)
++    ap.add_argument("--reproduction-role", choices=["primary", "reproduction"], default="primary")
++    ap.add_argument("--audit-start-probe", action="store_true")
++    args = ap.parse_args()
++
++    if args.audit_start_probe:
++        return run_audit_start_probe(args)
++    rc = initialize_output_and_audit(args)
++    if rc != 0:
++        return rc
+ 
+     run_at = datetime.now(KST).strftime("%Y-%m-%dT%H:%M:%S+09:00")
+     frozen_pre = frozen_manifests()
+@@ -3551,10 +4079,11 @@
+     ctx["fixtures"]["fixture-connected-normal-path.json"] = load(os.path.join(R24, "fixtures", "fixture-connected-normal-path-r2-4.json"))
+     ctx["r6_inputs"] = load(os.path.join(R24, "fixtures", "fixture-r6-ce-inputs.json"))
+     ctx["r7_inputs"] = load(os.path.join(R25, "fixtures", "fixture-r7-ce-inputs-r2-5.json"))
+-    ctx["r8_inputs"] = load(os.path.join(HERE, "fixtures", "fixture-r8-ce-inputs-r2-6.json"))
++    ctx["r8_inputs"] = load(os.path.join(R26, "fixtures", "fixture-r8-ce-inputs-r2-6.json"))
++    ctx["r9_inputs"] = load(os.path.join(HERE, "fixtures", "fixture-r9-ce-inputs-r2-6-1.json"))
+     ctx["N24"] = {n: load(os.path.join(R24, "contracts", n)) for n in R24_CONTRACTS}
+     ctx["N25"] = {n: load(os.path.join(R25, "contracts", n)) for n in R25_CONTRACTS}
+-    ctx["N26"] = {n: load(os.path.join(HERE, "contracts", n)) for n in R26_CONTRACTS}
++    ctx["N261"] = {n: load(os.path.join(HERE, "contracts", n)) for n in R261_CONTRACTS}
+     ctx["n01_r24"] = ctx["N24"]["c1-r2-4-strict-eligibility-atom-contract.json"]
+     ctx["n02_r24"] = ctx["N24"]["c1-r2-4-common-transition-request-binding-contract.json"]
+     ctx["n04_r24"] = ctx["N24"]["c1-r2-4-consumption-state-common-v1-contract.json"]
+@@ -3590,6 +4119,7 @@
+                      "computed_bytes": len(vb24), "view_ok": view24_ok, "pinned_in_frozen_r2_4": True}
+     r24_src = open(os.path.join(R24, "verify_r2_4_integrated.py"), encoding="utf-8").read()
+     r25_src = open(os.path.join(R25, "verify_r2_5_integrated.py"), encoding="utf-8").read()
++    r26_src = open(os.path.join(R26, "verify_r2_6_integrated.py"), encoding="utf-8").read()
+ 
+     # ---- generate evidence documents (all under OUTPUT ROOT only)
+     r6_records = build_r6_ce_records(ctx)
+@@ -3681,6 +4211,13 @@
+     enum_incomplete_test = build_enumeration_incompleteness_r8_test()
+     dump_out("enumeration-completeness-evaluation.json", enum_incomplete_test)
+ 
++    path_policy_r9 = build_path_policy_r9_tests(ctx["r9_inputs"])
++    dump_out("r9-path-policy-priority-tests.json", path_policy_r9)
++    audit_start_r9 = build_audit_start_r9_test(ctx["r9_inputs"])
++    dump_out("r9-audit-start-default-output-test.json", audit_start_r9)
++    audit_stats_r9 = build_audit_stats_r9_test(ctx["r9_inputs"])
++    dump_out("r9-audit-stats-unit-test.json", audit_stats_r9)
++
+     isolation_probe = run_reproduction_probe(args.reproduction_role)
+     dump_out("output-isolation-reproduction-probe.json", isolation_probe)
+ 
+@@ -3703,6 +4240,8 @@
+ 
+     r7_records = build_r7_ce_records(ctx, r6_records, probes, boundary, pres_synth, rejection_tests, isolation_probe, role_info, r24_src)
+     r7_doc = write_r7_ce_evidence(r7_records)
++    r9_records = build_r9_ce_records(ctx, path_policy_r9, audit_start_r9, audit_stats_r9, r26_src)
++    r9_doc = write_r9_ce_evidence(r9_records)
+ 
+     neg_doc = {
+         "record_type": "IAAS_C1_R2_6_NEGATIVE_CONTROL_EVALUATION", "schema": "iaas-c1-r2-6.negative-control.1",
+@@ -3808,11 +4347,11 @@
+             for k, v in want.items():
+                 if c.get("boundary", {}).get(k) != v:
+                     bad.append("R2.4:%s:%s" % (name, k))
+-        for name, c in ctx["N26"].items():
++        for name, c in ctx["N261"].items():
+             for k, v in want.items():
+                 if c.get("boundary", {}).get(k) != v:
+-                    bad.append("R2.6:%s:%s" % (name, k))
+-        return {"r2_6_contracts_checked": len(ctx["N26"]), "r2_5_contracts_checked": len(ctx["N25"]),
++                    bad.append("R2.6.1:%s:%s" % (name, k))
++        return {"r2_6_1_contracts_checked": len(ctx["N261"]), "r2_5_contracts_checked": len(ctx["N25"]),
+                 "r2_4_contracts_checked": len(ctx["N24"]), "violations": bad}, not bad
+     run_guard("A-04", "A_INPUT_INTEGRITY", "BOUNDARY", "R2.6 계약 4종 + R2.5 동결 계약 4종 + R2.4 계약 3종 경계 플래그 유지(승인 0·PRE-A NOT_RUN·실행 BLOCKED·D-03 분리)", a04)
+ 
+@@ -3821,7 +4360,7 @@
+                 r"sk-[A-Za-z0-9]{20,}", r"AKIA[0-9A-Z]{16}", r"-----BEGIN [A-Z ]*PRIVATE KEY-----", r"xox[bp]-[A-Za-z0-9-]{10,}",
+                 r"\b(?:\d{1,3}\.){3}\d{1,3}\b", r"d03_mixed\"?\s*[:=]\s*true", r"D03_MIXED\"?\s*[:=]\s*true"]
+         hits = []
+-        skip = {"verify_r2_6_integrated.py", "SHA256SUMS.txt", "sha256sums-check.txt"}
++        skip = {"verify_r2_6_1_integrated.py", "SHA256SUMS.txt", "sha256sums-check.txt"}
+         scan_roots = [HERE] + ([OUT] if not OUT_IN_PKG else [])
+         seen = set()
+         for root in scan_roots:
+@@ -3850,7 +4389,7 @@
+     run_guard("A-05", "A_INPUT_INTEGRITY", "SENSITIVE", "민감정보·비밀값·VM IP·D-03 혼합 스캔 0건(PASS_0_HITS)", a05)
+ 
+     def a06():
+-        idx = load(os.path.join(HERE, "contracts", "c1-r2-6-contract-index.json"))
++        idx = load(os.path.join(HERE, "contracts", "c1-r2-6-1-contract-index.json"))
+         bad, n = [], 0
+         for key in ("contracts", "fixtures"):
+             for ent in idx.get(key, []):
+@@ -3858,8 +4397,8 @@
+                 p = os.path.join(HERE, ent["path"])
+                 if not os.path.isfile(p) or sha256_file(p) != ent["sha256"] or os.path.getsize(p) != ent["bytes"]:
+                     bad.append(ent["path"])
+-        return {"index_entries": n, "mismatched": bad}, (not bad and n >= 5)
+-    run_guard("A-06", "A_INPUT_INTEGRITY", "INDEX", "R2.6 계약 4종·fixture 색인의 sha256·bytes 일치", a06)
++        return {"index_entries": n, "mismatched": bad}, (not bad and n >= 3)
++    run_guard("A-06", "A_INPUT_INTEGRITY", "INDEX", "R2.6.1 계약 2종·fixture 색인의 sha256·bytes 일치", a06)
+ 
+     def a07():
+         bad = [pid for pid, v in ctx_base["r21_view_info"].items() if not v["view_ok"] or not v["target_sha_ok"]]
+@@ -3969,6 +4508,35 @@
+                 "r2_5_verifier_sha256": vsha, "pycache_dirs": len(pycache)}, ok
+     run_guard("A-12", "A_INPUT_INTEGRITY", "BASELINE", "R2.5 동결 입력 38파일·SHA256SUMS 36/36 OK·검사기 sha 6d5f190b…·__pycache__ 0 (읽기 전용)", a12)
+ 
++    def a13():
++        cur = []
++        for dp, dn, fn in os.walk(R26):
++            for x in fn:
++                cur.append(os.path.relpath(os.path.join(dp, x), R26).replace(os.sep, "/"))
++        sp = os.path.join(R26, "SHA256SUMS.txt")
++        n = okc = 0
++        for line in open(sp, encoding="utf-8"):
++            line = line.strip()
++            if not line:
++                continue
++            h, name = line.split(None, 1)
++            name = name.lstrip("*").strip()
++            n += 1
++            if os.path.isfile(os.path.join(R26, name)) and sha256_file(os.path.join(R26, name)) == h:
++                okc += 1
++        vsha = sha256_file(os.path.join(R26, "verify_r2_6_integrated.py"))
++        osha = sha256_file(os.path.join(R26, "contracts", "c1-r2-6-output-temp-path-protection-contract.json"))
++        asha = sha256_file(os.path.join(R26, "contracts", "c1-r2-6-audit-attribution-lifecycle-contract.json"))
++        csha = sha256_file(os.path.join(R26, "00-R2-6-CHANGELOG.md"))
++        pycache = [dp for dp, dn, fn in os.walk(R26) if os.path.basename(dp) == "__pycache__"]
++        ok = (len(cur) == R26_FROZEN_FILE_COUNT and n == R26_FROZEN_SHA256SUMS_ENTRIES and okc == n
++              and vsha == R26_FROZEN_VERIFIER_SHA256 and osha == R26_FROZEN_OUTPUT_CONTRACT_SHA256
++              and asha == R26_FROZEN_AUDIT_CONTRACT_SHA256 and csha == R26_FROZEN_CHANGELOG_SHA256 and not pycache)
++        return {"r2_6_files": len(cur), "r2_6_sha256sums_entries": n, "r2_6_sha256sums_ok": okc,
++                "r2_6_verifier_sha256": vsha, "r2_6_output_contract_sha256": osha, "r2_6_audit_contract_sha256": asha,
++                "r2_6_changelog_sha256": csha, "pycache_dirs": len(pycache)}, ok
++    run_guard("A-13", "A_INPUT_INTEGRITY", "BASELINE", "부모 R2.6 동결 입력 43파일·SHA256SUMS 41/41 OK·검사기 sha bed3d8d5…·계약 2종/변경 정본 핀 일치·__pycache__ 0 (원본 재실행 금지)", a13)
++
+     # ============================================ GROUP B (N01 strict atom typing, R2.4 closed preserved)
+     def _r6(cid):
+         return [r for r in r6_records if r["id"] == cid][0]
+@@ -4475,20 +5043,20 @@
+                 p = os.path.join(WS, s["path"])
+                 if not os.path.isfile(p) or sha256_file(p) != s["sha256"]:
+                     v.append("%s:%s" % (name, key))
+-        for name, c in ctx["N26"].items():
++        for name, c in ctx["N261"].items():
+             am = c.get("amends", {})
+             if not am:
+-                v.append("R2.6:%s:no_amends" % name)
++                v.append("R2.6.1:%s:no_amends" % name)
+                 continue
+             for key, s in am.items():
+                 if not isinstance(s, dict) or "path" not in s:
+                     continue
+                 p = os.path.join(WS, s["path"])
+                 if not os.path.isfile(p) or sha256_file(p) != s["sha256"]:
+-                    v.append("R2.6:%s:%s" % (name, key))
++                    v.append("R2.6.1:%s:%s" % (name, key))
+         return {"violations": v, "r2_4_contracts_checked": len(ctx["N24"]), "r2_5_contracts_checked": len(ctx["N25"]),
+-                "r2_6_contracts_checked": len(ctx["N26"])}, not v
+-    run_guard("H-04", "H_REGRESSION", "REGRESSION", "계약 대체 관계: R2.4 supersedes = R2.3 계약, R2.5·R2.6 amends.sha256 = 실제 동결 산출물 파일", h04)
++                "r2_6_1_contracts_checked": len(ctx["N261"])}, not v
++    run_guard("H-04", "H_REGRESSION", "REGRESSION", "계약 대체 관계: R2.4 supersedes = R2.3 계약, R2.5·R2.6.1 amends.sha256 = 실제 동결 산출물 파일(R2.6 부모 포함)", h04)
+ 
+     def h05():
+         v = []
+@@ -4516,10 +5084,10 @@
+     run_guard("H-05", "H_REGRESSION", "REGRESSION", "CLOSED 불변: GO 3판정 원소·S09 후보1 단일 dispatch·S10 재평가 금지·앵커 규칙 AC-02/08/09 유지", h05)
+ 
+     def h06():
+-        counts = {"R2": 78, "R2_1": 31, "R2_2": 32, "R2_3": 30, "R2_4": 29, "R2_5": 38}
++        counts = {"R2": 78, "R2_1": 31, "R2_2": 32, "R2_3": 30, "R2_4": 29, "R2_5": 38, "R2_6": 43}
+         found = {}
+         pycache = []
+-        for key, d in (("R2_1", R21), ("R2_2", R22), ("R2_3", R23), ("R2_4", R24), ("R2_5", R25)):
++        for key, d in (("R2_1", R21), ("R2_2", R22), ("R2_3", R23), ("R2_4", R24), ("R2_5", R25), ("R2_6", R26)):
+             n = 0
+             for dp, dn, fn in os.walk(d):
+                 if "__pycache__" in dp.split(os.sep):
+@@ -4528,7 +5096,7 @@
+             found[key] = n
+         n2 = sum(sum(len(fn) for _, _, fn in os.walk(d)) for d in (R2A, R2B, R2C))
+         found["R2"] = n2
+-        extra_pc = [os.path.relpath(dp, WS) for base_d in (R2A, R2B, R2C, R21, R22, R23, R24, R25)
++        extra_pc = [os.path.relpath(dp, WS) for base_d in (R2A, R2B, R2C, R21, R22, R23, R24, R25, R26)
+                     for dp, dn, fn in os.walk(base_d) if os.path.basename(dp) == "__pycache__"]
+         ok = (found == counts and not pycache and not extra_pc)
+         dump_out("parent-cache-contact-and-output-path.json", {
+@@ -4550,12 +5118,12 @@
+                 "frozen_input_roots": [os.path.relpath(d, WS) for d in FROZEN_INPUT_ROOTS],
+                 "frozen_roots_written_by_verifier": 0, "parent_pycache_created": 0,
+                 "all_generated_outputs_via": "out_path() -> OUTPUT_ROOT only",
+-                "note_ko": "R2 원본·R2.1·R2.2·R2.3·R2.4·R2.5는 읽기 전용 입력(8루트)이며 tempfile 임시 사본으로만 import/실행했다. 모든 생성 파일은 --output-root 아래에만 쓴다."},
++                "note_ko": "R2 원본·R2.1·R2.2·R2.3·R2.4·R2.5는 읽기 전용 입력(8루트)이며 tempfile 임시 사본으로만 import/실행했다. 부모 R2.6(43파일)은 읽기 전용 부모이며 재실행하지 않는다. 모든 생성 파일은 --output-root 아래에만 쓴다."},
+             "verification_after_run": {"parent_file_counts": found, "expected_counts": counts, "pycache_dirs": extra_pc},
+-            "reproduce_output_path_rule_ko": "독립 재현: python3 verify_r2_6_integrated.py --output-root <동결 입력과 겹치지 않는 별도 출력 루트> [--temp-base <임시 기준 경로>]. --output-root가 동결 입력과 같거나 내부·상위이거나 임시 기준 경로가 보호 영역과 겹치면 실행 전 exit 2로 거부한다.",
++            "reproduce_output_path_rule_ko": "독립 재현: python3 verify_r2_6_1_integrated.py --output-root <동결 입력과 겹치지 않는 별도 출력 루트> [--temp-base <임시 기준 경로>]. --output-root가 동결 입력과 같거나 내부·상위이거나 임시 기준 경로가 보호 영역과 겹치면 실행 전 exit 2로 거부한다.",
+         })
+         return {"parent_file_counts": found, "expected": counts, "pycache_dirs": extra_pc}, ok
+-    run_guard("H-06", "H_REGRESSION", "BOUNDARY", "부모 경로 무접촉: R2 78·R2.1 31·R2.2 32·R2.3 30·R2.4 29·R2.5 38파일 유지, 부모 폴더 __pycache__ 0 (격리 임시 사본만 사용)", h06)
++    run_guard("H-06", "H_REGRESSION", "BOUNDARY", "부모 경로 무접촉: R2 78·R2.1 31·R2.2 32·R2.3 30·R2.4 29·R2.5 38·부모 R2.6 43파일 유지, 부모 폴더 __pycache__ 0 (원본 폴더 직접 실행 금지, 격리 임시 사본만 사용)", h06)
+ 
+     # ============================================ GROUP J (negative controls)
+     def j01():
+@@ -4575,7 +5143,7 @@
+     def j03():
+         p = out_path("parent-cache-contact-and-output-path.json")
+         d = load(p)
+-        pc = [os.path.relpath(dp, WS) for bd in (R2A, R2B, R2C, R21, R22, R23, R24, R25)
++        pc = [os.path.relpath(dp, WS) for bd in (R2A, R2B, R2C, R21, R22, R23, R24, R25, R26)
+               for dp, dn, fn in os.walk(bd) if os.path.basename(dp) == "__pycache__"]
+         ok = (d["r2_6_execution_policy"]["legacy_verifier_import"] == "ISOLATED_TEMP_COPY_ONLY"
+               and d["r2_6_execution_policy"]["parent_pycache_created"] == 0 and not pc
+@@ -4627,7 +5195,8 @@
+     # ============================================ GROUP L (N02 output isolation / original protection)
+     def l03():
+         tests = {}
+-        for label, p in (("R2_5_EQUALS", R25), ("R2_5_INSIDE_EVIDENCE", os.path.join(R25, "evidence")),
++        for label, p in (("R2_6_PARENT_EQUALS", R26), ("R2_6_PARENT_INSIDE_EVIDENCE", os.path.join(R26, "evidence")),
++                         ("R2_5_EQUALS", R25), ("R2_5_INSIDE_EVIDENCE", os.path.join(R25, "evidence")),
+                          ("R2_4_EQUALS", R24), ("R2_4_INSIDE", os.path.join(R24, "evidence")),
+                          ("R2_3_EQUALS", R23), ("R2_1_EQUALS", R21),
+                          ("DOWNLOADS_ANCESTOR", DL), ("FILESYSTEM_ROOT", "/"), ("PACKAGE_DIR", HERE)):
+@@ -4717,9 +5286,12 @@
+                           and isinstance(n.func.value, _ast.Name) and n.func.value.id == "tempfile"]
+         if len(_mkdtemp_calls) != 2:
+             v.append("mkdtemp_call_count:%d" % len(_mkdtemp_calls))
+-        seg_v = src_self[src_self.index("def validate_output_root"):src_self.index("def out_path")]
++        seg_v = src_self[src_self.index("def validate_output_root"):src_self.index("def create_default_output_root")]
++        seg_c = src_self[src_self.index("def create_default_output_root"):src_self.index("def out_path")]
+         seg_m = src_self[src_self.index("def mkiso"):src_self.index("def _resolve_audit_path")]
+-        if not (seg_v.index("classify_candidate_against_protected") < seg_v.index("tempfile.mkdtemp(")):
++        if "tempfile.mkdtemp(" in seg_v or "os.makedirs(" in seg_v:
++            v.append("output_decision_stage_not_write_free")
++        if not (seg_c.index("classify_candidate_against_protected") < seg_c.index("tempfile.mkdtemp(")):
+             v.append("default_root_created_before_validation")
+         if not (seg_m.index("classify_candidate_against_protected") < seg_m.index("tempfile.mkdtemp(")):
+             v.append("sandbox_created_before_validation")
+@@ -4731,9 +5303,9 @@
+         if "PATH_POLICY_REJECTED" not in src_self or "writes_performed=0" not in src_self:
+             v.append("prewrite_rejection_line_missing")
+         return {"violations": v, "mkdtemp_call_count": len(_mkdtemp_calls),
+-                "checks_ko": ["validate_output_root 검증→생성 순서", "mkiso 검증→생성 순서", "문자열 접두 규칙 제거",
+-                              "경로 구성요소 비교", "쓰기 전 거부 라인"]}, not v
+-    run_guard("P-01", "P_STATIC_SOURCE_AUDIT", "C1R25-N01", "소스 정적 자체 감사: 모든 임시·출력 루트 생성 전 공통 경로 검증(구성요소 비교, 문자열 접두 규칙 제거, mkdtemp 2곳 모두 검증 후 생성)", p01)
++                "checks_ko": ["validate_output_root 쓰기 없는 판정", "create_default_output_root 검증→생성 순서",
++                              "mkiso 검증→생성 순서", "문자열 접두 규칙 제거", "경로 구성요소 비교", "쓰기 전 거부 라인"]}, not v
++    run_guard("P-01", "P_STATIC_SOURCE_AUDIT", "C1R25-N01", "소스 정적 자체 감사: 모든 임시·출력 루트 생성 전 공통 경로 검증(구성요소 비교, 문자열 접두 규칙 제거, 출력 판정은 쓰기 0·mkdtemp 2곳 모두 검증 후 생성)", p01)
+ 
+     def p02():
+         v = []
+@@ -4786,6 +5358,88 @@
+                                                "공통 실패 입력·민감도 시험", "상수·고정 관측값 0"]}, not v
+     run_guard("P-04", "P_STATIC_SOURCE_AUDIT", "C1R25-N04", "소스 정적 자체 감사: 판정 함수 상태표·관측 필드 비교·비교 외 필드 NOT_APPLICABLE·공통 실패 입력 핀·상수/고정 관측값 0", p04)
+ 
++    # ============================================ GROUP N (R9-CE-01~04) + Q (R2.6.1 static source self-audit)
++    def _r9(cid):
++        return [r for r in r9_records if r["id"] == cid][0]
++
++    for i, cid in enumerate(R9_CE_IDS, start=1):
++        def _mk9(_cid):
++            def fn():
++                r = _r9(_cid)
++                return {"match": r["match"], "evaluation_type": r["evaluation_type"],
++                        "defect_model_rejected": r.get("defect_model_rejected"),
++                        "legacy_verifier_kind": (r.get("defect_model") or {}).get("legacy_verifier_kind"),
++                        "summary": (r.get("computed_output") or {}).get("checks") if _cid in ("R9-CE-03", "R9-CE-04") else None}, bool(r["match"] and r["defect_model_rejected"])
++            return fn
++        run_guard("N-%02d" % i, "N_R9_CE_TABLE", "R9-CE", "[%s] %s" % (cid, ctx["r9_inputs"][cid]["description_ko"][:120]), _mk9(cid))
++
++    def n05():
++        s = r9_doc["summary"]
++        need = ["r9-ce-01-04-state-evaluation.json", "r9-ce-run.log", "r9-path-policy-priority-tests.json",
++                "r9-audit-start-default-output-test.json", "r9-audit-stats-unit-test.json"]
++        missing = [x for x in need if not os.path.isfile(out_path(x))]
++        ok = (s["total"] == 4 and s["match"] == 4 and s["defect_model_rejected"] == 4 and s["all_pass"] is True and not missing)
++        return {"summary": s, "missing_evidence": missing}, ok
++    run_guard("N-05", "N_R9_CE_TABLE", "R9-CE", "R9-CE-01~04 종합: 4/4 일치·결함 모델 4/4 거부·all_pass=true·증거 파일 5종 생성(출력 루트)", n05)
++
++    def q01():
++        v = []
++        seg_eval = src_self[src_self.index("def evaluate_output_root_policy"):src_self.index("def validate_temp_base")]
++        seg_v = src_self[src_self.index("def validate_output_root"):src_self.index("def create_default_output_root")]
++        if not (seg_eval.index("classify_candidate_against_protected") < seg_eval.index("decide_output_policy_combination")):
++            v.append("protected_check_not_before_policy_combination")
++        if "if conflict:" not in seg_eval or "P1_MANDATORY_PROTECTION_PRIORITY" not in seg_eval:
++            v.append("mandatory_conflict_priority_branch_missing")
++        if "if p == designated:" in seg_v or '"DESIGNATED_PACKAGE_EVIDENCE_DIR", p, "R2_6_PACKAGE_EVIDENCE_DIR"' in seg_v:
++            v.append("designated_early_return_remains_in_validate_output_root")
++        if "evaluate_output_root_policy(raw)" not in seg_v:
++            v.append("validate_output_root_not_using_policy")
++        if "mandatory_protected_roots" not in src_self or "def decide_output_policy_combination" not in src_self:
++            v.append("policy_helpers_missing")
++        return {"violations": v, "checks_ko": ["필수 보호 충돌 검사가 지정 evidence 예외보다 우선", "validate_output_root 조기 지정 evidence 반환 제거",
++                                               "3조건 조합 판정 함수 존재", "mandatory_protected_roots 사용"]}, not v
++    run_guard("Q-01", "Q_R2_6_1_STATIC_SELF_AUDIT", "C1R26-N01", "소스 정적 자체 감사: 출력 경로 정책이 필수 보호 충돌 > 지정 evidence 예외 순으로 평가하고 지정 evidence 조기 반환 없음", q01)
++
++    def q02():
++        v = []
++        seg_init = src_self[src_self.index("def initialize_output_and_audit"):src_self.index("def run_audit_start_probe")]
++        seg_v = src_self[src_self.index("def validate_output_root"):src_self.index("def create_default_output_root")]
++        if "tempfile.mkdtemp(" in seg_v or "os.makedirs(" in seg_v or "open(" in seg_v:
++            v.append("output_decision_stage_not_write_free")
++        i_dec = seg_init.index("validate_output_root(args.output_root)")
++        i_en = seg_init.index('AUDIT["enabled"] = True')
++        i_hook = seg_init.index("sys.addaudithook(_audit_hook)")
++        i_create = seg_init.index("create_default_output_root(TEMP_BASE)")
++        i_mk = seg_init.index("os.makedirs(OUT")
++        if not (i_dec < i_en < i_hook < i_create and i_dec < i_en < i_hook < i_mk):
++            v.append("audit_enable_not_before_first_fs_creation")
++        if ("main.after_arg_and_path_validation." + "before_first_write") in src_self:
++            v.append("old_unobserved_audit_step_label_remains")
++        if ("감사 훅은 첫 쓰기 전에 " + "설치했다") in src_self:
++            v.append("old_pre_audit_claim_text_remains")
++        for tok in ("record_audit_start_observation", "output_root_creation_observed_by_audit",
++                    "first_fs_creation_observation_status", "run_audit_start_probe", "--audit-start-probe"):
++            if tok not in src_self:
++                v.append("missing:" + tok)
++        return {"violations": v, "checks_ko": ["출력 경로 판정 단계 쓰기 0", "감사 훅 활성화가 기본·명시 출력 생성보다 선행",
++                                               "실제 개시 순서·최초 생성 이벤트 관측 기록", "기존 무관측 감사 선언 문구 제거"]}, not v
++    run_guard("Q-02", "Q_R2_6_1_STATIC_SELF_AUDIT", "C1R26-N02", "소스 정적 자체 감사: 쓰기 없는 경로 판정 → 감사 훅 활성화 → 최초 생성 순서, 실제 관측 기반 개시 기록·기존 선언 문구 제거", q02)
++
++    def q03():
++        v = []
++        seg_cls = src_self[src_self.index("def classify_audit_writes"):src_self.index("# ----------------------------------------------------------------- enumeration completeness")]
++        for tok in ("unique_resolved_paths", "unique_resolved_path_event_pairs", "write_events_total",
++                    "unique_affected_paths", "measurement_unit_definitions_ko"):
++            if tok not in seg_cls:
++                v.append("missing:" + tok)
++        if ('return {"unique_written_paths": ' + 'len(seen)') in src_self:
++            v.append("old_ambiguous_return_remains")
++        if "호환용 별칭" not in seg_cls:
++            v.append("alias_definition_missing")
++        return {"violations": v, "checks_ko": ["고유 경로 수와 경로·이벤트 조합 수 분리", "전체 쓰기 이벤트 수 분리",
++                                               "기존 unique_written_paths 호환 별칭 정의 명시", "구 모호한 반환 제거"]}, not v
++    run_guard("Q-03", "Q_R2_6_1_STATIC_SELF_AUDIT", "C1R26-N03", "소스 정적 자체 감사: 감사 통계가 write_events_total·unique_resolved_paths·unique_resolved_path_event_pairs를 분리하고 기존 필드는 호환 별칭으로 정의", q03)
++
+     # ============================================ R2.6 explicit cleanup + audit snapshot + lifecycle (N02/R8-CE-05)
+     cleanup_info = cleanup_isolated_sandboxes()
+     frozen_post = frozen_manifests()
+@@ -4806,7 +5460,11 @@
+                                 "verification-result.json", "verification-run.log"]
+     lifecycle = {
+         "audit_hook_installed_step": AUDIT["installed_step"],
+-        "pre_audit_phase_ko": "프로세스 시작·모듈 import·인자 파싱·경로 검증(쓰기 0) — 감사 훅은 첫 쓰기 전에 설치했다.",
++        "pre_audit_phase_ko": "프로세스 시작·모듈 import·인자 파싱·쓰기 없는 경로 판정 단계(파일시스템 생성 0). 감사 훅은 어떤 파일·디렉터리 생성보다 먼저 활성화했고, 최초 생성 이벤트는 감사 이벤트에서 실제 관측했다.",
++        "audit_start_observation": AUDIT.get("start_observation"),
++        "audit_enabled_before_first_fs_creation": (AUDIT.get("start_observation") or {}).get("audit_enabled_before_first_fs_creation"),
++        "first_fs_creation_observation_status": (AUDIT.get("start_observation") or {}).get("first_fs_creation_observation_status"),
++        "output_root_creation_observed_by_audit": (AUDIT.get("start_observation") or {}).get("output_root_creation_observed_by_audit"),
+         "measured_until_step": "합성 임시 샌드박스 명시 정리 완료 + 표준 증거·검증 생성 직후, R8 증거·최종 산출물 쓰기 직전",
+         "measured_until_kst": snapshot_time,
+         "temp_cleanup_included": True,
+@@ -4814,6 +5472,9 @@
+         "cleanup_remaining_sandboxes": cleanup_info["cleanup_remaining_count"],
+         "cleanup_events_observed": cleanup_info["cleanup_events_observed"],
+         "cleanup_failed": cleanup_info["cleanup_failed"],
++        "audit_snapshot_write_events_total": audit_cls["write_events_total"],
++        "audit_snapshot_unique_resolved_paths": audit_cls["unique_resolved_paths"],
++        "audit_snapshot_unique_resolved_path_event_pairs": audit_cls["unique_resolved_path_event_pairs"],
+         "audit_snapshot_unique_written_paths": audit_cls["unique_written_paths"],
+         "audit_snapshot_relative_dirfd_ops_attributed": audit_cls["relative_dirfd_ops_attributed"],
+         "audit_snapshot_unresolved_events": audit_cls["unresolved_events"],
+@@ -4827,6 +5488,7 @@
+         "external_verification": "SHA256SUMS.txt + sha256sum -c (검사기 프로세스 밖 별도 확인)",
+         "unobserved_note_ko": "감사 스냅샷 이후의 작업은 위 6파일 기록뿐이며 감사 훅 관측 범위 밖이다. 미관측 작업을 무접촉·성공으로 자동 확정하지 않는다.",
+     }
++    audit_cls["audit_start_observation"] = AUDIT.get("start_observation")
+     audit_cls["audit_lifecycle"] = lifecycle
+     audit_cls["snapshot_note_ko"] = "집계 시점은 임시 샌드박스 명시 정리 완료·표준 증거 생성 직후이며, R8 증거 2파일과 최종 4파일 기록 직전이다. 그 6파일은 출력 루트 아래에 쓰며 감사 훅 관측 범위 밖임을 audit_lifecycle에 선언한다."
+ 
+@@ -4845,8 +5507,9 @@
+                                              "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6",
+                                              "captured_at_kst": run_at, **audit_res})
+     add("L-01", "L_OUTPUT_ISOLATION", "C1R24-N02/C1R25-N02",
+-        "쓰기 감사 훅 실측: 모든 쓰기는 --output-root 또는 격리 임시 샌드박스 아래, 귀속 불가 UNRESOLVED 0, 허용 밖 쓰기 0, 임시 정리 스냅샷 포함",
+-        "PASS", {k: audit_res.get(k) for k in ("unique_written_paths", "written_under_output_root",
++        "쓰기 감사 훅 실측: 모든 쓰기는 --output-root 또는 격리 임시 샌드박스 아래, 귀속 불가 UNRESOLVED 0, 허용 밖 쓰기 0, 임시 정리 스냅샷 포함. 고유 경로 수와 경로·이벤트 조합 수 분리 집계",
++        "PASS", {k: audit_res.get(k) for k in ("write_events_total", "unique_resolved_paths", "unique_resolved_path_event_pairs",
++                                                "unique_written_paths", "written_under_output_root",
+                                                 "written_under_isolated_temp_sandboxes", "relative_dirfd_ops_attributed",
+                                                 "unresolved_events", "malformed_ignored_events", "hook_processing_errors",
+                                                 "written_outside_allowed_roots", "complete_isolation_pass",
+@@ -4914,30 +5577,28 @@
+             for ev in f.get("evidence", []):
+                 if not os.path.isfile(out_path(ev)):
+                     bad.append("%s:missing_evidence:%s" % (f["id"], ev))
+-        want_ids = sorted(R26_FINDING_IDS + ["C1R24-N02", "C1R24-N04", "C1R24-N05"])
+-        ok = (len(mx["findings"]) == 7 and not bad and sorted(f["id"] for f in mx["findings"]) == want_ids)
++        want_ids = sorted(R26_1_FINDING_IDS + ["C1R25-N01", "C1R25-N02", "C1R24-N02"])
++        ok = (len(mx["findings"]) == 6 and not bad and sorted(f["id"] for f in mx["findings"]) == want_ids)
+         return {"findings": [f["id"] for f in mx["findings"]], "missing_refs": bad}, ok
+-    run_guard("I-01", "I_MATRIX_DOC", "MATRIX", "01-FINDINGS-CLOSURE-MATRIX.json: C1R25-N01~N04 + 연계 PARTIAL 3건(C1R24-N02/N04/N05) 7건·참조 검사 ID 전건 통과·변경 파일·증거 파일 존재", i01)
++    run_guard("I-01", "I_MATRIX_DOC", "MATRIX", "01-FINDINGS-CLOSURE-MATRIX.json: C1R26-N01~N03 + 직접 연결 PARTIAL 3건(C1R25-N01/N02·C1R24-N02) 6건·참조 검사 ID 전건 통과·변경 파일·증거 파일 존재", i01)
+ 
+     def i02():
+         v = []
+-        for p in ("00-R2-6-CHANGELOG.md", "02-VALID-ARTIFACT-MAP.md", "03-R8-COUNTEREXAMPLES-R2-6.md"):
++        for p in ("00-R2-6-1-CHANGELOG.md", "02-VALID-ARTIFACT-MAP.md", "03-R9-COUNTEREXAMPLES-R2-6-1.md"):
+             if not os.path.isfile(os.path.join(HERE, p)):
+                 v.append("missing:" + p)
+         if v:
+             return {"violations": v}, False
+-        cl = open(os.path.join(HERE, "00-R2-6-CHANGELOG.md"), encoding="utf-8").read()
+-        for tok in R8_CE_IDS + R26_FINDING_IDS + R25_FINDING_IDS + R7_CE_IDS + R6_CE_IDS:
++        cl = open(os.path.join(HERE, "00-R2-6-1-CHANGELOG.md"), encoding="utf-8").read()
++        for tok in R9_CE_IDS + R26_1_FINDING_IDS + ["C1R25-N01", "C1R25-N02", "C1R24-N02", "R2.6"]:
+             if tok not in cl:
+                 v.append("changelog_mentions:" + tok)
+-        r8d = open(os.path.join(HERE, "03-R8-COUNTEREXAMPLES-R2-6.md"), encoding="utf-8").read()
+-        for tok in R8_CE_IDS:
+-            if tok not in r8d:
+-                v.append("r8doc_mentions:" + tok)
+-        if "R2.5" not in cl:
+-            v.append("changelog_r2_5_note")
++        r9d = open(os.path.join(HERE, "03-R9-COUNTEREXAMPLES-R2-6-1.md"), encoding="utf-8").read()
++        for tok in R9_CE_IDS:
++            if tok not in r9d:
++                v.append("r9doc_mentions:" + tok)
+         return {"violations": v}, not v
+-    run_guard("I-02", "I_MATRIX_DOC", "DOCS", "변경 정본·유효 산출물 대응표·R8 반례 문서 존재 및 R8-CE-01~08·C1R25-N01~04·연계 지적·R7/R6-CE 기재", i02)
++    run_guard("I-02", "I_MATRIX_DOC", "DOCS", "변경 정본·유효 산출물 대응표·R9 반례 문서 존재 및 R9-CE-01~04·C1R26-N01~N03·연계 지적·부모 R2.6 기재", i02)
+ 
+     def i03():
+         mp = open(os.path.join(HERE, "02-VALID-ARTIFACT-MAP.md"), encoding="utf-8").read()
+@@ -4945,14 +5606,14 @@
+         vsha = sha256_file(os.path.abspath(__file__))
+         if vsha not in mp:
+             v.append("verifier_sha")
+-        for name in R26_CONTRACTS:
++        for name in R261_CONTRACTS:
+             if sha256_file(os.path.join(HERE, "contracts", name)) not in mp:
+                 v.append("contract_sha:" + name)
+-        for name in ("fixture-r8-ce-inputs-r2-6.json",):
++        for name in ("fixture-r9-ce-inputs-r2-6-1.json",):
+             if sha256_file(os.path.join(HERE, "fixtures", name)) not in mp:
+                 v.append("fixture_sha:" + name)
+         return {"violations": v, "verifier_sha256": vsha}, not v
+-    run_guard("I-03", "I_MATRIX_DOC", "DOCS", "유효 산출물 대응표(02): 유효 검사기·R2.6 계약 4종·fixture sha256 핀 일치", i03)
++    run_guard("I-03", "I_MATRIX_DOC", "DOCS", "유효 산출물 대응표(02): 유효 검사기·R2.6.1 계약 2종·fixture sha256 핀 일치", i03)
+ 
+     # ============================================ output
+     for e in org_errors:
+@@ -4968,30 +5629,34 @@
+         if r["passed"]:
+             by_group[r["group"]]["passed"] += 1
+     findings_covered = {k: [r["id"] for r in RESULTS if k in r["finding"]] for k in
+-                        (R26_FINDING_IDS + ["C1R24-N02", "C1R24-N04", "C1R24-N05", "C1R23-N01", "C1R23-N02", "C1R23-N03", "C1R23-N04", "R6-CE", "R7-CE", "R8-CE"])}
++                        (R26_1_FINDING_IDS + ["C1R25-N01", "C1R25-N02", "C1R24-N02", "R6-CE", "R7-CE", "R8-CE", "R9-CE"])}
+     static_ok = not failed
+     r6_all = r6_doc["summary"]["all_pass"]
+     r5_all = r5_doc["summary"]["all_pass"]
+     r4_all = r4_doc["summary"]["all_pass"]
+     r7_all = r7_doc["summary"]["all_pass"]
+     r8_all = r8_doc["summary"]["all_pass"]
++    r9_all = r9_doc["summary"]["all_pass"]
+     normal_path_reachable = bool(connected["all_pass"] and connected.get("connected_evidence_complete") is True
+                                  and connected.get("request_identity_chain_verified") is True)
+-    gate = "PASS" if (static_ok and normal_path_reachable and r6_all and r5_all and r4_all and r7_all and r8_all
++    gate = "PASS" if (static_ok and normal_path_reachable and r6_all and r5_all and r4_all and r7_all and r8_all and r9_all
+                       and boundary["all_match"] and boundary["closure_condition_satisfied"]
+                       and audit_cls["complete_isolation_pass"] is True
+-                      and path_policy_tests["all_ok"] and audit_attr_test["all_ok"] and enum_incomplete_test["all_ok"]) else "FAIL"
++                      and path_policy_tests["all_ok"] and audit_attr_test["all_ok"] and enum_incomplete_test["all_ok"]
++                      and path_policy_r9["all_ok"] and audit_start_r9["all_ok"] and audit_stats_r9["all_ok"]) else "FAIL"
+ 
+     result = {
+-        "record_type": "IAAS_C1_R2_6_INTEGRATED_VERIFICATION_RESULT",
+-        "schema": "iaas-c1-r2-6.verification-result.1",
+-        "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6",
+-        "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-027",
+-        "source_round": 8,
+-        "remediation_round": "R2.6",
++        "record_type": "IAAS_C1_R2_6_1_INTEGRATED_VERIFICATION_RESULT",
++        "schema": "iaas-c1-r2-6-1.verification-result.1",
++        "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6.1",
++        "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-028",
++        "source_round": 9,
++        "remediation_round": "R2.6.1",
++        "parent_work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6",
++        "parent_verifier_sha256": R26_FROZEN_VERIFIER_SHA256,
+         "reproduction_role": args.reproduction_role,
+         "run_at_kst": run_at,
+-        "verifier": {"file": "verify_r2_6_integrated.py", "sha256": sha256_file(os.path.abspath(__file__)), "bytes": os.path.getsize(os.path.abspath(__file__))},
++        "verifier": {"file": "verify_r2_6_1_integrated.py", "sha256": sha256_file(os.path.abspath(__file__)), "bytes": os.path.getsize(os.path.abspath(__file__))},
+         "workspace_root": WS,
+         "output_root": OUT,
+         "output_root_classification": OUT_CLASSIFICATION,
+@@ -5003,7 +5668,11 @@
+         "r2_3_baseline_root": os.path.relpath(R23, WS),
+         "r2_4_baseline_root": os.path.relpath(R24, WS),
+         "r2_5_baseline_root": os.path.relpath(R25, WS),
++        "r2_6_parent_root": os.path.relpath(R26, WS),
+         "output_isolation": {"classification": OUT_CLASSIFICATION, "output_root": OUT,
++                             "write_events_total": audit_res.get("write_events_total"),
++                             "unique_resolved_paths": audit_res.get("unique_resolved_paths"),
++                             "unique_resolved_path_event_pairs": audit_res.get("unique_resolved_path_event_pairs"),
+                              "written_under_output_root": audit_res.get("written_under_output_root"),
+                              "written_under_isolated_temp_sandboxes": audit_res.get("written_under_isolated_temp_sandboxes"),
+                              "relative_dirfd_ops_attributed": audit_res.get("relative_dirfd_ops_attributed"),
+@@ -5015,16 +5684,20 @@
+                              "evidence_files_written_at_snapshot": audit_res.get("evidence_files_written_at_snapshot"),
+                              "frozen_roots_modified": protection_doc["frozen_roots_modified"],
+                              "frozen_roots_unchanged": bool(frozen_ok),
++                             "audit_start_observation": AUDIT.get("start_observation"),
+                              "audit_lifecycle": lifecycle},
+         "reachability_summary": {
+             "STATIC_STRUCTURE_CHECKS": "PASS" if static_ok else "FAIL",
+             "NORMAL_PATH_REACHABLE": normal_path_reachable,
+             "NORMAL_PATH_REACHABLE_DEFINITION_KO": "공통 CP-01~05(1회) + CP-06~10 10단계 완주 ∧ CP-02 입력·판정·출력 핀 완전 ∧ 요청 신원 사슬 일치",
+             "R6_CE_ALL_PASS": r6_all, "R5_CE_ALL_PASS": r5_all, "R4_CE_ALL_PASS": r4_all, "R7_CE_ALL_PASS": r7_all,
+-            "R8_CE_ALL_PASS": r8_all,
++            "R8_CE_ALL_PASS": r8_all, "R9_CE_ALL_PASS": r9_all,
+             "PATH_POLICY_TESTS_ALL_OK": path_policy_tests["all_ok"],
+             "AUDIT_ATTRIBUTION_TEST_OK": audit_attr_test["all_ok"],
+             "ENUMERATION_INCOMPLETE_TEST_OK": enum_incomplete_test["all_ok"],
++            "R9_PATH_POLICY_PRIORITY_TESTS_ALL_OK": path_policy_r9["all_ok"],
++            "R9_AUDIT_START_DEFAULT_OUTPUT_TEST_OK": audit_start_r9["all_ok"],
++            "R9_AUDIT_STATS_UNIT_TEST_OK": audit_stats_r9["all_ok"],
+             "COMPLETE_ISOLATION_PASS": audit_cls["complete_isolation_pass"],
+             "POST_CONSUMPTION_BOUNDARY_ALL_MATCH": boundary["all_match"],
+             "POST_CONSUMPTION_CLOSURE_CONDITION_SATISFIED": boundary["closure_condition_satisfied"],
+@@ -5033,14 +5706,14 @@
+             "request_identity_chain": connected.get("request_identity_chain"),
+             "cp02_evidence_complete": connected.get("cp02_evidence_complete"),
+             "common_prefix_invocation_count_on_normal_path": connected.get("common_prefix_invocation_count"),
+-            "gate_rule": "gate PASS iff STATIC_STRUCTURE_CHECKS==PASS AND NORMAL_PATH_REACHABLE AND R6/R5/R4/R7/R8 all_pass AND boundary all_match AND closure satisfied AND complete_isolation_pass AND R8 tests all_ok",
++            "gate_rule": "gate PASS iff STATIC_STRUCTURE_CHECKS==PASS AND NORMAL_PATH_REACHABLE AND R6/R5/R4/R7/R8/R9 all_pass AND boundary all_match AND closure satisfied AND complete_isolation_pass AND R8/R9 tests all_ok",
+         },
+         "summary": {
+             "total_checks": len(RESULTS), "passed": passed, "failed": len(failed), "failed_ids": failed,
+             "positive_controls": len(RESULTS) - len(neg), "negative_controls": len(neg), "negative_controls_detected": neg_ok,
+             "groups": dict(by_group), "gate_result": gate, "findings_checks": findings_covered,
+             "r6_ce_summary": r6_doc["summary"], "r5_ce_summary": r5_doc["summary"], "r4_ce_summary": r4_doc["summary"],
+-            "r7_ce_summary": r7_doc["summary"], "r8_ce_summary": r8_doc["summary"],
++            "r7_ce_summary": r7_doc["summary"], "r8_ce_summary": r8_doc["summary"], "r9_ce_summary": r9_doc["summary"],
+             "truth_table_summary": tt_doc["summary"],
+             "post_consumption_boundary": {"rows_total": boundary["rows_total"], "rows_match": boundary["rows_match"],
+                                           "closure_condition_satisfied": boundary["closure_condition_satisfied"]},
+@@ -5056,10 +5729,11 @@
+                      "real_product_663": "NOT_RUN", "execution": "BLOCKED", "d03_isolated": True, "d03_mixed": False, "iaas_only": True,
+                      "execution_plan_sha256": None, "execution_plan_sha256_status": "NOT_COMPUTED"},
+         "notes": [
+-            "모든 판정은 R2 원본 3폴더·R2.1·R2.2·R2.3·R2.4·R2.5 산출물(읽기 전용 8루트, 임시 사본)과 R2.6 계약/fixture를 읽어 계산했다. 결과값을 소스에 하드코딩하지 않는다.",
+-            "모든 생성 파일은 --output-root 아래에만 쓴다(out_path). temp base·기본/명시적 출력 루트·임시 샌드박스는 생성 전에 공통 경로 정책(구성요소 비교)으로 검증하며 위반 시 쓰기 전 exit 2로 거부한다.",
+-            "과거 검사기(R2.3/R2.2/R2.1)는 tempfile 임시 사본에서만 import/실행했다(sys.dont_write_bytecode=True, PYTHONDONTWRITEBYTECODE=1). 부모 폴더에 __pycache__를 만들지 않는다.",
+-            "쓰기 감사의 상대 경로 dir_fd 이벤트는 /proc/self/fd로 귀속하고 귀속 불가 이벤트는 UNRESOLVED로 분리한다. 임시 정리는 감사 스냅샷 이전에 명시적으로 수행하며, 스냅샷 이후 선언된 6파일 기록은 감사 훅 관측 범위 밖으로 명시하고 외부 SHA256SUMS로 별도 확인한다.",
++            "모든 판정은 R2 원본 3폴더·R2.1·R2.2·R2.3·R2.4·R2.5 산출물(읽기 전용 8루트, 임시 사본)·부모 R2.6(읽기 전용)과 R2.6.1 계약/fixture를 읽어 계산했다. 결과값을 소스에 하드코딩하지 않는다.",
++            "모든 생성 파일은 --output-root 아래에만 쓴다(out_path). temp base·기본/명시적 출력 루트·임시 샌드박스는 생성 전에 공통 경로 정책(구성요소 비교)으로 검증하며, 필수 보호 충돌은 지정 evidence 예외보다 먼저 적용한다. 위반 시 쓰기 전 exit 2로 거부한다.",
++            "출력 경로 판정은 쓰기 없는 단계로 분리했고 감사 훅은 어떤 파일·디렉터리 생성보다 먼저 활성화한다. 기본 출력 루트 생성도 감사 이벤트로 관측되며, 미관측 생성·쓰기를 관측 완료로 선언하지 않는다.",
++            "과거 검사기(R2.3/R2.2/R2.1)는 tempfile 임시 사본에서만 import/실행했다(sys.dont_write_bytecode=True, PYTHONDONTWRITEBYTECODE=1). 부모 R2.4·R2.5·R2.6 폴더는 읽기 전용이며 직접 재실행하지 않는다. 부모 폴더에 __pycache__를 만들지 않는다.",
++            "쓰기 감사의 상대 경로 dir_fd 이벤트는 /proc/self/fd로 귀속하고 귀속 불가 이벤트는 UNRESOLVED로 분리한다. 감사 통계는 write_events_total·unique_resolved_paths·unique_resolved_path_event_pairs를 분리 표기한다. 임시 정리는 감사 스냅샷 이전에 명시적으로 수행하며, 스냅샷 이후 선언된 6파일 기록은 감사 훅 관측 범위 밖으로 명시하고 외부 SHA256SUMS로 별도 확인한다.",
+             "이 검사기는 설계·정적·합성 상태 계산 검사다. 실제 조직·자격·PRE-A·제품 실행은 수행하지 않는다.",
+         ],
+     }
+@@ -5069,12 +5743,14 @@
+ 
+     log_lines = ["SUMMARY total=%d passed=%d failed=%d negative_controls=%d/%d gate=%s" % (
+         len(RESULTS), passed, len(failed), neg_ok, len(neg), gate),
+-        "REACHABILITY static=%s normal_path=%s r6=%s r5=%s r4=%s r7=%s r8=%s boundary=%s closure=%s complete_isolation=%s" % (
+-            result["reachability_summary"]["STATIC_STRUCTURE_CHECKS"], normal_path_reachable, r6_all, r5_all, r4_all, r7_all, r8_all,
++        "REACHABILITY static=%s normal_path=%s r6=%s r5=%s r4=%s r7=%s r8=%s r9=%s boundary=%s closure=%s complete_isolation=%s" % (
++            result["reachability_summary"]["STATIC_STRUCTURE_CHECKS"], normal_path_reachable, r6_all, r5_all, r4_all, r7_all, r8_all, r9_all,
+             boundary["all_match"], boundary["closure_condition_satisfied"], audit_cls["complete_isolation_pass"]),
+-        "OUTPUT_ROOT=%s classification=%s TEMP_BASE=%s written_outside_allowed_roots=%s unresolved=%s relative_dirfd_attributed=%s frozen_roots_modified=%s" % (
++        "OUTPUT_ROOT=%s classification=%s TEMP_BASE=%s written_outside_allowed_roots=%s unresolved=%s unique_paths=%s path_event_pairs=%s write_events=%s relative_dirfd_attributed=%s frozen_roots_modified=%s audit_created_observed=%s" % (
+             OUT, OUT_CLASSIFICATION, TEMP_BASE, audit_res.get("written_outside_allowed_roots"), audit_res.get("unresolved_events"),
+-            audit_res.get("relative_dirfd_ops_attributed"), protection_doc["frozen_roots_modified"])]
++            audit_res.get("unique_resolved_paths"), audit_res.get("unique_resolved_path_event_pairs"), audit_res.get("write_events_total"),
++            audit_res.get("relative_dirfd_ops_attributed"), protection_doc["frozen_roots_modified"],
++            (AUDIT.get("start_observation") or {}).get("output_root_creation_observed_by_audit"))]
+     for r in RESULTS:
+         log_lines.append("%-6s %-4s %-34s %s | %s" % (r["id"], "OK" if r["passed"] else "FAIL", r["group"], r["kind"][:4], r["description"]))
+         if not r["passed"]:

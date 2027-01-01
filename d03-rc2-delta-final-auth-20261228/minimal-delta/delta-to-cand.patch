@@ -1,0 +1,74 @@
+--- a/artifacts/api-server/src/dart-bot/service.ts
++++ b/artifacts/api-server/src/dart-bot/service.ts
+@@ -4980,6 +4980,9 @@
+       correctionProven: relationVerdict.correctionProven === true,
+       storedHasNoIdentity: !storedDocumentId && !storedEventId,
+       incomingTemporalRole,
++      // v2.2.8-RC2+Δ2(EXT-RC2-01 AUTH-01~04 · v8.26 §8·§14): 재투영 권한은 유입 사건 정체성의 독립 정본 입증을 요구한다
++      //   (CURRENT+COMPLETE_NONEMPTY 단독으로는 기존 정상 현재 사건을 교체하지 않는다).
++      incomingEventId,
+     })
+     : null;
+   // v2.2.8-RC1/RC2(EXT-V228-02/03 · EXT-RC1-04):
+--- a/artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts
++++ b/artifacts/api-server/src/dart-bot/parse/recipient-projection-authority.ts
+@@ -304,6 +304,43 @@
+   readonly storedHasNoIdentity?: boolean;
+   /** 판독 원문의 시점 역할(CURRENT/AFTER/…). */
+   readonly incomingTemporalRole?: string | null;
++  /**
++   * v2.2.8-RC2+Δ2(EXT-RC2-01 AUTH-01~04 · 외부 감사 v8.26 §8·§14): 판독 원문의 사건 정체성(내부 판정 eventId).
++   *   같은 문서·다른 사건 재투영(PRIMARY_EVENT_REPROJECTION)은 신규 입력이 원문 정본(제목·회차 정본·증권 역할·
++   *   사건 선정 계약)으로 **유일하게 선택되는 주된 사건**임이 입증될 때만 허용한다 —
++   *   CURRENT + COMPLETE_NONEMPTY 단독은 기존 정상 현재 사건을 교체할 충분조건이 아니다.
++   */
++  readonly incomingEventId?: string | null;
++}
++
++/**
++ * 판독 원문의 사건 정체성(eventId)이 문서의 유일한 주된 사건 선택을 입증하는가.
++ *
++ * scopeIdentity.eventId = `event:<documentId>:<businessEvent>:<instrument>:<roundToken>:<temporalRole>[:form][:section]`
++ * — 원문 판독기가 문서 정본(제목·ACODE SEQ_NO·표 회차·표지·증권 역할)으로 만든 사건 식별자다.
++ *   · 회차 토큰이 확정 회차(숫자·상세·연도 시리즈) 또는 회차 개념 없는 서식(`no-round`)이어야 한다.
++ *     `unknown-round`(회차 미확정)·`mixed-round`(복수 회차 후보 혼합)는 주된 사건이 하나로 결정되지 않은 상태다.
++ *   · 업무 사건(`undetermined`)·증권 종류(`UNKNOWN`)가 미확정이면 사건 귀속이 입증되지 않았다.
++ *   · 해석할 수 없는 사건 ID(레거시 합성 `ev-2` 등)는 입증 근거가 아니다 — 미입증은 동일성·주된 사건의 증거가 아니다.
++ * 이 판정은 CURRENT·완전 추출 같은 사실만으로 추론하지 않고, 유입 사건 식별자에서만 읽는다.
++ */
++export function incomingPrimaryEventEvidence(eventId: string | null | undefined): { proven: boolean; reason: string } {
++  const parts = parseEventId(eventId ?? null, null);
++  if (!parts) return { proven: false, reason: "incoming-event-id-missing-or-unparseable" };
++  const businessEvent = (parts.businessEvent ?? "").trim();
++  const instrument = (parts.instrument ?? "").trim();
++  const roundToken = (parts.roundToken ?? "").trim();
++  if (!businessEvent || businessEvent === "undetermined") {
++    return { proven: false, reason: `incoming-business-event-unproven:${businessEvent || "empty"}` };
++  }
++  if (!instrument || instrument === "UNKNOWN") {
++    return { proven: false, reason: `incoming-instrument-unproven:${instrument || "empty"}` };
++  }
++  if (!roundToken) return { proven: false, reason: "incoming-round-token-missing" };
++  if (roundToken === "unknown-round" || roundToken === "mixed-round") {
++    return { proven: false, reason: `incoming-primary-round-unresolved:${roundToken}` };
++  }
++  return { proven: true, reason: `incoming-primary-event-proven:${roundToken}` };
+ }
+ 
+ export function deriveProjectionAuthorityMode(input: ProjectionAuthorityInput): { mode: ProjectionAuthorityMode; reason: string } {
+@@ -337,7 +374,14 @@
+         return { mode: "UNRESOLVED_HOLD", reason: "same-document-other-event-after-unproven" };
+       }
+       if (input.incomingTemporalRole === "CURRENT" && context.recipientCoverage === "COMPLETE_NONEMPTY") {
+-        return { mode: "PRIMARY_EVENT_REPROJECTION", reason: "same-document-other-event-current-complete-reprojection" };
++        // v2.2.8-RC2+Δ2(EXT-RC2-01 AUTH-01~04 · v8.26 §8·§14): CURRENT+COMPLETE_NONEMPTY 만으로는 재투영 권한을 주지 않는다.
++        //   신규 입력이 원문 정본으로 유일하게 선택되는 주된 사건임이 입증돼야 기존 정상 현재 사건을 교체한다.
++        //   입증이 없으면(회차 미확정·혼합, 업무 사건·증권 미확정, 해석 불가 사건 ID) 기존 사건을 보존한다.
++        const primaryEvidence = incomingPrimaryEventEvidence(input.incomingEventId);
++        if (primaryEvidence.proven) {
++          return { mode: "PRIMARY_EVENT_REPROJECTION", reason: "same-document-other-event-current-complete-reprojection" };
++        }
++        return { mode: "UNRESOLVED_HOLD", reason: `same-document-other-event-primary-not-proven:${primaryEvidence.reason}` };
+       }
+       return { mode: "UNRESOLVED_HOLD", reason: `same-document-other-event-no-reprojection-evidence:${context.recipientCoverage}` };
+     }

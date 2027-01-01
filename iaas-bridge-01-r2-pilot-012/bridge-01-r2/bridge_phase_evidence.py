@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""REB-R2-B / REB2-N02 — independent PRE-A evidence contract and post-approval phase linkage.
+
+Why this module exists (Astra Handover v14.1, REB2-N02 High):
+  In R1 the PRE-A "evidence" object was hashed together with approval_record_id and
+  approval_sha256, so it could only be built AFTER the approval record existed and the
+  verifier never recomputed the digest from the evidence content.  The real order is:
+
+      PRE-A observations (28)  ->  HK-D7 approval issuance  ->  PRE-B (2)  ->  DISPATCH
+
+  R2 therefore separates the stage documents by what actually exists at that time:
+
+  1. PRE-A evidence record (`build_pre_a_evidence`)
+       - self-contained: execution_id, candidate_id, candidate_aggregate_sha256,
+         execution_environment, protection state (recomputed protection_ready),
+         28 observation entries, completed_at_utc
+       - contains NO approval_record_id / approval_sha256 (forbidden: those do not
+         exist when PRE-A completes)
+       - its digest `pre_a_evidence_sha256` is sha256(canonical(record minus digest))
+         and is recomputed independently by the verifier.
+
+  2. HK-D7 (issued approval) references the PRE-A digest
+       - the bridge extension field `pre_a_evidence_sha256` in the approval record
+         (validated by bridge_approval.evaluate_real_approval)
+       - `pre_a_approval_link`: a post-issuance connector record whose link_sha256
+         covers (pre_a digest, approval record id, approval sha256, execution id,
+         candidate id/aggregate, linked_at_utc).
+
+  3. PRE-B (2) and DISPATCH stages carry execution_id, approval_record_id,
+       approval_sha256 AND the same pre_a_evidence_sha256 digest.
+
+  4. `stage_events` is a generic sha256 hash chain over the full content of each
+     event (each event includes its stage-specific bindings before hashing).
+
+This module only builds and verifies data objects.  It writes nothing and performs no
+execution.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+sys_dont_write_bytecode = True
+
+PRE_A_RECORD_TYPE = "IAAS_BRIDGE_R2_PRE_A_EVIDENCE"
+PRE_A_SCHEMA = "reb.r2.pre-a-evidence.1"
+PRE_A_LINK_RECORD_TYPE = "IAAS_BRIDGE_R2_PRE_A_APPROVAL_LINK"
+PRE_A_LINK_SCHEMA = "reb.r2.pre-a-approval-link.1"
+PHASE_SCHEMA = "reb.r2.phase-state.1"
+
+# EXEC-PRE-R1 (pre_subphase_policy.pre_a.item_ids) — exactly 28 items.
+PRE_A_ITEMS: tuple[str, ...] = (
+    "ELR1-F07-G1-PR-01", "ELR1-F07-G1-PR-02", "ELR1-F07-G1-PR-03", "ELR1-F07-G1-PR-04",
+    "ELR1-F07-G1-PR-05", "ELR1-F07-G2-PR-01", "ELR1-F07-G2-PR-02", "ELR1-F07-G2-PR-03",
+    "ELR1-F07-G2-PR-04", "ELR1-F07-G3-PR-01", "ELR1-F07-G3-PR-02", "ELR1-F07-G3-PR-03",
+    "ELR1-F07-G4-PR-01", "ELR1-F07-G4-PR-02", "ELR1-F07-G4-PR-03", "ELR1-F07-G5-PR-01",
+    "ELR1-F07-G5-PR-02", "TR-GATE-01-PR-01", "TR-GATE-01-PR-02", "TR-GATE-01-PR-03",
+    "TR-GATE-02-PR-02", "TR-GATE-02-PR-03", "TR-GATE-03-PR-01", "TR-GATE-03-PR-02",
+    "TR-GATE-04-PR-01", "TR-GATE-04-PR-02", "TR-GATE-05-PR-02", "TR-GATE-05-PR-03",
+)
+PRE_B_ITEMS: tuple[str, ...] = ("TR-GATE-02-PR-01", "TR-GATE-05-PR-01")
+PHASE_SEQUENCE = ("PRE_A", "HK_D7", "PRE_B", "DISPATCH")
+
+# Keys that prove a record was created after approval issuance; forbidden in a PRE-A record.
+PRE_APPROVAL_FORBIDDEN_KEYS = ("approval_record_id", "approval_sha256")
+
+PROTECTION_STATE_AXES = {
+    "c01_clean": True,
+    "c02_support": "SUPPORTED_MEASURED",
+    "c02_enforcement": "ENFORCEMENT_CONFIRMED",
+    "c03_l1_adopted": False,
+}
+
+
+def _is_sha256(v: Any) -> bool:
+    return isinstance(v, str) and len(v) == 64 and all(c in "0123456789abcdef" for c in v)
+
+
+def canonical_json(obj: Any) -> str:
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def sha256_canonical(obj: Any) -> str:
+    return hashlib.sha256(canonical_json(obj).encode("utf-8")).hexdigest()
+
+
+def parse_iso_with_offset(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+    except Exception:
+        return None
+    if dt.tzinfo is None:
+        return None
+    return dt.astimezone(timezone.utc)
+
+
+def utc_iso(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def default_protection_state() -> dict[str, Any]:
+    st = dict(PROTECTION_STATE_AXES)
+    st["protection_ready"] = recompute_protection_ready(st)
+    return st
+
+
+def recompute_protection_ready(state: Any) -> bool:
+    """Protection readiness is recomputed from the C01/C02/C03 state axes, never trusted."""
+    if not isinstance(state, dict):
+        return False
+    return bool(state.get("c01_clean") is True
+                and state.get("c02_support") == "SUPPORTED_MEASURED"
+                and state.get("c02_enforcement") == "ENFORCEMENT_CONFIRMED"
+                and state.get("c03_l1_adopted") is False)
+
+
+def default_observations() -> list[dict[str, Any]]:
+    """The 28 PRE-A observation entries (SYNTHETIC fixture content)."""
+    out = []
+    for i, item_id in enumerate(PRE_A_ITEMS):
+        out.append({"item_id": item_id, "status": "SATISFIED",
+                    "observed": {"synthetic_measurement": True, "value": f"SYNTH-OBS-{i + 1:02d}"}})
+    return out
+
+
+def compute_pre_a_evidence_digest(record: dict[str, Any]) -> str:
+    body = {k: v for k, v in record.items() if k != "pre_a_evidence_sha256"}
+    return sha256_canonical(body)
+
+
+def build_pre_a_evidence(*, execution_id: str, candidate_id: str, candidate_aggregate_sha256: str,
+                         execution_environment: str,
+                         protection_state: dict[str, Any] | None = None,
+                         observations: list[dict[str, Any]] | None = None,
+                         completed_at_utc: str | None = None) -> dict[str, Any]:
+    """Create the standalone PRE-A evidence record (NO approval fields; pre-issuance)."""
+    ps = dict(protection_state) if isinstance(protection_state, dict) else default_protection_state()
+    ps["protection_ready"] = recompute_protection_ready(ps)
+    obs = [dict(o) for o in observations] if observations is not None else default_observations()
+    when = completed_at_utc or utc_iso(datetime.now(timezone.utc))
+    record: dict[str, Any] = {
+        "record_type": PRE_A_RECORD_TYPE,
+        "schema": PRE_A_SCHEMA,
+        "created_before_approval": True,
+        "execution_id": execution_id,
+        "candidate_id": candidate_id,
+        "candidate_aggregate_sha256": candidate_aggregate_sha256,
+        "execution_environment": execution_environment,
+        "protection_state": ps,
+        "protection_ready": ps["protection_ready"],
+        "observations": obs,
+        "item_ids_sha256": sha256_canonical(sorted(PRE_A_ITEMS)),
+        "completed_at_utc": when,
+    }
+    record["pre_a_evidence_sha256"] = compute_pre_a_evidence_digest(record)
+    return record
+
+
+def verify_pre_a_evidence(record: Any) -> dict[str, Any]:
+    """Independent recomputation and content verification of a PRE-A evidence record."""
+    issues: list[str] = []
+    checks: dict[str, Any] = {}
+    if not isinstance(record, dict):
+        return {"ok": False, "issues": ["PRE_A_RECORD_NOT_OBJECT"], "checks": checks,
+                "digest": None, "recomputed_digest": None}
+
+    if record.get("record_type") != PRE_A_RECORD_TYPE:
+        issues.append("PRE_A_RECORD_TYPE_INVALID")
+    if record.get("schema") != PRE_A_SCHEMA:
+        issues.append("PRE_A_SCHEMA_INVALID")
+    if record.get("created_before_approval") is not True:
+        issues.append("PRE_A_CREATED_BEFORE_APPROVAL_FLAG_MISSING")
+    forbidden = [k for k in PRE_APPROVAL_FORBIDDEN_KEYS if k in record]
+    if forbidden:
+        issues.append(f"PRE_A_RECORD_CONTAINS_POST_APPROVAL_FIELD:{','.join(forbidden)}")
+
+    exec_id = record.get("execution_id")
+    if not isinstance(exec_id, str) or not exec_id.strip():
+        issues.append("PRE_A_EXECUTION_ID_MISSING")
+    cand_id = record.get("candidate_id")
+    if not isinstance(cand_id, str) or not cand_id.strip():
+        issues.append("PRE_A_CANDIDATE_ID_MISSING")
+    agg = record.get("candidate_aggregate_sha256")
+    if not _is_sha256(agg):
+        issues.append("PRE_A_CANDIDATE_AGGREGATE_SHA256_INVALID")
+    env = record.get("execution_environment")
+    if not isinstance(env, str) or not env.strip():
+        issues.append("PRE_A_EXECUTION_ENVIRONMENT_MISSING")
+
+    # protection state binding + recomputation
+    ps = record.get("protection_state")
+    recomputed_ready = recompute_protection_ready(ps)
+    checks["protection_ready_recomputed"] = recomputed_ready
+    checks["protection_ready_stated"] = record.get("protection_ready")
+    if not isinstance(ps, dict):
+        issues.append("PRE_A_PROTECTION_STATE_MISSING")
+    elif ps.get("protection_ready") is not recomputed_ready:
+        issues.append("PRE_A_PROTECTION_STATE_FLAG_MISMATCHES_RECOMPUTATION")
+    if record.get("protection_ready") is not recomputed_ready:
+        issues.append("PRE_A_PROTECTION_READY_FLAG_MISMATCHES_RECOMPUTATION")
+    if record.get("protection_ready") is not True:
+        issues.append("PRE_A_PROTECTION_NOT_READY")
+
+    # observations: exactly the 28 items, each SATISFIED, unique
+    obs = record.get("observations")
+    obs_ids: list[str] = []
+    obs_issues: list[str] = []
+    if not isinstance(obs, list):
+        obs_issues.append("OBSERVATIONS_NOT_LIST")
+    else:
+        for idx, entry in enumerate(obs):
+            if not isinstance(entry, dict):
+                obs_issues.append(f"OBSERVATION_{idx}_NOT_OBJECT")
+                continue
+            item_id = entry.get("item_id")
+            extra = sorted(set(entry) - {"item_id", "status", "observed"})
+            if extra:
+                obs_issues.append(f"OBSERVATION_{idx}_UNEXPECTED_FIELDS:{','.join(extra)}")
+            if not isinstance(entry.get("observed"), dict):
+                obs_issues.append(f"OBSERVATION_{idx}_OBSERVED_PAYLOAD_MISSING")
+            if entry.get("status") != "SATISFIED":
+                obs_issues.append(f"OBSERVATION_{idx}_NOT_SATISFIED:{entry.get('status')}")
+            if isinstance(item_id, str):
+                obs_ids.append(item_id)
+            else:
+                obs_issues.append(f"OBSERVATION_{idx}_ITEM_ID_INVALID")
+    dup = sorted({i for i in obs_ids if obs_ids.count(i) > 1})
+    missing = [i for i in PRE_A_ITEMS if i not in set(obs_ids)]
+    unknown = sorted(set(obs_ids) - set(PRE_A_ITEMS))
+    if len(obs_ids) != len(PRE_A_ITEMS):
+        obs_issues.append(f"OBSERVATION_COUNT:{len(obs_ids)}!={len(PRE_A_ITEMS)}")
+    if dup:
+        obs_issues.append(f"OBSERVATION_DUPLICATE_IDS:{dup}")
+    if missing:
+        obs_issues.append(f"OBSERVATION_MISSING_IDS:{missing}")
+    if unknown:
+        obs_issues.append(f"OBSERVATION_UNKNOWN_IDS:{unknown}")
+    if record.get("item_ids_sha256") != sha256_canonical(sorted(PRE_A_ITEMS)):
+        obs_issues.append("ITEM_IDS_SHA256_MISMATCH")
+    checks["observations_count"] = len(obs_ids)
+    checks["observation_issues"] = obs_issues
+    for oi in obs_issues:
+        issues.append(f"PRE_A_{oi}")
+
+    if parse_iso_with_offset(record.get("completed_at_utc")) is None:
+        issues.append("PRE_A_COMPLETED_AT_INVALID")
+
+    stated = record.get("pre_a_evidence_sha256")
+    recomputed = compute_pre_a_evidence_digest(record) if isinstance(record, dict) else None
+    checks["digest_stated"] = stated
+    checks["digest_recomputed"] = recomputed
+    if not _is_sha256(stated):
+        issues.append("PRE_A_EVIDENCE_SHA256_INVALID")
+    elif stated != recomputed:
+        issues.append("PRE_A_EVIDENCE_SHA256_RECOMPUTATION_MISMATCH")
+
+    return {"ok": not issues, "issues": issues, "checks": checks,
+            "digest": stated if _is_sha256(stated) else None, "recomputed_digest": recomputed}
+
+
+def build_pre_a_approval_link(pre_a_digest: str, *, execution_id: str, approval_record_id: str,
+                              approval_sha256: str, candidate_id: str,
+                              candidate_aggregate_sha256: str,
+                              linked_at_utc: str) -> dict[str, Any]:
+    link: dict[str, Any] = {
+        "record_type": PRE_A_LINK_RECORD_TYPE,
+        "schema": PRE_A_LINK_SCHEMA,
+        "pre_a_evidence_sha256": pre_a_digest,
+        "execution_id": execution_id,
+        "approval_record_id": approval_record_id,
+        "approval_sha256": approval_sha256,
+        "candidate_id": candidate_id,
+        "candidate_aggregate_sha256": candidate_aggregate_sha256,
+        "linked_at_utc": linked_at_utc,
+    }
+    link["link_sha256"] = sha256_canonical(link)
+    return link
+
+
+def verify_pre_a_approval_link(link: Any) -> dict[str, Any]:
+    issues: list[str] = []
+    if not isinstance(link, dict):
+        return {"ok": False, "issues": ["PRE_A_LINK_NOT_OBJECT"]}
+    if link.get("record_type") != PRE_A_LINK_RECORD_TYPE or link.get("schema") != PRE_A_LINK_SCHEMA:
+        issues.append("PRE_A_LINK_TYPE_OR_SCHEMA_INVALID")
+    recomputed = sha256_canonical({k: v for k, v in link.items() if k != "link_sha256"})
+    if link.get("link_sha256") != recomputed:
+        issues.append("PRE_A_LINK_SHA256_RECOMPUTATION_MISMATCH")
+    if not _is_sha256(link.get("pre_a_evidence_sha256")):
+        issues.append("PRE_A_LINK_DIGEST_INVALID")
+    if not _is_sha256(link.get("approval_sha256")):
+        issues.append("PRE_A_LINK_APPROVAL_SHA256_INVALID")
+    for key in ("execution_id", "approval_record_id", "candidate_id", "candidate_aggregate_sha256"):
+        if not isinstance(link.get(key), str) or not link.get(key).strip():
+            issues.append(f"PRE_A_LINK_FIELD_MISSING:{key}")
+    if parse_iso_with_offset(link.get("linked_at_utc")) is None:
+        issues.append("PRE_A_LINK_TIME_INVALID")
+    return {"ok": not issues, "issues": issues, "recomputed_link_sha256": recomputed}
+
+
+def event_digest(event: dict[str, Any]) -> str:
+    """Generic sha256 over the full event content (minus the digest field itself)."""
+    body = {k: v for k, v in event.items() if k != "digest"}
+    return sha256_canonical(body)
+
+
+def build_pre_approval_phase(pre_a_record: dict[str, Any]) -> dict[str, Any]:
+    """PRE-A only phase snapshot — valid before any approval record exists."""
+    digest = pre_a_record.get("pre_a_evidence_sha256")
+    t_pre_a = pre_a_record.get("completed_at_utc")
+    phase: dict[str, Any] = {
+        "schema": PHASE_SCHEMA,
+        "execution_id": pre_a_record.get("execution_id"),
+        "approval_issued": False,
+        "pre_a_evidence_sha256": digest,
+        "pre_a": {
+            "record": pre_a_record,
+            "execution_id": pre_a_record.get("execution_id"),
+            "candidate_id": pre_a_record.get("candidate_id"),
+            "candidate_aggregate_sha256": pre_a_record.get("candidate_aggregate_sha256"),
+            "execution_environment": pre_a_record.get("execution_environment"),
+            "completed_at_utc": t_pre_a,
+        },
+        "stage_events": [],
+    }
+    ev: dict[str, Any] = {"stage": "PRE_A", "at_utc": t_pre_a,
+                          "execution_id": pre_a_record.get("execution_id"),
+                          "pre_a_evidence_sha256": digest, "prev_digest": "GENESIS"}
+    ev["digest"] = event_digest(ev)
+    phase["stage_events"].append(ev)
+    return phase
+
+
+def build_phase_after_approval(pre_a_record: dict[str, Any], *, approval_record_id: str,
+                               approval_sha256: str,
+                               stages_completed: tuple[str, ...] = ("PRE_A", "HK_D7", "PRE_B", "DISPATCH"),
+                               dispatch_requested: bool = True,
+                               pre_b_items: list[str] | None = None,
+                               base_time: datetime | None = None,
+                               time_offset_seconds: float | None = None) -> dict[str, Any]:
+    """Build the phase state in the real temporal order.
+
+    The PRE-A record already exists (built without any approval field).  This function
+    only adds the post-issuance records: link, HK-D7, PRE-B, DISPATCH — all bound to
+    the ACTUAL issued approval_sha256 (the sha256 of the approval record bytes).
+    """
+    if "PRE_A" not in stages_completed:
+        raise ValueError("STAGES_MUST_INCLUDE_PRE_A")
+    digest = pre_a_record["pre_a_evidence_sha256"]
+    exec_id = pre_a_record["execution_id"]
+    cand_id = pre_a_record["candidate_id"]
+    agg = pre_a_record["candidate_aggregate_sha256"]
+    env = pre_a_record["execution_environment"]
+    t_pre_a_dt = parse_iso_with_offset(pre_a_record.get("completed_at_utc")) or datetime.now(timezone.utc)
+
+    phase: dict[str, Any] = {
+        "schema": PHASE_SCHEMA,
+        "execution_id": exec_id,
+        "approval_issued": any(s in stages_completed for s in ("HK_D7", "PRE_B", "DISPATCH")),
+        "pre_a_evidence_sha256": digest,
+        "pre_a": {
+            "record": pre_a_record,
+            "execution_id": exec_id,
+            "candidate_id": cand_id,
+            "candidate_aggregate_sha256": agg,
+            "execution_environment": env,
+            "completed_at_utc": pre_a_record.get("completed_at_utc"),
+        },
+        "stage_events": [],
+    }
+    prev = "GENESIS"
+
+    def push_event(ev: dict[str, Any]) -> None:
+        nonlocal prev
+        ev["prev_digest"] = prev
+        ev["digest"] = event_digest(ev)
+        phase["stage_events"].append(ev)
+        prev = ev["digest"]
+
+    push_event({"stage": "PRE_A", "at_utc": pre_a_record.get("completed_at_utc"),
+                "execution_id": exec_id, "pre_a_evidence_sha256": digest})
+
+    def stage_time(offset: int) -> str:
+        if time_offset_seconds is not None:
+            return utc_iso(t_pre_a_dt + timedelta(seconds=time_offset_seconds * (offset + 1) / 4.0))
+        return utc_iso(t_pre_a_dt + timedelta(seconds=15 * (offset + 1)))
+
+    # post-issuance stages only proceed with an actual approval hash and record id
+    if phase["approval_issued"]:
+        if not isinstance(approval_record_id, str) or not approval_record_id.strip():
+            raise ValueError("APPROVAL_RECORD_ID_REQUIRED_FOR_POST_ISSUANCE_STAGES")
+        if not _is_sha256(approval_sha256):
+            raise ValueError("ISSUED_APPROVAL_SHA256_REQUIRED_FOR_POST_ISSUANCE_STAGES")
+        phase["approval_record_id"] = approval_record_id
+        phase["approval_sha256"] = approval_sha256
+
+        t_link = stage_time(0)
+        link = build_pre_a_approval_link(digest, execution_id=exec_id,
+                                         approval_record_id=approval_record_id,
+                                         approval_sha256=approval_sha256,
+                                         candidate_id=cand_id, candidate_aggregate_sha256=agg,
+                                         linked_at_utc=t_link)
+        phase["pre_a_approval_link"] = link
+
+        times = {"HK_D7": stage_time(1), "PRE_B": stage_time(2), "DISPATCH": stage_time(3)}
+
+        if "HK_D7" in stages_completed:
+            phase["hk_d7"] = {
+                "decision": "ISSUED", "execution_id": exec_id,
+                "approval_record_id": approval_record_id, "approval_sha256": approval_sha256,
+                "pre_a_evidence_sha256": digest,
+                "execution_environment": env,
+                "issued_at_utc": times["HK_D7"],
+            }
+            push_event({"stage": "HK_D7", "at_utc": times["HK_D7"], "execution_id": exec_id,
+                        "approval_record_id": approval_record_id, "approval_sha256": approval_sha256,
+                        "pre_a_evidence_sha256": digest})
+        if "PRE_B" in stages_completed:
+            pb_list = list(pre_b_items if pre_b_items is not None else PRE_B_ITEMS)
+            phase["pre_b"] = {
+                "verified": pb_list, "execution_id": exec_id,
+                "approval_record_id": approval_record_id, "approval_sha256": approval_sha256,
+                "pre_a_evidence_sha256": digest,
+                "performed_at_utc": times["PRE_B"],
+            }
+            push_event({"stage": "PRE_B", "at_utc": times["PRE_B"], "execution_id": exec_id,
+                        "approval_record_id": approval_record_id, "approval_sha256": approval_sha256,
+                        "pre_a_evidence_sha256": digest})
+        if "DISPATCH" in stages_completed:
+            phase["dispatch"] = {
+                "requested": bool(dispatch_requested), "execution_id": exec_id,
+                "approval_record_id": approval_record_id, "approval_sha256": approval_sha256,
+                "pre_a_evidence_sha256": digest,
+                "candidate_id": cand_id, "candidate_aggregate_sha256": agg,
+                "requested_at_utc": times["DISPATCH"],
+            }
+            if dispatch_requested:
+                push_event({"stage": "DISPATCH", "at_utc": times["DISPATCH"], "execution_id": exec_id,
+                            "approval_record_id": approval_record_id,
+                            "approval_sha256": approval_sha256,
+                            "pre_a_evidence_sha256": digest, "candidate_id": cand_id})
+    return phase

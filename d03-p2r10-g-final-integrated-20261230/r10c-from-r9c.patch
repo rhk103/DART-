@@ -1,0 +1,546 @@
+--- a/scripts/rollback_guard.mjs	r9c-1 (sha256 dcbb8f84abd8310d8397d05cce0128e658bcfb2ffd11bfca3163dfaeb4fc523b)
++++ b/scripts/rollback_guard.mjs	r10c-1 (sha256 5909bd0754ea697cc016ace901bda8fbc96468eb4465791430a100d82ccdcfaf)
+@@ -1,6 +1,21 @@
+ #!/usr/bin/env node
+ /**
+- * D-03 P2-R6-C → P2-R7-C → P2-R8-C → P2-R9-C — 정정 이력 봉투 v2 롤백 안전 가드 (무DDL 다운그레이드 도구).
++ * D-03 P2-R6-C → P2-R7-C → P2-R8-C → P2-R9-C → P2-R10-C — 정정 이력 봉투 v2 롤백 안전 가드 (무DDL 다운그레이드 도구).
++ *
++ * R10-C (v8.40 EXT-R9-10·EXT-R9-11) 교정:
++ *   · EXT-R9-11(a): 필수 환경 신원 필드가 한쪽 또는 양쪽 결측(null/undefined/"")이면 일치로 승격하지 않고
++ *     ENV_IDENTITY_UNPROVEN 으로 fail-closed 처리한다(락 전후 비교·외부 재확인·재대조 모두 동일 3값 판정).
++ *     양쪽 결측("" == "")을 MATCH 로 보던 결함을 제거했다.
++ *   · EXT-R9-11(b): 커밋 후 외부 재확인·COMMIT 불명확 재대조의 여러 조회(대상 신원 → 봉투 잔여 수 → 대상 행)를
++ *     하나의 REPEATABLE READ READ ONLY 트랜잭션(단일 스냅샷)으로 묶어 서로 다른 시점의 결과를 결합하지 않는다.
++ *     결과의 snapshot 필드에 격리 수준·읽기 전용·단일 트랜잭션 및 서버가 보고한 실제 설정을 기록한다.
++ *   · EXT-R9-11(§14.3): 커밋 성공 뒤 운영 증거를 DB 성공과 분리 기록한다 — externalRecheckVerified·
++ *     commitRecordDurable·operationalEvidenceComplete(완료 기록 파일 fsync 성공 여부 실측).
++ *   · EXT-R9-10: COMMIT 거부 판정(serverRejectedCommit)은 SQLSTATE 허용목록(23000/23001/23502/23503/23505/23514/
++ *     23P01/27000/44000)에 더해 실제 PostgreSQL 서버 ErrorResponse 증거(severity + code + file/line/routine)를
++ *     요구한다. 클라이언트·드라이버 수준 예외(서버 응답 미입증)는 허용목록 코드가 같아도 ROLLED_BACK 으로
++ *     단정하지 않고 COMMIT_OUTCOME_UNKNOWN 으로 보존한다. COMMIT 응답의 명령 태그가 COMMIT 이 아니면
++ *     (COMMIT_TAG_MISMATCH) 성공을 확정하지 않고 COMMIT_OUTCOME_UNKNOWN 으로 처리한다.
+  *
+  * R9-C (v8.39 EXT-R8-09·10·11) 교정:
+  *   · EXT-R8-09: COMMIT 예외를 5자리 코드 형태(^[0-9A-Z]{5}$)만으로 확정 롤백 처리하던 판정을 폐기하고,
+@@ -80,7 +95,7 @@
+ import { dirname } from "node:path";
+ import { pathToFileURL } from "node:url";
+ 
+-const TOOL_VERSION = "r9c-1";
++const TOOL_VERSION = "r10c-1";
+ const BACKUP_VERSION = 2;
+ const TABLE = "public.dart_disclosure_extraction_corrections";
+ 
+@@ -198,6 +213,9 @@
+ let advisoryLocked = false;
+ 
+ async function readTargetIdentity(targetClient = client) {
++  // EXT-R9-11: 신원 조회 실패를 "확인된 빈 값"으로 대체하지 않는다. 실패한 필드는 null + readErrors 에 남기고,
++  // 필수 신원 비교(compareRequiredIdentity)가 이를 ENV_IDENTITY_UNPROVEN 으로 차단한다.
++  const readErrors = { server: null, dataDirectory: null, systemIdentifier: null };
+   let server = {};
+   try {
+     const r = await targetClient.query(
+@@ -206,19 +224,20 @@
+               current_setting('server_version') AS server_version`);
+     server = r.rows[0];
+   } catch (error) {
+-    server = { error: String(error && error.message) };
++    readErrors.server = String(error && error.message);
++    server = {};
+   }
+   // data_directory 는 비슈퍼유저에게 current_setting 권한 오류를 내므로 pg_settings 에서 별도로 읽는다(오류 시 null).
+   let dataDirectory = null;
+   try {
+     const d = await targetClient.query(`SELECT setting AS data_directory FROM pg_settings WHERE name = 'data_directory'`);
+     dataDirectory = d.rows[0]?.data_directory ?? null;
+-  } catch { dataDirectory = null; }
+-  let systemIdentifier = "";
++  } catch (error) { dataDirectory = null; readErrors.dataDirectory = String(error && error.message); }
++  let systemIdentifier = null;
+   try {
+     const r = await targetClient.query(`SELECT system_identifier::text AS sid FROM pg_control_system()`);
+-    systemIdentifier = r.rows[0]?.sid ?? "";
+-  } catch { systemIdentifier = ""; }
++    systemIdentifier = r.rows[0]?.sid ?? null;
++  } catch (error) { systemIdentifier = null; readErrors.systemIdentifier = String(error && error.message); }
+   const table = await targetClient.query(
+     `SELECT c.oid::text AS oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = current_schema() AND c.relname = 'dart_disclosure_extraction_corrections'`);
+@@ -240,6 +259,7 @@
+     serverPort: Number(server.server_port ?? 0),
+     dataDirectory,
+     systemIdentifier,
++    readErrors,
+     table: "dart_disclosure_extraction_corrections",
+     tableOid,
+     columns,
+@@ -500,16 +520,46 @@
+   return { verdict, attributes, mismatches, unverified, blockingUnverified };
+ }
+ 
+-/** 락 획득 전후 대상 신원의 주요 필드 변경 검출(EXT-R7-13 후반부, RB-26). */
+-const IDENTITY_LOCK_FIELDS = ["database", "schema", "table", "tableOid", "schemaFingerprint", "systemIdentifier"];
+-function identityChanged(before, after) {
+-  const changed = [];
+-  for (const field of IDENTITY_LOCK_FIELDS) {
+-    const a = before?.[field] ?? null;
+-    const b = after?.[field] ?? null;
+-    if (String(a) !== String(b)) changed.push(`${field}:${a}!=${b}`);
++/** EXT-R9-11: 필수 환경 신원 필드의 3값 판정.
++ *   · 양쪽 확인·일치 → MATCH
++ *   · 확인된 값 상충    → MISMATCH
++ *   · 한쪽 또는 양쪽 결측(null/undefined/"") → ENV_IDENTITY_UNPROVEN (fail-closed — 결측끼리 일치로 보지 않는다)
++ *   락 획득 전후 비교(EXT-R7-13/RB-26), 외부 재확인(EXT-R8-11), COMMIT 불명확 재대조가 모두 이 판정을 쓴다. */
++const REQUIRED_IDENTITY_FIELDS = ["database", "schema", "table", "tableOid", "schemaFingerprint", "systemIdentifier"];
++const IDENTITY_LOCK_FIELDS = REQUIRED_IDENTITY_FIELDS;
++const isMissingIdentityValue = (v) => v === null || v === undefined || v === "";
++function compareRequiredIdentity(expected, current) {
++  const attributes = {};
++  const mismatches = [];
++  const unproven = [];
++  if (!expected || typeof expected !== "object") {
++    return { verdict: "MISMATCH", attributes, mismatches: ["EXPECTED_IDENTITY_ABSENT"], unproven, drift: ["EXPECTED_IDENTITY_ABSENT"] };
++  }
++  if (!current || typeof current !== "object") {
++    for (const field of REQUIRED_IDENTITY_FIELDS) { attributes[field] = "UNVERIFIED"; unproven.push(field); }
++    return { verdict: "ENV_IDENTITY_UNPROVEN", attributes, mismatches, unproven, drift: mismatches };
++  }
++  for (const field of REQUIRED_IDENTITY_FIELDS) {
++    const a = expected[field] ?? null;
++    const b = current[field] ?? null;
++    if (isMissingIdentityValue(a) || isMissingIdentityValue(b)) {
++      attributes[field] = "UNVERIFIED";
++      unproven.push(field);
++      continue;
++    }
++    if (String(a) !== String(b)) {
++      attributes[field] = "MISMATCH";
++      mismatches.push(`${field}:${a}!=${b}`);
++    } else {
++      attributes[field] = "MATCH";
++    }
+   }
+-  return changed;
++  const verdict = mismatches.length > 0 ? "MISMATCH" : (unproven.length > 0 ? "ENV_IDENTITY_UNPROVEN" : "MATCH");
++  return { verdict, attributes, mismatches, unproven, drift: mismatches };
++}
++/** 락 획득 전후 대상 신원의 상충 필드 목록(하위 호환 — 결측은 drift 가 아니라 ENV_IDENTITY_UNPROVEN 이다). */
++function identityChanged(before, after) {
++  return compareRequiredIdentity(before, after).mismatches;
+ }
+ 
+ /** EXT-R7-14: DB 원자성(단일 트랜잭션)과 운영 전환 원자성(보장 안 됨)을 결과 구조에서 분리한다. */
+@@ -554,24 +604,59 @@
+ client.on("error", (error) => { clientSocketError = error; });
+ await client.connect();
+ 
+-/** EXT-R8-11: 별도 연결의 대상 환경 신원이 커밋 시점(락 보유) 신원과 같은지 검사한다. */
++/** EXT-R9-11(b): 외부 재확인·재대조의 모든 조회를 하나의 읽기 전용 REPEATABLE READ 스냅샷으로 묶는다.
++ *  PostgreSQL 은 트랜잭션의 첫 질의 시점에 스냅샷을 고정하므로, 대상 신원·봉투 잔여 수·대상 행이
++ *  모두 같은 시점의 상태를 본다(서로 다른 조회 시점의 결과를 결합하지 않는다). */
++const RECHECK_SNAPSHOT_BEGIN_SQL = "BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY";
++async function beginConsistentSnapshot(ext) {
++  await ext.query(RECHECK_SNAPSHOT_BEGIN_SQL);
++  let serverIsolation = null;
++  let serverReadOnly = null;
++  try {
++    const st = await ext.query(
++      `SELECT current_setting('transaction_isolation') AS isolation, current_setting('transaction_read_only') AS read_only`);
++    serverIsolation = st.rows[0]?.isolation ?? null;
++    serverReadOnly = st.rows[0]?.read_only === "on" ? true : (st.rows[0]?.read_only === "off" ? false : null);
++  } catch {}
++  return {
++    isolationLevel: "REPEATABLE READ", readOnly: true, singleTransaction: true,
++    beginStatement: RECHECK_SNAPSHOT_BEGIN_SQL, serverIsolation, serverReadOnly,
++  };
++}
++
++/** EXT-R8-11 + EXT-R9-11(a): 별도 연결의 대상 환경 신원이 커밋 시점(락 보유) 신원과 같은지 검사한다.
++ *  결측(양쪽 결측 포함)은 일치가 아니라 ENV_IDENTITY_UNPROVEN 이다. */
+ async function verifyExternalIdentity(ext, expectedIdentity) {
+   const extIdentity = await readTargetIdentity(ext);
+-  const drift = expectedIdentity ? identityChanged(expectedIdentity, extIdentity) : ["expectedIdentity:absent"];
++  const comparison = compareRequiredIdentity(expectedIdentity, extIdentity);
+   const pick = (t) => (t ? {
+     database: t.database, schema: t.schema, table: t.table, tableOid: t.tableOid,
+     systemIdentifier: t.systemIdentifier, schemaFingerprint: t.schemaFingerprint,
+   } : null);
+-  return { verdict: drift.length === 0 ? "MATCH" : "MISMATCH", drift, expected: pick(expectedIdentity), current: pick(extIdentity) };
++  return {
++    verdict: comparison.verdict,
++    code: comparison.verdict === "ENV_IDENTITY_UNPROVEN" ? "ENV_IDENTITY_UNPROVEN" : null,
++    drift: comparison.mismatches,
++    unproven: comparison.unproven,
++    attributes: comparison.attributes,
++    expected: pick(expectedIdentity),
++    current: pick(extIdentity),
++    currentReadErrors: extIdentity?.readErrors ?? null,
++  };
+ }
+ 
+ /** 커밋 성공 뒤 별도 연결로 다운그레이드 결과를 확인한다(실패 시 호출자가 COMMITTED_RECHECK_FAILED 로 분리).
+- *  EXT-R8-11: 대상 환경 신원 + 행 신원 집합(id·receipt_no·disclosure_id) + 기대 내용을 함께 대조한다. */
++ *  EXT-R8-11: 대상 환경 신원 + 행 신원 집합(id·receipt_no·disclosure_id) + 기대 내용을 함께 대조한다.
++ *  EXT-R9-11(a): 신원 결측은 ENV_IDENTITY_UNPROVEN 으로 MATCH 불인정. (b): 단일 REPEATABLE READ 스냅샷. */
+ async function externalVerifyDowngrade(rows, expectedIdentity) {
+   const ext = new pg.Client({ connectionString: dsn });
++  let snapshot = null;
++  let snapshotOpen = false;
+   try {
+     if (TEST_FAULT.split(",").includes("recheck-connect-fail")) fault("recheck-connect-fail");
+     await ext.connect();
++    snapshot = await beginConsistentSnapshot(ext);
++    snapshotOpen = true;
+     const identityStatus = await verifyExternalIdentity(ext, expectedIdentity);
+     const c = await ext.query(`SELECT count(*)::int AS n FROM ${TABLE} WHERE corrected_extracted ? '__d03CorrectionHistory'`);
+     const res = await ext.query(
+@@ -588,20 +673,25 @@
+     }
+     return {
+       envelopesAfter: c.rows[0].n, rowValueMismatchIds: mismatchIds, rowIdentityMismatchIds: identityMismatchIds,
+-      expectedRowIdentityFingerprint: identitySetFingerprint(rows), identityStatus,
++      expectedRowIdentityFingerprint: identitySetFingerprint(rows), identityStatus, snapshot,
+       ok: identityStatus.verdict === "MATCH" && c.rows[0].n === 0
+         && mismatchIds.length === 0 && identityMismatchIds.length === 0,
+     };
+   } finally {
++    if (snapshotOpen) { try { await ext.query("ROLLBACK"); } catch {} }
+     await ext.end().catch(() => {});
+   }
+ }
+ 
+ async function externalVerifyRestore(rows, expectedIdentity) {
+   const ext = new pg.Client({ connectionString: dsn });
++  let snapshot = null;
++  let snapshotOpen = false;
+   try {
+     if (TEST_FAULT.split(",").includes("recheck-connect-fail")) fault("recheck-connect-fail");
+     await ext.connect();
++    snapshot = await beginConsistentSnapshot(ext);
++    snapshotOpen = true;
+     const identityStatus = await verifyExternalIdentity(ext, expectedIdentity);
+     const c = await ext.query(`SELECT count(*)::int AS n FROM ${TABLE} WHERE corrected_extracted ? '__d03CorrectionHistory'`);
+     const res = await ext.query(
+@@ -618,10 +708,11 @@
+     }
+     return {
+       envelopesAfter: c.rows[0].n, mismatchIds, rowIdentityMismatchIds: identityMismatchIds,
+-      expectedRowIdentityFingerprint: identitySetFingerprint(rows), identityStatus,
++      expectedRowIdentityFingerprint: identitySetFingerprint(rows), identityStatus, snapshot,
+       ok: identityStatus.verdict === "MATCH" && mismatchIds.length === 0 && identityMismatchIds.length === 0,
+     };
+   } finally {
++    if (snapshotOpen) { try { await ext.query("ROLLBACK"); } catch {} }
+     await ext.end().catch(() => {});
+   }
+ }
+@@ -631,13 +722,17 @@
+  *  커밋/원복 어느 쪽으로도 단정하지 않고 거부한다. */
+ async function reconcileDowngradeOutcome(backupRows, expectedIdentity) {
+   const recon = { performed: true, reachedDatabase: false, apparentState: "UNREACHABLE", envelopesAfter: null,
+-    rowStates: [], identityStatus: null, rowIdentityMismatchIds: [], expectedRowIdentityFingerprint: identitySetFingerprint(backupRows), error: null };
++    rowStates: [], identityStatus: null, rowIdentityMismatchIds: [], expectedRowIdentityFingerprint: identitySetFingerprint(backupRows),
++    snapshot: null, error: null };
+   let ext = null;
++  let snapshotOpen = false;
+   try {
+     if (TEST_FAULT.split(",").includes("recheck-connect-fail")) fault("recheck-connect-fail");
+     ext = new pg.Client({ connectionString: dsn });
+     await ext.connect();
+     recon.reachedDatabase = true;
++    recon.snapshot = await beginConsistentSnapshot(ext);
++    snapshotOpen = true;
+     recon.identityStatus = await verifyExternalIdentity(ext, expectedIdentity);
+     const res = await ext.query(
+       `SELECT id, disclosure_id, receipt_no, previous_extracted, corrected_extracted, reason, created_at FROM ${TABLE} ORDER BY id ASC`);
+@@ -660,7 +755,8 @@
+       recon.rowStates.push({ id: bRow.id, state });
+     }
+     recon.envelopesAfter = rows.filter((r) => hasEnvelopeMarker(r.correctedExtracted)).length;
+-    if (recon.identityStatus.verdict !== "MATCH") recon.apparentState = "TARGET_IDENTITY_MISMATCH";
++    if (recon.identityStatus.verdict === "MISMATCH") recon.apparentState = "TARGET_IDENTITY_MISMATCH";
++    else if (recon.identityStatus.verdict !== "MATCH") recon.apparentState = "ENV_IDENTITY_UNPROVEN";
+     else if (identityMismatch > 0) recon.apparentState = "ROW_IDENTITY_MISMATCH";
+     else if (downgraded === backupRows.length && recon.envelopesAfter === 0) recon.apparentState = "COMMITTED";
+     else if (original === backupRows.length) recon.apparentState = "ROLLED_BACK";
+@@ -668,6 +764,7 @@
+   } catch (error) {
+     recon.error = String(error && error.message);
+   } finally {
++    if (ext && snapshotOpen) { try { await ext.query("ROLLBACK"); } catch {} }
+     if (ext) await ext.end().catch(() => {});
+   }
+   return recon;
+@@ -675,13 +772,17 @@
+ 
+ async function reconcileRestoreOutcome(backupRows, expectedIdentity) {
+   const recon = { performed: true, reachedDatabase: false, apparentState: "UNREACHABLE", envelopesAfter: null,
+-    rowStates: [], identityStatus: null, rowIdentityMismatchIds: [], expectedRowIdentityFingerprint: identitySetFingerprint(backupRows), error: null };
++    rowStates: [], identityStatus: null, rowIdentityMismatchIds: [], expectedRowIdentityFingerprint: identitySetFingerprint(backupRows),
++    snapshot: null, error: null };
+   let ext = null;
++  let snapshotOpen = false;
+   try {
+     if (TEST_FAULT.split(",").includes("recheck-connect-fail")) fault("recheck-connect-fail");
+     ext = new pg.Client({ connectionString: dsn });
+     await ext.connect();
+     recon.reachedDatabase = true;
++    recon.snapshot = await beginConsistentSnapshot(ext);
++    snapshotOpen = true;
+     recon.identityStatus = await verifyExternalIdentity(ext, expectedIdentity);
+     const res = await ext.query(`SELECT id, disclosure_id, receipt_no, corrected_extracted FROM ${TABLE} ORDER BY id ASC`);
+     const rows = res.rows.map((r) => ({
+@@ -703,7 +804,8 @@
+       recon.rowStates.push({ id: bRow.id, state });
+     }
+     recon.envelopesAfter = rows.filter((r) => hasEnvelopeMarker(r.correctedExtracted)).length;
+-    if (recon.identityStatus.verdict !== "MATCH") recon.apparentState = "TARGET_IDENTITY_MISMATCH";
++    if (recon.identityStatus.verdict === "MISMATCH") recon.apparentState = "TARGET_IDENTITY_MISMATCH";
++    else if (recon.identityStatus.verdict !== "MATCH") recon.apparentState = "ENV_IDENTITY_UNPROVEN";
+     else if (identityMismatch > 0) recon.apparentState = "ROW_IDENTITY_MISMATCH";
+     else if (restored === backupRows.length) recon.apparentState = "COMMITTED";
+     else if (stillDowngraded === backupRows.length) recon.apparentState = "ROLLED_BACK";
+@@ -711,6 +813,7 @@
+   } catch (error) {
+     recon.error = String(error && error.message);
+   } finally {
++    if (ext && snapshotOpen) { try { await ext.query("ROLLBACK"); } catch {} }
+     if (ext) await ext.end().catch(() => {});
+   }
+   return recon;
+@@ -731,9 +834,28 @@
+   // Class 44 — WITH CHECK OPTION violation (지연 검사가 COMMIT 시 실패 → 확정 롤백)
+   "44000",
+ ]);
++function serverErrorEvidence(error) {
++  if (!error || typeof error !== "object") return { serverResponse: false };
++  const severity = typeof error.severity === "string" ? error.severity : null;
++  const code = typeof error.code === "string" ? error.code : null;
++  const routine = typeof error.routine === "string" ? error.routine : null;
++  const file = typeof error.file === "string" ? error.file : null;
++  const line = typeof error.line === "string" ? error.line : (typeof error.line === "number" ? String(error.line) : null);
++  const serverResponse = Boolean(severity && code && (routine || file || line));
++  return {
++    serverResponse, severity, code, routine, file, line,
++    schema: typeof error.schema === "string" ? error.schema : null,
++    table: typeof error.table === "string" ? error.table : null,
++    constraint: typeof error.constraint === "string" ? error.constraint : null,
++    detail: typeof error.detail === "string" ? error.detail : null,
++  };
++}
++/** EXT-R9-10: 숫자 코드 일치만으로 서버 거부를 단정하지 않는다.
++ *  실제 PostgreSQL ErrorResponse 증거(severity + code + file/line/routine)가 있는 예외만 허용목록 코드와 대조한다.
++ *  드라이버·클라이언트 수준 예외(서버 응답 미입증)는 허용목록 코드라도 ROLLED_BACK 이 아니라 COMMIT_OUTCOME_UNKNOWN 이다. */
+ function serverRejectedCommit(error) {
+-  const code = error && typeof error.code === "string" ? error.code : null;
+-  return Boolean(code && COMMIT_REJECTED_SQLSTATES.has(code));
++  const evidence = serverErrorEvidence(error);
++  return Boolean(evidence.serverResponse && evidence.code && COMMIT_REJECTED_SQLSTATES.has(evidence.code));
+ }
+ 
+ try {
+@@ -792,7 +914,8 @@
+       writeGate = await acquireWriteGate();
+       lockedIdentity = await readTargetIdentity();
+       if (TEST_FAULT.split(",").includes("identity-drift-after-lock")) lockedIdentity.tableOid = `${lockedIdentity.tableOid}-drift`;
+-      const drift = identityChanged(targetIdentity, lockedIdentity);
++      const lockIdentityComparison = compareRequiredIdentity(targetIdentity, lockedIdentity);
++      const drift = lockIdentityComparison.mismatches;
+       if (drift.length > 0) {
+         try { await client.query("ROLLBACK"); } catch {}
+         txOpen = false;
+@@ -803,6 +926,20 @@
+           targetIdentity, lockedIdentity, writeGate, atomicity: atomicityInfo("NOT_STARTED"),
+         }, 4);
+       }
++      if (lockIdentityComparison.verdict === "ENV_IDENTITY_UNPROVEN") {
++        try { await client.query("ROLLBACK"); } catch {}
++        txOpen = false;
++        out({
++          mode, toolVersion: TOOL_VERSION,
++          error: "required target identity cannot be confirmed before/after write lock — missing identity is not treated as match (fail-closed)",
++          code: "ENV_IDENTITY_UNPROVEN", identityUnproven: lockIdentityComparison.unproven,
++          identityComparison: lockIdentityComparison, databaseChanged: false, dbChanged: 0,
++          commitOutcome: "NOT_STARTED", rollbackAllowed: false, reconciliationRequired: false,
++          operationSucceeded: false, remainingV2Count: null, remainingEnvelopeRows: null,
++          legacyCompatible: null, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
++          targetIdentity, lockedIdentity, writeGate, atomicity: atomicityInfo("NOT_STARTED"),
++        }, 4);
++      }
+       const records = await selectAll();
+       summary = summarizeCorrectionHistoryRollback(records);
+       const plans = records.map((record) => ({ record, action: classifyCorrectionHistoryRowForRollback(record) }));
+@@ -963,17 +1100,29 @@
+       }
+ 
+       // 9. 모든 조건 충족 시에만 COMMIT — 결과 불명확을 dbChanged 0 으로 보고하지 않는다(EXT-R7-12).
++      // EXT-R9-10: 서버 ErrorResponse 증거(severity+code+file/line/routine)가 있는 허용목록 SQLSTATE 만 ROLLED_BACK,
++      //   COMMIT 응답 명령 태그가 COMMIT 이 아니면 성공을 확정하지 않는다(COMMIT_TAG_MISMATCH → UNKNOWN).
+       commitAttempted = true;
+       let commitOutcome = "COMMIT_OUTCOME_UNKNOWN";
+       let commitError = null;
++      let commitErrorEvidence = null;
+       try {
+-        await client.query("COMMIT");
++        const commitResult = await client.query("COMMIT");
+         txOpen = false;
+-        commitResponseReceived = true;
+-        commitOutcome = "COMMITTED";
++        if (commitResult && typeof commitResult === "object" && commitResult.command === "COMMIT") {
++          commitResponseReceived = true;
++          commitOutcome = "COMMITTED";
++        } else {
++          const e = new Error(`COMMIT command tag mismatch: expected COMMIT, got ${commitResult?.command ?? "missing"}`);
++          e.code = "COMMIT_TAG_MISMATCH";
++          commitError = e;
++          commitErrorEvidence = serverErrorEvidence(e);
++          commitOutcome = "COMMIT_OUTCOME_UNKNOWN";
++        }
+       } catch (error) {
+         txOpen = false;
+         commitError = error;
++        commitErrorEvidence = serverErrorEvidence(error);
+         commitOutcome = serverRejectedCommit(error) ? "ROLLED_BACK" : "COMMIT_OUTCOME_UNKNOWN";
+       }
+       const committedAt = new Date().toISOString();
+@@ -986,7 +1135,7 @@
+           commitOutcome, databaseChanged: false, dbChanged: 0, rollbackAllowed: false, reconciliationRequired: false,
+           operationSucceeded: false, remainingV2Count: null, remainingEnvelopeRows: null,
+           legacyCompatible: null, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
+-          commitErrorCode: commitError?.code ?? null,
++          commitErrorCode: commitError?.code ?? null, commitErrorEvidence,
+           targetIdentity, lockedIdentity, writeGate, atomicity: atomicityInfo(commitOutcome),
+         }, 1);
+       }
+@@ -1010,13 +1159,14 @@
+           remainingV2Count: reconciliation.envelopesAfter,
+           operationSucceeded: null,
+           legacyCompatible: false, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
+-          commitErrorCode: commitError?.code ?? null,
++          commitErrorCode: commitError?.code ?? null, commitErrorEvidence,
+           targetIdentity, lockedIdentity, writeGate, atomicity: atomicityInfo("COMMIT_OUTCOME_UNKNOWN"),
+         }, 5);
+       }
+       fault("crash-after-commit");
+ 
+       // 10. 외부 재확인(별도 연결) + 커밋 완료 기록
++      // EXT-R9-11(§14.3): DB COMMIT 성공·외부 재확인·완료 기록 보존을 각각 별도 필드로 구분한다.
+       let externalRecheck = null;
+       try {
+         externalRecheck = await externalVerifyDowngrade(onDisk.rows, lockedIdentity);
+@@ -1028,6 +1178,8 @@
+       const remainingV2Count = recheckOk ? (externalRecheck?.envelopesAfter ?? null) : null;
+       const legacyCompatible = recheckOk && remainingV2Count === 0;
+       let commitRecordPath = null;
++      let commitRecordDurable = false;
++      let commitRecordWriteError = null;
+       try {
+         commitRecordPath = `${backupPath}.committed.json`;
+         const recordText = JSON.stringify({
+@@ -1038,8 +1190,11 @@
+         }, null, 2) + "\n";
+         const fd = openSync(commitRecordPath, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_TRUNC, 0o600);
+         try { writeAll(fd, Buffer.from(recordText, "utf8")); fsyncSync(fd); } finally { closeSync(fd); }
++        commitRecordDurable = true;
+       } catch (error) {
+-        commitRecordPath = `failed:${error?.code ?? "ERR"}`;
++        commitRecordDurable = false;
++        commitRecordWriteError = String(error?.code ?? "ERR");
++        commitRecordPath = `failed:${commitRecordWriteError}`;
+       }
+ 
+       result = {
+@@ -1052,6 +1207,10 @@
+         databaseChanged: true,
+         dbChanged: onDisk.rows.length,
+         operationSucceeded: recheckOk,
++        externalRecheckVerified: recheckOk,
++        commitRecordDurable,
++        commitRecordWriteError,
++        operationalEvidenceComplete: recheckOk && commitRecordDurable,
+         legacyCompatible,
+         legacyCompatibilityVerified: recheckOk,
+         legacyCodeStartAllowed: legacyCompatible,
+@@ -1162,7 +1321,8 @@
+       writeGate = await acquireWriteGate();
+       lockedIdentity = await readTargetIdentity();
+       if (TEST_FAULT.split(",").includes("identity-drift-after-lock")) lockedIdentity.tableOid = `${lockedIdentity.tableOid}-drift`;
+-      const drift = identityChanged(targetIdentity, lockedIdentity);
++      const lockIdentityComparison = compareRequiredIdentity(targetIdentity, lockedIdentity);
++      const drift = lockIdentityComparison.mismatches;
+       if (drift.length > 0) {
+         try { await client.query("ROLLBACK"); } catch {}
+         txOpen = false;
+@@ -1175,6 +1335,20 @@
+           targetIdentity, lockedIdentity, writeGate, identityStatus: assessment, atomicity: atomicityInfo("NOT_STARTED"),
+         }, 4);
+       }
++      if (lockIdentityComparison.verdict === "ENV_IDENTITY_UNPROVEN") {
++        try { await client.query("ROLLBACK"); } catch {}
++        txOpen = false;
++        out({
++          mode, toolVersion: TOOL_VERSION,
++          error: "required target identity cannot be confirmed before/after write lock — missing identity is not treated as match (fail-closed)",
++          code: "ENV_IDENTITY_UNPROVEN", identityUnproven: lockIdentityComparison.unproven,
++          identityComparison: lockIdentityComparison, commitOutcome: "NOT_STARTED", databaseChanged: false, dbChanged: 0,
++          restored: 0, rollbackAllowed: false, reconciliationRequired: false,
++          operationSucceeded: false, restoreSucceeded: false, restorationVerified: false,
++          remainingV2Count: null, remainingEnvelopeRows: null, legacyCompatible: null, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
++          targetIdentity, lockedIdentity, writeGate, identityStatus: assessment, atomicity: atomicityInfo("NOT_STARTED"),
++        }, 4);
++      }
+       const dbNow = await selectAll();
+       const dbById = new Map(dbNow.map((r) => [r.id, r]));
+       const states = [];
+@@ -1273,17 +1447,28 @@
+         throw e;
+       }
+       // COMMIT — 결과 불명확을 복원 0건으로 단정하지 않는다(EXT-R7-12, RB-22).
++      // EXT-R9-10: 서버 ErrorResponse 증거가 있는 허용목록 SQLSTATE 만 ROLLED_BACK, 명령 태그 불일치는 UNKNOWN.
+       commitAttempted = true;
+       let commitOutcome = "COMMIT_OUTCOME_UNKNOWN";
+       let commitError = null;
++      let commitErrorEvidence = null;
+       try {
+-        await client.query("COMMIT");
++        const commitResult = await client.query("COMMIT");
+         txOpen = false;
+-        commitResponseReceived = true;
+-        commitOutcome = "COMMITTED";
++        if (commitResult && typeof commitResult === "object" && commitResult.command === "COMMIT") {
++          commitResponseReceived = true;
++          commitOutcome = "COMMITTED";
++        } else {
++          const e = new Error(`COMMIT command tag mismatch: expected COMMIT, got ${commitResult?.command ?? "missing"}`);
++          e.code = "COMMIT_TAG_MISMATCH";
++          commitError = e;
++          commitErrorEvidence = serverErrorEvidence(e);
++          commitOutcome = "COMMIT_OUTCOME_UNKNOWN";
++        }
+       } catch (error) {
+         txOpen = false;
+         commitError = error;
++        commitErrorEvidence = serverErrorEvidence(error);
+         commitOutcome = serverRejectedCommit(error) ? "ROLLED_BACK" : "COMMIT_OUTCOME_UNKNOWN";
+       }
+       if (commitOutcome === "ROLLED_BACK") {
+@@ -1294,7 +1479,7 @@
+           dbChanged: 0, databaseChanged: false, rollbackAllowed: false, reconciliationRequired: false,
+           operationSucceeded: false, restoreSucceeded: false, restorationVerified: false,
+           remainingV2Count: null, remainingEnvelopeRows: null, legacyCompatible: null, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
+-          commitErrorCode: commitError?.code ?? null,
++          commitErrorCode: commitError?.code ?? null, commitErrorEvidence,
+           targetIdentity, lockedIdentity, writeGate, atomicity: atomicityInfo(commitOutcome),
+         }, 1);
+       }
+@@ -1310,7 +1495,7 @@
+           operationSucceeded: null, restoreSucceeded: null, restorationVerified: false,
+           remainingV2Count: reconciliation.envelopesAfter, remainingEnvelopeRows: reconciliation.envelopesAfter,
+           legacyCompatible: false, legacyCompatibilityVerified: false, legacyCodeStartAllowed: false,
+-          commitErrorCode: commitError?.code ?? null,
++          commitErrorCode: commitError?.code ?? null, commitErrorEvidence,
+           reconciliation, targetIdentity, lockedIdentity, writeGate, atomicity: atomicityInfo("COMMIT_OUTCOME_UNKNOWN"),
+         }, 5);
+       }

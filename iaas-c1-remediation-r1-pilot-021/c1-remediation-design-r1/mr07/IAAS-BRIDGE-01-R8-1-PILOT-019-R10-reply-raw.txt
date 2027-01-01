@@ -1,0 +1,2451 @@
+# IAAS 독립 기술 재검토 보고서 — Astra Round 10
+
+## IAAS-REAL-EXECUTION-BRIDGE-01-R8.1 / PILOT-019
+
+| 구분 | 내용 |
+|---|---|
+| 검토 대상 | `IAAS-REAL-EXECUTION-BRIDGE-01-R8.1` |
+| Case ID | `IAAS-BRIDGE-01-R8.1-PILOT-019` |
+| 감사 스레드 | `real-execution-bridge-01` |
+| 검토 라운드 | Round 10 |
+| 직전 기술 인계서 | Handover v14.9 |
+| 이번 인계서 | **Handover v14.10** |
+| 검토 기준 시각 | 2026-12-30 23:03:48 KST |
+| 제출자 | PICKLE |
+| 독립 검토자 | ASTRA |
+| 최종 승인권자 | HK 단독 |
+| 검토 방식 | 커밋 고정 원문 기반 독립 정적 기술 검토 및 제출 시험 증거 대조 |
+| GitHub 원문 접근 | **성공 — BLOCK 아님** |
+| 프로그램 독립 재실행 | 미수행 |
+| 승인 발급 | **없음 — `approval_issued=false`** |
+| 실제 제품 실행 | **663건 NOT_RUN** |
+
+---
+
+# 1. 최종 판정
+
+# **PASS — BRIDGE-01 합성·정적 기술 검토 종결**
+
+hk, **이번 R8.1은 기술적으로 PASS다.**
+
+Handover v14.9에서 남았던 유일한 차단 결함 `REB9-N01`과 비차단 관찰 사항 3건이 모두 직접 지적 범위에서 해소됐다.
+
+특히 이번에는 단순히 기존 반례를 통과하도록 예외 조건을 추가한 것이 아니라, 비교 계약의 근본 원인이었던 **키 존재 여부·자료형·실제 값의 비교를 분리**했다. 중첩 구조에도 동일한 비교 원칙을 적용하고 해당 결과가 실제 수용 판단을 담당하는 공통 평가기로 전달되는 것을 확인했다.
+
+기존 정상 수용 조건도 손상시키지 않았다.
+
+따라서 다음과 같이 판정한다.
+
+> **BRIDGE-01의 현재 합성 검증 및 정적 기술 교정 범위를 종결할 수 있다. 별도의 R8.2·R9 교정 라운드를 요구하지 않는다.**
+
+다만 이번 PASS는 실제 실행 승인이나 독립 실행 환경 준비 완료 판정이 아니다.
+
+**기술 검토 종결과 실제 실행 권한은 계속 분리한다.**
+
+## 1.1 핵심 판정 요약
+
+| 검토 항목 | 판정 | 설명 |
+|---|---|---|
+| GitHub 원문 접근 | PASS | 요청서·매니페스트·보고서·주요 코드 및 증거 접근 |
+| 게시물 식별 및 회신 계약 | PASS | Case·Message·Round 일치 |
+| REB9-N01 엄격 필드 비교 | **PASS** | 키 존재·자료형·값 비교 구조적 교정 |
+| REB9-OBS-01 합성 식별자 | **PASS** | R8.1 식별자 적용, trial의 R7 문자열 검색 결과 없음 |
+| REB9-OBS-02 변경 집계 | **PASS** | R8 229개 정정, R8.1 고유 변경 8개·잔여 236개 |
+| REB9-OBS-03 관측 구간 | **PASS** | 보호 대상 관측과 선행 자료 확인·종료 결정 구분 |
+| 교정 전 R8 사례 | **5/5 확인** | 제출된 결함 관찰과 정상 대조군 구분 |
+| 기존 244개 시험 ID | PASS — 제출 증거 | 전원 보존 기록 |
+| 신규 시험 ID | **0** | 기존 R8-FA-02 하위 사례 강화 |
+| 전체 합성 회귀 | **244/244 PASS — 제출 증거** | 독립 프로그램 재실행과 구분 |
+| R8 별도 행 필수 계약 | PASS | 단독 평가기와 실제 수용 판단 분리 유지 |
+| R7 활성 앵커 및 실패 보존 | PASS | 기존 권한·삭제 방지 정책 유지 |
+| 합성 통합 파이프라인 | PASS | 8상태·11사건·8/11/4검사 정상 |
+| 870엔트리 보존 | PASS — 제출 관측 범위 | 두 비교 0/0/0 |
+| 최종 검증 종료 | PASS — 제출 기록 | `final_exit_success=true`, rc 0 |
+| 신규 종결 차단 결함 | **0건** | 이번 검토 범위 |
+| 실제 실행 계층 준비 | NOT_READY | 변경 없음 |
+| 실제 663건 | NOT_RUN | 변경 없음 |
+| 승인 발급 | **없음** | HK 단독 권한 |
+
+공개된 매니페스트와 제출 보고서는 R8.1의 검토 범위를 기존 244개 ID를 유지한 최소 비교 계약 교정으로 지정하고 있으며, 실제 승인과 제품 실행은 차단 상태로 유지하고 있다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/00-CASE-MANIFEST.json))
+
+## 1.2 지적 종결 집계
+
+| 분류 | 선행 지적 | 이번 종결 | 잔여 |
+|---|---:|---:|---:|
+| Critical | 0 | 0 | 0 |
+| High | 0 | 0 | 0 |
+| Medium | 1 | 1 | **0** |
+| Low | 3 | 3 | **0** |
+| **합계** | **4** | **4** | **0** |
+
+## 1.3 이번 검토 신규 결함 집계
+
+| 심각도 | 건수 |
+|---|---:|
+| Critical | 0 |
+| High | 0 |
+| Medium | 0 |
+| Low | 0 |
+| 종결 차단 | **0** |
+
+이번 표는 검토한 R8.1 교정 및 관련 회귀 범위에서 신규 결함을 식별하지 않았다는 의미다. 모든 운영 환경과 임의 입력에 대해 결함이 존재하지 않는다는 포괄적인 보증은 아니다.
+
+---
+
+# 2. 게시물 식별 및 검증 범위
+
+## 2.1 게시물 식별
+
+| 필드 | 확인값 |
+|---|---|
+| Repository | `rhk103/DART-` |
+| Commit | `5773d6b64f75a1cf2f495031ee9e2eba99127dab` |
+| Parent IAAS commit | `db93b6a28c9aee777521dbc3b3fc06d3cb98dc18` |
+| Parent case | `IAAS-BRIDGE-01-R8-PILOT-018` |
+| 게시 경로 | `iaas-bridge-01-r8-1-pilot-019/` |
+| Message ID | `MSG-a9942dfc9a2cdef837dc294c433ea15e` |
+| Round | 10 |
+| 상위 제어 파일 | 3 |
+| R8.1 산출물 | 35 |
+| 전체 게시 파일 | **38** |
+| R8.1 산출물 총바이트 | **2,381,356 B** |
+| 게시 형식 | `IAAS-INTEROP-CASE-MANIFEST-V1` |
+| 회신 형식 | `IAAS-ASTRA-REPLY-V1` |
+
+매니페스트 L0~52, L875~891 및 요청서 L0~9에서 현재 게시물의 스레드, 부모 커밋, 작업 단위, 메시지 ID 및 산출물 구성을 대조했다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/00-CASE-MANIFEST.json))
+
+READINESS-01 또는 EL-R1의 재검토 라운드가 아니며, D-03 감사와 독립된 BRIDGE-01 Round 10이다.
+
+## 2.2 주요 파일 SHA-256
+
+| 파일 | 게시 SHA-256 |
+|---|---|
+| `00-CASE-MANIFEST.json` | `f1ac96ebe17a1864ef873d78d891b2fd591168cf00774a3e2280e00d3d88dcd3` |
+| `01-REVIEW-REQUEST.md` | `2d33c8f20fc6477977e6d57e4bd9a3c5b6de4c15e9c0273d0446403a974ce74c` |
+| `00-BRIDGE-01-R8.1-REPORT.md` | `2355310bc479057ae0221b966d7ef8b4b1611301d42d15afdcd09fcc960dcd48` |
+| 내부 `SHA256SUMS.txt` | `d1376867c492c396b99138dcf0fe6724d6fc98f2f042ecc5f6919501e2096294` |
+| `bridge_ledger.py` | `71134749f1868173e8fc2046f1615f4fc81814d94213b9d2e8a8145c7ed3ecef` |
+| `bridge_output_guard.py` | `d74bc715b850c21defd0db2048c0ad037107d33a6419bbe1273af4642d085961` |
+| `bridge_pipeline.py` | `4ece70cae779caa6f416e7d75888b3b2f07e8f5bfc9055c03dac8862a5e9ffc2` |
+| `run_bridge_r8_1_tests.py` | `2274850ac746f8c8c0c0ede65cb2584861d48f6f929d0ac629530d62efb55432` |
+| `test-results.json` | `cebc9c5ab43fa562ad4ee2c56d4847db61f536c3d1d3f5fbaeaa9eb08dbbdf53` |
+| `post-validation.json` | `3cd84c65bbc2f743ba1424ec14f78a137544221f3a91b9001107751ca112b3ba` |
+
+상위 체크섬 37개 등록 항목을 확인했으며, 요청서와 종합 보고서의 등록 해시는 매니페스트의 대응값과 일치한다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/SHA256SUMS.txt))
+
+**검증 구분:** 위 값은 게시된 체크섬 식별값이다. Astra가 원본 파일 전체를 별도로 내려받아 바이트 SHA-256을 재계산한 결과는 아니다.
+
+## 2.3 검토 범위 및 미수행 항목
+
+GitHub raw 원문 접근이 정상적으로 가능했다. 따라서 이번에는 `all38.zip` 대체 경로로 전환하지 않았다.
+
+| 검증 작업 | 수행 여부 |
+|---|---|
+| 커밋 고정 매니페스트 주요 식별 필드 확인 | 수행 |
+| 검토 요청서와 최종 회신 계약 확인 | 수행 |
+| R8.1 보고서 핵심 교정 주장 대조 | 수행 |
+| 엄격 필드 비교 함수 원문 확인 | 수행 |
+| 전체 비교식 및 실패 분류 확인 | 수행 |
+| 수용용 평가 함수 및 소비자 연결 확인 | 수행 |
+| R8-FA-02 신규 하위 사례 시험 코드 검토 | 수행 |
+| 하위 사례별 상세 결과 대조 | 수행 |
+| 교정 전 5개 사례 관찰 기록 확인 | 수행 |
+| 회귀 결과 집계 및 요구사항 추적 대조 | 수행 |
+| RI-01~10 시험 로그 대조 | 수행 |
+| 합성 trial에서 R7 문자열 검색 | 수행 |
+| 합성 파이프라인 주요 상태·사건·해시 대조 | 수행 |
+| 시험 구간 및 최종 관측 대조 | 수행 |
+| 최종 성공 조건과 선행 자료 9종 검토 | 수행 |
+| 역사적 사고 및 정오표 유지 확인 | 수행 |
+| 전체 38파일 모든 행 통독 | **미수행** |
+| 244개 모든 시험 함수 전수 정적 검토 | **미수행** |
+| 244개 합성 시험 독립 재실행 | **미수행** |
+| 이전 R8과 R8.1 시험 ID 집합 독립 프로그램 차분 | **미수행** |
+| R8.1 전체 소스 변경 내역 독립 Git diff | **미수행** |
+| 전체 38파일 독립 바이트 재해시 | **미수행** |
+| 보호 대상 870엔트리 독립 재측정 | **미수행** |
+| HK 승인 채널 원문 재인증 | **미수행** |
+
+이하 코드 행 번호는 이번 원문 열람 시 표시된 L 번호를 기준으로 한다. 제출 요청서의 물리적 행 번호와 일부 차이가 있으므로 함수명과 동작을 함께 명시한다.
+
+---
+
+# 3. Handover v14.9 선행 지적 4건 재판정
+
+## 3.1 종합표
+
+| 기존 ID | 심각도 | 기존 문제 | R8.1 교정 | 재판정 |
+|---|---|---|---|---|
+| REB9-N01 | Medium | 키 부재·null 및 숫자 자료형 혼동 | 명시적 키 존재·엄격 자료형·재귀 비교 | **CLOSED** |
+| REB9-OBS-01 | Low | R8 trial에 R7 식별자 잔존 | 생성기와 결과 R8.1 일치 | **CLOSED** |
+| REB9-OBS-02 | Low | 변경 고유 ID와 무수정 수량 불일치 | 9/229 정정 및 8/236 분류 | **CLOSED** |
+| REB9-OBS-03 | Low | 보호 관측 구간에 후속 자료 확인까지 포함한 설명 | 관측·선행 확인·최종 결정 시간 분리 | **CLOSED** |
+
+---
+
+## 3.2 REB9-N01 — 확정 레코드 전체 필드의 엄격 비교
+
+### 판정: CLOSED
+
+이번 검토에서 가장 중요한 항목이다.
+
+### 3.2.1 기존 R8 결함의 본질
+
+R8에서는 비교 대상 필드 집합 자체는 양쪽 전체 키를 포함했지만 개별 값은 양쪽의 `.get()` 반환값을 사용했다.
+
+그로 인해 다음 차이가 사라졌다.
+
+- 키가 없음.
+- 키가 존재하지만 값이 명시적인 null임.
+- 정수와 동일한 수치의 실수.
+- 정수와 동일한 값으로 평가되는 불리언.
+
+감사 증거에서 필드의 존재 여부와 자료형은 실제 값과 마찬가지로 의미를 갖는다.
+
+따라서 단순 동등 비교로는 전체 필드 일치를 입증할 수 없었다.
+
+### 3.2.2 R8.1 신규 비교 함수
+
+`bridge_ledger.py:L133~154`의 `_strict_record_field_equal()`을 직접 확인했다.
+
+| 처리 순서 | 구현 | 검토 |
+|---:|---|---|
+| 1 | 양쪽 실제 자료형 비교 | 적절 |
+| 2 | 서로 다른 자료형 즉시 거절 | 적절 |
+| 3 | dict 키 집합 비교 | 적절 |
+| 4 | dict 각 값 재귀 비교 | 적절 |
+| 5 | list·tuple 길이 비교 | 적절 |
+| 6 | 동일 위치 원소별 재귀 비교 | 적절 |
+| 7 | 동일 자료형 일반값 동등성 검사 | 적절 |
+
+핵심은 비교에 앞서 다음 조건을 검사한다는 점이다.
+
+```python
+if type(a) is not type(b):
+    return False
+```
+
+그 후 객체와 배열의 구성요소를 재귀적으로 비교한다.
+
+따라서 일반값뿐 아니라 중첩된 JSON 구조의 자료형 차이도 비교 결과에 반영된다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/bridge_ledger.py))
+
+### 3.2.3 전 필드 비교식
+
+`bridge_ledger.py:L386~422`의 실제 비교 경로를 확인했다.
+
+비교 대상은 다음 세 집합의 합집합이다.
+
+1. 확정 레코드 계약상 필수 필드.
+2. 주 레코드에 존재하는 전체 키.
+3. 별도 조회 레코드에 존재하는 전체 키.
+
+이후 각 필드마다 다음을 검사한다.
+
+```python
+if (f not in rec) or (f not in separate_record)
+or not _strict_record_field_equal(rec[f], separate_record[f])
+```
+
+기존 `.get()`을 이용한 동등성 비교가 교체됐다.
+
+또한 누락 또는 값 불일치가 발생하면 기존 실패 분류와 상세 필드 목록을 유지한다.
+
+| 결과 필드 | 처리 |
+|---|---|
+| `separate_record_consistent` | 차이가 없을 때만 true |
+| `record_field_diffs` | 차이가 발생한 필드 목록 |
+| `SEPARATE_RECORD_CONTENT_MISMATCH` | 내용 불일치 분류 |
+| `record_execution_id_consistent` | 별도 실행 ID 점검 |
+| `verified` | 누적 실패가 없을 때만 true |
+| `failure_codes` | 실패 사유의 정형 코드 |
+
+비교 대상 합집합, 명시적인 키 존재 검사, 엄격 비교 호출, 실패 목록 생성이 하나의 평가 경로로 연결돼 있다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/bridge_ledger.py))
+
+### 3.2.4 R8과 R8.1 판정표
+
+| 주 레코드 | 별도 레코드 | R8 | R8.1 | 요구 계약 |
+|---|---|---|---|---|
+| 정상 문자열 | 동일 문자열 | 일치 | 일치 | 일치 |
+| 정상 문자열 | 다른 문자열 | 불일치 | 불일치 | 불일치 |
+| 일반 필드 존재 | 필드 누락 | 불일치 | 불일치 | 불일치 |
+| 명시적 null | 키 부재 | **오수용** | **거절** | 거절 |
+| 키 부재 | 추가 키 null | **오수용** | **거절** | 거절 |
+| 명시적 null | 명시적 null | 수용 | **수용 유지** | 수용 |
+| int 11 | float 11.0 | **오수용** | **거절** | 거절 |
+| int 1 | bool true | **오수용** | **거절** | 거절 |
+| 정상 동일 레코드 | 정상 동일 레코드 | 수용 | **수용 유지** | 수용 |
+| 별도 행 전체 없음 | — | 거절 | **거절 유지** | 거절 |
+
+제출된 상세 결과에서 `command_pin_sha256`, `unexpected_null_field`, `confirmation_event_seq`가 각각 실제 차이 필드로 기록된다. 정상 동일 레코드와 양쪽 명시적 null은 실패 코드 없이 수용된다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/test-results.json))
+
+### 3.2.5 키 부재와 행 전체 부재의 분리
+
+이번 교정에서 특히 중요하게 본 부분이다.
+
+| 상황 | 올바른 분류 | R8.1 결과 |
+|---|---|---|
+| 별도 행 전체 없음 | SEPARATE_RECORD_REQUIRED_MISSING | 일치 |
+| 별도 행이 비객체 | SEPARATE_RECORD_NOT_OBJECT | 일치 |
+| 별도 행은 존재하나 필드 누락 | SEPARATE_RECORD_CONTENT_MISMATCH | 일치 |
+| 별도 행에 불필요한 키 존재 | SEPARATE_RECORD_CONTENT_MISMATCH | 일치 |
+| 별도 행 자료형이 주 상태와 상이 | SEPARATE_RECORD_CONTENT_MISMATCH | 일치 |
+| 양쪽 필드 존재 및 허용된 null | 정상 일치 | 일치 |
+
+행 전체의 부재를 다시 내용 불일치로 바꾸거나, 반대로 부분 필드 누락을 전체 기록 부재로 오분류하지 않는다.
+
+기존 R8 교정의 의미가 유지됐다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/bridge_ledger.py))
+
+### 3.2.6 중첩 구조의 비교 계약
+
+제출 시험에서는 추가 메타데이터의 중첩 객체와 배열도 검사한다.
+
+| 하위 사례 | 제출 결과 | 차이 필드 | 판정 |
+|---|---|---|---|
+| 동일한 중첩 객체 | verified=true | 없음 | PASS |
+| 배열 내부 int와 float | verified=false | nested_meta | PASS |
+| 배열 내부 int와 bool | verified=false | nested_meta | PASS |
+| 중첩 객체의 키 누락 | verified=false | nested_meta | PASS |
+
+시험 코드의 입력 생성 및 결과 JSON에서 네 가지 동작을 확인했다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/run_bridge_r8_1_tests.py))
+
+이 검증은 현재 원장이 사용하는 문자열 키 기반 레코드와 JSON 호환 데이터의 구조적 동등성 검증으로 인정한다. 임의의 Python 사용자 정의 객체나 모든 비정상 자료구조를 위한 일반 목적 비교 라이브러리로 확대 평가하지 않는다.
+
+### 3.2.7 실제 수용 소비자 적용 확인
+
+| 소비자 | 원문 위치 | 공통 수용 계약 적용 |
+|---|---|---|
+| `BridgeLedger.recover()` | `bridge_ledger.py:L1322~1324` | 확인 |
+| `BridgeLedger.verify_integrity()` | `bridge_ledger.py:L1600~1605` | 확인 |
+| `evaluate_final_acceptance_post_state()` | `bridge_pipeline.py:L91~93` | 확인 |
+
+세 소비자가 동일한 필수 별도 행 평가기를 사용한다.
+
+이 평가기는 `require_separate_record=True`인 상태로 공통 평가 함수를 호출한다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/bridge_ledger.py))
+
+따라서 비교식 수정이 평가기 내부에만 고립되지 않는다.
+
+다만 검증 수준은 다음처럼 구분한다.
+
+| 범위 | 확인 수준 |
+|---|---|
+| 엄격 비교 함수 동작 | 소스 직접 확인 및 제출 시험 대조 |
+| 파이프라인의 누락 nullable 키 거절 | 전용 하위 사례 결과 직접 확인 |
+| 회복의 누락 nullable 키 거절 | 전용 하위 사례 결과 직접 확인 |
+| 무결성 검증기의 공통 평가기 연결 | 소스 직접 확인 |
+| 무결성 검증기의 기존 행 부재·형식·변조 시험 | 제출 결과 직접 확인 |
+| 무결성 검증기의 신규 nullable 누락 조합을 별도 실제 DB로 재실행 | 미수행 |
+
+마지막 항목은 현재 공통 평가기 적용 및 기존 무결성 회귀의 확인 수준을 넘어서는 별도 검증이다. 이를 이번 종결의 신규 필수 조건으로 추가하지 않는다.
+
+### 3.2.8 최종 결론
+
+- 기존 키 부재와 명시적 null 혼동 제거.
+- 같은 수치의 다른 자료형 혼동 제거.
+- 양쪽 명시적 null 정상 허용 유지.
+- 일반 정상 레코드 수용 유지.
+- 중첩 구조 비교 강화.
+- 불일치 필드 추적 유지.
+- 수용 소비자의 필수 별도 행 계약 유지.
+- 자동 재실행 및 승인 재사용 금지 유지.
+
+**REB9-N01 CLOSED.**
+
+이것으로 Handover v14.9의 유일한 종결 차단 결함은 해소됐다.
+
+---
+
+## 3.3 REB9-OBS-01 — 합성 시험 식별자 세대 정합성
+
+### 판정: CLOSED
+
+### 3.3.1 생성기 원문
+
+`emit_synthetic_trial_artifact.py`의 다음 항목을 확인했다.
+
+| 원문 위치 | 필드 | 확인값 |
+|---|---|---|
+| L2~6 | 생성기 설명 | R8.1 합성 전용 |
+| L18 | 실행 디렉터리 | R8.1 전용 |
+| L29 | 임시 루트 | R8.1 전용 |
+| L40 | 실행 ID | `EXEC-SYNTH-TRIAL-R8.1` |
+| L59 | 승인 레코드 ID | `SYNTH-TRIAL-APPROVAL-R8.1` |
+| L63 | 승인 참조 설명 | R8.1 합성 시험 |
+| L123 이후 | 결과의 주장 범위 | R8.1 합성 전용 |
+
+실제 생성기의 실행 ID, 승인 ID와 설명 문구에 현행 세대가 적용돼 있다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/emit_synthetic_trial_artifact.py))
+
+### 3.3.2 생성 결과 대조
+
+| 대상 | 확인 결과 |
+|---|---|
+| 원장 경로 | R8.1 |
+| 최종 확정 결과의 실행 ID | R8.1 |
+| 저장 확정 레코드 실행 ID | R8.1 |
+| 사후 재조회 레코드 실행 ID | R8.1 |
+| 합성 증거 실행 ID | R8.1 |
+| 합성 승인 레코드 ID | R8.1 |
+| 증거 및 결과 경로 | R8.1 |
+| 결과의 주장 범위 | R8.1 |
+
+또한 `synthetic-pipeline-trial.json`에서 정확한 문자열 `R7`을 검색했으며 일치 결과가 없었다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/synthetic-pipeline-trial.json))
+
+### 3.3.3 합성 승인 레코드의 의미
+
+생성기에는 시험 목적의 승인 상태와 HK 명칭이 구조화된 값으로 존재한다.
+
+하지만 이것은 합성 시험을 위한 fixture다. 실제 HK 승인 원문을 발급했거나 인증했다는 의미로 사용해서는 안 된다.
+
+최종 증거에도 합성 전용, 실제 실행 false 및 승인 발급 false가 명시돼 있다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/emit_synthetic_trial_artifact.py))
+
+**REB9-OBS-01 CLOSED.**
+
+---
+
+## 3.4 REB9-OBS-02 — 변경 시험 ID 집계 및 산술 정정
+
+### 판정: CLOSED
+
+이번 R8.1에서는 직전 R8 보고서의 산술 오류와 현행 R8.1의 변경량을 분리하여 설명했다.
+
+### 3.4.1 R8 기존 보고서 정정
+
+R8의 변경 시험 ID는 다음 9개다.
+
+| 구분 | 시험 ID |
+|---|---|
+| 기존 기대값 등 갱신 | OUT-09 |
+| 기존 기대값 등 갱신 | OUT-15 |
+| 기존 기대값 등 갱신 | R7-OWN-03 |
+| 기존 기대값 등 갱신 | R7-FA-05 |
+| 기존 기대값 등 갱신 | R7-POST-01 |
+| 설명 등 갱신 | TR-04 |
+| 설명 등 갱신 | OUT-01 |
+| 설명 등 갱신 | POST-01 |
+| 설명 등 갱신 | POST-05 |
+
+계산:
+
+**238 − 9 = 229**
+
+| 항목 | 수량 |
+|---|---:|
+| 기존 R8 보고서 표기 | 230 |
+| 정정 수량 | **229** |
+| 차이 | 1 |
+| 시험 ID 실제 손실 | 없음 보고 |
+
+기존 R8 보고서를 직접 수정하지 않고 R8.1 보고서에 정정한 방식이 적절하다.
+
+### 3.4.2 R8.1 신규 변경 집계
+
+| 시험 ID | 실행·기대값 변경 | 설명 변경 | 변경 목적 |
+|---|---|---|---|
+| R8-FA-02 | O | O | 엄격 비교 하위 사례 |
+| POST-01 | O | O | 최종 870 관측 구간 분리 |
+| OUT-15 | O | O | R8 기준선 보호·현행 작업 단위 |
+| POST-05 | O | O | 244 ID·870엔트리 설명 검증 |
+| R7-POST-01 | O | O | 최종 관측 순서 및 분리 마커 |
+| TR-04 | — | O | R8.1 의존성 설명 |
+| OUT-01 | — | O | R8.1 허용 루트 설명 |
+| R7-POST-02 | — | O | R8.1 세대명 설명 |
+
+집계:
+
+| 분류 | 수량 |
+|---|---:|
+| 실행 로직 또는 기대값 변경 | 5 |
+| 설명 변경 전체 | 8 |
+| 두 범주 중첩 | 5 |
+| 설명만 변경 | 3 |
+| 고유 변경 시험 ID | **8** |
+| 의미상 무수정 시험 ID | **236** |
+| 신규 시험 ID | 0 |
+| 폐기 시험 ID | 0 |
+
+계산:
+
+- `5 + 8 − 5 = 8`
+- `5 + 3 = 8`
+- `244 − 8 = 236`
+
+보고서 L60~75와 매니페스트 L789~832에서 동일한 분류를 확인했다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/00-BRIDGE-01-R8.1-REPORT.md))
+
+### 3.4.3 기계적 세대 토큰 치환 36개
+
+R8.1에서는 디렉터리 상수, 스크립트 이름, 의존성 집합 이름 등 세대명 치환을 받은 함수 36개를 의미 변경 집계에서 제외한다.
+
+따라서 `236개 무수정`은 다음 뜻으로 인정한다.
+
+> 시험 로직·기대값·설명의 의미 변경 기준에서 나머지 236개를 무수정으로 분류했다.
+
+이는 236개 함수의 원본 바이트가 R8과 문자 단위로 완전히 동일하다는 뜻은 아니다.
+
+또한 36개 함수 전부의 대응 diff를 Astra가 독립 재계산한 결과도 아니다.
+
+분류 기준과 제외 근거가 공개됐고 산술이 일치하므로 선행 투명성 문제는 해소됐다.
+
+**REB9-OBS-02 CLOSED.**
+
+---
+
+## 3.5 REB9-OBS-03 — 보호 대상 관측 구간과 후속 검증 시간 분리
+
+### 판정: CLOSED
+
+### 3.5.1 기존 R8의 문제
+
+R8은 보호 대상 재해시와 비교가 완료된 시점에 관측 종료 시각을 기록했지만, 설명에서는 그 이후 실시하는 선행 자료 검증까지 같은 시간 안에 포함된 것으로 표시했다.
+
+실제 검증이 누락된 문제라기보다는 측정 구간의 의미가 정확하지 않은 문제였다.
+
+### 3.5.2 R8.1 코드 확인
+
+`post_validate_r8_1.py:L255~323`에서 다음 처리 순서를 확인했다.
+
+1. 보호 대상 관측과 비교 종료.
+2. 후속 산출물 inventory 및 관련 자료 확인.
+3. 필수 선행 자료 검사 시작 시각 기록.
+4. 필수 자료 상태 검사.
+5. 필수 자료 검사 종료 시각 기록.
+6. 내용 동일성·관측 순서·선행 자료 결과 결합.
+7. 최종 종료 결정 시각 기록.
+8. 각 단계의 시각과 범위를 분리하여 산출물에 기록.
+
+보호 대상 관측 기록에는 선행 자료 검사를 포함하지 않는다는 명시적 필드가 존재한다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/post_validate_r8_1.py))
+
+### 3.5.3 실제 기록 결과
+
+| 단계 | 시각(KST) | 의미 |
+|---|---|---|
+| 마지막 선행 산출물 | 22:50:59.314 | 최종 선행 검증 파일 생성 |
+| 보호 대상 관측 시작 | **22:51:02.702** | 보호 대상 스냅샷·대조 |
+| 보호 대상 관측 종료 | **22:51:03.300** | 870엔트리 비교 종료 |
+| 후속 단계 시작 | 22:51:03.300 | inventory 등 후속 처리 |
+| 필수 선행 자료 검사 시작 | **22:51:03.303** | 필수 검증 자료 확인 |
+| 필수 선행 자료 검사 종료 | **22:51:03.306** | 9종 정상 여부 확인 |
+| 최종 종료 결정 | **22:51:03.306** | 3조건 결합 판단 |
+
+원문에는 밀리초 표시뿐 아니라 epoch 값도 별도로 존재한다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/post-validation.json))
+
+### 3.5.4 소요 시간 대조
+
+| 항목 | 계산 결과 |
+|---|---:|
+| 마지막 선행 파일 기록 → 관측 시작 | 약 3.388초 |
+| 보호 대상 관측 및 대조 | **0.598100초** |
+| 보호 관측 종료 → 필수 자료 확인 시작 | 약 0.002584초 |
+| 필수 검증 자료 확인 | **0.003657초** |
+| 필수 자료 검사 종료 → 최종 판단 | 약 0.000004초 |
+
+최종 자료 확인 종료와 최종 종료 결정이 모두 `22:51:03.306`으로 표시되는 것은 밀리초 단위 출력 정밀도 때문이다.
+
+실제 epoch 기록에서는 최종 결정이 검사 종료 이후다.
+
+### 3.5.5 관측 범위 해석
+
+| 필드 | 인정하는 의미 |
+|---|---|
+| `observation_interval` | 보호 대상 재해시 및 최초 스냅샷 대조 |
+| `excludes_prior_material_checks=true` | 선행 자료 검사는 보호 관측 시간에 포함하지 않음 |
+| `post_observation_phase_started_at_kst` | 보호 관측 이후 후속 처리 시작 |
+| `prior_materials_confirmation` | 후속 자료 확인 단계 및 필수 자료 검사 시각 |
+| `final_exit_decision_at_kst` | 최종 논리곱 판정 시각 |
+
+0.003657초는 필수 자료 확인 함수의 측정 시간으로 해석하며 후속 inventory 처리 전체의 소요 시간으로 확대하지 않는다.
+
+이번 제출은 선행 자료 확인까지 보호 대상 재해시 시간에 포함하는 기존 문제를 더 이상 갖지 않는다.
+
+**REB9-OBS-03 CLOSED.**
+
+---
+
+# 4. R8.1-A~R8.1-D 교정 트랙별 검토
+
+## 4.1 R8.1-A — 엄격 필드 비교
+
+### 종합 판정: PASS
+
+| 확인 조건 | 판정 |
+|---|---|
+| 필수 필드 집합 유지 | PASS |
+| 양쪽 추가 키 포함 | PASS |
+| 주 레코드 키 존재 검사 | PASS |
+| 별도 레코드 키 존재 검사 | PASS |
+| 자료형 동등성 | PASS |
+| 실제 값 동등성 | PASS |
+| int/float 구분 | PASS |
+| int/bool 구분 | PASS |
+| 중첩 dict 재귀 | PASS |
+| 중첩 list·tuple 비교 구현 | PASS |
+| 허용된 양쪽 null 유지 | PASS |
+| 별도 행 전체 부재 차단 유지 | PASS |
+| 기존 실패 코드 유지 | PASS |
+| 파이프라인·회복·무결성 계약 연결 | PASS |
+
+비교 계약의 공통 구현을 변경함으로써 동일한 결함이 서로 다른 소비 경로에 중복 구현되지 않도록 했다.
+
+**추가 구현 요구 없음.**
+
+## 4.2 R8.1-B — 합성 시험 식별자
+
+### 종합 판정: PASS
+
+| 확인 조건 | 판정 |
+|---|---|
+| 현행 실행 ID | PASS |
+| 현행 승인 레코드 ID | PASS |
+| R8.1 임시 경로 | PASS |
+| 생성기 설명 | PASS |
+| 승인 참조 문구 | PASS |
+| trial R7 문자열 제거 | PASS |
+| 증거·원장·확정 기록 식별자 일치 | PASS |
+| 합성 전용 표시 | PASS |
+
+**추가 구현 요구 없음.**
+
+## 4.3 R8.1-C — 변경 집계 정정
+
+### 종합 판정: PASS
+
+| 확인 조건 | 판정 |
+|---|---|
+| R8의 230→229 정정 | PASS |
+| 변경 ID 목록 명시 | PASS |
+| 로직 변경 5개 | 제출 분류 일치 |
+| 설명만 변경 3개 | 제출 분류 일치 |
+| 중첩 5개 | 산술 일치 |
+| 고유 변경 ID 8개 | 산술 일치 |
+| 의미상 무수정 236개 | 산술 일치 |
+| 기계적 치환 36개 제외 공개 | PASS |
+| 기존 244 ID 보존 | 제출 기록 일치 |
+
+**추가 구현 요구 없음.**
+
+## 4.4 R8.1-D — 관측 구간 및 종료 결정
+
+### 종합 판정: PASS
+
+| 확인 조건 | 판정 |
+|---|---|
+| 보호 구간 0.5981초 별도 기록 | PASS |
+| 후속 자료 검사 제외 표시 | PASS |
+| 자료 확인 구간 분리 | PASS |
+| 최종 종료 결정 시각 | PASS |
+| 선행 자료 9종 | PASS |
+| 마지막 선행 산출물 시각 | PASS |
+| 3조건 논리곱 유지 | PASS |
+| 실제 성공 true 및 rc 0 | PASS |
+| 비정상 선행 자료 rc 1 | PASS |
+
+**추가 구현 요구 없음.**
+
+---
+
+# 5. 교정 전 사례 5/5 재현의 타당성
+
+## 5.1 R8 기준선 확인
+
+`pre-fix-counterexamples-r8-1.json:L0~42`
+
+| 항목 | 기록 |
+|---|---:|
+| 기준선 | R8 |
+| 정식 대상 결함 | REB9-N01 |
+| 입력 사례 수 | 5 |
+| 제출 재현 성공 | **5** |
+| 기준선 파일 | 35 |
+| 기준선 바이트 | 2,332,973 B |
+| R8 체크섬 | 34/34 일치 보고 |
+| R7 기준선 체크섬 | 34/34 일치 보고 |
+| R6~R1 | 일치 보고 |
+| R8 원본 무수정 | true 보고 |
+| 반례 결과 생성 | 22:48:52 KST |
+| 합성 임시 잔존 | 0 보고 |
+
+R8 기준선 집계 해시의 기록값은 다음과 같다.
+
+`e838860d3f0164c0d035cac88b86fd21097f4c8104c6e165da9897563c08eefb`
+
+R8 내부 체크섬 파일 식별값도 기존 보고서와 일치한다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/pre-fix-counterexamples-r8-1.json))
+
+## 5.2 5개 사례별 재현 결과
+
+여기서 한 가지 중요한 분류를 명확히 한다.
+
+**5/5는 서로 다른 결함 5건을 발견했다는 의미가 아니다.**
+
+동일한 REB9-N01 결함에 대해 실제 오판 조건과 정상 동작을 확인하는 대조군을 합한 다섯 사례다.
+
+| 번호 | 하위 사례 | R8 관찰 | R8.1 기대 | 역할 |
+|---:|---|---|---|---|
+| 1 | nullable 필수 키 누락 | 잘못된 수용 | 거절 | 결함 재현 |
+| 2 | 값이 null인 추가 키 | 잘못된 수용 | 거절 | 결함 재현 |
+| 3 | 양쪽 필드 명시적 null | 정상 수용 | 수용 유지 | 정상 대조군 |
+| 4 | 사건 순번 int/float·int/bool | 잘못된 수용 | 거절 | 결함 재현 |
+| 5 | 정상 동일 레코드 | 정상 수용 | 수용 유지 | 정상 대조군 |
+
+실제 JSON의 `kind`도 결함 반례와 정상 수용 유지 사례를 구별하고 있다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/pre-fix-counterexamples-r8-1.json))
+
+### 집계
+
+| 분류 | 수량 |
+|---|---:|
+| 직접 결함 재현 그룹 | 3 |
+| 정상 수용 대조 그룹 | 2 |
+| 전체 사례 그룹 | 5 |
+| 기존 동작 관찰 확인 | **5/5** |
+| 실패한 제출 사례 | 0 |
+
+자료형 비교 그룹에는 int/float와 int/bool 두 가지 입력이 포함되어 있다.
+
+따라서 제출된 반례 집계 필드 이름을 그대로 유지하더라도 이후 감사 기록에서는 **결함 재현 3그룹 + 정상 대조 2그룹**으로 구분하는 것이 정확하다.
+
+이는 입력 자료 자체에 이미 분류가 존재하므로 별도 교정 결함으로 등록하지 않는다.
+
+## 5.3 반례 실행의 시간적 의미
+
+R8.1 회귀 종료는 22:48:44 KST, R8 기준 반례 파일 생성은 22:48:52 KST다.
+
+교정 전이라는 표현은 R8 기준 버전의 동작이라는 의미다.
+
+실제 구현을 시작하기 전에 반드시 반례를 먼저 실행했다는 시간적 증거로 사용하지 않는다.
+
+**제출 사례 재현 증거 확인: 5/5.**  
+**Astra 독립 프로그램 재현: 0건.**
+
+---
+
+# 6. 합성 회귀 시험 244건 재검토
+
+## 6.1 전체 집계
+
+| 항목 | 제출 및 대조 결과 |
+|---|---:|
+| 계획 시험 | 244 |
+| 등록 시험 | 244 |
+| 결과 시험 | 244 |
+| PASS | **244** |
+| FAIL | **0** |
+| 기존 244 ID 보존 | true |
+| 기존 238 ID 보존 | true |
+| 신규 시험 ID | **0** |
+| 폐기 시험 ID | 0 보고 |
+| R8 기존 표적 시험 | 6 |
+| 사후 확정 fault 유형 | 9 |
+| 시험 시작 | 22:47:45 KST |
+| 시험 종료 | 22:48:44 KST |
+| 시험 소요 | 약 59초 |
+| 계획·결과 일치 | true |
+| 결과·추적 일치 | true |
+| 누락 필수 요구 키 | 0 |
+| 실패 ID | 0 |
+
+제출 결과 파일, 최종 검증 자료, 요구사항 추적표 및 추적 정합성 파일에서 수량과 성공 상태를 대조했다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/test-results.json))
+
+## 6.2 세대별 시험 수량
+
+| 세대 | 신규 ID | 누적 | 제출 성공 |
+|---|---:|---:|---:|
+| 최초 BRIDGE-01 | 66 | 66 | 66 |
+| R1 | 36 | 102 | 36 |
+| R2 | 28 | 130 | 28 |
+| R3 | 34 | 164 | 34 |
+| R4 | 26 | 190 | 26 |
+| R5 | 14 | 204 | 14 |
+| R6 | 17 | 221 | 17 |
+| R7 | 17 | 238 | 17 |
+| R8 | 6 | 244 | 6 |
+| R8.1 | **0** | **244** | 기존 시험 재검증 |
+
+산술:
+
+**66 + 36 + 28 + 34 + 26 + 14 + 17 + 17 + 6 + 0 = 244**
+
+R8.1에서 신규 시험 ID 수량 자체를 늘리지 않고 기존 시험의 검증 깊이를 높인 방식은 직전 최소 교정 권고에 부합한다.
+
+---
+
+## 6.3 R8-FA-02 표적 하위 사례 5종
+
+`run_bridge_r8_1_tests.py:L7348~7433`과 `test-results.json:L9315~9433`을 교차 대조했다.
+
+| 표적 하위 사례 | 기대 결과 | 제출 관찰 | 판정 |
+|---|---|---|---|
+| `nullable_required_field_missing_from_separate_record` | 거절 | verified=false | PASS |
+| `additional_null_valued_field` | 거절 | verified=false | PASS |
+| `explicit_null_present_in_both_records` | 정상 수용 유지 | verified=true | PASS |
+| `strict_confirmation_event_seq_type_equality` | 두 자료형 차이 모두 거절 | 각각 false | PASS |
+| `normal_equal_record_acceptance_retained` | 정상 수용 유지 | verified=true | PASS |
+
+각 조건은 단순히 실패나 성공 플래그 하나만 검사하지 않는다.
+
+- 정확한 불일치 분류.
+- 예상 필드가 차이에 포함되는지.
+- 별도 행 전체 부재로 오분류되지 않는지.
+- 정상 입력에서 실패 목록이 비어 있는지.
+- 정상 입력에서 별도 행 일치가 true인지.
+
+이러한 조건이 실제 시험 구현에 존재한다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/run_bridge_r8_1_tests.py))
+
+### A. nullable 필수 필드 누락
+
+| 필드 | 결과 |
+|---|---|
+| `verified` | false |
+| `separate_record_consistent` | false |
+| 실패 코드 | SEPARATE_RECORD_CONTENT_MISMATCH |
+| 차이 필드 | `command_pin_sha256` |
+
+기존 REB9-N01의 직접 반례다.
+
+**해소 확인.**
+
+### B. null 추가 키
+
+| 필드 | 결과 |
+|---|---|
+| `verified` | false |
+| `separate_record_consistent` | false |
+| 실패 코드 | SEPARATE_RECORD_CONTENT_MISMATCH |
+| 차이 필드 | `unexpected_null_field` |
+
+키 집합 차이가 값이 null인 경우에도 반영된다.
+
+**해소 확인.**
+
+### C. 양쪽 명시적 null
+
+| 필드 | 결과 |
+|---|---|
+| `verified` | true |
+| `separate_record_consistent` | true |
+| 실패 코드 | 없음 |
+| 차이 필드 | 없음 |
+
+무조건 null을 거절하는 잘못된 교정이 아니다.
+
+**정상 계약 유지 확인.**
+
+### D. 자료형 엄격성
+
+| 주 레코드 | 별도 레코드 | verified | 불일치 필드 |
+|---|---|---|---|
+| int 11 | float 11.0 | false | confirmation_event_seq |
+| int 1 | bool true | false | confirmation_event_seq |
+
+**두 자료형 차이 모두 해소 확인.**
+
+### E. 정상 동일 레코드
+
+`verified=true`, 차이 목록과 실패 목록이 모두 비어 있다.
+
+**기존 정상 수용 유지 확인.**
+
+---
+
+## 6.4 파이프라인 및 회복 소비자 표적 시험
+
+| 소비 경로 | 검증 결과 |
+|---|---|
+| 파이프라인 사후 평가 | verified=false |
+| 파이프라인 실패 코드 | SEPARATE_RECORD_CONTENT_MISMATCH |
+| 파이프라인 차이 필드 | command_pin_sha256 |
+| 회복 `completion_accepted` | false |
+| 회복 `final_acceptance_confirmed` | false |
+| 회복 평가 성공 | false |
+| 회복 사유 | SEPARATE_RECORD_CONTENT_MISMATCH |
+| 자동 재실행 | false |
+| 승인 재사용 | false |
+
+원문 `test-results.json:L9414~9430`에서 위 값들을 확인했다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/test-results.json))
+
+회복의 해당 표적 시험은 제출 시험용 stub을 사용한다. 실제 SQLite 무결성 검증기까지 동일 조건을 별도로 프로그램 실행한 시험으로 확대하지 않는다.
+
+---
+
+## 6.5 기존 R8 표적 시험 6건 유지
+
+| 시험 ID | 기존 검증 계약 | R8.1 결과 | 독립 검토 |
+|---|---|---|---|
+| R8-FA-01 | 별도 행 부재 차단 | PASS | 유지 |
+| R8-FA-02 | 형식·조회·내용 불일치 | PASS | 표적 하위 사례 강화 |
+| R8-FA-03 | 회복 및 실제 무결성 필수 계약 | PASS | 유지 |
+| R8-REC-01 | 비객체 구조화 회복 | PASS | 유지 |
+| R8-OWN-01 | 인코딩 오류 FD 보호 | PASS | 유지 |
+| R8-POST-01 | 3조건 종료 판단 | PASS | 유지 |
+
+요구사항 추적표에는 R8-FA-02가 기존 REB8-N01과 신규 교정 대상 REB9-N01 양쪽에 연결되어 있다.
+
+기존 검증 의무를 새 결함 ID로 대체하지 않았다는 점도 적절하다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/requirements-trace.json))
+
+---
+
+# 7. 선행 회귀 및 불변조건 검토
+
+## 7.1 별도 확정 행 필수성
+
+R8에서 적용한 두 가지 평가 범위가 유지된다.
+
+| 범위 | 별도 행 부재 시 처리 |
+|---|---|
+| 단독 순수 평가기 | 단독 사용 범위에서 검사 생략 가능 |
+| 실제 수용용 공통 평가기 | **반드시 거절** |
+
+소비자들이 단독 평가기를 직접 호출하여 R8.1의 별도 행 검사를 우회하는 구조로 변경되지 않았다.
+
+정상 단독 평가가 성공하더라도 이를 실제 감사 최종 수용으로 사용하면 안 된다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/bridge_ledger.py))
+
+## 7.2 기존 R8-FA-03 무결성 검증 결과
+
+`test-results.json:L9436~9471`
+
+| 상태 | 제출 결과 |
+|---|---|
+| 정상 무결성 | true |
+| 별도 행 부재 | false |
+| 부재 전용 이슈 | 존재 |
+| 형식 오류 전용 이슈 | 존재 |
+| 별도 확인 복원 | true |
+| 별도 행 부재 회복 수용 | false |
+| 정상 회복 | 이미 완료·재실행 거절 |
+| 실행 행 결합 변조 | false |
+| 변조 복원 후 무결성 | true |
+
+R8.1의 엄격 비교가 기존 R8의 행 전체 부재 검사를 약화시키지 않았다는 점을 뒷받침한다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/test-results.json))
+
+## 7.3 비객체 회복 응답
+
+`test-results.json:L9474~9527`
+
+| 입력 | 구조화된 오류 반환 | 미처리 예외 |
+|---|---|---|
+| None | PASS | 없음 |
+| list | PASS | 없음 |
+| str | PASS | 없음 |
+| int | PASS | 없음 |
+| 별도 조회 예외 | 조회 불가 상태 전달 | 외부 전파 없음 |
+
+이전 R8의 비객체 상태 안전 처리 회귀 결과가 유지된다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/test-results.json))
+
+## 7.4 R7 활성 작업 단위 앵커
+
+`bridge_output_guard.py:L885~912`
+
+| 검사 | 결과 |
+|---|---|
+| 가드 등록 경로 존재 | 유지 |
+| dev/ino 실제 정수 검사 | 유지 |
+| 현재 활성 작업 단위 ID 일치 | 유지 |
+| 활성화 토큰 일치 | 유지 |
+| 활성 상태 true 확인 | 유지 |
+| 이전·비활성 소유권 거절 | 유지 |
+| 호출자 식별값 보조 역할 | 유지 |
+
+등록 정보가 없거나 현재 가드 활성 토큰과 일치하지 않으면 변경 권한을 부여하지 않는다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/bridge_output_guard.py))
+
+**REB7-N01 종결 유지.**
+
+## 7.5 R7 실패 생성물 보존 정책
+
+검토한 정리 경로에서 다음 동작이 유지된다.
+
+- 관측할 수 없는 객체의 상태를 불확실로 기록.
+- 부모 디렉터리 FD 확보.
+- symlink를 따라가지 않는 경로 관측.
+- 링크 수 이상 관측.
+- 경로가 이미 없는 경우 정리기가 삭제한 것으로 표시하지 않음.
+- 직접 자동 삭제 대신 보존·보고.
+
+최종 검증에도 자동 삭제를 포기하고 이름 변경·삭제·chmod를 사용하지 않는 기존 정책이 기록되어 있다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/bridge_output_guard.py))
+
+이 정책과 합성 시험 샌드박스 자체의 별도 수명주기 정리는 구분한다.
+
+**REB7-N02 종결 유지.**
+
+## 7.6 인코딩과 FD 개방 순서
+
+표시 원문 기준 `bridge_output_guard.py:L930~946`에서 문자열 인코딩은 L933, 대상 FD 개방은 L936이다.
+
+따라서 실제 코드 순서는 다음과 같다.
+
+```text
+인코딩
+  ↓
+파일 개방
+  ↓
+파일 객체 재검증
+  ↓
+쓰기·동기화
+  ↓
+FD 종료
+```
+
+요청서에서 제시한 물리 행 번호와는 차이가 있지만 순서는 일치한다. 이전 R8의 FD 누수 교정은 유지된다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/bridge_output_guard.py))
+
+## 7.7 RI-01~RI-10 통합 회귀
+
+`test-log.txt:L92~101`의 각 성공 기록을 확인했다.
+
+| 시험 | 검증 계약 | 제출 결과 |
+|---|---|---|
+| RI-01 | 실제 승인 검증 수단 부재 시 실행 0건 | PASS |
+| RI-02 | 합성 전체 경로 정상 완료 | PASS |
+| RI-03 | 원장 상태 전이 실패 시 실행 차단 | PASS |
+| RI-04 | GO 이전 종료 및 기록 | PASS |
+| RI-05 | GO 이후 기록 실패 시 불확실·재실행 금지 | PASS |
+| RI-06 | 실제 수집기 계약과 합성 출처 분리 | PASS |
+| RI-07 | 명령·환경·자원 핀 | PASS |
+| RI-08 | 입력·검증·출력 매니페스트 | PASS |
+| RI-09 | 회귀 등록·결과·추적 일치 | PASS |
+| RI-10 | 기존 기준선 및 원본 보존 | PASS |
+
+AP-01~05에도 테스트 전용 검증 결과와 실제 dispatch 권한의 분리 회귀가 유지된다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/test-log.txt))
+
+---
+
+# 8. R8.1 합성 EX-08급 단일 통합 파이프라인
+
+## 8.1 정상 trial 판정
+
+### **PASS — 합성 정상 흐름 한정**
+
+| 항목 | 확인값 |
+|---|---|
+| 실행 ID | `EXEC-SYNTH-TRIAL-R8.1` |
+| 승인 레코드 ID | `SYNTH-TRIAL-APPROVAL-R8.1` |
+| 후보 | `synthetic_candidate` |
+| 실행 종류 | 합성 |
+| 원장 모드 | WAL |
+| 최종 상태 | COMPLETED |
+| 결정 | SYNTHETIC_VALIDATION_PASS |
+| 확정 트랜잭션 | true |
+| 최종 내용 검증 | true |
+| 별도 확정 행 필수 | true |
+| 별도 확정 행 존재 | true |
+| 별도 확정 행 일치 | true |
+| 최종 수용 | true |
+| 실제 제품 실행 | false |
+| 독립 실행 | false |
+| 승인 발급 | false |
+
+제출 trial의 기록과 최종 검증 자료에서 정상 수용 상태 및 합성 출처를 대조했다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/synthetic-pipeline-trial.json))
+
+## 8.2 원장 8상태 전이
+
+| 순번 | 상태 | 의미 |
+|---:|---|---|
+| 1 | REQUESTED | 실행 요청 생성 |
+| 2 | VALIDATED | 실행 요청 검증 |
+| 3 | AUTHORIZED | 합성 승인 및 인가 |
+| 4 | DISPATCH_MARKED | 배타적 실행 소유권 확보 |
+| 5 | RUNNING | 자식 프로세스 실행 |
+| 6 | RESULT_CAPTURED | 결과 영속 기록 |
+| 7 | VERIFIED | 결과 검증 |
+| 8 | COMPLETED | 실행 완료 |
+
+정상 trial에서 상태 순서 역전이나 필수 전이 누락은 확인되지 않았다.
+
+## 8.3 원장 11사건
+
+| 순번 | 사건 |
+|---:|---|
+| 1 | APPROVAL_CONSUMED |
+| 2 | DISPATCH_OWNERSHIP_ACQUIRED |
+| 3 | PRE_GO_GATES_VERIFIED |
+| 4 | SPAWN_GATE_CONFIRMED |
+| 5 | CHILD_SPAWNED |
+| 6 | GO_SENT |
+| 7 | RESULT_CAPTURED |
+| 8 | EVIDENCE_RECORDED |
+| 9 | EVIDENCE_SEALED |
+| 10 | EXECUTION_COMPLETED |
+| 11 | FINAL_ACCEPTANCE_CONFIRMED |
+
+`synthetic-pipeline-trial.json:L856~917`에서 8상태 및 11사건을 확인했고 마지막 확정 사건과 레코드의 순번 11이 일치한다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/synthetic-pipeline-trial.json))
+
+실행 완료와 감사 최종 수용이 분리된 기존 계약도 유지된다.
+
+---
+
+## 8.4 영속 GO 재검증 — 8/8
+
+| 검사 | 결과 |
+|---|---|
+| RUNNING 상태 | true |
+| 자식 PID 일치 | true |
+| dispatch 소유권 일치 | true |
+| GO_SENT 사건 존재 | true |
+| GO 사건 실행 ID 일치 | true |
+| GO 사건 자식 PID 일치 | true |
+| GO 사건 소유권 토큰 일치 | true |
+| 원장 조회 성공 | true |
+
+`synthetic-pipeline-trial.json:L1026~1042`에서 여덟 검사가 모두 true이고 실패 사유 목록이 비어 있다.
+
+자동 재실행 허용값은 false다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/synthetic-pipeline-trial.json))
+
+---
+
+## 8.5 완료 전 검증 — 11/11
+
+| 번호 | 검사 | 결과 |
+|---:|---|---|
+| 1 | 원장 재조회 성공 | PASS |
+| 2 | VERIFIED 상태 확인 | PASS |
+| 3 | 원장 무결성 | PASS |
+| 4 | 증거 파일과 원장 일치 | PASS |
+| 5 | 결과 파일과 원장 일치 | PASS |
+| 6 | 봉인 영수증 일치 | PASS |
+| 7 | 검증된 결과 해시 일치 | PASS |
+| 8 | 명령 핀 일치 | PASS |
+| 9 | 승인 해시 일치 | PASS |
+| 10 | 승인 레코드 ID 일치 | PASS |
+| 11 | 후보 ID 일치 | PASS |
+
+완료 전 검증은 `confirmed=true`이며 원장 무결성 이슈와 사전 읽기 오류도 없다.
+
+제출된 원장 경로는 R8.1 trial의 임시 샌드박스로 확인된다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/synthetic-pipeline-trial.json))
+
+외부 독립 실행자의 실사용 영속 원장이 확보됐다는 의미는 아니다.
+
+---
+
+## 8.6 확정 레코드 해시 5종 대조
+
+| 대상 | SHA-256 |
+|---|---|
+| 증거 | `adf0ef64eefa906366d757bb80ff00bac6091006c693f567a002f74b18e7add9` |
+| 결과 | `e7f2df0e53a133fe4ad4c2e5cf9ff9e73ae8da894ba0eee5be6ff7addfa9e630` |
+| 봉인 영수증 | `15f400be42bb2287d2962a321f50211d7197098082e554048956082951efdb84` |
+| 명령 핀 | `9834105e6620e168a8ea9d31b46c58fbd63d04a55b366f52294ce06332a3b95f` |
+| 합성 승인 | `09911fc11f2097d64ab93167b57259a2afe823fc1668ca9581b82d241c651841` |
+
+다음 구조의 대응값을 대조했다.
+
+1. 완료 전 디스크 기록.
+2. 최종 확정 트랜잭션 결과.
+3. 저장된 확정 레코드.
+4. 사후 재조회 확정 레코드.
+5. 합성 증거 및 봉인 영수증 대응 필드.
+
+다섯 해시와 실행 식별값이 해당 구조에서 일치한다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/synthetic-pipeline-trial.json))
+
+### 부가 확인
+
+| 항목 | 수치 |
+|---|---:|
+| 증거 파일 | 11,480 B |
+| 결과 파일 | 138 B |
+| 봉인 영수증 | 1,768 B |
+| 최종 확정 시각 | 22:49:03.886430 KST |
+| 확정 사건 순번 | 11 |
+
+위 비교는 제출 JSON 간 필드 대조다. 임시 샌드박스의 개별 원본 파일을 직접 다시 해시한 것은 아니다.
+
+---
+
+## 8.7 최종 확정 교차검증 — 4/4
+
+| 검사 | 결과 |
+|---|---|
+| 실행 행 결합 | true |
+| 완료 사건의 봉인 영수증 기록 | true |
+| 봉인 영수증과 완료 사건 일치 | true |
+| 확정 사건 순번 결합 | true |
+
+### 엄격한 사후 재조회 결과
+
+| 필드 | 제출값 |
+|---|---|
+| `verified` | **true** |
+| `failures` | 빈 배열 |
+| `failure_codes` | 빈 배열 |
+| `execution_state_ok` | true |
+| `record_present` | true |
+| `record_valid` | true |
+| `checks_all_true` | true |
+| `required_checks_present` | true |
+| `checks_failed` | 빈 배열 |
+| `checks_missing` | 빈 배열 |
+| `mismatch_reasons` | 빈 배열 |
+| `mismatch_reasons_is_list` | true |
+| `separate_record_required` | **true** |
+| `separate_record_present` | **true** |
+| `separate_lookup_state` | SEPARATE_ROW_PRESENT |
+| `separate_record_consistent` | **true** |
+| `record_execution_id_consistent` | true |
+| `record_field_diffs` | 빈 배열 |
+
+최종 상태는 다음과 같다.
+
+- `final_acceptance_post_commit_reread_verified=true`
+- `final_acceptance_content_verified=true`
+- `final_acceptance_post_read_state=POST_COMMIT_REREAD_VERIFIED`
+- `final_acceptance_confirmed=true`
+
+엄격한 비교식을 적용한 이후 정상 확정 결과가 유지된 것을 확인했다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/synthetic-pipeline-trial.json))
+
+이 결과는 신규 거절 조건이 정상 수용을 전부 막는 과잉 교정이 아니라는 점을 지지한다.
+
+---
+
+## 8.8 봉인 영수증 및 내부 비교
+
+| 비교 항목 | 결과 |
+|---|---|
+| 생성 증거와 디스크 바이트 | 일치 |
+| 디스크 증거와 원장 해시 | 일치 |
+| 증거와 명령 핀 | 일치 |
+| 실행 ID와 원장 | 일치 |
+| 증거와 승인 해시 | 일치 |
+| 디스크 결과와 원장 | 일치 |
+| 디스크 결과와 증거 | 일치 |
+| 자식 종료 결과와 영수증 | 일치 |
+| 증거·결과 해시 연결 | 일치 |
+| 승인 레코드 ID | 일치 |
+| 후보 ID | 일치 |
+| 내부 비교 종합 | **all_match=true** |
+
+합성 전용 표시, 실제 실행 false 및 승인 발급 false도 함께 기록되어 있다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/synthetic-pipeline-trial.json))
+
+`independent_comparison`이라는 내부 필드 이름은 파이프라인 내부의 별도 비교 절차를 의미한다. 외부 독립 실행자의 검증을 대체하지 않는다.
+
+---
+
+# 9. 870엔트리 보존 및 사후 검증
+
+## 9.1 세대별 집계 재산출
+
+| 대상 | 엔트리 | 바이트 |
+|---|---:|---:|
+| 기존 관리 집합 | 598 | 27,956,627 |
+| BRIDGE R1 | 28 | 1,098,989 |
+| BRIDGE R2 | 32 | 1,403,369 |
+| BRIDGE R3 | 35 | 1,616,811 |
+| BRIDGE R4 | 35 | 1,782,078 |
+| BRIDGE R5 | 37 | 1,908,761 |
+| BRIDGE R6 | 35 | 2,059,765 |
+| BRIDGE R7 | 35 | 2,209,501 |
+| BRIDGE R8 | 35 | 2,332,973 |
+| **합계** | **870** | **42,368,874** |
+
+산술:
+
+- `835 + 35 = 870`
+- `40,035,901 + 2,332,973 = 42,368,874`
+
+직전 Handover v14.9에서 계산한 잠정 관리 집계와 일치한다.
+
+`preservation-comparison.json:L29~128`에서 각 세대의 전후 수량과 바이트를 확인했다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/preservation-comparison.json))
+
+이 수량은 중복을 제거하지 않은 관리 집계다.
+
+물리적으로 서로 다른 파일 870개 또는 신규 동결 대상 870개가 승인됐다는 의미는 아니다.
+
+---
+
+## 9.2 첫 번째 보존 대조 — 시험 구간
+
+| 항목 | 제출값 |
+|---|---|
+| 시작 | 2026-12-30 22:47:38 KST |
+| 종료 | 2026-12-30 22:48:59 KST |
+| 대조 간격 | **81초** |
+| 회귀 시험 시작 | 22:47:45 |
+| 회귀 시험 종료 | 22:48:44 |
+| 변경 | **0** |
+| 누락 | **0** |
+| 추가 | **0** |
+| 모든 세대 동일성 | true |
+| 기록 핀 일치 | true |
+| 전체 구간 연속 무변경 보증 | false |
+
+전체 회귀 시험 시간이 최초 및 종료 보존 스냅샷 사이에 포함된다.
+
+보존 자료는 전후 시점의 파일별 해시 동일성과 연속 무변경 보증을 명확히 구분한다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/preservation-comparison.json))
+
+**판정: PASS — 제출 관측 범위.**
+
+---
+
+## 9.3 두 번째 대조 — FINAL_870_POST_VALIDATION
+
+| 항목 | 결과 |
+|---|---|
+| 기준 시작 스냅샷 | 22:47:38 KST |
+| 최종 단계 | FINAL_870_POST_VALIDATION |
+| 선행 산출물 수 | 33 |
+| 마지막 선행 파일 | `final-validation.json` |
+| 마지막 파일 바이트 | 20,468 B |
+| 마지막 파일 mtime | 22:50:59.314 KST |
+| 최종 관측 시작 | 22:51:02.702 KST |
+| 최종 관측 종료 | 22:51:03.300 KST |
+| 보호 대조 시간 | **0.5981초** |
+| 선행 자료 확인 | 22:51:03.303~03.306 |
+| 최종 종료 결정 | 22:51:03.306 |
+| 선행 파일 이후 관측 | true |
+| 시작 엔트리 | 870 |
+| 종료 엔트리 | 870 |
+| 시작 바이트 | 42,368,874 |
+| 종료 바이트 | 42,368,874 |
+| 변경 | **0** |
+| 누락 | **0** |
+| 추가 | **0** |
+| 최종 검증 성공 | **true** |
+| 실제 제출 종료 코드 | **0** |
+
+필수 선행 검증 자료 검사와 내용 동일성, 관측 순서가 모두 정상으로 기록돼 있다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/post-validation.json))
+
+### 정확한 산출물 순서
+
+| 단계 | 파일 수 |
+|---|---:|
+| 최종 관측 이전 실질적인 선행 산출물 | 33 |
+| 사후 대조 결과 `post-validation.json` | 1 |
+| 내부 체크섬 `SHA256SUMS.txt` | 1 |
+| **R8.1 산출물 합계** | **35** |
+| GitHub 상위 제어 파일 | 3 |
+| **게시 합계** | **38** |
+
+마지막 단계라는 표현은 실질적인 앞선 합성 작업 및 주요 산출물 생성 이후의 보호 대상 관측이라는 의미다.
+
+사후 대조 결과 자체와 해당 결과를 포함하는 체크섬, 게시 작업까지 완료된 이후에 다시 수행한 관측을 의미하지 않는다.
+
+---
+
+## 9.4 최종 성공 조건의 재검토
+
+### 최종 논리식
+
+**최종 성공 = 보호 내용 동일성 AND 관측 순서 정상 AND 필수 선행 검증 자료 정상**
+
+| 조건 | 확인 결과 |
+|---|---|
+| A. 내용 동일성 | true |
+| B. 선행 산출물 이후 관측 | true |
+| C. 필수 검증 자료 정상 | true |
+| A ∧ B ∧ C | **true** |
+| 종료 코드 | **0** |
+
+`post_validate_r8_1.py:L272~286`에서 실제 값을 결합하는 순서를 확인했고 `post-validation.json:L304~356`에 대응 결과가 존재한다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/post_validate_r8_1.py))
+
+### 필수 검증 자료 9종
+
+| 번호 | 자료 | 제출 결과 |
+|---:|---|---|
+| 1 | `final-validation.json` | 정상, all_valid=true |
+| 2 | `test-results.json` | 244/244 PASS |
+| 3 | `requirements-trace.json` | 전체 PASS |
+| 4 | `trace-consistency-check.json` | 정합성 정상 |
+| 5 | `pre-fix-counterexamples-r8-1.json` | 5개 사례 확인 |
+| 6 | `synthetic-pipeline-trial.json` | 완료 및 최종 수용 |
+| 7 | `execution-input-manifest.json` | 자체 검증 정상 |
+| 8 | `preservation-comparison.json` | 동일성 정상 |
+| 9 | `00-BRIDGE-01-R8.1-REPORT.md` | 존재, 18,717 B |
+
+누락 목록과 실패 목록이 모두 비어 있고 최종 자료 검사 결과가 true다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/post-validation.json))
+
+보고서는 존재와 크기를 확인하는 항목이며 보고서의 모든 서술을 자동 검증했다는 의미는 아니다.
+
+---
+
+## 9.5 보존 증거의 최종 인정 범위
+
+| 관측점 | 시각 | 역할 |
+|---|---|---|
+| T0 | 22:47:38 | 최초 기준 스냅샷 |
+| T1 | 22:48:59 | 회귀 시험 이후 대조 |
+| T2 | 22:51:02.702~03.300 | 후속 주요 산출물 생성 이후 재관측 |
+
+두 대조는 T0를 공유한다.
+
+따라서 다음을 인정한다.
+
+- T0↔T1 제출 파일별 동일성.
+- T0↔T2 제출 파일별 동일성.
+- 이전 기록 핀과의 일치 보고.
+- 최종 관측의 선후관계.
+- 최종 성공 판단에 필요한 선행 자료의 정상 결과.
+
+다음은 인정 범위 밖이다.
+
+- T0 이전 전체 개발 기간 무변경.
+- T0~T2 사이 모든 순간의 연속 무변경.
+- 사후 검증 파일 및 체크섬 생성·게시 완료까지의 연속 감시.
+- OS 전체 쓰기 활동 0건.
+- 외부 독립 실행자가 직접 측정한 870개 원본의 동일성.
+
+이 한계는 제출 검토 요청서와 기존 보호 정책에서도 명시돼 있다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/01-REVIEW-REQUEST.md))
+
+**870엔트리 보존 검토: PASS — 제출 관측 및 기록된 핀 비교 범위.**
+
+---
+
+# 10. 사고 기록·정오표·종료 코드·계측 출처
+
+## 10.1 R2 08:49 KST 원본 쓰기 사고
+
+### 판정: PASS — 사고 및 역사적 미준수 기록 유지
+
+| 항목 | 유지된 기록 |
+|---|---|
+| 발생 시각 | 2026-12-30 08:49 KST |
+| 발생 단계 | R2 초기 러너 |
+| 원인 | R1 산출물 경로 상수 잔존 |
+| 영향 대상 | R1 |
+| 영향 파일 수 | 4 |
+| 바이트 복원 | 보고됨 |
+| 원본 쓰기 금지 준수 | **false** |
+| 사고 공개 | true |
+| R3 신규 사고 보고 | 0 |
+| R4 신규 사고 보고 | 0 |
+| R5 신규 사고 보고 | 0 |
+| R6 신규 사고 보고 | 0 |
+| R7 신규 사고 보고 | 0 |
+| R8 신규 사고 보고 | 0 |
+| R8.1 신규 사고 보고 | 0 |
+
+영향 파일:
+
+1. `test-results.json`
+2. `test-log.txt`
+3. `requirements-trace.json`
+4. `trace-consistency-check.json`
+
+`final-validation.json:L398~420`에서 사고 사실 및 해당 값이 유지되는 것을 직접 확인했다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/final-validation.json))
+
+### 향후 영구 유지 원칙
+
+- `byte_restore_reported=true`
+- `original_write_prohibition_complied=false`
+
+이번 BRIDGE-01 기술 PASS로 과거의 사고가 없어지는 것은 아니다.
+
+바이트 복원은 복원 결과에 관한 사실이고 원본 쓰기 금지 준수 여부는 과거 행위에 관한 사실이다.
+
+두 값을 절대 하나의 정상 결과로 합치지 않는다.
+
+---
+
+## 10.2 R3 시작 시각 정오표
+
+| 구분 | 시각 |
+|---|---|
+| 기존 표기 | 13:01:15 KST |
+| 정정 표기 | **13:01:11 KST** |
+| 차이 | 4초 |
+| 기존 원본 수정 | 금지 유지 |
+| 후속 세대 처리 | 별도 정오표 유지 |
+
+R8.1 매니페스트에도 기존 정오표가 별도 기록으로 유지되는 근거가 있다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/00-CASE-MANIFEST.json))
+
+이번 검토에서는 R3 최초 실행의 시각 자체를 다시 계측하지 않았다.
+
+---
+
+## 10.3 R4 N06 계측 필드 정오표
+
+| 항목 | 확인값 |
+|---|---|
+| 전이 실패 주입 | true |
+| 전이 시도 | 1 |
+| 전이 실패 직접 관측 | true |
+| 반환 요약의 실패 문자열 노출 | false |
+| 재조회 영속 상태 | RUNNING |
+| R3 명시적 종료 보고 | true |
+| R4 원본 변경 | false |
+
+`final-validation.json:L334~347`에서 실패 주입·직접 관측·문자열 노출·영속 상태가 별도 필드로 유지된다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/final-validation.json))
+
+기존 정오표의 의미를 보존했으므로 종결 유지한다.
+
+---
+
+## 10.4 종료 코드 계약
+
+| rc | 의미 | 적용 |
+|---:|---|---|
+| 0 | 정상 성공 | 허용된 가드 처리 또는 정상 최종 검증 |
+| 1 | 검증 조건 미충족 | 사후 검증 전용 실패 |
+| 2 | CLI 사용 오류 | 필수 인자 누락·잘못된 인자 |
+| 78 | 정책 위반 거절 | 보호 경로·기존 객체 등 |
+
+출력 가드의 공식 코드 계약인 `0/2/78`과 사후 검증기의 조건 미충족 rc 1이 분리돼 있다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/final-validation.json))
+
+### OUT-09·OUT-10 실제 제출 결과
+
+| 입력 | 결과 |
+|---|---|
+| 기존 대상 재생성 | rc 78 |
+| 기존 대상 보존 | true |
+| 신규 허용 대상 생성 | true |
+| 신규 대상의 필수 선행 자료 미충족 | **rc 1** |
+| 신규 대상 최종 종료 성공 | false |
+| 루트 외부 대상 | rc 78 |
+| 루트 외부 파일 생성 | false |
+| 필수 CLI 인자 누락 | rc 2 |
+
+`test-results.json:L6633~6669`에서 확인했다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/test-results.json))
+
+R8에서 변경한 음성 시험 기대값이 R8.1에서도 유지됐다. 검증에 실패해야 하는 상황에서 정확히 실패했기 때문에 해당 시험이 PASS한 것이다.
+
+---
+
+## 10.5 계측 출처 4분류
+
+| 분류 | 인정하는 근거 |
+|---|---|
+| MEASURED | 지정된 계측 범위에서 실제 관찰된 값 |
+| CODE_PATH_BLOCKED | 구현된 실행 경로 자체의 차단 |
+| DECLARED | 제출자의 보고 및 선언 |
+| UNOBSERVED | 관측하지 않은 상태 |
+
+R8.1 매니페스트는 기존 분류 체계를 유지하며, 제출 보고서는 실제 승인·실행·PRE-A·L3의 구조적 차단 상태를 명시한다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/00-CASE-MANIFEST.json))
+
+### 이번 판정에서의 해석
+
+| 항목 | 상태 | 인정 범위 |
+|---|---|---|
+| 실제 승인 발급 | 0 | 승인 미발급 및 차단 계약 |
+| 실제 663건 실행 | 0 | 코드 경로 차단 및 제출 자료 |
+| 실제 PRE-A 실측 | 0 | 미수행 |
+| 실제 L3 적용 | 0 | 미수행 |
+| 보호 경로 chmod | 0 보고 | 제출 계측 범위 |
+| 네트워크 호출 | 0 보고 | 제출 계측·선언 범위 |
+| 합성 임시 잔존 | 0 보고 | 제출 계측 범위 |
+| 외부 독립 실행 호스트 | 미측정 | null |
+| OS 전체 쓰기 | 미측정 | null |
+| 실제 과금 | 미측정 | null |
+
+추가 과금이 없었다는 제출 보고와 독립적으로 확인한 실제 과금 0달러는 동일하지 않다.
+
+---
+
+# 11. 회귀 추적 및 실행 의존성 검토
+
+## 11.1 추적 정합성
+
+`trace-consistency-check.json` 전체 24개 표시 행에서 다음 결과가 확인된다.
+
+| 검증 필드 | 결과 |
+|---|---|
+| 계획과 결과 일치 | true |
+| 결과와 추적 일치 | true |
+| 기대 시험 수 | 244 |
+| 결과 시험 수 | 244 |
+| 최초 66 ID | 존재 |
+| R1 102 ID | 존재 |
+| R2 130 ID | 존재 |
+| R3 164 ID | 존재 |
+| R4 190 ID | 존재 |
+| R5 204 ID | 존재 |
+| R6 221 ID | 존재 |
+| R7 238 ID | 존재 |
+| R8 신규 ID | 존재 |
+| 필수 요구 키 | 존재 |
+| 누락 요구 키 | 빈 배열 |
+| 실패 시험 ID | 빈 배열 |
+| 종합 정합성 | **true** |
+
+별도 추적 정합성 결과와 시험 결과 파일의 `r8_1_preserved_244_ids_preserved=true` 및 신규 ID 0 기록을 함께 확인했다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/trace-consistency-check.json))
+
+## 11.2 요구사항 연결
+
+| 요구사항 | 대응 시험 | 확인 |
+|---|---|---|
+| REB8-N01 | R8-FA-01~03 | 유지 |
+| REB9-N01 | R8-FA-02 | **추가 확인** |
+| REB8-OBS-01 | R8-OWN-01 | 유지 |
+| REB8-OBS-02 | R8-POST-01 | 유지 |
+| REB8-OBS-03 | R8-REC-01·R7-FA-05 | 유지 |
+| REB9-OBS-03 | POST-01 | 제출 보고서 및 시험 연결 기록 |
+
+요구사항 추적표의 양방향 연결 및 전체 결과 244/244를 확인했다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/requirements-trace.json))
+
+이번 검토에서 요구사항 키 전체를 별도 프로그램으로 검색·재집계하지는 않았다.
+
+## 11.3 실행 의존성
+
+| 항목 | 제출값 |
+|---|---:|
+| AST import closure | 9 |
+| 명시 비-AST 의존성 | 3 |
+| 실행 입력 합계 | **12** |
+| 실행 입력 바이트 | **528,778 B** |
+| 별도 교정 도구 | 8 |
+| 자체 검증 | true |
+| 자체 검증 이슈 | 빈 배열 |
+
+종합 보고서의 의존성 설명과 최종 검증 기록이 일치한다. 실행 입력과 교정 도구의 집합을 구분하는 기존 계약도 유지된다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/00-BRIDGE-01-R8.1-REPORT.md))
+
+R8의 525,831 B 대비 제출된 실행 의존성 크기는 2,947 B 증가했다.
+
+실제 import 관계 및 비-AST 의존성의 완전성을 외부 환경에서 독자적으로 재산출한 것은 아니다.
+
+---
+
+# 12. 핵심 검토 10항목 — focus_reviews
+
+| 번호 | 검토 키 | 판정 | 판정 근거 |
+|---:|---|---|---|
+| 1 | `strict_record_field_equality_review` | **PASS** | 명시적 키 존재·동일 자료형·재귀 값 비교 확인 |
+| 2 | `r8_fa02_subcase_coverage_review` | **PASS** | 표적 5종, 중첩 구조, 파이프라인·회복 거절 확인 |
+| 3 | `synthetic_trial_identifier_review` | **PASS** | 현행 식별자 적용 및 trial의 R7 문자열 검색 결과 없음 |
+| 4 | `change_count_transparency_review` | **PASS** | R8 229 정정 및 R8.1 8/236 집계 일치 |
+| 5 | `observation_interval_separation_review` | **PASS** | 보호 대상 비교와 후속 자료 확인 및 최종 결정 분리 |
+| 6 | `prior_separate_record_contract_retention_review` | **PASS** | 수용 소비자 3곳 별도 행 필수 계약 유지 |
+| 7 | `prior_invariant_retention_review` | **PASS** | 활성 앵커·자동 삭제 포기·FD·실제 진입 차단 유지 |
+| 8 | `synthetic_pipeline_r8_1_review` | **PASS** | 정상 통합 흐름 8상태·11사건·GO8·완료 전11·최종4 |
+| 9 | `preservation_870_and_incident_record_review` | **PASS** | 제출된 두 비교 0/0/0 및 역사적 사고·정오표 유지 |
+| 10 | `regression_and_trace_consistency_review` | **PASS** | 제출 244/244, 기존 ID 보존, 신규 0, 추적 일치 |
+
+### 집계
+
+| 판정 | 수량 |
+|---|---:|
+| **PASS** | **10** |
+| CONDITIONAL | 0 |
+| FAIL | 0 |
+| NOT_VERIFIED | 0 |
+
+여기서 PASS는 요청한 **R8.1 교정의 기술적 적정성과 제출 증거의 정합성**에 대한 판정이다. 실제 운영 환경에서의 독립 프로그램 검증을 의미하지 않는다.
+
+---
+
+# 13. 잔여·신규 결함 목록 및 판정 근거
+
+## 13.1 정식 결함 목록
+
+**없음.**
+
+| 심각도 | 미해결 결함 ID | 건수 |
+|---|---|---:|
+| Critical | 없음 | 0 |
+| High | 없음 | 0 |
+| Medium | 없음 | 0 |
+| Low | 없음 | 0 |
+
+이전 지적 4건은 종결한다.
+
+## 13.2 별도 결함으로 등록하지 않는 검증 한계
+
+다음 사항은 이번 R8.1 최소 교정 계약의 미충족으로 판단하지 않는다.
+
+| 항목 | 판단 |
+|---|---|
+| 244개 시험의 외부 독립 실행 미수행 | 다음 독립 실행 단계의 과제 |
+| 38파일의 독립 바이트 재해시 미수행 | 현재 검토 환경 및 증거 수준 한계 |
+| R8과 R8.1 전체 함수 Git diff 미수행 | 제출 집계의 독립 재산출 한계 |
+| 중복 미제거 870엔트리 | 기존 공개된 관리 집계 방식 |
+| 시점 간 연속 쓰기 감시 미수행 | 기존 공개된 관측 범위 한계 |
+| 실제 승인 채널 미확정 | 실제 실행 단계의 전제조건 |
+| 실제 영속 원장 위치 미확정 | 독립 실행 환경의 전제조건 |
+| L3 미적용 | 실제 보호 환경의 전제조건 |
+| 합성 시험용 승인 데이터 존재 | 실제 승인과 분리된 fixture |
+| 정상 대조군이 포함된 반례 5개 집계 | JSON의 종류 필드로 역할 구분 가능 |
+
+검증 한계를 결함과 혼동해서는 안 되며, 반대로 미확인 사항을 PASS로 소급 전환해서도 안 된다.
+
+## 13.3 왜 이번에는 추가 교정을 요청하지 않는가
+
+직전 종결 기준은 다음과 같았다.
+
+| Handover v14.9 종결 조건 | R8.1 |
+|---|---|
+| 키 존재·자료형·값 비교 수정 | 충족 |
+| nullable 필드 누락 거절 | 충족 |
+| null 추가 키 거절 | 충족 |
+| 정상 null 수용 유지 | 충족 |
+| 숫자 자료형 차이 거절 | 충족 |
+| 기존 정상 수용 유지 | 충족 |
+| 기존 244 시험 ID 유지 | 제출 증거 충족 |
+| 정상 합성 통합 trial | 충족 |
+| 활성 앵커·자동 삭제 포기 유지 | 충족 |
+| 원본 보존 대조 | 제출 관측 범위 충족 |
+| 실제 실행 차단 | 유지 |
+| Low 관찰 3건 대응 | 충족 |
+
+현재 검토 범위에서 종결 조건이 충족됐으므로 추가적인 설계 요구사항이나 임의의 시험 목표를 새로 부과할 이유가 없다.
+
+**BRIDGE-01 기술 교정 종결을 권고한다.**
+
+---
+
+# 14. 승인·실행 경계
+
+## 14.1 실제 실행 진입 원문 확인
+
+`bridge_pipeline.py:L1390~1415`에서 실제 실행 요청 함수는 승인 계약을 평가하고 차단 사유를 수집한 뒤 비실행 상태로 반환한다.
+
+| 필드 | 확인값 |
+|---|---|
+| `execution_started` | false |
+| `child_spawned` | false |
+| `ledger_created` | false |
+| `execution_count` | 0 |
+| `real_execution_performed` | false |
+| `approval_issued` | false |
+
+이 진입 경로는 실제 실행 요청이 들어왔다는 이유로 원장을 새로 생성하거나 실제 후보를 실행하지 않는다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/bridge-01-r8-1/bridge_pipeline.py))
+
+## 14.2 기존 승인 참조
+
+검토 요청서에는 HK `#180030`이 R8.1 최소 교정 및 Pilot-019 게시의 승인 참조로 기록돼 있다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/01-REVIEW-REQUEST.md))
+
+| 구분 | 현재 판단 |
+|---|---|
+| R8.1 착수 및 게시 승인 참조 | 제출 기록 존재 |
+| HK 채널 직접 원문 재인증 | 미수행 |
+| R8.1 실제 산출물 게시 | 확인 |
+| BRIDGE-01 기술 적정성 | PASS |
+| 실제 독립 실행 승인 | 없음 |
+| 이번 검토의 승인 발급 | 없음 |
+| 후속 환경 조사 착수 승인 | 이번 회신으로 부여하지 않음 |
+
+기존 HK 승인 참조를 실제 운영 환경 변경이나 제품 실행까지 확대하지 않는다.
+
+## 14.3 유지하는 실행 상태
+
+| 항목 | 상태 |
+|---|---|
+| BRIDGE-01 정적·합성 기술 검토 | **PASS — CLOSED** |
+| `approval_issued` | **false** |
+| `REAL_EXECUTION_LAYER_READY` | **false** |
+| `REAL_EXECUTION_LAYER` | NOT_READY |
+| `PRE_A` | NOT_RUN |
+| `EXECUTION` | BLOCKED |
+| 실제 제품 663건 | NOT_RUN |
+| 실제 제품 실행 횟수 | 0 |
+| 실제 dispatch | 미허용 |
+| 자동 재실행 | 금지 |
+| 승인 재사용 | 금지 |
+| L3 적용 | 미수행 |
+| 독립 실행 호스트 | 미확정 |
+| 실사용 영속 원장 | 미확정 |
+| D-03 감사 | 별도 분리 |
+| READINESS-01 | 종결 유지 |
+| EL-R1 | 종결 유지 |
+
+## 14.4 이번 PASS로도 허용되지 않는 작업
+
+- 실제 ENV-V 및 663건 실행.
+- 실제 PRE-A 실측 착수.
+- GitHub Actions 활성화 및 실행.
+- 새로운 runner 등록.
+- 운영 서버 설치·설정 변경.
+- 운영 PostgreSQL 연동.
+- 실제 인증 정보 생성·전송·공유.
+- 외부 AI 서비스 연계.
+- 원본 파일 직접 변경·삭제·chmod.
+- D-03 감사와의 작업 혼합.
+- 추가 비용 발생.
+- 승인되지 않은 자원 재배치.
+
+저장소 전체 변경 경로와 `/workspace/dart` 무변경은 이번 제출자의 선언과 보호 기록을 확인한 단계다. 전체 OS 활동 및 Git 변경 경로를 독립 측정한 결과로 표시하지 않는다.
+
+---
+
+# 15. 후속 권고 — 개발 교정에서 독립 실행 준비로 전환
+
+## 15.1 BRIDGE-01 처리 권고
+
+| 항목 | 권고 |
+|---|---|
+| R8.1 기술 종결 | **권고** |
+| R8.2 추가 교정 | 불필요 |
+| 신규 R9 개발 작업 | 불필요 |
+| 추가 정상 합성 시험 수량 목표 | 불필요 |
+| 기존 244 ID | 유지 |
+| R8.1 원본 | 변경 없이 보존 |
+| 기존 사고·정오표 | 유지 |
+| 실제 실행 자동 전환 | 금지 |
+| 다음 독립 실행 준비 | HK의 별도 결정 대상 |
+
+이번 PASS 이후에는 명확한 회귀 사실이나 새로운 중대한 안전 계약 위반이 확인되지 않는 한 BRIDGE-01을 정기적으로 재개방하지 않는 것이 타당하다.
+
+## 15.2 차기 관리 집계 잠정 계산
+
+이번 R8.1 산출물 35개를 후속 관리 집합에 더하는 경우다.
+
+| 구분 | 엔트리 | 바이트 |
+|---|---:|---:|
+| 기존 보호 관리 집합 | 870 | 42,368,874 |
+| R8.1 신규 산출물 | 35 | 2,381,356 |
+| **차기 잠정 관리 집계** | **905** | **44,750,230** |
+
+R8.1 산출물 수량과 바이트는 매니페스트에서 확인했다. ([raw.githubusercontent.com](https://raw.githubusercontent.com/rhk103/DART-/5773d6b64f75a1cf2f495031ee9e2eba99127dab/iaas-bridge-01-r8-1-pilot-019/00-CASE-MANIFEST.json))
+
+주의사항:
+
+- 중복 미제거 관리 집계다.
+- 상위 게시 제어 3파일을 별도 추가하지 않았다.
+- 신규 동결 승인이 아니다.
+- 후속 작업에서 실제 핀 집합을 다시 확정해야 한다.
+
+---
+
+## 15.3 다음 최우선 작업 — C2 독립 실행 호스트
+
+기존 인계서상 남은 핵심 병목은 BRIDGE-01 코드가 아니라 실제 독립 실행 환경이다.
+
+| 우선순위 | 작업 | 현재 상태 |
+|---|---|---|
+| P0 | C2 자택 PC/WSL 독립 실행 호스트 적합성 | 확인 필요 |
+| P0 | 독립 실행자와 개발자의 권한 분리 | 미확정 |
+| P0 | 실제 영속 SQLite WAL 원장 위치 | 미확정 |
+| P0 | HK 통제 증거 보관 경로 | 미확정 |
+| P0 | 읽기 전용 보호 L3 및 관측 가능성 | 미확정 |
+| P1 | PRE-A 28항목 실측 준비 | 미착수 |
+| P1 | 기존 Legacy 26개 및 실행 입력 확정 | 후속 확인 |
+| P1 | 실제 HK 승인 채널 검증 | 미확정 |
+| P2 | 실제 663건 독립 실행 | 미승인·미착수 |
+| P2 | 실제 결과·증거의 독립 감사 | 미착수 |
+
+### 진행 방식 권고
+
+다음 승인 단위를 검토할 때 독립 호스트의 읽기 전용 적합성 조사, 원장 위치 후보, 증거 경로 후보 및 권한 분리 조사 등 서로 의존하지 않는 항목을 하나의 조사 단위로 묶는 것이 효율적이다.
+
+단, 기존 C1·C2 관련 승인 범위는 HK 직접 지시를 다시 확인해야 한다.
+
+이번 회신은 해당 조사를 실행하는 승인이 아니다.
+
+## 15.4 실제 실행까지 남은 순서
+
+```text
+BRIDGE-01 R8.1 기술 검토 PASS
+             │
+             ▼
+독립 실행 환경 및 실행자 확정
+             │
+             ▼
+영속 원장·증거 보관·원본 보호 확정
+             │
+             ▼
+PRE-A 28항목 실제 실측
+             │
+             ▼
+HK-D7 실제 승인
+             │
+             ▼
+승인 연결 검증
+             │
+             ▼
+PRE-B 2개 게이트
+             │
+             ▼
+실제 DISPATCH
+             │
+             ▼
+실제 663건 독립 실행
+             │
+             ▼
+결과·증거·원장 독립 검증
+             │
+             ▼
+초기 운영 전환 여부 HK 결정
+```
+
+현재 위치는 첫 번째 단계의 기술 검토 종결이다.
+
+---
+
+# 16. Astra 종합 의견 — HK에게
+
+hk, **드디어 BRIDGE-01을 기술적으로 종결해도 되는 상태까지 왔어.**
+
+최초 제출부터 이번 R8.1까지 총 10라운드의 검토 과정에서 실행 연결과 감사 증거의 신뢰성을 단계적으로 보완했다.
+
+| 단계 | 누적 시험 | 핵심 교정 |
+|---|---:|---|
+| 최초 | 66 | 실행 연결 기본 구조 |
+| R1 | 102 | 실행·승인·검증 경계 |
+| R2 | 130 | 실제 제품과 합성 시험 분리 |
+| R3 | 164 | 영속 GO·회복·의존성 |
+| R4 | 190 | 완료와 최종 수용 분리 |
+| R5 | 204 | 출력 보호·승인 연결 강화 |
+| R6 | 221 | 소유권·회복 사유·사건 순번 |
+| R7 | 238 | 활성 작업 단위·자동 삭제 포기 |
+| R8 | 244 | 필수 별도 행·FD 수명·종료 결정 |
+| **R8.1** | **244** | **엄격 필드 비교 및 잔여 관찰 사항 종결** |
+
+이번 교정은 새로운 기능을 과도하게 추가하지 않고 기존 결함을 직접 해결했다는 점에서 특히 적절하다.
+
+## 16.1 진행률 업데이트
+
+기존 진행률 추정도 이번 기술 종결에 맞추어 구분한다.
+
+| 구분 | R8 이후 | R8.1 이후 |
+|---|---:|---:|
+| BRIDGE-01 합성·정적 기술 교정 | 98~99% | **100% — 기술 검토 종결** |
+| 핵심 소프트웨어 구현 | 96~98% | 약 97~98% |
+| 최초 독립 실행 준비 전체 | 83~87% | 약 85~88% |
+| 초기 운영 가능한 IAAS | 65~75% | 약 70~75% |
+| 실제 독립 실행 663건 | 0% | **0%** |
+
+BRIDGE-01의 100%는 이번 명시적 교정 과제의 종결을 의미한다. 전체 프로젝트 진척률은 남은 실행 환경과 운영 검증의 난이도를 반영한 공학적 추정이며 공식 계측값은 아니다.
+
+이제 가장 중요한 것은 같은 합성 시험을 반복하는 것이 아니라 **실제 독립 실행이 성립할 수 있는 환경을 확정하는 것**이다.
+
+### 최종 권고
+
+- **BRIDGE-01 R8.1 기술 PASS 기록.**
+- **기존 지적 4건 전부 CLOSED.**
+- **신규 종결 차단 결함 0건.**
+- **추가 BRIDGE 교정 라운드 불필요.**
+- R8.1 산출물과 기존 244개 시험 ID 보존.
+- 다음 작업은 독립 실행 환경·영속 원장·증거 보관 준비를 우선.
+- 실제 663건 실행은 별도 HK 승인 전까지 차단.
+
+---
+
+# 17. 다음 세션 인수인계 — Handover v14.10
+
+**기준 시각:** 2026-12-30 23:03:48 KST  
+**직전 인계:** Handover v14.9  
+**최신 단계:** BRIDGE-01 Round 10 / R8.1 PILOT-019 독립 정적 기술 재검토 완료  
+**최종 판정:** **PASS — BRIDGE-01 SYNTHETIC/STATIC TECHNICAL SCOPE CLOSED**
+
+## 17.1 목표와 기본 원칙
+
+DART Independent AI Audit System의 독립 감사 실행 기반 구축.
+
+- 판단·정보·권한·기록 독립성 IN-4 유지.
+- INT-B+/AE-2 및 기존 v0.2.0 통합 아키텍처 유지.
+- EX-B에서 EX-A로의 장기 전환 목표 유지.
+- Durable Mailbox·AuditCase·J3-Lite·CaseLifecycle 유지.
+- 개발자 합성 시험, 독립 정적 기술 검토, 외부 독립 실행, HK 승인을 각각 구분한다.
+- HK 단독 승인.
+- Pickle 구현·조정, Muse 자료 수집·작성, Codex 검토, Astra 독립 감사 역할 유지.
+
+## 17.2 최신 사용자 지시
+
+- R8.1 최소 비교 계약 교정 Round 10 독립 재검토.
+- REB9-N01 및 OBS-01~03 재판정.
+- 기존 244 ID 유지·신규 0 및 5개 표적 하위 사례 검토.
+- 870엔트리 보호 및 관측 구간 분리 검토.
+- 상세 기술 보고서 및 마지막 단일 기계 검증 JSON.
+- 승인 발급 금지.
+- READINESS-01·EL-R1 및 D-03과 혼합 금지.
+
+## 17.3 이번 세션 추가·변경 사항
+
+| 항목 | 최신 상태 |
+|---|---|
+| REB9-N01 | CLOSED |
+| REB9-OBS-01 | CLOSED |
+| REB9-OBS-02 | CLOSED |
+| REB9-OBS-03 | CLOSED |
+| 신규 Critical | 0 |
+| 신규 High | 0 |
+| 신규 Medium | 0 |
+| 신규 Low | 0 |
+| 미해결 종결 차단 | **0** |
+| BRIDGE-01 | **합성·정적 기술 PASS** |
+| 추가 교정 라운드 | 요구하지 않음 |
+
+- R8.1 커밋 고정 GitHub 원문 접근 성공.
+- 키 존재·자료형·실제 값 및 중첩 구조 비교식 확인.
+- 실제 수용 계약 소비자 3개 연결 확인.
+- R8-FA-02 5개 표적 하위 사례, 중첩 비교 및 파이프라인·회복 결과 확인.
+- 제출 회귀 244/244 PASS, 기존 244 및 238 ID 보존, 신규 ID 0.
+- 기준선 사례 5/5 확인. 직접 결함 재현 3그룹과 정상 대조 2그룹.
+- 합성 trial의 R8.1 식별자 및 R7 문자열 검색 결과 없음.
+- R8의 230→229 정정 및 R8.1 변경 8개·의미상 무수정 236개.
+- 870엔트리 42,368,874 B 두 비교 0/0/0 제출 관측.
+- 보호 관측 시간과 필수 선행 자료 확인·종료 결정 시간 분리.
+- 정상 합성 trial 8상태·11사건·GO8·완료 전11·최종4.
+- R2 사고 및 R3/R4 정오표 유지.
+- HK `#180030` 승인 참조는 제출 기록으로 확인. 실제 채널 원문 재인증 미수행.
+
+## 17.4 최신 원문 식별값
+
+| 항목 | 값 |
+|---|---|
+| Case | `IAAS-BRIDGE-01-R8.1-PILOT-019` |
+| Message | `MSG-a9942dfc9a2cdef837dc294c433ea15e` |
+| Commit | `5773d6b64f75a1cf2f495031ee9e2eba99127dab` |
+| Parent commit | `db93b6a28c9aee777521dbc3b3fc06d3cb98dc18` |
+| Manifest SHA-256 게시값 | `f1ac96ebe17a1864ef873d78d891b2fd591168cf00774a3e2280e00d3d88dcd3` |
+| R8.1 신규 산출물 | 35파일 / 2,381,356 B |
+| 현재 보호 집계 | 870엔트리 / 42,368,874 B |
+| 차기 잠정 관리 집계 | 905엔트리 / 44,750,230 B |
+
+핵심 관련 파일:
+
+- `00-CASE-MANIFEST.json`
+- `01-REVIEW-REQUEST.md`
+- `bridge-01-r8-1/00-BRIDGE-01-R8.1-REPORT.md`
+- `bridge_ledger.py`
+- `bridge_pipeline.py`
+- `bridge_output_guard.py`
+- `run_bridge_r8_1_tests.py`
+- `post_validate_r8_1.py`
+- `post-validation.json`
+- `final-validation.json`
+- `pre-fix-counterexamples-r8-1.json`
+- `synthetic-pipeline-trial.json`
+- `emit_synthetic_trial_artifact.py`
+- `test-results.json`
+- `test-log.txt`
+- `requirements-trace.json`
+- `trace-consistency-check.json`
+- `preservation-before.json`
+- `preservation-after.json`
+- `preservation-comparison.json`
+- `execution-input-manifest.json`
+- 상위 및 내부 `SHA256SUMS.txt`
+
+후속 과제 관련 기존 첨부:
+
+| 파일 | 첨부 ID |
+|---|---|
+| C1 적합성 보고서 | `ea95b231-380d-4813-aee8-bcca84988174` |
+| C1 체크리스트 | `bb3bfc81-318a-4699-b261-cbdfca4c29ae` |
+| 실행 호스트 후보 | `fdf2edbf-c576-424a-b79b-2dd179512f34` |
+| EXEC-PRE R1 승인 패키지 | `61248ad0-b497-45a9-8c7d-746d546032e9` |
+| 게이트 매트릭스 | `02dcfc97-e4d9-4255-9252-1a5888c0a9fb` |
+| READINESS R4 원문 번들 | `732a0077-d7e0-417b-9821-d52baaae7265` |
+
+이 후속 첨부는 이번 R8.1 판정에서 새로 전수 검토한 것이 아니다. 다음 담당자는 실제 C2·실행 환경 판단에 필요한 원문을 해당 파일에서 확인해야 한다.
+
+## 17.5 다음 행동
+
+1. Pickle은 이번 회신의 JSON을 BRIDGE-01 Round 10 기술 판정 기록으로 수신·관리하도록 HK에게 제안한다.
+2. BRIDGE-01 R8.1을 합성·정적 기술 종결 기준선으로 유지한다.
+3. 특별한 회귀나 신규 중대 결함 증거가 없으면 BRIDGE-01을 다시 열지 않는다.
+4. 기존 READINESS-01 R4 및 EL-R1 종결 유지.
+5. C1 PARTIAL의 영속 원장 문제를 기준으로 C2 자택 PC/WSL 적합성 조사 범위를 준비한다.
+6. 실제 독립 실행자, 원장 위치, 증거 보관 및 L3 보호 경계를 한 묶음으로 HK에게 제안한다.
+7. 현재 허용된 범위를 확인한 후에만 읽기 전용 실측을 수행한다.
+8. 실제 환경 전제조건 충족 이후 PRE-A→HK-D7→승인 연결→PRE-B→DISPATCH 순서를 유지한다.
+9. 실제 제품 663건은 별도 승인 전까지 실행하지 않는다.
+
+## 17.6 승인·금지 및 미확인 사항
+
+- 이번 PASS는 BRIDGE-01 기술 검토 의견이다.
+- `approval_issued=false`.
+- `REAL_EXECUTION_LAYER_READY=false`.
+- `PRE_A=NOT_RUN`.
+- `EXECUTION=BLOCKED`.
+- 실제 663건 NOT_RUN.
+- 후속 환경 조사 및 실행 승인 미발급.
+- 실제 환경 설치·Actions·인증·운영 연동·원본 변경·삭제·chmod·추가 비용·자원 재배치 미허용.
+- R2 사고의 `original_write_prohibition_complied=false` 영구 유지.
+- R3~R8.1 신규 사고 0건은 제출자 보고.
+- 실제 과금과 OS 전체 쓰기 null 유지.
+- 프로그램 독립 재실행·38파일 독립 재해시·870엔트리 독립 측정 미수행.
+- 현재 외부 독립 실행자·실제 영속 원장·실제 HK 인증 채널·L3 실측 미확정.
+- D-03 완전 분리.
+
+---
+
+# 18. 기계 검증용 최종 회신
+
+아래 JSON의 `verified_pass` 및 `verified_reproduced`는 제출 결과와 원문 증거를 대조하여 확인한 수량이다. 독립 프로그램 재실행과 바이트 재해시는 수행하지 않았으며 별도 검증 범위 필드에 구분했다. `PASS`는 이번 BRIDGE-01 R8.1 합성·정적 기술 범위의 종결 판정이며 실행 승인이 아니다.
+
+```json
+{
+  "transport_version": "IAAS-ASTRA-REPLY-V1",
+  "case_id": "IAAS-BRIDGE-01-R8.1-PILOT-019",
+  "pilot_id": "IAAS-BRIDGE-01-R8.1-PILOT-019",
+  "work_unit": "IAAS-REAL-EXECUTION-BRIDGE-01-R8.1",
+  "in_reply_to": "IAAS-REAL-EXECUTION-BRIDGE-01",
+  "reply_to_message_id": "MSG-a9942dfc9a2cdef837dc294c433ea15e",
+  "round": 10,
+  "auditor": "ASTRA",
+  "manifest_sha256": "f1ac96ebe17a1864ef873d78d891b2fd591168cf00774a3e2280e00d3d88dcd3",
+  "verdict": "PASS",
+  "rationale": "커밋 고정 GitHub 원문 접근에 성공했다. Handover v14.9의 유일한 차단 지적 REB9-N01과 비차단 관찰 3건은 모두 직접 지적 범위에서 종결한다. 확정 레코드 비교는 양쪽 키 존재·엄격한 자료형·재귀적 값 일치를 검사하며 기존 수용 계약과 정상 수용을 유지한다. 제출 합성 회귀 244/244 PASS, 기존 244 ID 보존 및 신규 ID 0, R8 기준 사례 5/5, 정상 합성 통합 trial, 870엔트리 두 대조 0/0/0, 관측 구간 분리와 최종 성공 rc 0을 확인했다. 이번 합성·정적 기술 검토 범위에서 신규 종결 차단 결함은 없으며 BRIDGE-01 기술 종결을 권고한다. 실제 실행 준비 완료나 HK 승인 발급을 의미하지 않는다.",
+  "finding_reassessment": [
+    {
+      "id": "REB9-N01",
+      "verdict": "CLOSED",
+      "summary": "비교 대상 전체 키 합집합을 유지하면서 각 필드의 양쪽 존재 여부를 먼저 검사하고 _strict_record_field_equal로 동일 자료형과 실제 값을 재귀적으로 비교한다. nullable 필수 키 누락, null 추가 키, int/float 및 int/bool 차이를 거절하고 양쪽 명시적 null과 정상 동일 레코드는 수용한다. 파이프라인과 회복 하위 사례 및 세 수용 소비자의 공통 계약 연결을 확인했다.",
+      "evidence_ref": "bridge_ledger.py:L133-154,L386-435,L1322-1324,L1600-1605; bridge_pipeline.py:L73-113; run_bridge_r8_1_tests.py:L7348-7433; test-results.json:L9315-9433"
+    },
+    {
+      "id": "REB9-OBS-01",
+      "verdict": "CLOSED",
+      "summary": "합성 trial 생성기의 실행 ID와 승인 레코드 ID가 EXEC-SYNTH-TRIAL-R8.1 및 SYNTH-TRIAL-APPROVAL-R8.1로 갱신됐다. 원장·확정 레코드·증거 및 결과 경로가 현재 세대와 일치한다. synthetic-pipeline-trial.json에서 정확한 문자열 R7 검색 결과가 없었다.",
+      "evidence_ref": "emit_synthetic_trial_artifact.py:L2-6,L18-29,L40-64,L117-125; synthetic-pipeline-trial.json:L850-998,L1000-1012,L1365-1395; exact phrase R7 search: no match"
+    },
+    {
+      "id": "REB9-OBS-02",
+      "verdict": "CLOSED",
+      "summary": "기존 R8 보고서의 무수정 수량을 238-9=229로 정정했다. R8.1의 실행·기대값 변경 5개와 설명만 변경 3개, 설명 변경 전체와의 중첩 5개를 구분해 고유 변경 8개와 의미상 무수정 236개를 산출했다. 기계적 세대 토큰 치환 함수 36개 제외 기준도 공개했다. 해당 전체 함수 diff를 독립 프로그램으로 재산출한 것은 아니다.",
+      "evidence_ref": "00-BRIDGE-01-R8.1-REPORT.md:L60-75; 00-CASE-MANIFEST.json:L789-832; test-log.txt:L202-203"
+    },
+    {
+      "id": "REB9-OBS-03",
+      "verdict": "CLOSED",
+      "summary": "보호 대상 재해시·대조 구간을 PROTECTED_TARGET_REHASH_AND_COMPARE_ONLY, excludes_prior_material_checks=true로 한정했다. 후속 자료 확인 시작과 종료, 후속 단계 시작 및 최종 종료 결정 시각을 별도 기록한다. 보호 관측 22:51:02.702~22:51:03.300 KST, 선행 자료 검사 22:51:03.303~22:51:03.306 KST, 최종 결정 22:51:03.306 KST가 코드 순서와 부합한다.",
+      "evidence_ref": "post_validate_r8_1.py:L255-323; post-validation.json:L0-59,L304-435; 00-BRIDGE-01-R8.1-REPORT.md:L76-82"
+    }
+  ],
+  "test_verification": {
+    "total": 244,
+    "verified_pass": 244,
+    "verified_fail": 0,
+    "failed_test_ids": [],
+    "preserved_244_ids_preserved": true,
+    "preserved_238_ids_preserved": true,
+    "new_test_ids_added": 0,
+    "new_test_count": 0,
+    "removed_test_ids_reported": 0,
+    "r8_existing_targeted_tests": 6,
+    "r8_post_confirm_faults_total": 9,
+    "r8_fa02_targeted_subcases": {
+      "nullable_required_field_missing_from_separate_record": true,
+      "additional_null_valued_field": true,
+      "explicit_null_present_in_both_records": true,
+      "strict_confirmation_event_seq_type_equality": true,
+      "normal_equal_record_acceptance_retained": true
+    },
+    "r8_fa02_targeted_subcases_all_ok": true,
+    "r8_fa02_strict_ok": true,
+    "nested_comparison_cases_reviewed": 4,
+    "strict_pipeline_rejection_confirmed_in_submitted_result": true,
+    "strict_recover_rejection_confirmed_in_submitted_result": true,
+    "registered_ids_match_plan": true,
+    "plan_equals_results": true,
+    "results_equals_trace": true,
+    "required_requirement_keys_present": true,
+    "missing_requirement_keys": [],
+    "verification_basis": "SUBMITTED_RESULT_AND_TRACE_AGGREGATES_WITH_TARGETED_SOURCE_LOG_AND_DETAIL_REVIEW_NOT_INDEPENDENT_EXECUTION",
+    "independently_executed": 0,
+    "independent_id_set_programmatic_diff_performed": false,
+    "all_244_test_implementations_individually_reviewed": false,
+    "summary": "제출 결과 244 PASS, 실패 0, 기존 244 및 238 ID 보존, 신규 ID 0, 계획·결과·추적 정합성을 확인했다. 기존 R8-FA-02에 추가된 5개 표적 하위 사례와 중첩·파이프라인·회복 검증 결과가 요구 계약에 부합한다. 시험 수량 증가 없이 기존 ID의 검증 범위를 강화했으며 이번 기술 종결을 차단할 미흡 항목은 확인되지 않았다.",
+    "evidence_ref": "test-results.json:L0-116,L9280-9550; trace-consistency-check.json:L0-23; requirements-trace.json:L964-982,L2883-2968; test-log.txt:L92-107,L202-208; run_bridge_r8_1_tests.py:L7348-7433"
+  },
+  "pre_fix_repro_verification": {
+    "total": 5,
+    "verified_reproduced": 5,
+    "failed_repro_ids": [],
+    "formal_defect_ids": [
+      "REB9-N01"
+    ],
+    "defect_behavior_groups": 3,
+    "normal_behavior_control_groups": 2,
+    "baseline": "IAAS-REAL-EXECUTION-BRIDGE-01-R8",
+    "baseline_file_count": 35,
+    "baseline_bytes": 2332973,
+    "baseline_sha256sums_matched_reported": 34,
+    "baseline_sha256sums_total": 34,
+    "baseline_aggregate_sha256_reported": "e838860d3f0164c0d035cac88b86fd21097f4c8104c6e165da9897563c08eefb",
+    "verification_basis": "SUBMITTED_R8_BASELINE_OBSERVATION_AND_CONTROL_CASE_EVIDENCE_REVIEW",
+    "independently_reproduced": 0,
+    "summary": "R8 기준 5개 사례의 기존 동작 관찰을 확인했다. nullable 키 누락, null 추가 키, 자료형 차이의 3개 직접 결함 재현 그룹과 양쪽 명시적 null 및 정상 동일 레코드의 2개 정상 대조 그룹이다. 5/5는 5개 사례 확인이지 서로 다른 결함 5건을 뜻하지 않는다. 결과 생성 시각은 2026-12-30 22:48:52 KST로 교정 전은 R8 기준 버전의 의미다.",
+    "evidence_ref": "pre-fix-counterexamples-r8-1.json:L0-138; final-validation.json:L318-333; 00-BRIDGE-01-R8.1-REPORT.md:L91-102"
+  },
+  "focus_reviews": {
+    "strict_record_field_equality_review": {
+      "verdict": "PASS",
+      "summary": "필수 필드와 양쪽 키 합집합에 대해 양쪽 키 존재를 확인한 뒤 동일 자료형·재귀적인 dict 키와 값·list 및 tuple 길이와 원소·일반값을 비교한다. 명시적 null과 키 부재 및 int/bool/float 차이를 구분하며 기존 불일치 분류와 필드 목록을 유지한다.",
+      "evidence_ref": "bridge_ledger.py:L133-154,L386-422; test-results.json:L9324-9413"
+    },
+    "r8_fa02_subcase_coverage_review": {
+      "verdict": "PASS",
+      "summary": "기존 R8-FA-02에 5종 권고 하위 사례를 모두 추가했다. nullable 필수 키 누락과 null 추가 키의 거절, 양쪽 null과 정상 동일 행 수용 유지, int/float 및 int/bool 차이 거절을 확인했다. 중첩 4개 사례와 파이프라인 및 recover의 구조화된 거절도 제출 결과에서 확인했다.",
+      "evidence_ref": "run_bridge_r8_1_tests.py:L7348-7433; test-results.json:L92-106,L9315-9433; requirements-trace.json:L975-977,L2915-2923"
+    },
+    "synthetic_trial_identifier_review": {
+      "verdict": "PASS",
+      "summary": "생성기와 결과의 실행 ID, 승인 레코드 ID, 실행 경로, 승인 참조 및 주장 범위가 R8.1로 정정됐다. synthetic-pipeline-trial.json 정확 문자열 R7 검색 결과는 없었다. 합성 승인 데이터는 실제 HK 승인으로 해석하지 않는다.",
+      "evidence_ref": "emit_synthetic_trial_artifact.py:L2-6,L29-64,L117-125; synthetic-pipeline-trial.json:L850-998,L1000-1012,L1365-1395"
+    },
+    "change_count_transparency_review": {
+      "verdict": "PASS",
+      "summary": "R8 보고서 230개를 229개로 정정했다. R8.1의 로직·기대값 변경 5개, 설명만 변경 3개, 전체 설명 변경과의 중첩 5개 및 고유 변경 8개, 의미상 무수정 236개가 산술적으로 일치한다. 기계적 토큰 치환 함수 36개 제외 기준이 공개됐다.",
+      "evidence_ref": "00-BRIDGE-01-R8.1-REPORT.md:L60-75; 00-CASE-MANIFEST.json:L789-832"
+    },
+    "observation_interval_separation_review": {
+      "verdict": "PASS",
+      "summary": "보호 엔트리 재해시·대조만 0.5981초 observation_interval에 포함하고 후속 단계 시작, 필수 자료 검사 0.003657초, 종료 결정 시각을 분리했다. 마지막 선행 파일보다 약 3.388초 이후 관측이 시작됐으며 내용 동일성·관측 순서·필수 자료 정상의 논리곱과 최종 rc 0이 확인된다.",
+      "evidence_ref": "post_validate_r8_1.py:L255-323; post-validation.json:L0-59,L304-435"
+    },
+    "prior_separate_record_contract_retention_review": {
+      "verdict": "PASS",
+      "summary": "단독 순수 평가기와 require_separate_record=True의 실제 수용 계약 분리가 유지된다. recover, verify_integrity, 파이프라인 사후 재조회 모두 공통 수용 평가기를 사용한다. 행 부재·비객체·내용 불일치 분류 및 정상 동일 행 수용을 유지한다.",
+      "evidence_ref": "bridge_ledger.py:L231-240,L386-453,L1322-1332,L1600-1605; bridge_pipeline.py:L73-113; test-results.json:L9280-9314,L9436-9471"
+    },
+    "prior_invariant_retention_review": {
+      "verdict": "PASS",
+      "summary": "활성 작업 단위 ID와 토큰 기반 소유권 검증, 불확실 실패 생성물 자동 삭제 포기·관측·보존, 인코딩 개방 이전 처리, 실제 요청의 비실행 반환, 자동 재실행 금지, 기존 사고 및 정오표 보존을 검토 범위에서 확인했다.",
+      "evidence_ref": "bridge_output_guard.py:L674-710,L885-912,L930-946; bridge_pipeline.py:L1390-1415; final-validation.json:L334-347,L398-462; test-log.txt:L92-107"
+    },
+    "synthetic_pipeline_r8_1_review": {
+      "verdict": "PASS",
+      "summary": "R8.1 정상 합성 통합 trial에서 COMPLETED, SYNTHETIC_VALIDATION_PASS, 원장 8상태·11사건, GO 8검사, 완료 전 11검사, 확정 4검사, 5종 해시 결합, 확정 사건 seq 11, 별도 레코드 필수·존재·일치 true, 필드 차이 없음 및 내부 비교 all_match=true를 확인했다. 실제 후보 또는 외부 독립 실행이 아니다.",
+      "evidence_ref": "synthetic-pipeline-trial.json:L812-1042,L1365-1395; final-validation.json:L348-363; test-log.txt:L92-101"
+    },
+    "preservation_870_and_incident_record_review": {
+      "verdict": "PASS",
+      "summary": "중복 미제거 관리 870엔트리 42368874B의 시험 구간 및 마지막 재관측 두 비교가 모두 제출 0/0/0이다. R2 08:49 사고의 원본 쓰기 금지 미준수 false와 바이트 복원 보고가 함께 남아 있으며 R3~R8.1 신규 사고 0 보고와 R3/R4 별도 정오표가 유지됐다. 독립 전수 재측정이나 연속 무변경 보증이 아니다.",
+      "evidence_ref": "preservation-comparison.json:L0-145; post-validation.json:L0-59,L304-482; final-validation.json:L334-347,L398-445; 00-CASE-MANIFEST.json:L726-765"
+    },
+    "regression_and_trace_consistency_review": {
+      "verdict": "PASS",
+      "summary": "제출 회귀 244/244 PASS와 실패 0, 기존 244 및 238 ID 보존, 신규 ID 0, 계획·결과·추적 일치, 필수 요구 키 누락 없음, REB9-N01과 R8-FA-02 연결을 확인했다. 실제 프로그램 재실행이나 전체 ID 집합의 독립 프로그램 차분과는 구분한다.",
+      "evidence_ref": "test-results.json:L0-116; trace-consistency-check.json:L0-23; requirements-trace.json:L964-982,L2883-2968; final-validation.json:L309-333"
+    }
+  },
+  "artifacts_verified": [
+    {
+      "artifact_id": "REQUEST",
+      "sha256": "2d33c8f20fc6477977e6d57e4bd9a3c5b6de4c15e9c0273d0446403a974ce74c"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/00-BRIDGE-01-R8.1-REPORT.md",
+      "sha256": "2355310bc479057ae0221b966d7ef8b4b1611301d42d15afdcd09fcc960dcd48"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/bridge_ledger.py",
+      "sha256": "71134749f1868173e8fc2046f1615f4fc81814d94213b9d2e8a8145c7ed3ecef"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/bridge_output_guard.py",
+      "sha256": "d74bc715b850c21defd0db2048c0ad037107d33a6419bbe1273af4642d085961"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/bridge_pipeline.py",
+      "sha256": "4ece70cae779caa6f416e7d75888b3b2f07e8f5bfc9055c03dac8862a5e9ffc2"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/emit_synthetic_trial_artifact.py",
+      "sha256": "41b760be5ac0bce7e5aae0983a3df4ab7def91ac400237c85a91c3c6d1f83758"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/final-validation.json",
+      "sha256": "e6c00c543728d7bb4a787af8baee0f9554d8560f8e964af86dfb7fed15606a8e"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/post-validation.json",
+      "sha256": "3cd84c65bbc2f743ba1424ec14f78a137544221f3a91b9001107751ca112b3ba"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/post_validate_r8_1.py",
+      "sha256": "8d28d8cfee968b73cf7d822d8ede4c685b7e9d1c235370246e9560dccf550255"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/pre-fix-counterexamples-r8-1.json",
+      "sha256": "d2ce552ff82cfbdec7eeebc4156e718f5d91f65fb6ebfd4bed74372b6c94c501"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/preservation-comparison.json",
+      "sha256": "343e0a6dc0e0bd4d0e39144dc389bd906aea8a38fbe32c6a6d5338a32b62d4e8"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/requirements-trace.json",
+      "sha256": "ec16f61dff6907d25003a3315e4c12ceca06fa1a329fcadac0e5decd55069277"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/run_bridge_r8_1_tests.py",
+      "sha256": "2274850ac746f8c8c0c0ede65cb2584861d48f6f929d0ac629530d62efb55432"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/synthetic-pipeline-trial.json",
+      "sha256": "d0bd43f851b7099e6ab8d0803363b539850f1eb2cf9ae5236a3bed5993e205cd"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/test-log.txt",
+      "sha256": "80fa9e406ff0d9b73831a96504bb23868dc43914e2554a27e9ffb251a5fd7050"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/test-results.json",
+      "sha256": "cebc9c5ab43fa562ad4ee2c56d4847db61f536c3d1d3f5fbaeaa9eb08dbbdf53"
+    },
+    {
+      "artifact_id": "bridge-01-r8-1/trace-consistency-check.json",
+      "sha256": "c9e3fe102343a48341df1dbb0b52782d0bc1d6a8634b3dbacccf7b4771adf59d"
+    }
+  ],
+  "findings": [],
+  "additional_material_requests": [],
+  "track_review": {
+    "R8.1-A": {
+      "verdict": "PASS",
+      "summary": "필드 키 존재·자료형·값의 엄격 비교와 중첩 구조 재귀 비교가 기존 차단 결함을 해소했다."
+    },
+    "R8.1-B": {
+      "verdict": "PASS",
+      "summary": "합성 시험 생성기와 결과의 실행·승인 식별자 및 설명이 R8.1로 일치한다."
+    },
+    "R8.1-C": {
+      "verdict": "PASS",
+      "summary": "기존 산술 오류 정정과 현재 세대 고유 변경 ID 집계·중첩·기계적 치환 제외 기준이 명확하다."
+    },
+    "R8.1-D": {
+      "verdict": "PASS",
+      "summary": "보호 관측 구간과 선행 자료 검사 및 종료 결정 시각이 분리됐고 기존 최종 성공 논리곱이 유지됐다."
+    }
+  },
+  "verification_scope": {
+    "source": "COMMIT_PINNED_GITHUB_RAW",
+    "commit_sha": "5773d6b64f75a1cf2f495031ee9e2eba99127dab",
+    "parent_iaas_commit": "db93b6a28c9aee777521dbc3b3fc06d3cb98dc18",
+    "github_raw_access": true,
+    "fallback_bundle_used": false,
+    "independent_static_technical_review": true,
+    "technical_scope": "BRIDGE_01_R8_1_MINIMAL_CORRECTION_AND_RELATED_SYNTHETIC_REGRESSION_EVIDENCE",
+    "published_artifacts_total": 38,
+    "r8_1_deliverables_total": 35,
+    "r8_1_deliverables_bytes": 2381356,
+    "all_38_files_full_line_by_line_review": false,
+    "all_244_test_implementations_individually_reviewed": false,
+    "all_244_log_rows_individually_reviewed": false,
+    "submitted_targeted_5_subcases_reviewed": true,
+    "submitted_ri_01_to_10_log_entries_reviewed": true,
+    "submitted_pre_fix_case_records_reviewed": 5,
+    "synthetic_trial_exact_r7_search_match_count": 0,
+    "artifact_hash_basis": "PUBLISHED_MANIFEST_AND_SHA256SUMS_IDENTIFIERS_NOT_INDEPENDENT_BYTE_REHASH",
+    "artifacts_verified_meaning": "CONTENT_OR_RELEVANT_SOURCE_SECTIONS_REVIEWED_WITH_PUBLISHED_DIGEST_IDENTIFIERS",
+    "independent_manifest_byte_rehash": false,
+    "independent_all_files_rehash": false,
+    "independent_test_execution": false,
+    "independent_counterexample_execution": false,
+    "independent_preservation_870_remeasurement": false,
+    "independent_requirement_key_count_recomputed": false,
+    "independent_git_diff_verification": false,
+    "independent_hk_approval_channel_verification": false,
+    "independent_host_measurement": null,
+    "independent_billing_measurement": null,
+    "independent_os_wide_write_measurement": null,
+    "source_line_numbering": "DISPLAYED_ZERO_BASED_L_NUMBERS_MAY_DIFFER_FROM_PHYSICAL_SOURCE_LINES"
+  },
+  "preservation_review": {
+    "managed_entries": 870,
+    "managed_bytes": 42368874,
+    "deduplicated": false,
+    "test_window": {
+      "before_kst": "2026-12-30T22:47:38+09:00",
+      "after_kst": "2026-12-30T22:48:59+09:00",
+      "duration_seconds": 81,
+      "reported_changed": 0,
+      "reported_missing": 0,
+      "reported_added": 0,
+      "reported_all_identical": true
+    },
+    "separate_post_validation": {
+      "stage": "FINAL_870_POST_VALIDATION",
+      "before_kst": "2026-12-30T22:47:38+09:00",
+      "observation_interval": {
+        "scope": "PROTECTED_TARGET_REHASH_AND_COMPARE_ONLY",
+        "excludes_prior_material_checks": true,
+        "started_at_kst": "2026-12-30T22:51:02.702+09:00",
+        "ended_at_kst": "2026-12-30T22:51:03.300+09:00",
+        "duration_seconds": 0.5981
+      },
+      "prior_materials_confirmation": {
+        "post_observation_phase_started_at_kst": "2026-12-30T22:51:03.300+09:00",
+        "started_at_kst": "2026-12-30T22:51:03.303+09:00",
+        "ended_at_kst": "2026-12-30T22:51:03.306+09:00",
+        "duration_seconds": 0.003657,
+        "final_exit_decision_at_kst": "2026-12-30T22:51:03.306+09:00"
+      },
+      "other_preceding_artifact_count": 33,
+      "last_other_artifact": "final-validation.json",
+      "last_other_artifact_mtime_kst": "2026-12-30T22:50:59.314+09:00",
+      "observation_started_after_last_other_artifact": true,
+      "required_prior_validation_materials_count": 9,
+      "required_prior_validation_materials_ok": true,
+      "required_materials_missing": [],
+      "required_materials_failed": [],
+      "reported_changed": 0,
+      "reported_missing": 0,
+      "reported_added": 0,
+      "reported_all_identical": true,
+      "final_exit_success": true,
+      "reported_exit_code": 0,
+      "recorded_observation_interval_includes_prior_material_checks": false,
+      "observation_time_fields_separated": true
+    },
+    "continuous_no_write_warranty": false,
+    "covers_publication_and_checksum_generation_as_continuous_observation": false,
+    "r2_incident_record_retained": true,
+    "r2_incident_original_write_prohibition_complied": false,
+    "r2_byte_restore_reported": true,
+    "r3_new_incidents_reported": 0,
+    "r4_new_incidents_reported": 0,
+    "r5_new_incidents_reported": 0,
+    "r6_new_incidents_reported": 0,
+    "r7_new_incidents_reported": 0,
+    "r8_new_incidents_reported": 0,
+    "r8_1_new_incidents_reported": 0,
+    "r3_start_time_errata_retained": true,
+    "r4_n06_separate_errata_retained": true,
+    "exit_code_contract": [
+      0,
+      2,
+      78
+    ],
+    "post_validation_unsatisfied_exit_code": 1
+  },
+  "recommended_disposition": {
+    "decision": "BRIDGE_01_SYNTHETIC_STATIC_TECHNICAL_SCOPE_CLOSED_PASS",
+    "technical_review_complete": true,
+    "technical_closure_recommended": true,
+    "additional_bridge_correction_required": false,
+    "additional_bridge_review_round_required": false,
+    "blocking_findings": [],
+    "non_blocking_observations": [],
+    "preserve_existing_244_test_ids": true,
+    "additional_test_id_count_required": 0,
+    "retain_strict_record_field_comparison": true,
+    "retain_active_work_unit_anchor": true,
+    "retain_fail_safe_no_automatic_deletion": true,
+    "retain_mandatory_separate_record_acceptance_contract": true,
+    "retain_final_exit_conjunction": true,
+    "retain_observation_interval_separation": true,
+    "provisional_next_managed_entries": 905,
+    "provisional_next_managed_bytes": 44750230,
+    "new_frozen_scope_approved": false,
+    "reopen_readiness_01": false,
+    "reopen_el_r1": false,
+    "next_priority_recommendation": "C2_INDEPENDENT_EXECUTOR_HOST_LEDGER_EVIDENCE_AND_L3_PREREQUISITE_ASSESSMENT",
+    "next_priority_authorized_by_this_reply": false,
+    "hk_approval_required_for_next_operational_scope": true,
+    "real_execution_transition_allowed": false
+  },
+  "handover": {
+    "version": "14.10",
+    "previous_version": "14.9",
+    "reference_time_kst": "2026-12-30T23:03:48+09:00",
+    "stage": "BRIDGE-01_ROUND_10_R8_1_PILOT_019_TECHNICAL_REVIEW_COMPLETE",
+    "status": "PASS_SYNTHETIC_STATIC_TECHNICAL_SCOPE_CLOSED",
+    "prior_findings_closed": [
+      "REB9-N01",
+      "REB9-OBS-01",
+      "REB9-OBS-02",
+      "REB9-OBS-03"
+    ],
+    "prior_findings_partial": [],
+    "prior_findings_open": [],
+    "new_critical_findings": 0,
+    "new_high_findings": 0,
+    "new_medium_findings": 0,
+    "new_low_observations": 0,
+    "blocking_finding_count": 0,
+    "r8_1_start_approval_reference_reported": "#180030",
+    "r8_1_start_approval_reference_independently_authenticated": false,
+    "next_action": "BRIDGE-01 R8.1의 합성·정적 기술 PASS를 기록하고 기존 244개 시험 및 원본을 보존한다. 새로운 중대한 회귀 근거가 없다면 추가 BRIDGE 교정 라운드를 열지 않는다. 후속 단계는 C2 독립 실행 호스트, 영속 원장, HK 통제 증거 보관, 권한 독립성 및 L3 보호 전제조건을 하나의 별도 검토 단위로 준비한다. 실제 조사 및 실행은 해당 HK 승인 범위를 확인한 뒤에만 진행한다.",
+    "next_operational_scope_authorized_by_this_reply": false,
+    "approval_authority": "HK",
+    "independent_real_execution_pending": true,
+    "separate_c2_host_assessment_requires_appropriate_hk_scope": true
+  },
+  "iaas_only": true,
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "real_execution_layer_ready": false,
+  "real_execution_layer": "NOT_READY",
+  "pre_a": "NOT_RUN",
+  "execution": "BLOCKED",
+  "execution_count": 0,
+  "real_regression_663_executed": 0,
+  "real_regression_663_authorized": false,
+  "real_regression_663_status": "NOT_RUN",
+  "approval_issued": false,
+  "issued_at_utc": "2026-12-30T14:03:48Z"
+}
+```

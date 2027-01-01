@@ -1,0 +1,175 @@
+TAP version 13
+# Subtest: H-10/봉투: encode→decode 라운드트립은 DIRECT_SNAPSHOT 이고 제출 초안·직후 스냅샷·원천을 분리 보존한다
+ok 1 - H-10/봉투: encode→decode 라운드트립은 DIRECT_SNAPSHOT 이고 제출 초안·직후 스냅샷·원천을 분리 보존한다
+  ---
+  duration_ms: 5.809819
+  ...
+# Subtest: H-12/레거시: 봉투 없는 이력은 legacy 로만 해독하며 afterStored 를 만들지 않는다
+ok 2 - H-12/레거시: 봉투 없는 이력은 legacy 로만 해독하며 afterStored 를 만들지 않는다
+  ---
+  duration_ms: 0.12529
+  ...
+# Subtest: H-12/깨진 봉투: 버전 불일치·afterStored 비객체·원천 불명·연산 불명은 malformed(UNVERIFIED)
+ok 3 - H-12/깨진 봉투: 버전 불일치·afterStored 비객체·원천 불명·연산 불명은 malformed(UNVERIFIED)
+  ---
+  duration_ms: 0.34266
+  ...
+# Subtest: H-13/질의: DIRECT 봉투 행만 afterStored 를 노출하고 restorable=true·추정 참조 null
+ok 4 - H-13/질의: DIRECT 봉투 행만 afterStored 를 노출하고 restorable=true·추정 참조 null
+  ---
+  duration_ms: 0.54124
+  ...
+# Subtest: H-12/질의: 레거시 목록은 최신=CURRENT_INFERRED, 나머지=NEXT_BEFORE_INFERRED + 다음 행 참조 id
+ok 5 - H-12/질의: 레거시 목록은 최신=CURRENT_INFERRED, 나머지=NEXT_BEFORE_INFERRED + 다음 행 참조 id
+  ---
+  duration_ms: 0.21505
+  ...
+# Subtest: H-08/질의: 같은 createdAt 동률에서도 목록 순서(최신순)를 그대로 기준으로 삼는다
+ok 6 - H-08/질의: 같은 createdAt 동률에서도 목록 순서(최신순)를 그대로 기준으로 삼는다
+  ---
+  duration_ms: 0.14398
+  ...
+# Subtest: H-03/질의: 원천 불일치(backfill 이력 → disclosure 기대)는 DIRECT 여도 restorable=false·SOURCE_MISMATCH
+ok 7 - H-03/질의: 원천 불일치(backfill 이력 → disclosure 기대)는 DIRECT 여도 restorable=false·SOURCE_MISMATCH
+  ---
+  duration_ms: 1.22986
+  ...
+# Subtest: H-13/판정: DIRECT + 원천 일치만 direct 결정(스냅샷·연산·복원 대상 id 반환)
+ok 8 - H-13/판정: DIRECT + 원천 일치만 direct 결정(스냅샷·연산·복원 대상 id 반환)
+  ---
+  duration_ms: 0.38714
+  ...
+# Subtest: H-03/판정: DIRECT + 원천 불일치는 source_mismatch
+ok 9 - H-03/판정: DIRECT + 원천 불일치는 source_mismatch
+  ---
+  duration_ms: 0.35708
+  ...
+# Subtest: H-12/판정: 레거시·깨진 봉투는 unverified(다음 행 존재 여부로 추정 근거만 표기), 복원 스냅샷 없음
+ok 10 - H-12/판정: 레거시·깨진 봉투는 unverified(다음 행 존재 여부로 추정 근거만 표기), 복원 스냅샷 없음
+  ---
+  duration_ms: 0.44404
+  ...
+# Subtest: H-11/ID 파싱: 속성 미제공만 absent, 양의 안전 정수만 valid, 나머지 제공값은 전부 invalid
+ok 11 - H-11/ID 파싱: 속성 미제공만 absent, 양의 안전 정수만 valid, 나머지 제공값은 전부 invalid
+  ---
+  duration_ms: 0.4914
+  ...
+# Subtest: 봉투 v2: encode 는 정규화 SHA-256 씰을 붙이고 JSON 왕복·키 순서 무관하게 direct 로 해독한다
+ok 12 - 봉투 v2: encode 는 정규화 SHA-256 씰을 붙이고 JSON 왕복·키 순서 무관하게 direct 로 해독한다
+  ---
+  duration_ms: 2.12804
+  ...
+# Subtest: EXT-R5-11/인코딩: EDIT+대상ID·RESTORE+대상없음/형식오류는 encode 자체를 거부한다
+ok 13 - EXT-R5-11/인코딩: EDIT+대상ID·RESTORE+대상없음/형식오류는 encode 자체를 거부한다
+  ---
+  duration_ms: 0.41299
+  ...
+# Subtest: EXT-R5-11/디코딩: 연산과 대상 ID 가 모순인 봉투 7종은 malformed(OPERATION_TARGET_LINK_MISMATCH) 로 격리된다
+ok 14 - EXT-R5-11/디코딩: 연산과 대상 ID 가 모순인 봉투 7종은 malformed(OPERATION_TARGET_LINK_MISMATCH) 로 격리된다
+  ---
+  duration_ms: 2.34576
+  ...
+# Subtest: EXT-R5-11/선행성: RESTORE 대상 ID 가 자기 자신이거나 미래 행이면 RESTORE_TARGET_NOT_PRECEDING 으로 격리한다
+ok 15 - EXT-R5-11/선행성: RESTORE 대상 ID 가 자기 자신이거나 미래 행이면 RESTORE_TARGET_NOT_PRECEDING 으로 격리한다
+  ---
+  duration_ms: 0.43364
+  ...
+# Subtest: EXT-R5-11/정상 RESTORE: 선행 이력을 가리키는 씰 있는 RESTORE 봉투는 direct 로 유지된다
+ok 16 - EXT-R5-11/정상 RESTORE: 선행 이력을 가리키는 씰 있는 RESTORE 봉투는 direct 로 유지된다
+  ---
+  duration_ms: 0.40483
+  ...
+# Subtest: EXT-R5-12/레거시 형상 충돌: 씰 없는 동형 초안은 직접 스냅샷으로 승격되지 않고 격리된다
+ok 17 - EXT-R5-12/레거시 형상 충돌: 씰 없는 동형 초안은 직접 스냅샷으로 승격되지 않고 격리된다
+  ---
+  duration_ms: 0.15006
+  ...
+# Subtest: EXT-R5-12/위조 씰: 임의의 잘못된 integrity 는 ENVELOPE_INTEGRITY_MISMATCH 로 격리된다
+ok 18 - EXT-R5-12/위조 씰: 임의의 잘못된 integrity 는 ENVELOPE_INTEGRITY_MISMATCH 로 격리된다
+  ---
+  duration_ms: 0.22714
+  ...
+# Subtest: EXT-R5-12/변조 탐지: 씰 있는 봉투의 초안·직후값·원천·연산을 바꾸면 모두 거부된다
+ok 19 - EXT-R5-12/변조 탐지: 씰 있는 봉투의 초안·직후값·원천·연산을 바꾸면 모두 거부된다
+  ---
+  duration_ms: 0.29606
+  ...
+# Subtest: EXT-R5-12/형상: 허용 외 키·필수 키 누락·버전 불일치는 코드별로 격리된다
+ok 20 - EXT-R5-12/형상: 허용 외 키·필수 키 누락·버전 불일치는 코드별로 격리된다
+  ---
+  duration_ms: 0.37509
+  ...
+# Subtest: EXT-R5-12/예약 키: __d03CorrectionHistory 가 있는 자유 형식 객체는 레거시 초안으로 되돌려 읽지 않는다
+ok 21 - EXT-R5-12/예약 키: __d03CorrectionHistory 가 있는 자유 형식 객체는 레거시 초안으로 되돌려 읽지 않는다
+  ---
+  duration_ms: 0.3752
+  ...
+# Subtest: EXT-R5-13/원천 신뢰: 씰로 보호된 source 가 기대 원천과 다르면 조회 restorable=false·복원 source_mismatch
+ok 22 - EXT-R5-13/원천 신뢰: 씰로 보호된 source 가 기대 원천과 다르면 조회 restorable=false·복원 source_mismatch
+  ---
+  duration_ms: 0.27989
+  ...
+# Subtest: EXT-R5-13/분리 보존: afterStored 는 대상 원천 저장 스냅샷만, submittedDraft 는 제출 초안만 담는다
+ok 23 - EXT-R5-13/분리 보존: afterStored 는 대상 원천 저장 스냅샷만, submittedDraft 는 제출 초안만 담는다
+  ---
+  duration_ms: 0.18374
+  ...
+# Subtest: 롤백 분류: 레거시=유지, 정상 봉투=초안 다운그레이드, 비신뢰 봉투=차단(대체 초안 유무 포함)
+ok 24 - 롤백 분류: 레거시=유지, 정상 봉투=초안 다운그레이드, 비신뢰 봉투=차단(대체 초안 유무 포함)
+  ---
+  duration_ms: 0.312409
+  ...
+# Subtest: 롤백 요약: 봉투가 하나라도 남으면 무다운그레이드 롤백 불가, 비신뢰 봉투가 있으면 다운그레이드 후에도 불가
+ok 25 - 롤백 요약: 봉투가 하나라도 남으면 무다운그레이드 롤백 불가, 비신뢰 봉투가 있으면 다운그레이드 후에도 불가
+  ---
+  duration_ms: 0.24971
+  ...
+# Subtest: HT-01 동일 공시·동일 원천의 정상 직접 스냅샷 → 귀속 verified·DIRECT_SNAPSHOT·restorable
+ok 26 - HT-01 동일 공시·동일 원천의 정상 직접 스냅샷 → 귀속 verified·DIRECT_SNAPSHOT·restorable
+  ---
+  duration_ms: 1.95959
+  ...
+# Subtest: HT-02 동일 공시·다른 원천 → 귀속은 verified, 원천 불일치로 restorable=false·SOURCE_MISMATCH
+ok 27 - HT-02 동일 공시·다른 원천 → 귀속은 verified, 원천 불일치로 restorable=false·SOURCE_MISMATCH
+  ---
+  duration_ms: 0.43923
+  ...
+# Subtest: HT-03 다른 공시의 이력과 데이터가 잘못 연결된 상태 → RECEIPT/DISCLOSURE 범위 불일치로 격리
+ok 28 - HT-03 다른 공시의 이력과 데이터가 잘못 연결된 상태 → RECEIPT/DISCLOSURE 범위 불일치로 격리
+  ---
+  duration_ms: 1.5377
+  ...
+# Subtest: HT-04 선행 ID이지만 실제 대상 이력이 존재하지 않는 상태 → scopeComplete 에서 RESTORE_TARGET_MISSING
+ok 29 - HT-04 선행 ID이지만 실제 대상 이력이 존재하지 않는 상태 → scopeComplete 에서 RESTORE_TARGET_MISSING
+  ---
+  duration_ms: 0.46259
+  ...
+# Subtest: HT-05 선행 ID이지만 다른 공시의 이력을 참조한 상태 → RESTORE_TARGET_FOREIGN_SCOPE
+ok 30 - HT-05 선행 ID이지만 다른 공시의 이력을 참조한 상태 → RESTORE_TARGET_FOREIGN_SCOPE
+  ---
+  duration_ms: 0.41186
+  ...
+# Subtest: HT-06 이전 저장 이력과 실제 복원 결과의 출처 불일치 → RESTORE_SOURCE_ATTRIBUTION_MISMATCH
+ok 31 - HT-06 이전 저장 이력과 실제 복원 결과의 출처 불일치 → RESTORE_SOURCE_ATTRIBUTION_MISMATCH
+  ---
+  duration_ms: 0.25503
+  ...
+# Subtest: HT-07 이력 ID를 전달하지 않는 호출부 — describe 는 fail-closed, resolve 는 내용 direct + 귀속 미검증 플래그
+ok 32 - HT-07 이력 ID를 전달하지 않는 호출부 — describe 는 fail-closed, resolve 는 내용 direct + 귀속 미검증 플래그
+  ---
+  duration_ms: 0.3119
+  ...
+# Subtest: HT-08 레거시 이력과 신규 이력이 혼재하는 조회 — 행별로 귀속·신뢰 근거를 분리해 표시한다
+ok 33 - HT-08 레거시 이력과 신규 이력이 혼재하는 조회 — 행별로 귀속·신뢰 근거를 분리해 표시한다
+  ---
+  duration_ms: 0.25369
+  ...
+1..33
+# tests 33
+# suites 0
+# pass 33
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 99.333934

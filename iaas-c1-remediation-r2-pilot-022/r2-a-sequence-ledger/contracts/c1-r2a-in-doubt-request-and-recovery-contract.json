@@ -1,0 +1,143 @@
+{
+ "record_type": "IAAS_C1_R2A_IN_DOUBT_REQUEST_AND_RECOVERY_CONTRACT",
+ "schema": "iaas-c1-r2a.in-doubt-request-recovery.1",
+ "generated_at_kst": "2026-12-31T15:45:00+09:00",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2/R2-A",
+ "subunit": "R2-A",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-021",
+ "status": "R2A_DESIGN_ONLY_NOT_IMPLEMENTED",
+ "approval_issued": false,
+ "addressed_findings": [
+  "C1R1-N01",
+  "C1R1-N03",
+  "C1R1-N07"
+ ],
+ "boundary": {
+  "approval_issued": false,
+  "PRE_A": "NOT_RUN",
+  "PRE_A_SATISFIED": 0,
+  "HK_D7": "NOT_ISSUED",
+  "HK_D7_ISSUANCE_AUTHORIZED": false,
+  "REAL_663_EXECUTION_AUTHORIZED": false,
+  "REAL_EXECUTION_LAYER_READY": false,
+  "EXECUTION": "BLOCKED",
+  "REAL_663": "NOT_RUN",
+  "C1_IMPLEMENTATION": "NOT_IMPLEMENTED",
+  "ADDITIONAL_CHARGE_CEILING_MICROUSD": 0,
+  "ACTUAL_BILLING_MICROUSD": null,
+  "D03_ISOLATED": true,
+  "D03_MIXED": false
+ },
+ "title_ko": "소비 요청 미확인(in-doubt/unknown) 상태의 영속 근거(CRR·CRO) 및 복구 규칙",
+ "sequence_id": "C1-R2A-SEQ-1",
+ "purpose": "A1 이전 공백(소비 커밋 이후 HK A1 이전)에서 원장이 이전 상태로 회귀해도 '이 승인으로 소비 요청이 이미 개시됐다'는 사실을 원장 이력과 독립적으로 보존하고, 미확인 상태의 자동 재소비를 금지한다(C1R1-N01 반례 A).",
+ "storage": {
+  "repository": "rhk103-iaas-lab/iaas-evidence (기존 원장 쓰기 자격과 동일 저장소, 새 자격 없음)",
+  "branch": "consumption-requests/v1 (orphan branch — ledger/v1과 이력·ref가 분리되어 ledger/v1 브랜치 롤백으로 지워지지 않음)",
+  "records": {
+   "consumption_request_record": "requests/<approval_record_id>/<request_seq>.json (create-only, 최초 기록자가 CAS로 승리)",
+   "consumption_request_outcome": "request_outcomes/<approval_record_id>/<request_seq>.json (create-only)"
+  },
+  "write_method": "GraphQL createCommitOnBranch + expectedHeadOid = consumption-requests/v1 현재 head (R1 CAS 단일 방식 유지). 실패 시 자동 재시도 0·자동 fallback 0.",
+  "independence_limit": "consumption-requests/v1은 ledger/v1 브랜치 롤백에는 독립이지만, 같은 저장소 쓰기 자격에 의한 저장소 전체 재작성·복원에는 독립이 아니다. 후자는 A1/A2 앵커 탐지 대상이며, 앵커가 없기 전에는 CRR 브랜치 자체가 유일한 흔적이다. 이 범위를 과장하지 않는다(freshness_scope: contracts/c1-r2a-anchor-cadence-contract.json)."
+ },
+ "consumption_request_record_schema": {
+  "record_type": "IAAS_C1_CONSUMPTION_REQUEST",
+  "schema": "iaas-c1-r2a.consumption-request.1",
+  "fields": [
+   "request_id (sha256 기반 결정적 식별자: approval_record_id·request_seq·execution_id·requester run_id로 계산)",
+   "request_seq (정수, 1부터)",
+   "approval_record_id",
+   "approval_record_commit_sha",
+   "approval_sha256",
+   "execution_id",
+   "execution_plan_sha256",
+   "requester_identity {repository, workflow_ref, workflow_sha, event, run_id, run_attempt, runner_name, actor, ref}",
+   "requested_at_utc",
+   "pre_consumption_ledger_head_oid",
+   "intent = CONSUME_APPROVAL_ONCE_FOR_EXECUTION_PLAN",
+   "state_at_creation = REQUESTED"
+  ]
+ },
+ "consumption_request_outcome_schema": {
+  "record_type": "IAAS_C1_CONSUMPTION_REQUEST_OUTCOME",
+  "schema": "iaas-c1-r2a.consumption-request-outcome.1",
+  "fields": [
+   "request_id",
+   "outcome",
+   "consumption_commit_oid (CONSUMED_COMMITTED일 때 필수, 아니면 null)",
+   "observed_ledger_head_oid",
+   "outcome_reason",
+   "recorded_at_utc",
+   "recorder_identity"
+  ],
+  "outcome_values": [
+   "CONSUMED_COMMITTED",
+   "NOT_CONSUMED_CAS_CONFLICT_CONFIRMED",
+   "NOT_CONSUMED_ELIGIBILITY_LOST_CONFIRMED",
+   "IN_DOUBT_OUTCOME_UNKNOWN"
+  ]
+ },
+ "consumption_commit_requirements": {
+  "single_commit": "approvals/<approval_record_id>.json + executions/<execution_id>.json + transitions.jsonl + events.jsonl 을 expectedHeadOid=H_observed 단일 CAS 커밋(C_consume)에 기록한다.",
+  "consumption_record_fields": [
+   "approval_record_id",
+   "approval_sha256",
+   "execution_id",
+   "execution_plan_sha256",
+   "c1_binding_sha256",
+   "consumption_request_id (CRR.request_id)",
+   "consumption_request_seq",
+   "consumed_by_run_identity",
+   "consumed_at_utc",
+   "approval_consumption_scope = EXECUTION_PLAN"
+  ],
+  "readback": "커밋 응답 C_consume에 대해 head==C_consume, 파일 존재·내용·해시 체인을 재조회 확인한다. readback 실패 → CRO는 IN_DOUBT_OUTCOME_UNKNOWN 또는 미기록 → IN_DOUBT.",
+  "outcome_recording": "readback 성공 후 consumption-requests/v1에 CRO를 기록한다(CONSUMED_COMMITTED, consumption_commit_oid=C_consume). CAS 충돌처럼 커밋이 생성되지 않았음이 확정된 경우에만 NOT_CONSUMED_CAS_CONFLICT_CONFIRMED."
+ },
+ "derived_consumption_state": {
+  "states": [
+   "NOT_REQUESTED",
+   "REQUEST_ONLY_NOT_CONSUMED_CONFIRMED",
+   "CONSUMED_CONFIRMED",
+   "IN_DOUBT",
+   "ROLLBACK_SUSPECTED",
+   "READ_FAILURE_BLOCKED"
+  ],
+  "derivation_rules_ordered": [
+   {"order": 1, "check_id": "CR-READ-1", "when": "consumption-requests/v1 또는 ledger/anchor 읽기 실패", "state": "READ_FAILURE_BLOCKED", "effect": "fail-closed, 소비·실행 0"},
+   {"order": 2, "check_id": "CR-AN-1", "when": "최신 앵커(latest_consumption_receipt/approval_consumption_digest)가 이 승인의 소비를 지시하나 현재 ledger head에 approvals/<id>.json이 없거나 digest 불일치", "state": "ROLLBACK_SUSPECTED", "effect": "차단, HK 보고"},
+   {"order": 3, "check_id": "CR-IND-2", "when": "CRO.outcome == CONSUMED_COMMITTED인데 현재 ledger head에 approvals/<id>.json이 없거나 request_id·consumption_commit_oid가 불일치", "state": "IN_DOUBT", "effect": "차단, HK 전용 복구"},
+   {"order": 4, "check_id": "CR-CON-1", "when": "현재 ledger head에 approvals/<id>.json이 존재하고 그 request_id가 CRR과 일치", "state": "CONSUMED_CONFIRMED", "effect": "소비 확정 — 재소비 영구 금지, Phase-2는 A1 경로로만"},
+   {"order": 5, "check_id": "CR-HK-1", "when": "HK 해소 레코드 consumption_outcome_resolution == CONFIRMED_CONSUMED", "state": "CONSUMED_CONFIRMED", "effect": "소비 확정 — 재소비 영구 금지"},
+   {"order": 6, "check_id": "CR-IND-3", "when": "ledger head에 approvals/<id>.json이 있으나 대응 CRR이 없거나 request_id 불일치", "state": "IN_DOUBT", "effect": "차단, HK 보고"},
+   {"order": 7, "check_id": "CR-IND-1", "when": "CRR이 존재하나 CRO가 없거나 outcome == IN_DOUBT_OUTCOME_UNKNOWN", "state": "IN_DOUBT", "effect": "차단, HK 전용 복구"},
+   {"order": 8, "check_id": "CR-OK-1", "when": "CRR의 최신 request_seq에 CRO가 있고 outcome ∈ {NOT_CONSUMED_CAS_CONFLICT_CONFIRMED, NOT_CONSUMED_ELIGIBILITY_LOST_CONFIRMED}이며 ledger head에 소비 기록·앵커 소비 지시 없음", "state": "REQUEST_ONLY_NOT_CONSUMED_CONFIRMED", "effect": "새 request_seq로 재요청 가능(새 HK dispatch의 run으로만)"},
+   {"order": 9, "check_id": "CR-OK-2", "when": "CRR·CRO·ledger 소비 기록·앵커 소비 지시 모두 없음", "state": "NOT_REQUESTED", "effect": "소비 자격 평가 진행 가능(S04)"}
+  ]
+ },
+ "recovery_rules": [
+  "RG-01: 상태가 IN_DOUBT·ROLLBACK_SUSPECTED·READ_FAILURE_BLOCKED이면 실행자는 새 CRR 생성·소비 커밋·Phase-2 진입을 모두 금지한다. 자동 재소비·자동 재시도 0.",
+  "RG-02: 복구 권한은 HK 전용이다. HK는 iaas-anchors에 해소 레코드를 커밋한다(anchor_kind=A1_CONSUMPTION_OWNERSHIP의 해소 필드: resolution_of_request_id, consumption_outcome_resolution ∈ {CONFIRMED_CONSUMED, CONFIRMED_NOT_CONSUMED}, resolution_at_utc, issued_by_actor=HK). 해소 레코드는 A2 필수 시점에 포함된다.",
+  "RG-03: CONFIRMED_CONSUMED 판정 시 — 승인은 이미 소비된 것으로 영구 확정한다. approvals/<id>.json이 소실됐다면 HK가 올바른 head로 복원하거나 앵커에 소비 사실을 고정한다. 승인 재사용 절대 금지. 새 시도는 새 승인(HK-D7 재발급)으로만.",
+  "RG-04: CONFIRMED_NOT_CONSUMED 판정 시 — 소비가 없었음이 HK에 의해 확인된 경우에만, HK가 새 Phase-1 workflow_dispatch를 실행해 request_seq+1 CRR을 만들 수 있다. 이전 run의 자동 재개·자동 재시도는 여전히 금지.",
+  "RG-05: 증거 부재를 '미소비'로 추정하지 않는다. CRR 브랜치 읽기 실패·CRO 부재·ledger head 불일치는 모두 IN_DOUBT 또는 READ_FAILURE_BLOCKED로 처리한다.",
+  "RG-06: 모르는 값은 null 또는 명시적 UNKNOWN으로 기록하며 0/false로 채우지 않는다.",
+  "RG-07: 소비 요청 CRR 자체는 승인 자체를 소비하지 않는다. 소비는 S06 커밋(approvals/<id>.json)으로만 발생한다.",
+  "RG-08: CRR·CRO·해소 레코드는 append-only·create-only이며 삭제·수정하지 않는다.",
+  "RG-09: CRR의 requester_identity(run_id·run_attempt)와 일치하는 실행자만 그 request_seq의 소비 커밋(S06)을 시도할 수 있다. 다른 run은 CRR을 보아도 소비를 시도하지 않는다."
+ ],
+ "verification_checks": {
+  "P1-R7": {"phase": "VM_1", "rule": "consumption-requests/v1을 읽어 derived_consumption_state를 계산한다. 상태가 NOT_REQUESTED 또는 REQUEST_ONLY_NOT_CONSUMED_CONFIRMED일 때만 소비 자격 통과. 그 외(IN_DOUBT·CONSUMED_CONFIRMED·ROLLBACK_SUSPECTED·READ_FAILURE_BLOCKED)는 차단.", "on_fail": "BLOCKED (exit 78), 소비 0"},
+  "P1-R9": {"phase": "VM_1", "rule": "request_seq 단조 증가 확인: 기존 CRR의 모든 request_seq < 새 seq, 기존 모든 CRR에 터미널 CRO(NOT_CONSUMED_* 확인 완료) 존재. 새 request_seq = max(기존)+1.", "on_fail": "BLOCKED, 소비 0"},
+  "CR-IND-1": {"phase": "ANY_READER", "rule": "CRR 존재 + CRO 부재/UNKNOWN → IN_DOUBT.", "on_fail": "차단·HK 보고"},
+  "CR-IND-2": {"phase": "ANY_READER", "rule": "CRO CONSUMED_COMMITTED ↔ 현재 ledger 소비 기록 불일치 → IN_DOUBT/ROLLBACK_SUSPECTED.", "on_fail": "차단·HK 보고"},
+  "CR-IND-3": {"phase": "ANY_READER", "rule": "ledger에 approvals/<id>.json이 있으나 대응 CRR이 없거나 request_id 불일치 → IN_DOUBT.", "on_fail": "차단·HK 보고"},
+  "CR-HK-1": {"phase": "ANY_READER", "rule": "HK 해소 레코드 consumption_outcome_resolution == CONFIRMED_CONSUMED 확인.", "on_fail": "CONSUMED 확정"},
+  "CR-READ-1": {"phase": "ANY_READER", "rule": "CRR 브랜치 또는 원장·앵커 읽기 실패 → fail-closed.", "on_fail": "차단"},
+  "CR-AN-1": {"phase": "ANY_READER", "rule": "앵커가 소비를 지시하는데 원장에 없음 → ROLLBACK_SUSPECTED.", "on_fail": "차단·HK 보고"},
+  "CR-CON-1": {"phase": "ANY_READER", "rule": "소비 기록 존재 및 request_id 일치 확인.", "on_fail": "재소비 금지"},
+  "CR-OK-1": {"phase": "VM_1", "rule": "터미널 NOT_CONSUMED CRO 확인.", "on_fail": "차단"},
+  "CR-OK-2": {"phase": "VM_1", "rule": "CRR·CRO·소비·앵커 소비 지시 부재 확인.", "on_fail": "차단"}
+ }
+}

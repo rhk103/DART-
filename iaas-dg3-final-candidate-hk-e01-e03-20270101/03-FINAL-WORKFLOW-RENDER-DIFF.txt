@@ -1,0 +1,60 @@
+IAAS DG-3 FINAL CANDIDATE WORKFLOW — RENDER DIFF AND BYTE-IDENTITY RECORD
+========================================================================================
+case                       : IAAS-DG3-FINAL-CANDIDATE-HK-E01-E03-20270101
+template                   : 01-PROBE-WORKFLOW.yml  (IAAS DG-3 PREP R2.2 baseline, commit 238788db5768eeec553516168f7ea488b8d3200b)
+template sha256            : f6b8a60945cbb6af20023607f6e1aeb45841e965ef5dd947a651e06e37511f6b
+template bytes / lines     : 24034 / 675
+renderer                   : tests/render_final_candidate.py  (R2.2 baseline, renderer id iaas.dg3.render_final_candidate.2)
+renderer sha256            : 2d888b146ff3e1d5b047b003e89901a6919b1dfa3a8e5d6725e40db5812ee6ae
+renderer invocation        : python3 tests/render_final_candidate.py --template 01-PROBE-WORKFLOW.yml \
+                               --out 01-PROBE-WORKFLOW-FINAL-CANDIDATE.yml \
+                               --repo-id 1512639701 --actor-id 348796223 \
+                               --expected-template-sha256 f6b8a60945cbb6af20023607f6e1aeb45841e965ef5dd947a651e06e37511f6b
+output                     : 01-PROBE-WORKFLOW-FINAL-CANDIDATE.yml
+output sha256              : 2931be02f79f6f057ba39515e30c7b564bb30ed52661cc94f02b3cdaec39f7a1
+output bytes / lines       : 24004 / 675   (bytes delta -30 B = replacement length delta only)
+
+HK-E01 CONFIRMED PINS
+  repo_numeric_id          : 1512639701   (2 sites: job if-gate line 48, Bash guard line 79)
+  hk_numeric_id            : 348796223    (2 sites: job if-gate line 49, Bash guard line 80)
+  org_numeric_id           : 373910632    (evidence / approval-card pin; not referenced inside the workflow YAML)
+  default_branch           : main         (already literal refs/heads/main in template; no substitution needed)
+
+RENDER VERIFICATION
+  template_sha256_verified : true
+  placeholders_before      : REPOSITORY_NUMERIC_ID=2, HK_NUMERIC_ID=2
+  placeholders_after       : REPOSITORY_NUMERIC_ID=0, HK_NUMERIC_ID=0
+  changed_line_count       : 4 of 675  -> lines 48, 49, 79, 80 only
+  line_count_unchanged     : true (675 == 675)
+  reverse_substitution == template byte-for-byte : true  (reverse_equal=true: all other 671 lines byte-identical)
+  yaml.safe_load parse     : OK  (job capability-probe x1, step x1, runs-on ubuntu-24.04, workflow_dispatch inputs probe_id, expected_sha)
+  template header comment  : line 16 comment "HK-E01 confirmation pending" left unchanged (frozen template bytes; renderer forbids edits outside the 4 pin lines)
+  expected_sha (dispatch input) : NOT YET DEFINED — to be set to the registered DG-3 workflow commit SHA after HK approval 2 / HK-E04
+  registry / dispatch      : NONE (0 workflow registrations, 0 workflow_dispatch)
+
+UNIFIED DIFF (unified format, template -> final candidate, context=3)
+----------------------------------------------------------------------------------------
+--- a/01-PROBE-WORKFLOW.yml (R2.2 template, sha256 f6b8a609...)
++++ b/01-PROBE-WORKFLOW-FINAL-CANDIDATE.yml (final candidate, sha256 2931be02...)
+@@ -45,8 +45,8 @@
+     if: >-
+       github.event_name == 'workflow_dispatch' &&
+       github.repository == 'rhk103-iaas-lab/iaas-sim' &&
+-      github.repository_id == 'REPOSITORY_NUMERIC_ID' &&
+-      github.actor_id == 'HK_NUMERIC_ID' &&
++      github.repository_id == '1512639701' &&
++      github.actor_id == '348796223' &&
+       github.actor == github.triggering_actor &&
+       github.ref == 'refs/heads/main' &&
+       github.run_attempt == 1 &&
+@@ -76,8 +76,8 @@
+           test "$GITHUB_REPOSITORY" = "rhk103-iaas-lab/iaas-sim"
+           test "$GITHUB_REF" = "refs/heads/main"
+           test "$DG3_PROBE_ID" = "DG3-PROBE-001"
+-          test "$DG3_REPO_ID" = "REPOSITORY_NUMERIC_ID"
+-          test "$DG3_ACTOR_ID" = "HK_NUMERIC_ID"
++          test "$DG3_REPO_ID" = "1512639701"
++          test "$DG3_ACTOR_ID" = "348796223"
+ 
+           test "$GITHUB_RUN_ATTEMPT" = "1"
+           test "$GITHUB_SHA" = "$DG3_EXPECTED_SHA"

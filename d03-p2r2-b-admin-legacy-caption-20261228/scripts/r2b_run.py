@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""D-03 R2-B isolated runner (sandbox only, port 55440).
+
+Commands:
+  init
+  script --tag T --file <node script> [--timeout 220]
+  f6 --tag T [--timeout 220]
+"""
+import argparse, json, os, secrets, socket, subprocess, sys, time
+from datetime import datetime, timezone, timedelta
+
+KST = timezone(timedelta(hours=9))
+def now(): return datetime.now(KST).isoformat(timespec="seconds")
+
+BASE = "/workspace/.tmp/d03_r2b"
+SYSROOT = f"{BASE}/pgsetup/sysroot"
+PGHOME = f"{SYSROOT}/usr/lib/postgresql/18/bin"
+PGDATA = f"{BASE}/pgdata"
+RUN = f"{BASE}/run"
+PORT = 55440
+ROLE = "r2b_test"
+DB = "r2b_test"
+TREE = f"{BASE}/dart"
+PW_FILE = f"{RUN}/r2b_test.pw"
+SCRIPTS = f"{BASE}/scripts"
+RES = f"{BASE}/results"
+NODE = "/workspace/.tools/node22/bin/node"
+PSQL = "/usr/bin/psql"
+
+def pg_env(extra=None):
+    e = dict(os.environ)
+    e.update({
+        "LD_LIBRARY_PATH": f"{SYSROOT}/usr/lib/x86_64-linux-gnu",
+        "LD_PRELOAD": f"{SYSROOT}/usr/lib/x86_64-linux-gnu/libnss_wrapper.so",
+        "NSS_WRAPPER_PASSWD": f"{RUN}/passwd",
+        "NSS_WRAPPER_GROUP": f"{RUN}/group",
+        "PATH": f"{PGHOME}:/usr/local/bin:/usr/bin:/bin",
+    })
+    if extra: e.update(extra)
+    return e
+
+def port_free(port=PORT):
+    s = socket.socket()
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("127.0.0.1", port)); return True
+    except OSError: return False
+    finally: s.close()
+
+def psql_super(sql=None, input_file=None, db=DB, tuples=False):
+    cmd = [PSQL, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-h", RUN, "-p", str(PORT), "-U", "postgres", "-d", db]
+    if tuples: cmd.append("-At")
+    if sql is not None: cmd += ["-c", sql]
+    if input_file: cmd += ["-f", input_file]
+    return subprocess.run(cmd, env=pg_env(), capture_output=True, text=True, timeout=120)
+
+def psql_role(sql=None, input_file=None, tuples=False, extra_args=None):
+    cmd = [PSQL, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-h", RUN, "-p", str(PORT), "-U", ROLE, "-d", DB]
+    if tuples: cmd.append("-At")
+    if extra_args: cmd += extra_args
+    if sql is not None: cmd += ["-c", sql]
+    if input_file: cmd += ["-f", input_file]
+    return subprocess.run(cmd, env=pg_env(), capture_output=True, text=True, timeout=180)
+
+def start_server(tag, verify_tcp=True):
+    for p in [f"{PGDATA}/postmaster.pid", f"{RUN}/.s.PGSQL.{PORT}", f"{RUN}/.s.PGSQL.{PORT}.lock"]:
+        try: os.unlink(p)
+        except FileNotFoundError: pass
+    log = f"{RUN}/postgres-{tag}.log"
+    try: os.unlink(log)
+    except FileNotFoundError: pass
+    r = subprocess.run([f"{PGHOME}/pg_ctl", "-D", PGDATA, "-l", log, "-w", "-t", "60", "start"],
+                       env=pg_env(), capture_output=True, text=True, timeout=90)
+    if r.returncode != 0:
+        raise RuntimeError(f"pg_ctl start failed rc={r.returncode}: {r.stdout} {r.stderr}")
+    if verify_tcp:
+        pw = open(PW_FILE).read().strip()
+        r2 = subprocess.run([PSQL, "-X", "-At", "-h", "127.0.0.1", "-p", str(PORT), "-U", ROLE, "-d", DB, "-c", "select 1"],
+                            env=pg_env({"PGPASSWORD": pw}), capture_output=True, text=True, timeout=20)
+        if r2.returncode != 0 or r2.stdout.strip() != "1":
+            raise RuntimeError(f"TCP auth verify failed: {r2.stdout} {r2.stderr}")
+    return log
+
+def stop_server():
+    r = subprocess.run([f"{PGHOME}/pg_ctl", "-D", PGDATA, "-m", "fast", "-w", "-t", "60", "stop"],
+                       env=pg_env(), capture_output=True, text=True, timeout=90)
+    return {"rc": r.returncode, "stdout": r.stdout.strip(), "stderr": r.stderr.strip()}
+
+def reset_schema():
+    r = psql_role(sql=f"DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION {ROLE};")
+    if r.returncode != 0: raise RuntimeError(f"reset schema failed: {r.stderr[:800]}")
+    schema = f"{TREE}/tests/fixtures/local-db-schema.sql"
+    r = psql_role(extra_args=["-c", "SET check_function_bodies = false"], input_file=schema)
+    if r.returncode != 0: raise RuntimeError(f"schema apply failed: {r.stderr[:800]}")
+    r = psql_role(sql="INSERT INTO dart_bot_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;")
+    if r.returncode != 0: raise RuntimeError(f"seed failed: {r.stderr[:800]}")
+    r = psql_role(sql="select count(*) from information_schema.tables where table_schema='public';", tuples=True)
+    try: return int(r.stdout.strip() or 0)
+    except Exception: return None
+
+def redact(text, pw):
+    return text.replace(pw, "***") if pw else text
+
+def base_env(url, out_dir):
+    return {
+        "PATH": "/workspace/.tools/node22/bin:/usr/local/bin:/usr/bin:/bin",
+        "HOME": "/workspace", "LANG": "C.UTF-8", "NO_COLOR": "1", "FORCE_COLOR": "0",
+        "NODE_OPTIONS": f"--import {SCRIPTS}/r1g_egress_guard.mjs",
+        "NODE_ENV": "test", "DATABASE_URL": url, "TEST_CLIENT_DATABASE_URL": url,
+        "SESSION_SECRET": "dart-test-session-secret", "TELEGRAM_BOT_TOKEN": "123456789:dart-test-bot-token",
+        "GEMINI_API_KEY": "dart-test-gemini-key", "DART_API_KEY": "dart-test-dart-key",
+        "TELEGRAM_CHUNK_RETRY": "off", "R1G_EGRESS_LOG": os.environ.get("R1G_EGRESS_LOG", ""),
+        "LD_LIBRARY_PATH": "/workspace/.tools/pw-libs",
+        "R2B_TREE": TREE, "R2B_OUT_DIR": out_dir, "R2B_PORT": str(PORT), "R2B_RUN_DIR": RUN,
+        "R2B_EGRESS_LOG": f"{out_dir}/egress.jsonl", "R2B_HTTP_LOG": f"{out_dir}/http.jsonl",
+    }
+
+def run_node(args, tag, out_dir, timeout):
+    os.makedirs(out_dir, exist_ok=True)
+    if not port_free():
+        raise SystemExit(f"PRECHECK FAILED: port {PORT} not free")
+    log = start_server(tag)
+    pw = open(PW_FILE).read().strip()
+    url = f"postgres://{ROLE}:{pw}@127.0.0.1:{PORT}/{DB}"
+    t0 = time.time(); rc = None; timed_out = False
+    try:
+        tables = reset_schema()
+        env = base_env(url, out_dir)
+        env["R2B_TABLES"] = str(tables)
+        env["R2B_TAG"] = tag
+        env["R2B_SCRIPTS"] = SCRIPTS
+        for p in (env["R2B_EGRESS_LOG"], env["R2B_HTTP_LOG"]):
+            if os.path.exists(p): os.unlink(p)
+        node_log = f"{out_dir}/node.log"
+        prot = subprocess.Popen([NODE, *args], cwd=f"{TREE}/artifacts/api-server", env=env,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            out, _ = prot.communicate(timeout=timeout); rc = prot.returncode
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            try: os.killpg(prot.pid, 9)
+            except Exception: pass
+            out, _ = prot.communicate(timeout=10); rc = prot.returncode
+        text = redact(out.decode("utf-8", "replace"), pw)
+        open(node_log, "w").write(text)
+        print("NODE_TAIL:", "\n".join(text.splitlines()[-10:])[-2000:], flush=True)
+    finally:
+        st = stop_server()
+        try: open(f"{out_dir}/postgres-server.log", "w").write(redact(open(log, errors="replace").read(), pw))
+        except Exception: pass
+        summary = {"tag": tag, "exitCode": rc, "timedOut": timed_out, "durationSec": round(time.time() - t0, 1),
+                   "stop": st, "portFree": port_free(), "postmasterPidExists": os.path.exists(f"{PGDATA}/postmaster.pid"),
+                   "httpCalls": sum(1 for _ in open(env["R2B_HTTP_LOG"])) if os.path.exists(env["R2B_HTTP_LOG"]) else 0,
+                   "egressBlocked": sum(1 for _ in open(env["R2B_EGRESS_LOG"])) if os.path.exists(env["R2B_EGRESS_LOG"]) else 0}
+        with open(f"{out_dir}/summary.json", "w") as fh: json.dump(summary, fh, ensure_ascii=False, indent=1)
+        print("RUN_SUMMARY:", json.dumps(summary, ensure_ascii=False), flush=True)
+    return rc
+
+def cmd_script(args):
+    script = args.file if os.path.isabs(args.file) else f"{SCRIPTS}/{args.file}"
+    out_dir = f"{RES}/{args.tag}"
+    os.makedirs(out_dir, exist_ok=True)
+    for p in (f"{out_dir}/egress.jsonl", f"{out_dir}/http.jsonl"):
+        if os.path.exists(p): os.unlink(p)
+    os.environ["R1G_EGRESS_LOG"] = f"{out_dir}/egress.jsonl"
+    rc = run_node([script], args.tag, out_dir, args.timeout)
+    # attach egress/http counts after path set by child
+    sys.exit(rc if rc is not None else 1)
+
+def cmd_f6(args):
+    out_dir = f"{RES}/{args.tag}"
+    os.makedirs(out_dir, exist_ok=True)
+    if not port_free():
+        raise SystemExit(f"PRECHECK FAILED: port {PORT} not free")
+    log = start_server(args.tag)
+    pw = open(PW_FILE).read().strip()
+    url = f"postgres://{ROLE}:{pw}@127.0.0.1:{PORT}/{DB}"
+    t0 = time.time(); rc = None; timed_out = False
+    try:
+        tables = reset_schema()
+        http_log = f"{out_dir}/f6.http.jsonl"; egress_log = f"{out_dir}/f6.egress.jsonl"; out_json = f"{out_dir}/f6.json"
+        for p in (http_log, egress_log, out_json):
+            if os.path.exists(p): os.unlink(p)
+        env = base_env(url, out_dir)
+        env.update({"NODE_OPTIONS": f"--import {SCRIPTS}/f6_egress_guard.mjs --import {SCRIPTS}/f6_http_probe.mjs",
+                    "F6_HTTP_LOG": http_log, "F6_EGRESS_LOG": egress_log, "F6_TREE": TREE, "F6_OUT": out_json, "F6_TABLES": str(tables)})
+        node_log = f"{out_dir}/f6-node.log"
+        prot = subprocess.Popen([NODE, f"{SCRIPTS}/f6_verify.mjs"], cwd=f"{TREE}/artifacts/api-server", env=env,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            out, _ = prot.communicate(timeout=args.timeout); rc = prot.returncode
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            try: os.killpg(prot.pid, 9)
+            except Exception: pass
+            out, _ = prot.communicate(timeout=10); rc = prot.returncode
+        text = redact(out.decode("utf-8", "replace"), pw)
+        open(node_log, "w").write(text)
+        print("NODE_TAIL:", "\n".join(text.splitlines()[-4:])[-1200:], flush=True)
+    finally:
+        st = stop_server()
+        try: open(f"{out_dir}/postgres-server.log", "w").write(redact(open(log, errors="replace").read(), pw))
+        except Exception: pass
+        try:
+            res = json.load(open(out_json))
+            print("F6_SUMMARY:", json.dumps(res.get("summary") or {}, ensure_ascii=False)[:1200])
+        except Exception as e:
+            print("F6_OUT_PARSE_ERR", e)
+        summary = {"tag": args.tag, "exitCode": rc, "timedOut": timed_out, "durationSec": round(time.time() - t0, 1),
+                   "stop": st, "portFree": port_free(), "postmasterPidExists": os.path.exists(f"{PGDATA}/postmaster.pid"),
+                   "httpCalls": sum(1 for _ in open(http_log)) if os.path.exists(http_log) else 0,
+                   "egressBlocked": sum(1 for _ in open(egress_log)) if os.path.exists(egress_log) else 0}
+        with open(f"{out_dir}/summary.json", "w") as fh: json.dump(summary, fh, ensure_ascii=False, indent=1)
+        print("RUN_SUMMARY:", json.dumps(summary, ensure_ascii=False), flush=True)
+    sys.exit(rc if rc is not None else 1)
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd")
+    s = sub.add_parser("script"); s.add_argument("--tag", required=True); s.add_argument("--file", required=True); s.add_argument("--timeout", type=int, default=220)
+    f6 = sub.add_parser("f6"); f6.add_argument("--tag", required=True); f6.add_argument("--timeout", type=int, default=220)
+    a = ap.parse_args()
+    if a.cmd == "script": cmd_script(a)
+    elif a.cmd == "f6": cmd_f6(a)
+    else: ap.print_help()
+
+if __name__ == "__main__":
+    main()

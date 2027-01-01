@@ -1,0 +1,11 @@
+NODE_TAIL: PASS 가드 check: 봉투 잔존으로 롤백 차단(rc=2) · direct 4·untrusted 1·legacy 1
+PASS 가드 downgrade(기본): 비신뢰 봉투가 있어 차단(rc=3) · DB 무변경(봉투 5행 유지)
+PASS 가드 downgrade(--allow-untrusted): 봉투 0행 · direct 4행은 submittedDraft 로 · 비신뢰 1행은 대체 초안으로 · 레거시 불변 · 아카이브 sha256 기록
+PASS 가드 restore-backup: 아카이브로 원 봉투 정확히 복원(봉투 5행·값 일치)
+PASS 가드 downgrade 2회차: 봉투 0행(롤백 가능 상태)
+PASS 다운그레이드 후 HEAD GET: 이력#1 correctedExtracted = 평문 제출 초안(봉투 키 없음)
+PASS 다운그레이드 후 HEAD 구 UI 복구 시뮬레이션: 200 · 저장 extracted 는 평문 초안(봉투 오염 없음)
+PASS 다운그레이드 후 R4-G 재확인 전 상태 복원·재다운그레이드 성공
+PASS 다운그레이드 후 R4-G GET: submittedDraft·correctedExtracted = 평문 제출 초안(봉투 키 없음)
+SUMMARY {"total":22,"pass":18,"fail":4,"failed":["Report A 이력 2건 모두 봉투 v2 + integrity 씰 보유","HEAD GET 이력: 신규 봉투를 해독하지 않고 correctedExtracted 로 그대로 노출(봉투 객체 = 일반 초안으로 오인)","HEAD 구 UI 복구 시뮬레이션 POST: 봉투를 extracted 로 보내면 200 후 보고서 extracted 에 봉투가 저장됨(오염 실측)","R4-G GET 이력: submittedDraft·correctedExtracted 가 봉투 객체(관리자 제출 초안으로 오인), afterStoredBasis 는 추정값"]}
+RUN_SUMMARY: {"tag": "rollback-final", "exitCode": 1, "timedOut": false, "durationSec": 3.9, "stop": {"rc": 0, "stdout": "waiting for server to shut down.... done\nserver stopped", "stderr": ""}, "portFree": true, "postmasterPidExists": false, "httpCalls": 20, "egressBlocked": 0}

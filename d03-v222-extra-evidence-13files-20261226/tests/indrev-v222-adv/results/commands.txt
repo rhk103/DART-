@@ -1,0 +1,65 @@
+# D-03 v2.2.2 독립 적대 재검수 — 재현 명령 (2026-12-26, /workspace, 독립 컨텍스트)
+
+export PATH=/workspace/.tools/node22/bin:$PATH
+
+## 0. 임시 격리 사본·빌드 (완료 후 삭제: /workspace/.tmp/d03_v222_indrev)
+mkdir -p /workspace/.tmp/d03_v222_indrev
+tar -C /workspace/dart --exclude=./.git --exclude=./node_modules --exclude=./artifacts/api-server/node_modules \
+    --exclude=./reports --exclude=./exports -cf - . | tar -C /workspace/.tmp/d03_v222_indrev/dart -xf -
+ln -s /workspace/dart/node_modules /workspace/.tmp/d03_v222_indrev/dart/node_modules
+ln -s /workspace/dart/artifacts/api-server/node_modules /workspace/.tmp/d03_v222_indrev/dart/artifacts/api-server/node_modules
+cp -a /workspace/downloads/dart-main-d03-v222-impl-20261226/patched/src/.  /workspace/.tmp/d03_v222_indrev/dart/artifacts/api-server/src/
+cp -a /workspace/downloads/dart-main-d03-v222-impl-20261226/patched/test/. /workspace/.tmp/d03_v222_indrev/dart/artifacts/api-server/test/
+cd /workspace/.tmp/d03_v222_indrev/dart/artifacts/api-server
+npx tsc -p tsconfig.json --noEmit        # exit 0 (tsc.log 0바이트)
+node ./build.mjs                         # exit 0 → dist dart-client.mjs c9a3fc818f4e6b43385a239fa4831b810a7faba8412c4cecf91ad83ec0bd27c5
+# 기준선 v2.2.1: 같은 방법으로 사본 + v2.2.1 patched → build → 822f2757d088bfb2b322983ce3d415e800912b337243c4cc97a93790c54c7621
+
+## 1. 무결성·불변
+node results/tools/manifest_check.mjs /workspace/downloads/dart-main-d03-v222-impl-20261226   # 508/508
+node results/tools/manifest_check.mjs /workspace/downloads/dart-main-d03-v221-impl-20261225   # 495/495
+node results/tools/final_manifest_check.mjs /workspace/downloads/dart-main-d03-v221-impl-20261225 FINAL-MANIFEST-V221.md  # 53/53
+node results/tools/manifest_check.mjs /workspace/downloads/dart-main-d03-v22-impl-20261225    # 27/27
+sha256sum /workspace/downloads/dart-main-d03-preflight-gate-v41-20261225/harness-v41/results/EXPECTATIONS.v41.json  # 418df5a7…0a563
+git -C /workspace/dart rev-parse HEAD   # 2d06f5234018261301610ca72474a69fda299223
+# diff 재적용: v2.2.1 patched 사본에 git apply diffs/v221-to-v222.diff + diffs/v221-to-v222-test.diff
+#   → patched/src · patched/test 와 diff -rq 0 (바이트 일치)
+
+## 2. 전체 시험·제품 회귀
+cd /workspace/.tmp/d03_v222_indrev/dart/artifacts/api-server
+NODE_ENV=test node --experimental-strip-types --test test/*.test.mjs > ../../../../full-node-test.log 2>&1   # 1264/1206/56/2
+NODE_ENV=test node --experimental-strip-types --test test/d03-v222-structural-correction.test.ts           # 37/37
+NODE_ENV=test node --experimental-strip-types --test test/d03-v221-structural-correction.test.ts           # 41/41
+NODE_ENV=test node --experimental-strip-types --test test/dart-golden.test.mjs                             # 14/14
+
+## 3. 원본 독립 반례 38건 (v2.2.1 폴더 원본 무수정) · 강화 평가기
+node /workspace/downloads/dart-main-d03-v221-impl-20261225/tests/indrev-v221-adv/run-adv.mjs \
+  /workspace/.tmp/d03_v222_indrev/dist-v222.mjs results/legacy38-on-v222.json v222   # 38/38 PASS
+node .../run-adv.mjs /workspace/.tmp/d03_v222_indrev/dist-v221.mjs results/legacy38-on-v221.json v221   # 35/38
+cd /workspace/downloads/dart-main-d03-v222-impl-20261226/tests/v222-enhanced-eval
+node run-enhanced.mjs /workspace/.tmp/d03_v222_indrev/dist-v222.mjs ../../tests/indrev-v222-adv/results/enhanced-eval-on-v222.json v222  # exit 0
+node run-enhanced.mjs /workspace/.tmp/d03_v222_indrev/dist-v221.mjs ../../tests/indrev-v222-adv/results/enhanced-eval-on-v221.json v221  # exit 1
+
+## 4. 33코호트 재파싱 (내 격리 빌드 두 판본, 33건)
+cd /workspace/.tmp/d03_v222_indrev
+for id in <33 접수번호>; do D03_DIST=/workspace/.tmp/d03_v222_indrev/dist-v221.mjs \
+  node --max-old-space-size=3072 cohort_one.mjs $id row.jsonl; cat row.jsonl >> cohort-mine-221.jsonl; done
+# v2.2.2도 동일 → 두 파일 sha256 408fd34af472cdbc53664186339ee5e5321e6c4107fca2176d9f313c75c672e5 (구현 results/cohort33-v222-full.jsonl 과 바이트 동일)
+
+## 5. harness-v41 · 양성 대조군 · CE-14 · 재구성 적대 30건
+cp -a /workspace/downloads/dart-main-d03-preflight-gate-v41-20261225/harness-v41 ./harness
+cd ./harness && node --max-old-space-size=6144 run-harness.mjs --run /workspace/.tmp/d03_v222_indrev/dist-v222.mjs \
+  /workspace/.tmp/d03_v222_indrev/harness-v222-run.json \
+  /workspace/downloads/dart-main-d03-preflight-gate-v41-20261225/harness-v41/results/EXPECTATIONS.v41.json   # 116행, evidenceValid true
+# probe 사본: IMMUTABLE 경로만 내 dist 으로 치환 후 실행
+node probes/v41-positive-controls.indrev.mjs /workspace/.tmp/d03_v222_indrev/pos-controls-mine.json          # realPass true, 변형 11/11 FAIL
+node probes/v2-e02-ce14-contrast-matrix.indrev.mjs /workspace/.tmp/d03_v222_indrev/ce14-matrix-mine.json     # 6/6, invarianceHolds true
+node adv30/run-adv30.mjs dist-v222.mjs adv30-mine-v222.json   # 30/30 (v2.2.1 30/30)
+
+## 6. 신규 독립 적대 반례 41건 (이 폴더)
+cd /workspace/downloads/dart-main-d03-v222-impl-20261226/tests/indrev-v222-adv
+node run-adv-v222.mjs /workspace/.tmp/d03_v222_indrev/dist-v222.mjs results/adv-indrev-v222.json v222   # 31 PASS / 10 FAIL / 0 invalid
+node run-adv-v222.mjs /workspace/.tmp/d03_v222_indrev/dist-v221.mjs results/adv-indrev-v221.json v221   # 23 PASS / 18 FAIL
+
+## 7. 정리
+rm -rf /workspace/.tmp/d03_v222_indrev

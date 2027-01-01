@@ -1,0 +1,51 @@
+{
+ "schema": "d03-p2r5d-ext-r4-m03-fingerprint-three-level-naming-v1",
+ "generatedAt": "2026-12-29T09:45:53.021869+00:00",
+ "levels": [
+  {
+   "level": 1,
+   "name": "RAW (무치환)",
+   "nameKo": "raw",
+   "definition": "빌드 산출물(bytes) 그대로 'sha256  path' 결합 매니페스트의 sha256. 스탬프·경로 무치환.",
+   "values": {
+    "firstRawCombined": "b2e95fb7c8f7d42bd80b9140dd9e32b489f50a00f76c9191b7e9b521cfc193a7",
+    "finalRawCombined": "5579b449203b4d2a6e3c85d2b642ec34119118a890064d64727d1c7f6a8623fb",
+    "apiDistFirstRaw": "a9c2026a50255d3f544b02c5da7177079c05ee676676f82ea7e0287d6eb7c56c",
+    "apiDistFinalRaw": "38b7ccf7bb19b7b0bc327dcf1003d3c8929c8f547054b288867d5f9d281072c2"
+   },
+   "samePathOnly": true,
+   "note": "같은 빌드 루트·같은 스탬프 문맥에서만 비교 가능."
+  },
+  {
+   "level": 2,
+   "name": "STAMP_NORMALIZED (스탬프 2토큰만 정규화)",
+   "nameKo": "스탬프 정규화",
+   "definition": "api dist 3파일(app.mjs·index.mjs·routes/health.mjs)의 version=YYYYMMDD-HHMM·buildTime=ISO8601(+09:00) 토큰만 최초 빌드 값으로 치환 후 재해시·재정렬한 결합 매니페스트 sha256. 경로 토큰은 치환하지 않음.",
+   "values": {
+    "stampNormalizedCombined": "b2e95fb7c8f7d42bd80b9140dd9e32b489f50a00f76c9191b7e9b521cfc193a7",
+    "equalsFirstRaw": true
+   },
+   "samePathOnly": true,
+   "note": "같은 빌드 루트에서만 재현. '환경 독립 지문'으로 부르면 안 됨(경로 의존 58파일 잔존)."
+  },
+  {
+   "level": 3,
+   "name": "PATH_AND_STAMP_NORMALIZED (경로 토큰 + 스탬프 2토큰 정규화)",
+   "nameKo": "경로 정규화",
+   "definition": "api dist 58파일의 절대 빌드 경로 토큰을 참조 빌드 루트(/workspace/.tmp/d03_r4g/dart)로 치환하고 스탬프 2토큰도 치환한 뒤 재해시한 결합 매니페스트 sha256. 타 경로·타 시각 독립 재현용.",
+   "values": {
+    "reconstructedFromOtherRoot_firstTarget": "b2e95fb7c8f7d42bd80b9140dd9e32b489f50a00f76c9191b7e9b521cfc193a7",
+    "reconstructedFromOtherRoot_finalTarget": "5579b449203b4d2a6e3c85d2b642ec34119118a890064d64727d1c7f6a8623fb",
+    "note": "독립 재구성(/workspace/.tmp/d03_r5d/dart, 스탬프 20261229-1841)에서 참조 루트·참조 스탬프로 치환해 재현 → 각각 최초 raw b2e95fb7… · 최종 raw 5579b449… 와 일치"
+   },
+   "samePathOnly": false,
+   "note": "다른 경로·시각에서 재현 가능한 유일한 계층. 값 자체는 참조 경로 문맥의 raw 와 같아지지만 이름은 계층을 명시한다."
+  }
+ ],
+ "r4aColonSnapshotFingerprint": {
+  "value": "8b1ba61ccb745d281391c40d8e49ad60e49c5e8cda0a4eef5fb6e7f715f125f3",
+  "level": "STAMP_NORMALIZED (colon-format path:normalizedsha; 경로 토큰은 참조 루트로 맞춰야 재현)",
+  "definition": "run_r4a_mutations.py snapshot_dist: 파일별 BUILDVER/BUILDTIME 정규화 sha256 → 'path:hash\\n' 정렬 join sha256 (192파일)"
+ },
+ "rule": "보고서·게이트 표에서 지문을 인용할 때 계층 이름(raw / 스탬프 정규화 / 경로 정규화)을 반드시 붙인다. '정규화' 단독 표기는 금지(어느 계층인지 불명)."
+}

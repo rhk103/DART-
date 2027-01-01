@@ -1,0 +1,375 @@
+diff -ruN a/test/d03-v221-structural-correction.test.ts b/test/d03-v221-structural-correction.test.ts
+--- a/test/d03-v221-structural-correction.test.ts	1970-01-01 09:00:00.000000000 +0900
++++ b/test/d03-v221-structural-correction.test.ts	2026-12-26 01:56:51.361710134 +0900
+@@ -0,0 +1,371 @@
++/**
++ * D-03 v2.2.1 구조 보완(J1~J8) — 신규 격리 제품 회귀시험.
++ *
++ * 기존 제품 시험(`test/*.test.mjs`)은 무수정 유지한다. 이 파일은 v2.2.1 에서 새로 생긴
++ * 계약(통화·환율 사건 귀속, 트랜치 합산, Z90-U R3 복귀, 옵션 계약 한도율 역할 분리, 철회 구역,
++ * 전환가액 폴백 구역·토큰 경계, 상세 회차·합병보정 상충·사후 승격 차단, 할인율 후보 부호 동등성,
++ * 정합 검사의 근거 기반 배제)만 검증한다.
++ *
++ * 실행: node --experimental-strip-types --test test/d03-v221-structural-correction.test.ts
++ */
++import test from "node:test";
++import assert from "node:assert/strict";
++// @ts-ignore dist 는 JS 번들(타입 선언 없음)
++const lib = await import("../dist/dart-bot/dart-client.mjs");
++
++const mk = (body: string) => `<DOCUMENT>${body}</DOCUMENT>`;
++const table = (rows: string[][]) => `<TABLE>${rows.map((r) => `<TR>${r.map((c) => `<TD>${c}</TD>`).join("")}</TR>`).join("")}</TABLE>`;
++const DEBT_TITLE = "<P>증권신고서(채무증권)</P>";
++const EQUITY_TITLE = "<P>증권신고서(지분증권)</P>";
++const RIGHTS_TITLE = "<P>주요사항보고서(유상증자결정)</P>";
++const BOND_COVER = "<P>모집 또는 매출 증권의 종류 및 수 : 제1회 무기명식 이권부 무보증 공모사채</P>";
++const EQUITY_COVER = "<P>모집 또는 매출 증권의 종류 및 수 : 기명식 보통주식 10,000,000주</P>";
++const HOST_TAIL = "<P>한편, 당사는 제약 사업을 영위하고 있습니다.</P>";
++const BOND_STRUCT = (amount = "100,000,000,000") => table([
++  ["사채의 종류", "제1회 무기명식 이권부 무보증 공모사채"],
++  ["사채의 권면총액 (원)", amount],
++]);
++const PAST_CB = "<P>'주요사항보고서(전환사채 발행 결정)' (2023.05.08)</P>";
++const RATE_ROW = (v: string) => ["7-2. 기준주가에 대한 할인율 또는 할증률 (%)", v];
++const UNDERWRITER_FEE = (rate: string) => table([
++  ["구분", "인수인", "인수금액", "인수대가"],
++  ["대표주관", "가상증권", "100,000,000,000", `인수금액의 ${rate}`],
++]);
++const CALL_30 = "<P>[매도청구권(Call Option)에 관한 사항]</P><P>발행회사는 본 사채의 권면총액의 30%를 초과하지 않는 범위에서 매도청구권(Call Option)을 행사할 수 있다.</P>";
++const CALL_NO_LIMIT = "<P>[매도청구권(Call Option)에 관한 사항]</P><P>발행회사는 본 사채의 매도청구권(Call Option)을 행사할 수 있다.</P>";
++
++function observe(doc: string) {
++  const parsed = lib.parseReportDocumentHtml(doc, null);
++  const sem = lib.analyzeDocumentSemantics(doc);
++  const s = parsed?.structured ?? {};
++  const res = sem?.resolution ?? {};
++  return {
++    state: res.state ?? null,
++    value: res.value ?? null,
++    funding: s.fundingAmount ?? null,
++    currency: s.currency ?? null,
++    exchangeRate: s.exchangeRate ?? null,
++    foreignAmount: s.foreignAmount ?? null,
++    callOption: s.callOption ?? null,
++    postMergerAdjustment: s.postMergerAdjustment ?? null,
++    conv: s.conversionPrice ?? null,
++    shares: s.newShares ?? null,
++    issueRound: s.issueRound ?? null,
++    exact: s.exactIssuanceName ?? null,
++    isWithdrawal: s.isWithdrawal ?? null,
++    withdrawalReason: s.withdrawalReason ?? null,
++    correctionTableItems: s.correctionTableItems ?? [],
++    invariantFailures: (parsed?.structured?.invariants ?? []).filter((v: { hold?: boolean }) => v.hold === true).length,
++  };
++}
++
++// ── J1. 통화·환율 사건 귀속 ────────────────────────────────────────────
++const PAST_FX = `${PAST_CB}<P>통화단위 : USD</P>${table([["기준환율등", "1,509.90"]])}`;
++const rightsDoc = (price: string, amount: string, extra = "") => mk(`${RIGHTS_TITLE}${table([
++  ["1. 신주의 종류와 수", "보통주식 (주)", "1,000,000"],
++  ["6. 신주 발행가액", "보통주식 (원)", price],
++])}<P>4. 자금조달의 목적</P>${table([["운영자금(원)", amount]])}${extra}`);
++
++for (const [price, amount] of [["500", "500,000,000"], ["900", "900,000,000"], ["1,000", "1,000,000,000"]] as const) {
++  test(`D03 v2.2.1 [J1] 원화 유상증자 + 인용 USD 환율 — ${amount} 그대로·FX 속성 미승계`, () => {
++    const obs = observe(rightsDoc(price, amount, `${PAST_FX}${HOST_TAIL}`));
++    assert.equal(obs.funding, Number(amount.replace(/,/g, "")));
++    assert.equal(obs.currency, "KRW");
++    assert.equal(obs.exchangeRate, null);
++    assert.equal(obs.foreignAmount, null);
++  });
++}
++
++test("D03 v2.2.1 [J1] 본문 금액 미기재(주식수×발행가) + 인용 USD — 임계값 환산 금지", () => {
++  const doc = mk(`${RIGHTS_TITLE}${table([
++    ["1. 신주의 종류와 수", "보통주식 (주)", "1,000,000"],
++    ["6. 신주 발행가액", "보통주식 (원)", "500"],
++  ])}${PAST_FX}${HOST_TAIL}`);
++  const obs = observe(doc);
++  assert.equal(obs.funding, 500_000_000);
++  assert.equal(obs.currency, "KRW");
++  assert.equal(obs.exchangeRate, null);
++  assert.equal(obs.foreignAmount, null);
++});
++
++test("D03 v2.2.1 [J1] 정상 외화 거래 — 같은 절의 USD·기준환율은 환산 보존", () => {
++  const doc = mk(`${DEBT_TITLE}${BOND_COVER}${BOND_STRUCT("5,000,000")}<P>통화단위 : USD</P>${table([["기준환율등", "1,509.90"]])}`);
++  const obs = observe(doc);
++  assert.equal(obs.funding, 7_549_500_000);
++  assert.equal(obs.currency, "USD");
++  assert.equal(obs.exchangeRate, 1509.9);
++  assert.equal(obs.foreignAmount, 5_000_000);
++});
++
++test("D03 v2.2.1 [J1] 타 사건 절(DR 발행 결정)의 통화·환율은 조달금액에 귀속하지 않는다", () => {
++  const doc = mk(`${DEBT_TITLE}${BOND_COVER}${BOND_STRUCT("260,000,000,000")}<P>증권예탁증권(DR) 발행 결정</P>${table([
++    ["1. DR 발행형태", "신주DR"],
++    ["2. DR 발행총액", "외화금액 (통화단위)"],
++    ["금액", "26,507,100,000"],
++    ["통화", "USD : US Dollar"],
++    ["기준환율등", "1,509.90"],
++  ])}`);
++  const obs = observe(doc);
++  assert.equal(obs.funding, 260_000_000_000);
++  assert.equal(obs.currency, "KRW");
++  assert.equal(obs.exchangeRate, null);
++  assert.equal(obs.foreignAmount, null);
++});
++
++// ── J2. 트랜치·조달금액 ────────────────────────────────────────────────
++const trancheBlock = (round: string, amount: string | null) => `${table([["회차", round], ["사채의 권면총액 (원)", amount ?? "-"]])}<P>자금의 사용목적</P>${table([["자금의 사용목적", "금액(원)"], ["운영자금(원)", "10,000,000,000"]])}`;
++const prospectusTrancheDoc = (seqNo: string | null, tranches: Array<[string, string | null]>, explicitTotal: string) => mk(
++  `<P>증권신고서(채무증권)</P><P>모집 또는 매출 증권의 종류 및 수 : 제320회 무기명식 이권부 무보증 공모사채</P>${seqNo ? `<TABLE><TR><TD ACODE="SEQ_NO">${seqNo}</TD></TR></TABLE>` : ""}<P>모집 또는 매출총액 : ${explicitTotal}</P>${tranches.map(([r, a]) => trancheBlock(r, a)).join("")}`,
++);
++
++test("D03 v2.2.1 [J2] 같은 회차 트랜치만 합산 — 타 회차(999-1) 제외", () => {
++  const obs = observe(prospectusTrancheDoc("320", [["320-1", "210,000,000,000"], ["320-2", "50,000,000,000"], ["999-1", "30,000,000,000"]], "260,000,000,000"));
++  assert.equal(obs.funding, 260_000_000_000);
++});
++
++test("D03 v2.2.1 [J2] 회차 미확인 — 트랜치 합산 금지, 명시 정본 유지", () => {
++  const obs = observe(prospectusTrancheDoc(null, [["320-1", "210,000,000,000"], ["320-2", "50,000,000,000"], ["999-1", "30,000,000,000"]], "260,000,000,000"));
++  assert.equal(obs.funding, 260_000_000_000);
++});
++
++test("D03 v2.2.1 [J2] 권면총액 누락(null→0 금지) — 불완전 합계 미승격", () => {
++  const obs = observe(prospectusTrancheDoc("320", [["320-1", "210,000,000,000"], ["320-2", null]], "260,000,000,000"));
++  assert.equal(obs.funding, 260_000_000_000);
++});
++
++test("D03 v2.2.1 [J2] 직접 명시 총액(250B) vs 계산합계(260B, 4%) — 명시 정본 유지", () => {
++  const obs = observe(prospectusTrancheDoc("320", [["320-1", "210,000,000,000"], ["320-2", "50,000,000,000"]], "250,000,000,000"));
++  assert.equal(obs.funding, 250_000_000_000);
++});
++
++test("D03 v2.2.1 [J2] 2% 이내 대조군 — 명시 정본 유지", () => {
++  const obs = observe(prospectusTrancheDoc("320", [["320-1", "210,000,000,000"], ["320-2", "50,000,000,000"]], "257,000,000,000"));
++  assert.equal(obs.funding, 257_000_000_000);
++});
++
++test("D03 v2.2.1 [J2] 같은 역할 합계가 상충하면 마지막 매치를 자동 정본으로 쓰지 않는다", () => {
++  const doc = mk(`${RIGHTS_TITLE}${table([
++    ["1. 신주의 종류와 수", "보통주식 (주)", "1,000,000"],
++    ["6. 신주 발행가액", "보통주식 (원)", "500"],
++  ])}<P>자금조달의 목적</P>${table([["운영자금(원)", "500,000,000"], ["합계 (원)", "500,000,000"], ["합계 (원)", "300,000,000"]])}`);
++  const obs = observe(doc);
++  // 목적 금액 합(500M)이 정본 — 상충하는 일반 합계 문구가 조달금액을 300M 으로 덮지 않는다.
++  assert.equal(obs.funding, 500_000_000);
++});
++
++// ── J3. 인용 종료·복귀 (Z90-U R3, 날짜 라벨) ───────────────────────────
++const longBody = Array.from({ length: 2100 }, (_, i) => `<P>첨부 서식 항목 ${i + 1} 기재 내용</P>`).join("");
++
++test("D03 v2.2.1 [J3] Z90-U R3 — 호스트 번호 절 표제 복귀", () => {
++  const doc = mk(`${EQUITY_TITLE}${EQUITY_COVER}${table([["1. 신주의 종류와 수", "보통주식 (주)", "100,000"]])}<P>'주요사항보고서(유상증자결정)' (2023.05.08)</P>${table([RATE_ROW("-30")])}${longBody}${table([["1. 신주의 종류와 수", "보통주식 (주)", "120,000"]])}${table([RATE_ROW("-10")])}`);
++  const obs = observe(doc);
++  assert.equal(obs.state, "confirmed");
++  assert.equal(obs.value, -10);
++});
++
++test("D03 v2.2.1 [J3] Z90-U 복귀 근거 없음 — undetermined", () => {
++  const doc = mk(`${EQUITY_TITLE}${EQUITY_COVER}${table([["1. 신주의 종류와 수", "보통주식 (주)", "100,000"]])}<P>'주요사항보고서(유상증자결정)' (2023.05.08)</P>${table([RATE_ROW("-30")])}${longBody}${table([RATE_ROW("-10")])}`);
++  const obs = observe(doc);
++  assert.equal(obs.state, "undetermined");
++  assert.equal(obs.value, null);
++});
++
++test("D03 v2.2.1 [J3] 피인용 내부에 같은 번호 절 표제가 이미 있으면 R3 복귀 근거로 쓰지 않는다", () => {
++  const inner = `${table([["1. 신주의 종류와 수", "보통주식 (주)", "100,000"]])}${Array.from({ length: 2100 }, (_, i) => `<P>첨부 서식 항목 ${i + 1} 기재 내용</P>`).join("")}`;
++  const doc = mk(`${EQUITY_TITLE}${EQUITY_COVER}${table([["1. 신주의 종류와 수", "보통주식 (주)", "100,000"]])}<P>'주요사항보고서(유상증자결정)' (2023.05.08)</P>${table([RATE_ROW("-30")])}${inner}${table([["1. 신주의 종류와 수", "보통주식 (주)", "120,000"]])}${table([RATE_ROW("-10")])}`);
++  const obs = observe(doc);
++  // 번호 절 표제가 피인용 문서 안에서 이미 나왔으므로 복귀 근거가 못 된다.
++  assert.equal(obs.state, "undetermined");
++  assert.equal(obs.value, null);
++});
++
++test("D03 v2.2.1 [J3] 무표지 동반 표제(Z90-C) — 미입증 동반 블록 undetermined", () => {
++  const doc = mk(`${EQUITY_TITLE}${EQUITY_COVER}${table([["1. 신주의 종류와 수", "보통주식 (주)", "100,000"]])}<P>'주요사항보고서(유상증자결정)' (2023.05.08)</P>${table([RATE_ROW("-30")])}<P>주요사항보고서(유상증자결정)</P>${table([RATE_ROW("-20")])}${HOST_TAIL}`);
++  const obs = observe(doc);
++  assert.equal(obs.state, "undetermined");
++  assert.equal(obs.value, null);
++});
++
++test("D03 v2.2.1 [J3] 연속 동반 표제 — 두 번째 동반 블록도 자동 승격하지 않는다", () => {
++  const doc = mk(`${EQUITY_TITLE}${EQUITY_COVER}${table([["1. 신주의 종류와 수", "보통주식 (주)", "100,000"]])}<P>'주요사항보고서(유상증자결정)' (2023.05.08)</P>${table([RATE_ROW("-30")])}<P>주요사항보고서(유상증자결정)</P>${table([RATE_ROW("-20")])}<P>유상증자 결정</P>${table([RATE_ROW("-15")])}${HOST_TAIL}`);
++  const obs = observe(doc);
++  assert.equal(obs.state, "undetermined");
++  assert.equal(obs.value, null);
++});
++
++test("D03 v2.2.1 [J3] 과거 추이표 상한(120줄) 초과 — 이후 블록은 Z90-U(확정 금지)", () => {
++  const doc = mk(`${EQUITY_TITLE}${EQUITY_COVER}${table([["1. 신주의 종류와 수", "보통주식 (주)", "100,000"]])}<P>2. 증자비율, 할인율 등</P>${Array.from({ length: 130 }, (_, i) => `<P>과거 추이 항목 ${i + 1} 기재 내용</P>`).join("")}${table([RATE_ROW("-10")])}`);
++  const obs = observe(doc);
++  assert.equal(obs.state, "undetermined");
++  assert.equal(obs.value, null);
++});
++
++test("D03 v2.2.1 [J3] 날짜 라벨 공백 변형(EXT-V22-20) — 공시일/공시 일/공시일자/결의 일자/접수일자 동등 인용", () => {
++  const labels = ["공시일", "공시 일", "공시일자", "결의일", "결의 일자", "접수일자"];
++  for (const label of labels) {
++    const doc = mk(`${EQUITY_TITLE}${EQUITY_COVER}${table([["1. 신주의 종류와 수", "보통주식 (주)", "100,000"]])}<P>주요사항보고서(유상증자결정) ${label} 2023.05.08</P>${table([RATE_ROW("-30")])}${HOST_TAIL}${table([RATE_ROW("-10")])}`);
++    const obs = observe(doc);
++    assert.equal(obs.state, "confirmed", `label=${label}`);
++    assert.equal(obs.value, -10, `label=${label}`);
++  }
++});
++
++// ── J4. 옵션 계약·파생 ────────────────────────────────────────────────
++test("D03 v2.2.1 [J4] 정상 콜옵션 30% 보존 (인수대가 0.30% 공존)", () => {
++  const obs = observe(mk(`${DEBT_TITLE}${BOND_COVER}${BOND_STRUCT()}${UNDERWRITER_FEE("0.30%")}${CALL_30}${HOST_TAIL}`));
++  assert.equal(obs.callOption.hasCallOption, true);
++  assert.equal(obs.callOption.limitRate, "30%");
++  assert.equal(obs.callOption.maxAmount, 30_000_000_000);
++});
++
++test("D03 v2.2.1 [J4] 인수대가 0.30% 는 콜옵션 한도율·최대금액이 아니다", () => {
++  const obs = observe(mk(`${DEBT_TITLE}${BOND_COVER}${BOND_STRUCT()}${UNDERWRITER_FEE("0.30%")}${CALL_NO_LIMIT}${HOST_TAIL}`));
++  assert.equal(obs.callOption.hasCallOption, true);
++  assert.equal(obs.callOption.limitRate, null);
++  assert.equal(obs.callOption.maxAmount, null);
++});
++
++test("D03 v2.2.1 [J4] 인용 구역 콜옵션 누출 차단, 현재 30% 보존", () => {
++  const obsLeak = observe(mk(`${DEBT_TITLE}${BOND_COVER}${BOND_STRUCT()}${PAST_CB}${CALL_30}${HOST_TAIL}`));
++  assert.equal(obsLeak.callOption, null);
++  const obsKeep = observe(mk(`${DEBT_TITLE}${BOND_COVER}${BOND_STRUCT()}${PAST_CB}${UNDERWRITER_FEE("0.30%")}${HOST_TAIL}${CALL_30}`));
++  assert.equal(obsKeep.callOption.limitRate, "30%");
++  assert.equal(obsKeep.callOption.maxAmount, 30_000_000_000);
++});
++
++test("D03 v2.2.1 [J4/EXT-V22-16] 타 업무 최대금액·타 계약 제3자 이름이 옵션 파생에 끌려오지 않는다", () => {
++  const base = observe(mk(`${DEBT_TITLE}${BOND_COVER}${BOND_STRUCT()}${CALL_30}${HOST_TAIL}`));
++  const mutated = observe(mk(`${DEBT_TITLE}${BOND_COVER}${BOND_STRUCT()}<P>사채 발행 관련 비용</P><P>최대 300,000,000원 (인수수수료 포함)</P><P>기타 계약</P><P>제3자의 성명 : 다른 계약 당사자</P>${CALL_30}${HOST_TAIL}`));
++  assert.equal(mutated.callOption.limitRate, base.callOption.limitRate);
++  assert.equal(mutated.callOption.maxAmount, base.callOption.maxAmount);
++  assert.equal(mutated.callOption.designatedParty, base.callOption.designatedParty ?? null);
++});
++
++// ── J5. 철회 상태·사유 ─────────────────────────────────────────────────
++test("D03 v2.2.1 [J5] 과거 인용의 철회 문구는 현재 사건을 철회로 뒤집지 않는다", () => {
++  const obs = observe(rightsDoc("500", "500,000,000", `${PAST_CB}<P>철회 사유 : 전환사채 인수인의 납입 불이행</P>${HOST_TAIL}`));
++  assert.equal(obs.isWithdrawal, false);
++  assert.equal(obs.withdrawalReason, null);
++});
++
++test("D03 v2.2.1 [J5] 정상 철회 사건 — 상태·사유 보존", () => {
++  const doc = mk(`<P>주요사항보고서(유상증자 결정 철회)</P>${table([["1. 신주의 종류와 수", "보통주식 (주)", "1,000,000"], ["6. 신주 발행가액", "보통주식 (원)", "900"]])}<P>3. 철회 사유 : 시장 상황 악화로 인한 발행 취소</P>`);
++  const obs = observe(doc);
++  assert.equal(obs.isWithdrawal, true);
++  assert.ok(String(obs.withdrawalReason ?? "").includes("시장 상황 악화로 인한 발행 취소"));
++});
++
++// ── J6. 전환가격·신주 수 ───────────────────────────────────────────────
++test("D03 v2.2.1 [J6] 인용 구역 평문 전환가액은 현재 확정값이 아니다", () => {
++  const doc = mk(`<P>주요사항보고서(전환사채 발행 결정)</P>${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}${PAST_CB}<P>본 사채의 전환가액은 5,000원입니다.</P>${HOST_TAIL}`);
++  assert.equal(observe(doc).conv, null);
++});
++
++test("D03 v2.2.1 [J6] 정상 평문 전환가액은 보존", () => {
++  const doc = mk(`<P>주요사항보고서(전환사채 발행 결정)</P>${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}<P>본 사채의 전환가액은 5,000원입니다.</P>`);
++  assert.equal(observe(doc).conv, 5_000);
++});
++
++test("D03 v2.2.1 [J6/EXT-V22-13] 사채 단어가 붙은 무관 재무표 행의 산술 일치를 전환주식수로 확정하지 않는다", () => {
++  const doc = mk(`<P>주요사항보고서(전환사채 발행 결정)</P>${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "40,000,000,000"], ["전환가액 (원)", "100,000"]])}${table([["계정과목", "전기", "당기", "기타"], ["유동성 전환사채", "100,000", "400,000", "40,000,000,000"], ["사채 관련 기타자산", "100,000", "400,000", "40,000,000,000"]])}`);
++  const obs = observe(doc);
++  // 역할 열(가격 열·주식수 열)이 없는 재무표 행은 후보가 아니다.
++  assert.notEqual(obs.shares, 400_000);
++});
++
++test("D03 v2.2.1 [J6] 부분 숫자 일치 방지 — `500,000` 이 `1,500,000` 안에서 맞지 않는다", () => {
++  const doc = mk(`${RIGHTS_TITLE}${table([["1. 신주의 종류와 수", "보통주식 (주)", "2,000,000"], ["6. 신주 발행가액", "보통주식 (원)", "691"]])}<P>발행가액 691원</P>${table([["운영자금(원)", "1,728,191,000"]])}<P>12,501,000</P>`);
++  const obs = observe(doc);
++  assert.equal(obs.shares, 2_000_000);
++});
++
++// ── J7. 상세 회차·합병보정 ─────────────────────────────────────────────
++const MERGER_HEADER = ["회차", "증권", "전환가액(원)", "합병비율", "조정후 전환가액(원)", "전환가능주식수(합병 전)", "전환가능주식수(합병 후)"];
++const cbDoc = (round: string, mergerRows: string[][], extra = "") => mk(
++  `<P>주요사항보고서(전환사채 발행 결정)</P>${table([["사채의 종류", `${round} 무기명식 무보증 전환사채`], ["사채의 권면총액 (원)", "10,000,000,000"], ["전환가액 (원)", "10,000"]])}<P>[합병에 따른 전환조건 등의 변경내역]</P>${table(mergerRows)}${extra}`,
++);
++
++test("D03 v2.2.1 [J7] 상세 회차(317-2회) 보존 + 같은 상세 회차 행만 적용", () => {
++  const obs = observe(cbDoc("제317-2회", [MERGER_HEADER, ["제317-1회", "전환사채", "10,000", "0.5000000", "20,001", "1,000,000", "2,000,000"], ["제317-2회", "전환사채", "10,000", "0.5000000", "20,002", "1,000,000", "2,000,000"]]));
++  assert.equal(obs.issueRound, "317회");
++  assert.equal(obs.postMergerAdjustment?.priceAfter, 20_002);
++  assert.equal(obs.conv, 20_002);
++});
++
++test("D03 v2.2.1 [J7] 상세 회차 문서에 상위(요약) 회차 행 1개 — 무조건 동일시하지 않는다", () => {
++  const obs = observe(cbDoc("제317-1회", [MERGER_HEADER, ["제317회", "전환사채", "10,000", "0.5000000", "22,222", "1,000,000", "2,000,000"]]));
++  assert.equal(obs.issueRound, "317회");
++  assert.equal(obs.postMergerAdjustment, null);
++  assert.equal(obs.conv, 10_000);
++});
++
++test("D03 v2.2.1 [J7/EXT-V22-09] 같은 회차 상충 후보(20,000/25,000) — 자동 확정 금지, 순서 반전 동일", () => {
++  const rowA = ["제10회", "전환사채", "10,000", "0.5000000", "20,000", "1,000,000", "2,000,000"];
++  const rowB = ["제10회", "전환사채", "10,000", "0.5000000", "25,000", "1,000,000", "2,000,000"];
++  const obs1 = observe(cbDoc("제10회", [MERGER_HEADER, rowA, rowB]));
++  const obs2 = observe(cbDoc("제10회", [MERGER_HEADER, rowB, rowA]));
++  assert.equal(obs1.postMergerAdjustment, null);
++  assert.equal(obs2.postMergerAdjustment, null);
++  assert.equal(obs1.conv, 10_000);
++  assert.equal(obs2.conv, 10_000);
++});
++
++test("D03 v2.2.1 [J7/EXT-V22-09] 같은 회차 동일 중복 행은 병합해 적용", () => {
++  const rowA = ["제10회", "전환사채", "10,000", "0.5000000", "20,000", "1,000,000", "2,000,000"];
++  const obs = observe(cbDoc("제10회", [MERGER_HEADER, rowA, [...rowA]]));
++  assert.equal(obs.postMergerAdjustment?.priceAfter, 20_000);
++  assert.equal(obs.conv, 20_000);
++});
++
++test("D03 v2.2.1 [J7/EXT-V22-09] 같은 회차 다른 증권(CB/BW) 행은 분리 — 증권 종류가 다르면 상충으로 보지 않는다", () => {
++  const obs = observe(cbDoc("제10회", [MERGER_HEADER, ["제10회", "전환사채", "10,000", "0.5000000", "20,000", "1,000,000", "2,000,000"]]));
++  assert.equal(obs.postMergerAdjustment?.priceAfter, 20_000);
++});
++
++test("D03 v2.2.1 [J7/EXT-V22-11] 인용 구역의 합병보정 표는 현재 사건에 적용되지 않는다", () => {
++  const doc = mk(`<P>주요사항보고서(전환사채 발행 결정)</P>${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"], ["전환가액 (원)", "10,000"]])}${PAST_CB}<P>[합병에 따른 전환조건 등의 변경내역]</P>${table([MERGER_HEADER, ["제10회", "전환사채", "10,000", "0.5000000", "25,000", "1,000,000", "2,000,000"]])}${HOST_TAIL}`);
++  const obs = observe(doc);
++  assert.equal(obs.postMergerAdjustment, null);
++  assert.equal(obs.conv, 10_000);
++});
++
++test("D03 v2.2.1 [J7/EXT-V22-10] 상류 미확정(복수 평문 가격 상충)일 때 합병보정 숫자로 사후 승격하지 않는다", () => {
++  const doc = mk(`<P>주요사항보고서(전환사채 발행 결정)</P>${table([["사채의 종류", "제10회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "10,000,000,000"]])}<P>본 사채의 전환가액은 5,000원입니다.</P><P>본 사채의 전환가액은 6,000원입니다.</P><P>[합병에 따른 전환조건 등의 변경내역]</P>${table([MERGER_HEADER, ["제10회", "전환사채", "10,000", "0.5000000", "25,000", "1,000,000", "2,000,000"]])}`);
++  const obs = observe(doc);
++  assert.equal(obs.conv, null);
++  assert.equal(obs.postMergerAdjustment, null);
++});
++
++test("D03 v2.2.1 [J7/EXT-V22-12] 정상 소규모 주식수(1,000주 미만)도 자료형 가드로 폐기하지 않는다", () => {
++  const obs = observe(cbDoc("제10회", [MERGER_HEADER, ["제10회", "전환사채", "10,000", "0.5000000", "20,000", "500", "200"]]));
++  assert.equal(obs.postMergerAdjustment?.sharesAfter, 200);
++});
++
++test("D03 v2.2.1 [J7/EXT-V22-17] 오염 회차 + 정상 명칭 — 정상 명칭을 지우지 않는다", () => {
++  const doc = mk(`<P>증권신고서(채무증권)</P><P>모집 또는 매출 증권의 종류 및 수 : 제10회 무기명식 이권부 무보증 신주인수권부사채</P><P>모집 또는 매출총액 : 100,000,000,000원</P>${table([["사채의 종류", "제10회 무기명식 이권부 무보증 신주인수권부사채"], ["사채의 권면총액 (원)", "100,000,000,000"]])}${PAST_CB}${table([["사채의 종류", "제8회 무기명식 무보증 전환사채"], ["사채의 권면총액 (원)", "50,000,000,000"]])}${HOST_TAIL}`);
++  const obs = observe(doc);
++  assert.equal(obs.issueRound, "10회");
++  assert.equal(obs.exact, "제10회 신주인수권부사채");
++});
++
++// ── J8. 할인율 후보 동등 처리 (EXT-V22-14·19) ──────────────────────────
++test("D03 v2.2.1 [J8/EXT-V22-19] 앞 절 제목이 과거 인용 구역이면 한정어 문맥으로 쓰지 않는다", () => {
++  const doc = mk(`${EQUITY_TITLE}${EQUITY_COVER}${table([["1. 신주의 종류와 수", "보통주식 (주)", "100,000"]])}<P>'주요사항보고서(전환사채 발행 결정)' (2023.05.08)</P><P>8. 전환사채 발행 조건</P>${HOST_TAIL}<P>할인율 -10%</P>`);
++  const obs = observe(doc);
++  assert.equal(obs.state, "confirmed");
++  assert.equal(obs.value, -10);
++});
++
++test("D03 v2.2.1 [J8/EXT-V22-19] 각주 번호가 맞지 않는 다른 줄을 문맥으로 끌어오지 않는다", () => {
++  const doc = mk(`${EQUITY_TITLE}${EQUITY_COVER}${table([["1. 신주의 종류와 수", "보통주식 (주)", "100,000"]])}<P>현재 신주 발행 할인율 -10% (주1)</P><P>다른 증권 할인율에 대한 설명입니다.</P><P>(주1) 현재 신주 발행가 산정 근거</P>`);
++  const obs = observe(doc);
++  assert.equal(obs.state, "confirmed");
++  assert.equal(obs.value, -10);
++});
++
++test("D03 v2.2.1 [J8/EXT-V22-14] 공통 라벨 -10% 의 부호가 정정표(Z08)에서도 보존된다", () => {
++  const doc = mk(`${EQUITY_TITLE}${EQUITY_COVER}${table([["1. 신주의 종류와 수", "보통주식 (주)", "100,000"]])}<P>정 정 신 고 ( 보고 )</P>${table([["3. 정정사항", "", "", ""], ["항 목", "정정사유", "정 정 전", "정 정 후"], ["할인율 또는 할증률 (%)", "요율 변경", "+5%", "-10%"]])}<P>6. 신주 발행가액 : 보통주식 1주당 900원</P><P>7. 기준주가 : 보통주식 1주당 1,000원</P>`);
++  const obs = observe(doc);
++  assert.equal(obs.state, "confirmed");
++  assert.equal(obs.value, -10);
++});

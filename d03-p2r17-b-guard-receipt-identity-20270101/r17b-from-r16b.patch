@@ -1,0 +1,717 @@
+diff --git a/scripts/rollback_guard.mjs b/scripts/rollback_guard.mjs
+index e1b3842..8bee911 100644
+--- a/scripts/rollback_guard.mjs
++++ b/scripts/rollback_guard.mjs
+@@ -2,6 +2,26 @@
+ /**
+  * D-03 P2-R6-C → P2-R7-C → P2-R8-C → P2-R9-C → P2-R10-C → P2-R11-B → P2-R12-B → P2-R13-B → P2-R14-B → P2-R15-B → P2-R16-B — 정정 이력 봉투 v2/v3 롤백 안전 가드 (무DDL 다운그레이드 도구).
+  *
++ * R17-B (v8.47 EXT-R16-04·05·M03·M04) 교정:
++ *   · EXT-R16-04: receipt 의 스냅샷 기록에서 "예상값(intended)"과 "실제 디스크 관측값(disk)"을 분리한다. 준비한 최종 문자열의 지문을
++ *     디스크 관측값처럼 기록하던 snapshotNowOnDisk·snapshotNowOnDiskSha256·provisionalSnapshotSha256 을 제거하고,
++ *     snapshotObservation { intended:{phase,sha256,bytes}, disk:{replacementObserved, observedSha256, observedBytes, readbackStatus,
++ *     readbackError, observationMethod}, provisional:{expectedSha256, observedSha256, observedBytes, readbackStatus, identityVerified,
++ *     observationMethod, error}, selfCertified:false, externalVerificationRequired:true } 로 기록한다.
++ *     readbackStatus = MATCH | MISMATCH | UNAVAILABLE | NOT_ATTEMPTED | UNKNOWN. 재읽기 실패(UNAVAILABLE)면 observedSha256 은 null 이며
++ *     예상값으로 채우지 않는다. 재읽기 지문은 텍스트로 변환했다 다시 해싱하지 않고 실제 읽은 원시 바이트로 계산한다. 교체 전 실패 시
++ *     1단계 스냅샷은 대상 신원이 확인된 경우에만 직접 재읽기로 별도 판정(provisional)하고, 신원이 MISMATCHED/UNAVAILABLE 이면
++ *     observedSha256=null·readbackStatus=UNKNOWN — 기존 스냅샷 보존을 확정하지 않는다.
++ *   · EXT-R16-05: 최초 대상 신원 검사와 교체 직전 마지막 대상 신원 검사를 identityChecks.initialTargetIdentity ·
++ *     identityChecks.preReplaceTargetIdentity (NOT_ATTEMPTED|MATCHED|MISMATCHED|UNAVAILABLE) 로 분리한다(단일 불리언
++ *     targetInodeRechecked 제거 — 임시 파일 쓰기 실패 시에도 true 로 남아 마지막 검사 통과로 오인됐다). 내구성 단계
++ *     (tempFileFsyncCompleted · directoryFsyncAfterReplaceCompleted · postReplaceReadbackCompleted)와 외부 소비자 검증 완료 여부
++ *     (externalConsumerVerificationCompleted — 생산자는 주장하지 않는다)를 분리한다. 마감 경계는 >= 하나로 통일한다:
++ *     deadlineReachedAt(now, deadline) = now >= deadline (경계 정확히 동일 시각 = 도달 → 새 단계 진입 금지, 완료 상태도 EXCEEDED).
++ *     이전 구현은 단계 검사 >= 와 완료 상태 > 가 달라 정확히 같은 시각에 "진입 금지 + WITHIN_BUDGET" 이 공존했다.
++ *   · EXT-R16-M03·M04: 시험 하네스(r17b_rb_verify.mjs)의 startedAt 을 시험 시작 시점에 기록하고 finishedAt·elapsedMs 를 끝에 기록한다.
++ *     RB-175 의 기능 계약과 100ms 최종화 성능 임계값을 분리 기록하며 최초 실패 이력은 삭제하지 않는다(RB-192).
++ *
+  * R16-B (v8.46 EXT-R15-06·07·08) 교정:
+  *   · EXT-R15-06: 손상·잘못된 타입·빈 문자열·공백·누락된 commitOutcome 을 NOT_STARTED 사실로 환원하지 않는다 —
+  *     null/undefined/""/" "/0/false/[]/{}·키 누락은 `commitOutcome:invalid:<형>` 위반으로 기록하고 commitOutcome 은
+@@ -226,6 +246,9 @@
+  *                               result-finalize-write-enospc|result-finalize-truncate-fail|result-finalize-fsync-fail|
+  *                               result-finalize-fsync-delay:<ms>|result-finalize-readback-mismatch|result-finalize-rename-fail|
+  *                               result-finalize-dirfsync-fail|result-finalize-postreadback-mismatch|
++ *                               result-finalize-postreadback-eio|result-finalize-initial-target-changed|
++ *                               result-finalize-prerename-target-changed|result-finalize-prerename-stat-fail|
++ *                               delivery-clock-pin-at-deadline|
+  *                               result-receipt-write-enospc|result-receipt-fsync-fail|result-receipt-readback-mismatch|
+  *                               result-fd1-write-delay:<ms>|result-fd2-write-delay:<ms>|
+  *                               state-contract-corrupt:<variant>
+@@ -269,7 +292,7 @@ import {
+ import { dirname, resolve as resolvePath } from "node:path";
+ import { pathToFileURL } from "node:url";
+ 
+-const TOOL_VERSION = "r16b-1";
++const TOOL_VERSION = "r17b-1";
+ const BACKUP_VERSION = 2;
+ /** EXT-R10-14: 실제 DML 대상과 환경 신원 조회·락 식별의 단일 근거(SSOT).
+  *  이전 구현은 DML 은 `public.dart_disclosure_extraction_corrections` 로 고정하면서
+@@ -527,6 +550,22 @@ const RESULT_DELIVERY_TIMEOUT_MS = (() => {
+   const parsed = Number(raw);
+   return Number.isFinite(parsed) && parsed >= 0 ? Math.trunc(parsed) : 30000;
+ })();
++/** EXT-R16-05: 신원 검사 상태 어휘(닫힌 집합)와 EXT-R16-04 스냅샷 재읽기 상태 어휘. */
++const IDENTITY_CHECK_STATES = Object.freeze(["NOT_ATTEMPTED", "MATCHED", "MISMATCHED", "UNAVAILABLE"]);
++const SNAPSHOT_READBACK_STATUSES = Object.freeze(["MATCH", "MISMATCH", "UNAVAILABLE", "NOT_ATTEMPTED", "UNKNOWN"]);
++/** EXT-R16-05: 마감 경계 단일 계약 — 모든 시간 검사가 같은 비교(instant >= deadline)를 쓴다.
++ *  경계와 정확히 같은 시각(instant == deadline)은 "도달(REACHED)" → 새 단계 진입 금지, 완료 상태 EXCEEDED. */
++function deadlineReachedAt(instantMs, deadlineAt) { return instantMs >= deadlineAt; }
++function deadlineStatusFor(instantMs, deadlineAt) { return deadlineReachedAt(instantMs, deadlineAt) ? "EXCEEDED" : "WITHIN_BUDGET"; }
++const DEADLINE_BOUNDARY_CONTRACT = Object.freeze({
++  comparator: ">=", equality: "REACHED", completionStatusAtEquality: "EXCEEDED",
++  stageEntryRule: "BLOCKED_WHEN_DEADLINE_REACHED", hardDeadlineGuaranteed: false,
++});
++/** 시험 전용 고정 시계(ROLLBACK_GUARD_TEST_FAULT=delivery-clock-pin-at-deadline 일 때만 값이 설정된다) — 경계 정확히 동일 시각 결정적 시험용.
++ *  정상 실행에서는 항상 null 이므로 nowMs() === nowMs() 다. */
++let testClockPinnedAtMs = null;
++function nowMs() { return testClockPinnedAtMs !== null ? testClockPinnedAtMs : Date.now(); }
++function hasFaultToken(token) { return TEST_FAULT.split(",").map((x) => x.trim()).filter(Boolean).includes(token); }
+ /** EXT-R13-07 시험 전용 상태 계약 모순 주입(ROLLBACK_GUARD_TEST_FAULT 에 포함될 때만 동작). */
+ function injectStateContractContradiction(payload, variant) {
+   const p = { ...payload };
+@@ -649,18 +688,18 @@ function writeAllSyncFd(fd, buffer, timeoutMs = RESULT_DELIVERY_TIMEOUT_MS, abso
+   let spins = 0;
+   let writeCompletedAt = null;
+   let delayApplied = false;
+-  const startedAt = Date.now();
++  const startedAt = nowMs();
+   const deadline = absoluteDeadlineAt !== null && Number.isFinite(absoluteDeadlineAt)
+     ? absoluteDeadlineAt : startedAt + Math.max(0, timeoutMs);
+   const observation = (extra = {}) => ({
+     fd, startedAt, deadlineAt: deadline, bytesExpected: buffer.length, bytesWritten: offset,
+     writeCompletedAt, completedBeforeDeadline: writeCompletedAt !== null && writeCompletedAt < deadline,
+-    completedAfterDeadline: writeCompletedAt !== null && writeCompletedAt >= deadline,
+-    elapsedMs: Date.now() - startedAt,
++    completedAfterDeadline: writeCompletedAt !== null && deadlineReachedAt(writeCompletedAt, deadline),
++    elapsedMs: nowMs() - startedAt,
+     ...extra,
+   });
+   const timeoutError = (stage, extra = {}) => {
+-    const e = new Error(`result delivery timeout after ${Date.now() - startedAt}ms (budget=${timeoutMs}ms) waiting for fd ${fd} (${buffer.length - offset} bytes pending, stage=${stage})`);
++    const e = new Error(`result delivery timeout after ${nowMs() - startedAt}ms (budget=${timeoutMs}ms) waiting for fd ${fd} (${buffer.length - offset} bytes pending, stage=${stage})`);
+     e.code = "DELIVERY_TIMEOUT";
+     e.completionObserved = observation({ stage, ...extra });
+     return e;
+@@ -668,7 +707,7 @@ function writeAllSyncFd(fd, buffer, timeoutMs = RESULT_DELIVERY_TIMEOUT_MS, abso
+   // 파이프 fd 는 libuv 가 O_NONBLOCK 으로 열어 두므로 버퍼가 차면 writeSync 가 EAGAIN 을 던진다 — 완료 또는 마감까지 재시도한다.
+   const sleeper = new Int32Array(new SharedArrayBuffer(4));
+   while (offset < buffer.length) {
+-    if (Date.now() >= deadline) throw timeoutError("PRE_WRITE_ENTRY_BEFORE_DEADLINE_CHECK");
++    if (deadlineReachedAt(nowMs(), deadline)) throw timeoutError("PRE_WRITE_ENTRY_BEFORE_DEADLINE_CHECK");
+     const injectedDelay = !delayApplied ? testFaultDelayMs(`result-fd${fd}-write-delay`) : 0;
+     if (injectedDelay > 0) { delayApplied = true; delaySyncMs(injectedDelay); }
+     let written;
+@@ -676,7 +715,7 @@ function writeAllSyncFd(fd, buffer, timeoutMs = RESULT_DELIVERY_TIMEOUT_MS, abso
+       written = writeSync(fd, buffer, offset, buffer.length - offset);
+     } catch (error) {
+       if (error && (error.code === "EAGAIN" || error.code === "EWOULDBLOCK")) {
+-        const remaining = deadline - Date.now();
++        const remaining = deadline - nowMs();
+         if (remaining <= 0) throw timeoutError("EAGAIN_DEADLINE_REACHED");
+         spins += 1;
+         Atomics.wait(sleeper, 0, 0, Math.min(25, 1 + spins, remaining));
+@@ -687,9 +726,9 @@ function writeAllSyncFd(fd, buffer, timeoutMs = RESULT_DELIVERY_TIMEOUT_MS, abso
+     if (!(written > 0)) { const e = new Error(`short write to fd ${fd}`); e.code = "EIO"; throw e; }
+     offset += written;
+     spins = 0;
+-    writeCompletedAt = Date.now();
++    writeCompletedAt = nowMs();
+     // EXT-R14-09: 부분 쓰기가 성공해 계속 진행 중이어도 전체 마감을 넘기지 않는다(마감 후 완료된 부분 쓰기 포함).
+-    if (writeCompletedAt >= deadline) {
++    if (deadlineReachedAt(writeCompletedAt, deadline)) {
+       throw timeoutError(offset >= buffer.length ? "FULL_WRITE_COMPLETED_AFTER_DEADLINE" : "PARTIAL_WRITE_COMPLETED_AFTER_DEADLINE",
+         { completedAfterDeadline: true, bytesFullyWritten: offset >= buffer.length });
+     }
+@@ -700,7 +739,7 @@ function writeAllSyncFd(fd, buffer, timeoutMs = RESULT_DELIVERY_TIMEOUT_MS, abso
+  *   shareOfRemaining=0.5 → 남은 예산의 절반만 이번 채널에 쓰고 나머지는 뒤 단계(fallback·stderr·최종화)에 남긴다.
+  *   전체 마감을 절대 넘지 않는다(채널별 마감시간과 전체 마감시간 분리). */
+ function deliveryStageDeadline(totalDeadlineAt, shareOfRemaining) {
+-  const now = Date.now();
++  const now = nowMs();
+   const remaining = totalDeadlineAt - now;
+   if (remaining <= 0) return now;
+   return now + Math.max(0, Math.floor(remaining * shareOfRemaining));
+@@ -728,6 +767,7 @@ function resultDeliveryBase(deliveryStartedAt = null) {
+     deliveryTimeoutMs: RESULT_DELIVERY_TIMEOUT_MS,
+     deliveryBudgetMs: RESULT_DELIVERY_TIMEOUT_MS,
+     deadlineContract: "COOPERATIVE_SOFT_DEADLINE",
++    deadlineBoundary: { comparator: DEADLINE_BOUNDARY_CONTRACT.comparator, equality: "REACHED", completionStatusAtEquality: "EXCEEDED" },
+     reportGraceMs: REPORT_GRACE_MS,
+     ...(deliveryStartedAt !== null ? { deliveryStartedAt: new Date(deliveryStartedAt).toISOString() } : {}),
+   };
+@@ -760,11 +800,11 @@ function writeFallbackResult(fallbackPathValue, text, absoluteDeadlineAt = null)
+     return info;
+   }
+   const noteDeadline = (stage) => {
+-    if (info.deadlineExceededDuringStage === null && absoluteDeadlineAt !== null && Date.now() >= absoluteDeadlineAt) {
++    if (info.deadlineExceededDuringStage === null && absoluteDeadlineAt !== null && deadlineReachedAt(nowMs(), absoluteDeadlineAt)) {
+       info.deadlineExceededDuringStage = stage;
+     }
+   };
+-  if (absoluteDeadlineAt !== null && Date.now() >= absoluteDeadlineAt) {
++  if (absoluteDeadlineAt !== null && deadlineReachedAt(nowMs(), absoluteDeadlineAt)) {
+     info.error = "DELIVERY_TIMEOUT"; info.errorStage = "ENTRY_BEFORE_CREATE";
+     info.deadlineExceededDuringStage = "BEFORE_CREATE";
+     return info;
+@@ -793,7 +833,7 @@ function writeFallbackResult(fallbackPathValue, text, absoluteDeadlineAt = null)
+     }
+     stage = "WRITE";
+     writeAllSyncFd(fd, bytes, RESULT_DELIVERY_TIMEOUT_MS, absoluteDeadlineAt);
+-    info.contentWritten = true; info.contentWrittenAt = Date.now(); noteDeadline("WRITE");
++    info.contentWritten = true; info.contentWrittenAt = nowMs(); noteDeadline("WRITE");
+     stage = "FILE_FSYNC";
+     if (tokens.includes("result-fallback-filefsync-fail")) {
+       const e = new Error("fault injected: file fsync failure during result fallback write");
+@@ -801,7 +841,7 @@ function writeFallbackResult(fallbackPathValue, text, absoluteDeadlineAt = null)
+     }
+     const fbSyncDelay = testFaultDelayMs("result-fallback-fsync-delay");
+     if (fbSyncDelay > 0) delaySyncMs(fbSyncDelay);
+-    try { fsyncSync(fd); info.fileSynced = true; info.fileSyncedAt = Date.now(); noteDeadline("FILE_FSYNC"); }
++    try { fsyncSync(fd); info.fileSynced = true; info.fileSyncedAt = nowMs(); noteDeadline("FILE_FSYNC"); }
+     catch (error) { info.fileFsyncError = error?.code ?? String(error?.message ?? error); throw error; }
+     closeSync(fd);
+     fd = null;
+@@ -813,7 +853,7 @@ function writeFallbackResult(fallbackPathValue, text, absoluteDeadlineAt = null)
+           const e = new Error("fault injected: directory fsync failure during result fallback write");
+           e.code = "EIO"; throw e;
+         }
+-        fsyncSync(dfd); info.dirFsync = "ok"; info.directorySynced = true; info.directorySyncedAt = Date.now(); noteDeadline("DIRECTORY_FSYNC");
++        fsyncSync(dfd); info.dirFsync = "ok"; info.directorySynced = true; info.directorySyncedAt = nowMs(); noteDeadline("DIRECTORY_FSYNC");
+       } catch (error) { info.dirFsync = `ERR:${error?.code ?? "ERR"}`; info.directorySynced = false; noteDeadline("DIRECTORY_FSYNC"); }
+       finally { closeSync(dfd); }
+     } catch (error) { info.dirFsync = `OPEN_ERR:${error?.code ?? "ERR"}`; info.directorySynced = false; }
+@@ -824,7 +864,7 @@ function writeFallbackResult(fallbackPathValue, text, absoluteDeadlineAt = null)
+       e.code = "FALLBACK_READBACK_MISMATCH";
+       throw e;
+     }
+-    info.readbackVerified = true; info.readbackVerifiedAt = Date.now(); noteDeadline("READBACK");
++    info.readbackVerified = true; info.readbackVerifiedAt = nowMs(); noteDeadline("READBACK");
+     info.written = info.contentWritten && info.fileSynced && info.readbackVerified;
+     info.durable = info.written && info.directorySynced;
+     info.bytes = bytes.length;
+@@ -854,28 +894,48 @@ function writeFallbackResult(fallbackPathValue, text, absoluteDeadlineAt = null)
+  *  최종화 성공 여부·교체 후 내구성은 이 함수의 반환값으로만 알 수 있으며, 교체된 스냅샷 자신 안에는 기록되지 않는다
+  *  (호출자가 교체 뒤 별도 receipt 파일과 stderr 마커에 사후 관찰값으로 기록한다 — 자기 인증 금지). */
+ function finalizeFallbackResult(fallbackPathValue, text, fallbackInfo, absoluteDeadlineAt = null) {
++  const startedAtMs = nowMs();
++  const expectedInode = fallbackInfo?.inode ? { dev: fallbackInfo.inode.dev, ino: fallbackInfo.inode.ino } : null;
+   const info = { attempted: true, strategy: "TEMP_FILE_WRITE_FSYNC_READBACK_INODE_RECHECK_RENAME_ATOMIC_REPLACE",
+     tempPath: null, tempCreated: false, tempRemoved: false,
+     contentWritten: false, fileSynced: false, truncateVerified: false, readbackVerified: false,
+-    targetInodeRechecked: false, renameAttempted: false, replaced: false, replacedAt: null,
++    renameAttempted: false, replaced: false, replacedAt: null,
+     directorySyncedAfterReplace: false, directorySyncError: null,
+-    postReplaceReadbackVerified: false, postReplaceBytes: null, postReplaceSha256: null,
++    postReplaceReadbackVerified: false, postReplaceReadbackStatus: "NOT_ATTEMPTED", postReplaceReadbackError: null,
++    postReplaceBytes: null, postReplaceSha256: null,
+     bytes: null, sha256: null, error: null, errorStage: null, deadlineExceededDuring: null,
+-    contentWrittenAt: null, fileSyncedAt: null, readbackVerifiedAt: null, completedAt: null };
++    contentWrittenAt: null, fileSyncedAt: null, readbackVerifiedAt: null,
++    startedAt: startedAtMs, completedAt: null,
++    // EXT-R16-05: 최초 대상 신원 검사와 교체 직전 마지막 대상 신원 검사를 분리한다(단일 불리언 targetInodeRechecked 제거).
++    identityChecks: {
++      contract: "INITIAL_AND_PRE_REPLACE_SEPARATE",
++      allowedStates: [...IDENTITY_CHECK_STATES],
++      initialTargetIdentity: "NOT_ATTEMPTED",
++      preReplaceTargetIdentity: "NOT_ATTEMPTED",
++      initial: { state: "NOT_ATTEMPTED", checkedAt: null, expected: expectedInode, observed: null, error: null },
++      preReplace: { state: "NOT_ATTEMPTED", checkedAt: null, expected: expectedInode, observed: null, error: null },
++    } };
+   if (!fallbackPathValue || !fallbackInfo || fallbackInfo.created !== true || fallbackInfo.written !== true) {
+     info.attempted = false;
++    info.completedAt = nowMs();
+     return info;
+   }
+   const bytes = Buffer.from(text, "utf8");
+-  const textSha = sha256Hex(text);
++  const textSha = sha256Bytes(bytes);
+   info.bytes = bytes.length;
+   info.sha256 = textSha;
+   const tokens = TEST_FAULT.split(",").map((x) => x.trim()).filter(Boolean);
+-  const noteDeadline = (stage) => {
+-    if (info.deadlineExceededDuring === null && absoluteDeadlineAt !== null && Date.now() >= absoluteDeadlineAt) {
+-      info.deadlineExceededDuring = stage;
++  const noteDeadline = (stageName) => {
++    if (info.deadlineExceededDuring === null && absoluteDeadlineAt !== null && deadlineReachedAt(nowMs(), absoluteDeadlineAt)) {
++      info.deadlineExceededDuring = stageName;
+     }
+   };
++  const setIdentity = (which, state, observed, error) => {
++    const key = which === "initial" ? "initial" : "preReplace";
++    info.identityChecks[key] = { state, checkedAt: nowMs(), expected: expectedInode, observed: observed ?? null, error: error ?? null };
++    if (which === "initial") info.identityChecks.initialTargetIdentity = state;
++    else info.identityChecks.preReplaceTargetIdentity = state;
++  };
+   let stage = "ENTRY";
+   let fd = null;
+   let renamed = false;
+@@ -883,17 +943,31 @@ function finalizeFallbackResult(fallbackPathValue, text, fallbackInfo, absoluteD
+   const tempPath = `${fallbackPathValue}.r16-${EXECUTION_ID}.finalize.tmp`;
+   try {
+     // 마감 뒤에는 새 전달 I/O 단계(최종화)에 진입하지 않는다 — 1단계 PENDING 스냅샷을 그대로 둔다.
+-    if (absoluteDeadlineAt !== null && Date.now() >= absoluteDeadlineAt) {
++    if (absoluteDeadlineAt !== null && deadlineReachedAt(nowMs(), absoluteDeadlineAt)) {
+       info.deadlineExceededDuring = "BEFORE_ENTRY";
+       const e = new Error("result fallback finalize skipped: delivery deadline already reached"); e.code = "DELIVERY_TIMEOUT"; throw e;
+     }
++    // ── ① 최초 대상 신원 검사(교체 단계 진입 전) ──
+     stage = "TARGET_IDENTITY_RECHECK";
+-    let targetStat;
+-    try { targetStat = statSync(fallbackPathValue); } catch (error) { info.errorStage = "TARGET_STAT_FAILED"; const e = new Error(`finalize target stat failed: ${error?.code ?? "ERR"}`); e.code = `FINALIZE_TARGET_STAT_FAILED:${error?.code ?? "ERR"}`; throw e; }
+-    if (!fallbackInfo.inode || targetStat.dev !== fallbackInfo.inode.dev || targetStat.ino !== fallbackInfo.inode.ino) {
++    let targetStat = null; let statErr = null;
++    try { targetStat = statSync(fallbackPathValue); } catch (error) { statErr = error; }
++    if (statErr) {
++      setIdentity("initial", "UNAVAILABLE", null, statErr?.code ?? "ERR");
++      info.errorStage = "TARGET_STAT_FAILED";
++      const e = new Error(`finalize target stat failed: ${statErr?.code ?? "ERR"}`); e.code = `FINALIZE_TARGET_STAT_FAILED:${statErr?.code ?? "ERR"}`; throw e;
++    }
++    const initialObserved = tokens.includes("result-finalize-initial-target-changed")
++      ? { dev: targetStat.dev, ino: targetStat.ino + 1 } // 시험 주입: 다른 inode 관측
++      : { dev: targetStat.dev, ino: targetStat.ino };
++    if (expectedInode === null) {
++      setIdentity("initial", "UNAVAILABLE", initialObserved, "EXPECTED_INODE_UNAVAILABLE");
++      const e = new Error("finalize target identity unavailable — stage-1 inode not observed at creation"); e.code = "FINALIZE_TARGET_IDENTITY_UNAVAILABLE"; throw e;
++    }
++    if (initialObserved.dev !== expectedInode.dev || initialObserved.ino !== expectedInode.ino) {
++      setIdentity("initial", "MISMATCHED", initialObserved, null);
+       const e = new Error("finalize target inode changed — 이번 실행이 만든 1단계 파일이 아니다"); e.code = "FINALIZE_TARGET_CHANGED"; throw e;
+     }
+-    info.targetInodeRechecked = true;
++    setIdentity("initial", "MATCHED", initialObserved, null);
+     stage = "TEMP_OPEN_CREATE";
+     info.tempPath = tempPath;
+     fd = openSync(tempPath, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL, 0o600);
+@@ -904,7 +978,7 @@ function finalizeFallbackResult(fallbackPathValue, text, fallbackInfo, absoluteD
+       const e = new Error("fault injected: ENOSPC during finalize temp write"); e.code = "ENOSPC"; throw e;
+     }
+     writeAllSyncFd(fd, bytes, RESULT_DELIVERY_TIMEOUT_MS, absoluteDeadlineAt);
+-    info.contentWritten = true; info.contentWrittenAt = Date.now(); noteDeadline("TEMP_WRITE");
++    info.contentWritten = true; info.contentWrittenAt = nowMs(); noteDeadline("TEMP_WRITE");
+     stage = "TEMP_TRUNCATE";
+     if (tokens.includes("result-finalize-truncate-fail")) {
+       const e = new Error("fault injected: ftruncate failure on finalize temp file"); e.code = "EIO"; throw e;
+@@ -918,10 +992,10 @@ function finalizeFallbackResult(fallbackPathValue, text, fallbackInfo, absoluteD
+     const finSyncDelay = testFaultDelayMs("result-finalize-fsync-delay");
+     if (finSyncDelay > 0) delaySyncMs(finSyncDelay);
+     fsyncSync(fd);
+-    info.fileSynced = true; info.fileSyncedAt = Date.now();
++    info.fileSynced = true; info.fileSyncedAt = nowMs();
+     closeSync(fd); fd = null;
+     // EXT-R15-08: 동기 fsync 가 마감을 넘겨 완료됐다면 다음 단계(rename)로 진입하지 않고 초과를 기록한다.
+-    if (absoluteDeadlineAt !== null && Date.now() >= absoluteDeadlineAt) {
++    if (absoluteDeadlineAt !== null && deadlineReachedAt(nowMs(), absoluteDeadlineAt)) {
+       info.deadlineExceededDuring = "TEMP_FSYNC";
+       const e = new Error("finalize aborted after temp fsync: delivery deadline exceeded during sync"); e.code = "DELIVERY_TIMEOUT"; throw e;
+     }
+@@ -933,13 +1007,32 @@ function finalizeFallbackResult(fallbackPathValue, text, fallbackInfo, absoluteD
+     if (!tempReadBack.equals(bytes)) {
+       const e = new Error("finalize temp read-back verification failed"); e.code = "FALLBACK_READBACK_MISMATCH"; throw e;
+     }
+-    info.readbackVerified = true; info.readbackVerifiedAt = Date.now(); noteDeadline("TEMP_READBACK");
++    info.readbackVerified = true; info.readbackVerifiedAt = nowMs(); noteDeadline("TEMP_READBACK");
++    // ── ② 교체 직전 마지막 대상 신원 검사(rename 직전) ──
+     stage = "TARGET_IDENTITY_RECHECK_BEFORE_RENAME";
+-    const recheck = statSync(fallbackPathValue);
+-    if (recheck.dev !== fallbackInfo.inode.dev || recheck.ino !== fallbackInfo.inode.ino) {
++    let recheck = null; let recheckErr = null;
++    if (tokens.includes("result-finalize-prerename-stat-fail")) {
++      const e = new Error("fault injected: EIO during pre-rename target identity stat"); e.code = "EIO"; recheckErr = e;
++    } else {
++      try { recheck = statSync(fallbackPathValue); } catch (error) { recheckErr = error; }
++    }
++    if (recheckErr) {
++      setIdentity("preReplace", "UNAVAILABLE", null, recheckErr?.code ?? "ERR");
++      const e = new Error(`finalize pre-rename target identity stat failed: ${recheckErr?.code ?? "ERR"}`); e.code = `FINALIZE_TARGET_STAT_FAILED:${recheckErr?.code ?? "ERR"}`; throw e;
++    }
++    const preObserved = tokens.includes("result-finalize-prerename-target-changed")
++      ? { dev: recheck.dev, ino: recheck.ino + 1 } // 시험 주입: 다른 inode 관측
++      : { dev: recheck.dev, ino: recheck.ino };
++    if (expectedInode === null) {
++      setIdentity("preReplace", "UNAVAILABLE", preObserved, "EXPECTED_INODE_UNAVAILABLE");
++      const e = new Error("finalize pre-rename target identity unavailable"); e.code = "FINALIZE_TARGET_IDENTITY_UNAVAILABLE"; throw e;
++    }
++    if (preObserved.dev !== expectedInode.dev || preObserved.ino !== expectedInode.ino) {
++      setIdentity("preReplace", "MISMATCHED", preObserved, null);
+       const e = new Error("finalize target inode changed before rename"); e.code = "FINALIZE_TARGET_CHANGED"; throw e;
+     }
+-    if (absoluteDeadlineAt !== null && Date.now() >= absoluteDeadlineAt) {
++    setIdentity("preReplace", "MATCHED", preObserved, null);
++    if (absoluteDeadlineAt !== null && deadlineReachedAt(nowMs(), absoluteDeadlineAt)) {
+       info.deadlineExceededDuring = "BEFORE_RENAME";
+       const e = new Error("finalize aborted before rename: delivery deadline exceeded"); e.code = "DELIVERY_TIMEOUT"; throw e;
+     }
+@@ -949,7 +1042,7 @@ function finalizeFallbackResult(fallbackPathValue, text, fallbackInfo, absoluteD
+       const e = new Error("fault injected: rename failure during finalize"); e.code = "EIO"; throw e;
+     }
+     renameSync(tempPath, fallbackPathValue);
+-    renamed = true; info.replaced = true; info.replacedAt = Date.now();
++    renamed = true; info.replaced = true; info.replacedAt = nowMs();
+     // 이하 재읽기·디렉터리 fsync 는 교체된 새 스냅샷을 관찰하는 단계다(실패해도 새 스냅샷 내용은 이미 온전하다).
+     stage = "DIRECTORY_FSYNC_AFTER_REPLACE";
+     try {
+@@ -964,18 +1057,40 @@ function finalizeFallbackResult(fallbackPathValue, text, fallbackInfo, absoluteD
+     } catch (error) { info.directorySyncError = `OPEN_ERR:${error?.code ?? "ERR"}`; info.directorySyncedAfterReplace = false; }
+     stage = "POST_REPLACE_READBACK";
+     if (tokens.includes("result-finalize-postreadback-mismatch")) {
++      // 시험 주입: 재읽기가 예상과 다른 바이트를 돌려준 상황 — 실제로 읽은(변조된) 버퍼의 원시 바이트 지문을 관측값으로 남긴다.
++      const corrupt = Buffer.from(bytes); corrupt[corrupt.length - 1] = corrupt[corrupt.length - 1] ^ 0x01;
++      info.postReplaceBytes = corrupt.length;
++      info.postReplaceSha256 = sha256Bytes(corrupt);
+       info.postReplaceReadbackVerified = false;
++      info.postReplaceReadbackStatus = "MISMATCH";
++      info.postReplaceReadbackError = "FALLBACK_POST_REPLACE_READBACK_MISMATCH";
+       info.error = "FALLBACK_POST_REPLACE_READBACK_MISMATCH"; info.errorStage = stage;
++    } else if (tokens.includes("result-finalize-postreadback-eio")) {
++      info.postReplaceReadbackVerified = false;
++      info.postReplaceReadbackStatus = "UNAVAILABLE";
++      info.postReplaceReadbackError = "EIO";
++      info.error = "POST_REPLACE_READBACK_FAILED:EIO"; info.errorStage = stage;
+     } else {
+       try {
+         const after = readFileSync(fallbackPathValue);
+         info.postReplaceBytes = after.length;
+-        info.postReplaceSha256 = sha256Hex(after.toString("utf8"));
++        info.postReplaceSha256 = sha256Bytes(after);
+         info.postReplaceReadbackVerified = after.equals(bytes);
+-        if (!info.postReplaceReadbackVerified) { info.error = "FALLBACK_POST_REPLACE_READBACK_MISMATCH"; info.errorStage = stage; }
+-      } catch (error) { info.error = `POST_REPLACE_READBACK_FAILED:${error?.code ?? "ERR"}`; info.errorStage = stage; }
++        if (info.postReplaceReadbackVerified) {
++          info.postReplaceReadbackStatus = "MATCH";
++        } else {
++          info.postReplaceReadbackStatus = "MISMATCH";
++          info.postReplaceReadbackError = "FALLBACK_POST_REPLACE_READBACK_MISMATCH";
++          info.error = "FALLBACK_POST_REPLACE_READBACK_MISMATCH"; info.errorStage = stage;
++        }
++      } catch (error) {
++        info.postReplaceReadbackVerified = false;
++        info.postReplaceReadbackStatus = "UNAVAILABLE";
++        info.postReplaceReadbackError = error?.code ?? "ERR";
++        info.error = `POST_REPLACE_READBACK_FAILED:${error?.code ?? "ERR"}`; info.errorStage = stage;
++      }
+     }
+-    info.completedAt = Date.now();
++    info.completedAt = nowMs();
+     return info;
+   } catch (error) {
+     if (fd !== null) { try { closeSync(fd); } catch {} }
+@@ -985,10 +1100,89 @@ function finalizeFallbackResult(fallbackPathValue, text, fallbackInfo, absoluteD
+     if (info.error === null) info.error = error?.code ?? String(error?.message ?? error);
+     if (info.errorStage === null) info.errorStage = stage;
+     noteDeadline(stage);
+-    info.completedAt = Date.now();
++    info.completedAt = nowMs();
+     return info;
+   }
+ }
++/** EXT-R16-04: receipt 스냅샷 관측 구조 — 예상(intended)과 실제 디스크 관측(disk), 교체 전 1단계 스냅샷 관측(provisional)을 분리한다.
++ *  · 예상값(준비한 최종 문자열의 원시 바이트 지문)과 실제 관측값(디스크에서 읽은 원시 바이트 지문)은 서로 다른 필드에만 기록한다.
++ *  · 재읽기 실패/미시도 시 observedSha256 은 null 이며 예상값으로 채우지 않는다.
++ *  · 교체 전 실패 시 provisional 관측은 "대상이 이번 실행의 1단계 파일임을 신원 검사로 확인한 경우"에만 직접 재읽기로 판정한다.
++ *    신원이 MISMATCHED/UNAVAILABLE 이면 observedSha256=null·readbackStatus=UNKNOWN — 기존 스냅샷 보존을 임의 확정하지 않는다. */
++function buildSnapshotObservation({ intendedSha256, intendedBytes, finalizeInfo, provisionalExpectedSha256, fallbackPathValue, stage1Inode }) {
++  const replaced = finalizeInfo?.replaced === true;
++  const disk = {
++    replacementObserved: replaced,
++    observedSha256: null, observedBytes: null,
++    readbackStatus: "NOT_ATTEMPTED", readbackError: null,
++    observationMethod: "NOT_ATTEMPTED_REPLACEMENT_NOT_OBSERVED",
++  };
++  if (replaced) {
++    disk.readbackStatus = finalizeInfo.postReplaceReadbackStatus ?? "UNAVAILABLE";
++    disk.readbackError = finalizeInfo.postReplaceReadbackError ?? null;
++    disk.observationMethod = "RAW_BYTE_REREAD_AFTER_REPLACE";
++    if (disk.readbackStatus === "MATCH" || disk.readbackStatus === "MISMATCH") {
++      disk.observedSha256 = finalizeInfo.postReplaceSha256 ?? null;
++      disk.observedBytes = finalizeInfo.postReplaceBytes ?? null;
++    } else {
++      disk.observedSha256 = null; disk.observedBytes = null;
++    }
++  }
++  const provisional = {
++    expectedSha256: provisionalExpectedSha256 ?? null,
++    observedSha256: null, observedBytes: null,
++    readbackStatus: "NOT_ATTEMPTED", identityVerified: null, error: null,
++    observationMethod: "NOT_ATTEMPTED",
++  };
++  const ic = finalizeInfo?.identityChecks ?? {};
++  const initial = ic.initialTargetIdentity ?? "NOT_ATTEMPTED";
++  const pre = ic.preReplaceTargetIdentity ?? "NOT_ATTEMPTED";
++  if (replaced) {
++    provisional.observationMethod = "REPLACED_BY_FINAL_SNAPSHOT";
++    provisional.identityVerified = initial === "MATCHED" && pre === "MATCHED";
++  } else if (provisionalExpectedSha256 && finalizeInfo?.attempted === true) {
++    // 최종화 신원 검사가 MISMATCHED/UNAVAILABLE 이면 그 관측을 뒤집지 않는다 — 기존 스냅샷 보존을 확정하지 않는다(UNKNOWN).
++    const identityNegative = ["MISMATCHED", "UNAVAILABLE"].includes(initial) || ["MISMATCHED", "UNAVAILABLE"].includes(pre);
++    if (identityNegative) {
++      provisional.readbackStatus = "UNKNOWN";
++      provisional.identityVerified = false;
++      provisional.observationMethod = "SKIPPED_TARGET_IDENTITY_NOT_CONFIRMED";
++    } else {
++      // 최종화가 교체 단계에 이르지 못한 경우(BEFORE_ENTRY 등)에도 관측 시점의 대상을 1단계 파일 inode 와 직접 대조한 뒤에만 재읽기 판정한다.
++      let st = null; let statErr = null;
++      try { st = statSync(fallbackPathValue); } catch (error) { statErr = error; }
++      const inodeConfirmed = Boolean(st && stage1Inode && st.dev === stage1Inode.dev && st.ino === stage1Inode.ino);
++      if (statErr || !inodeConfirmed) {
++        provisional.readbackStatus = "UNKNOWN";
++        provisional.identityVerified = false;
++        provisional.observationMethod = "SKIPPED_TARGET_IDENTITY_NOT_CONFIRMED";
++        provisional.error = statErr ? (statErr?.code ?? "ERR") : (stage1Inode ? "STAGE1_INODE_MISMATCH_AT_OBSERVATION" : "STAGE1_INODE_UNAVAILABLE");
++      } else {
++        provisional.identityVerified = true;
++        provisional.observationMethod = "DIRECT_REREAD_AFTER_FINALIZE_DID_NOT_REPLACE";
++        try {
++          const current = readFileSync(fallbackPathValue);
++          provisional.observedBytes = current.length;
++          provisional.observedSha256 = sha256Bytes(current);
++          provisional.readbackStatus = provisional.observedSha256 === provisionalExpectedSha256 ? "MATCH" : "MISMATCH";
++        } catch (error) {
++          provisional.readbackStatus = "UNAVAILABLE";
++          provisional.observedSha256 = null; provisional.observedBytes = null;
++          provisional.error = error?.code ?? "ERR";
++        }
++      }
++    }
++  }
++  return {
++    schema: "d03-rollback-guard-snapshot-observation-v1",
++    intended: { phase: "FINAL_AFTER_DELIVERY", sha256: intendedSha256, bytes: intendedBytes },
++    disk, provisional,
++    allowedReadbackStatuses: [...SNAPSHOT_READBACK_STATUSES],
++    selfCertified: false,
++    externalVerificationRequired: true,
++    observationRules: "INTENDED_AND_DISK_OBSERVED_SEPARATE; OBSERVED_SHA_NULL_WHEN_UNOBSERVED; RAW_BYTES_HASH; PROVISIONAL_NOT_ASSUMED_WHEN_IDENTITY_UNCONFIRMED",
++  };
++}
+ /** EXT-R15-07 + EXT-R15-08: 최종화·완료 관측 receipt — 스냅샷 자신이 자기 완료·내구성을 인증하지 않도록,
+  *  원자적 교체(또는 실패) 뒤의 관찰값과 완료 시각·전체 경과·마감 상태를 교체 대상과 별도 파일에 기록한다.
+  *  O_CREAT|O_EXCL 신규 파일(이전 실행 receipt 덮어쓰기 금지) — 쓰기·fsync·재읽기·디렉터리 fsync 단계별 관찰값을 반환한다.
+@@ -1003,7 +1197,7 @@ function writeFinalizationReceipt(receiptPathValue, payloadObj, reportDeadlineAt
+   const tokens = TEST_FAULT.split(",").map((x) => x.trim()).filter(Boolean);
+   let fd = null; let created = false; let stage = "ENTRY";
+   try {
+-    if (reportDeadlineAt !== null && Date.now() >= reportDeadlineAt) {
++    if (reportDeadlineAt !== null && nowMs() >= reportDeadlineAt) {
+       const e = new Error("receipt report skipped: report grace deadline reached"); e.code = "DELIVERY_TIMEOUT"; throw e;
+     }
+     stage = "OPEN_CREATE";
+@@ -1058,8 +1252,10 @@ const out = (obj, code) => {
+   if (scFault) payloadInput = injectStateContractContradiction(payloadInput, scFault.slice("state-contract-corrupt:".length));
+   // EXT-R14-09 + EXT-R15-08: 결과 전달 전체의 단일 벽시계 예산 — stdout·fallback·stderr·최종화·마커가 이 예산을
+   //   협력적 소프트 마감으로 공유한다. 마감 뒤에는 새 전달 I/O 단계에 진입하지 않는다.
+-  const deliveryStartedAt = Date.now();
++  const deliveryStartedAt = nowMs();
+   const deliveryDeadlineAt = deliveryStartedAt + RESULT_DELIVERY_TIMEOUT_MS;
++  // 시험 전용(EXT-R16-05 / RB-184): 경계 정확히 동일 시각 시험 — 전달 시작 직후 시계를 마감 시각으로 고정한다.
++  if (hasFaultToken("delivery-clock-pin-at-deadline")) testClockPinnedAtMs = deliveryDeadlineAt;
+   // 직렬화는 플래그 설정 전에 수행한다 — 직렬화 예외(시험 주입 포함)가 나면 호출자의 catch 가 다시 out() 으로 보고할 수 있어야 한다.
+   const contracted = applyStateContract(payloadInput, exitCode);
+   let effectiveCode = exitCode;
+@@ -1074,7 +1270,7 @@ const out = (obj, code) => {
+   // EXT-R15-08: stdout 1차 JSON 은 stdout 쓰기가 끝나기 전에 직렬화된다 — 완료 시각·전체 경과·마감 상태는 이 시점에
+   //   관측할 수 없으므로 0/false 로 지어내지 않고 null/UNKNOWN_AT_STDOUT_SNAPSHOT 으로 둔다. 실측한 snapshotAt 과
+   //   elapsedUntilSnapshotMs 만 기록한다. 완료 관측은 교체 뒤 receipt·stderr 마커에만 사후 기록된다.
+-  const stdoutSnapshotAtMs = Date.now();
++  const stdoutSnapshotAtMs = nowMs();
+   const primaryPayload = {
+     ...contracted,
+     exitCode: effectiveCode,
+@@ -1124,7 +1320,7 @@ const out = (obj, code) => {
+     };
+     if (fbPath) {
+       // 1단계: 아직 일어나지 않은 stderr 성공·전달·내구성을 선기록하지 않는다 — 미수행 단계는 PENDING/null.
+-      const provisionalSnapshotAt = Date.now();
++      const provisionalSnapshotAt = nowMs();
+       const provisionalElapsed = provisionalSnapshotAt - deliveryStartedAt;
+       const provisionalFbPayload = {
+         ...primaryPayload,
+@@ -1142,8 +1338,8 @@ const out = (obj, code) => {
+           delivered: null, durable: null, durableScope: "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+           exitCode: effectiveCode,
+           deliveryElapsedMs: provisionalElapsed,
+-          deliveryDeadlineExceeded: provisionalElapsed > RESULT_DELIVERY_TIMEOUT_MS,
+-          deadlineStatus: provisionalElapsed > RESULT_DELIVERY_TIMEOUT_MS ? "EXCEEDED_AT_SNAPSHOT" : "WITHIN_BUDGET_AT_SNAPSHOT",
++          deliveryDeadlineExceeded: deadlineReachedAt(provisionalSnapshotAt, deliveryDeadlineAt),
++          deadlineStatus: deadlineReachedAt(provisionalSnapshotAt, deliveryDeadlineAt) ? "EXCEEDED_AT_SNAPSHOT" : "WITHIN_BUDGET_AT_SNAPSHOT",
+           completedAt: null, totalDeliveryElapsedMs: null,
+           finalizationSelfCertified: false,
+           finalizationReceiptPath: receiptPathForRun,
+@@ -1153,7 +1349,7 @@ const out = (obj, code) => {
+     }
+     const fallbackDurable = Boolean(fallback.written === true && fallback.durable === true);
+     const stderrDeadlineAt = deliveryStageDeadline(deliveryDeadlineAt, DELIVERY_STDERR_BUDGET_SHARE);
+-    const stderrSnapshotAt = Date.now();
++    const stderrSnapshotAt = nowMs();
+     // stderr JSON 은 이 메시지 자체가 stderr 로 도착했을 때만 소비자가 읽는다 — 도착하면 stderr 전달은 성공이다.
+     const stderrPayload = {
+       ...primaryPayload,
+@@ -1171,8 +1367,8 @@ const out = (obj, code) => {
+         fallbackContentWritten: fallback.contentWritten, fallbackFileSynced: fallback.fileSynced,
+         fallbackDirectorySynced: fallback.directorySynced, fallbackReadbackVerified: fallback.readbackVerified,
+         delivered: true, durable: fallbackDurable, durableScope: "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE", exitCode: effectiveCode,
+-        deliveryElapsedMs: Date.now() - deliveryStartedAt,
+-        deliveryDeadlineExceeded: (Date.now() - deliveryStartedAt) > RESULT_DELIVERY_TIMEOUT_MS,
++        deliveryElapsedMs: stderrSnapshotAt - deliveryStartedAt,
++        deliveryDeadlineExceeded: deadlineReachedAt(stderrSnapshotAt, deliveryDeadlineAt),
+         deadlineStatus: "UNKNOWN_AT_STDERR_SNAPSHOT",
+         stderrDeadlineMs: Math.max(0, stderrDeadlineAt - deliveryStartedAt),
+         completedAt: null, totalDeliveryElapsedMs: null,
+@@ -1193,7 +1389,7 @@ const out = (obj, code) => {
+     // 이미 비정상 rc(5·6 등)는 COMMIT 사실을 담고 있으므로 유지한다. rc 7 은 DB 무변경이 아니다 — 자동 재시도 금지·DB 재대조.
+     let exitCodeEnforcedByDelivery = false;
+     if (!delivered && effectiveCode === 0) { effectiveCode = 7; exitCodeEnforcedByDelivery = true; }
+-    const snapshotAtFinal = Date.now();
++    const snapshotAtFinal = nowMs();
+     const elapsedUntilFinalSnapshot = snapshotAtFinal - deliveryStartedAt;
+     const observedDelivery = {
+       ...baseDelivery, channel: "stderr+fallback", snapshotPhase: "FINAL_AFTER_DELIVERY",
+@@ -1222,8 +1418,8 @@ const out = (obj, code) => {
+       delivered, durable: fallbackDurable, durableScope: "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+       exitCode: effectiveCode,
+       deliveryElapsedMs: elapsedUntilFinalSnapshot,
+-      deliveryDeadlineExceeded: elapsedUntilFinalSnapshot > RESULT_DELIVERY_TIMEOUT_MS,
+-      deadlineStatus: elapsedUntilFinalSnapshot > RESULT_DELIVERY_TIMEOUT_MS ? "EXCEEDED_AT_SNAPSHOT" : "WITHIN_BUDGET_AT_SNAPSHOT",
++      deliveryDeadlineExceeded: deadlineReachedAt(snapshotAtFinal, deliveryDeadlineAt),
++      deadlineStatus: deadlineReachedAt(snapshotAtFinal, deliveryDeadlineAt) ? "EXCEEDED_AT_SNAPSHOT" : "WITHIN_BUDGET_AT_SNAPSHOT",
+       completedAt: null, totalDeliveryElapsedMs: null,
+       finalizationSelfCertified: false,
+       finalizationPendingExternalConfirmation: true,
+@@ -1240,19 +1436,46 @@ const out = (obj, code) => {
+     }
+     // EXT-R15-07 + EXT-R15-08: 최종화·완료 관측 receipt — 교체(또는 실패) 뒤의 사후 관찰값과 completedAt·전체 경과·
+     //   마감 상태를 교체 대상과 별도 파일에 기록한다. 마감 초과 보고이므로 예산 + REPORT_GRACE_MS 안에서 1회 시도한다.
+-    const deliveryCompletedAt = Date.now();
++    const deliveryCompletedAt = nowMs();
+     const totalDeliveryElapsedMs = deliveryCompletedAt - deliveryStartedAt;
+-    const deadlineStatusAtCompletion = totalDeliveryElapsedMs > RESULT_DELIVERY_TIMEOUT_MS ? "EXCEEDED" : "WITHIN_BUDGET";
++    // EXT-R16-05: 완료 상태도 같은 경계 비교(now >= deadline ⇔ elapsed >= budget)를 쓴다 — 경계 정확히 동일 시각은 EXCEEDED.
++    const deliveryDeadlineExceededAtCompletion = deadlineReachedAt(deliveryCompletedAt, deliveryDeadlineAt);
++    const deadlineStatusAtCompletion = deadlineStatusFor(deliveryCompletedAt, deliveryDeadlineAt);
+     const reportDeadlineAt = deliveryDeadlineAt + REPORT_GRACE_MS;
+     let receipt = { attempted: false, path: receiptPathForRun, created: false, contentWritten: false, fileSynced: false,
+       directorySynced: false, readbackVerified: false, written: false, error: null, errorStage: null, bytes: null, sha256: null };
+     if (receiptPathForRun && fallback.created === true && fallback.written === true) {
+       const snapshotReplaced = fallbackFinalize.replaced === true;
++      const intendedBytes = Buffer.from(finalSnapshotText, "utf8");
++      const intendedSha256 = sha256Bytes(intendedBytes);
++      // EXT-R16-04: 예상값과 실제 디스크 관측값 분리 — 교체 전 실패 시 provisional 직접 재읽기는 신원 확인 시에만 수행한다.
++      const snapshotObservation = buildSnapshotObservation({
++        intendedSha256, intendedBytes: intendedBytes.length,
++        finalizeInfo: fallbackFinalize,
++        provisionalExpectedSha256: fallback.sha256 ?? null,
++        fallbackPathValue: fbPath,
++        stage1Inode: fallback.inode ?? null,
++      });
++      // EXT-R16-05: 최초 신원 검사와 교체 직전 마지막 신원 검사를 별도 상태로 기록한다.
++      const identityChecks = {
++        contract: "INITIAL_AND_PRE_REPLACE_SEPARATE",
++        allowedStates: [...IDENTITY_CHECK_STATES],
++        initialTargetIdentity: fallbackFinalize.identityChecks?.initialTargetIdentity ?? "NOT_ATTEMPTED",
++        preReplaceTargetIdentity: fallbackFinalize.identityChecks?.preReplaceTargetIdentity ?? "NOT_ATTEMPTED",
++        initial: fallbackFinalize.identityChecks?.initial ?? null,
++        preReplace: fallbackFinalize.identityChecks?.preReplace ?? null,
++      };
++      const finalSnapshotDurability = snapshotReplaced
++        ? (fallbackFinalize.directorySyncedAfterReplace === true
++          ? "DIRECTORY_FSYNC_OBSERVED_AFTER_REPLACE" : "NOT_CONFIRMED_DIRECTORY_FSYNC_FAILED_OR_SKIPPED")
++        : "UNCHANGED_PROVISIONAL_SNAPSHOT";
+       const receiptPayload = {
+-        schema: "d03-rollback-guard-finalization-receipt-v1",
++        schema: "d03-rollback-guard-finalization-receipt-v2",
++        contractVersion: 2,
+         runId: EXECUTION_ID, exitCode: effectiveCode,
+         fallbackPath: fbPath, snapshotPath: fbPath,
+         finalizationSelfCertifiedInSnapshot: false,
++        deadlineBoundaryContract: DEADLINE_BOUNDARY_CONTRACT,
+         finalize: {
+           strategy: fallbackFinalize.strategy ?? null,
+           attempted: fallbackFinalize.attempted === true,
+@@ -1264,45 +1487,61 @@ const out = (obj, code) => {
+           fileSynced: fallbackFinalize.fileSynced === true,
+           truncateVerified: fallbackFinalize.truncateVerified === true,
+           readbackVerified: fallbackFinalize.readbackVerified === true,
+-          targetInodeRechecked: fallbackFinalize.targetInodeRechecked === true,
+           renameAttempted: fallbackFinalize.renameAttempted === true,
+           directorySyncedAfterReplace: fallbackFinalize.directorySyncedAfterReplace === true,
+           directorySyncError: fallbackFinalize.directorySyncError ?? null,
+           postReplaceReadbackVerified: fallbackFinalize.postReplaceReadbackVerified === true,
++          postReplaceReadbackStatus: fallbackFinalize.postReplaceReadbackStatus ?? "NOT_ATTEMPTED",
++          postReplaceReadbackError: fallbackFinalize.postReplaceReadbackError ?? null,
+           postReplaceBytes: fallbackFinalize.postReplaceBytes ?? null,
+           postReplaceSha256: fallbackFinalize.postReplaceSha256 ?? null,
+           deadlineExceededDuring: fallbackFinalize.deadlineExceededDuring ?? null,
++          startedAt: fallbackFinalize.startedAt ? new Date(fallbackFinalize.startedAt).toISOString() : null,
++          completedAt: fallbackFinalize.completedAt ? new Date(fallbackFinalize.completedAt).toISOString() : null,
+           tempPath: fallbackFinalize.tempPath ?? null,
+           tempPathCleaned: snapshotReplaced || fallbackFinalize.tempRemoved === true,
+         },
+-        snapshotNowOnDisk: snapshotReplaced ? "FINAL_AFTER_DELIVERY" : "PROVISIONAL_BEFORE_VERIFICATION",
+-        snapshotNowOnDiskSha256: snapshotReplaced ? sha256Hex(finalSnapshotText) : fallback.sha256,
+-        snapshotNowOnDiskBytes: snapshotReplaced ? Buffer.byteLength(finalSnapshotText, "utf8") : fallback.bytes,
+-        provisionalSnapshotSha256: fallback.sha256,
++        identityChecks,
++        durability: {
++          tempFileFsyncCompleted: fallbackFinalize.fileSynced === true,
++          directoryFsyncAfterReplaceCompleted: fallbackFinalize.directorySyncedAfterReplace === true,
++          postReplaceReadbackCompleted: fallbackFinalize.postReplaceReadbackVerified === true,
++          postReplaceReadbackStatus: fallbackFinalize.postReplaceReadbackStatus ?? "NOT_ATTEMPTED",
++          finalSnapshotDurability,
++          externalConsumerVerificationCompleted: false,
++          externalConsumerVerificationNote: "생산자는 외부 소비자의 검증 완료를 주장하지 않는다 — 소비자 판정은 별도 도구(r17b_receipt_consumer.mjs)의 몫이다.",
++        },
++        snapshotObservation,
+         delivery: { ...observedDelivery },
+         completionObservation: {
+           observedAt: new Date(deliveryCompletedAt).toISOString(),
+           completedAt: new Date(deliveryCompletedAt).toISOString(),
+           totalDeliveryElapsedMs,
+-          deliveryDeadlineExceededAtCompletion: totalDeliveryElapsedMs > RESULT_DELIVERY_TIMEOUT_MS,
++          deliveryDeadlineExceededAtCompletion,
+           deadlineStatus: deadlineStatusAtCompletion,
++          deadlineBoundaryContract: DEADLINE_BOUNDARY_CONTRACT,
+           stdoutWritten: false, stderrWritten, delivered,
+           durableScope: "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+-          finalSnapshotDurability: snapshotReplaced
+-            ? (fallbackFinalize.directorySyncedAfterReplace === true
+-              ? "DIRECTORY_FSYNC_OBSERVED_AFTER_REPLACE" : "NOT_CONFIRMED_DIRECTORY_FSYNC_FAILED_OR_SKIPPED")
+-            : "UNCHANGED_PROVISIONAL_SNAPSHOT",
++          finalSnapshotDurability,
++          finalizationObservation: {
++            finalizeStartedAt: fallbackFinalize.startedAt ? new Date(fallbackFinalize.startedAt).toISOString() : null,
++            finalizeCompletedAt: fallbackFinalize.completedAt ? new Date(fallbackFinalize.completedAt).toISOString() : null,
++            deliveryElapsedBeforeFinalizeMs: observedDelivery.deliveryElapsedMs,
++            finalizationElapsedMs: typeof observedDelivery.deliveryElapsedMs === "number" ? totalDeliveryElapsedMs - observedDelivery.deliveryElapsedMs : null,
++            note: "finalizationElapsedMs = totalDeliveryElapsedMs − deliveryElapsedMs(최종화 직전 스냅샷 경과). 기능 계약과 성능 임계값(100ms·200ms 등)은 분리해 판정한다.",
++          },
+           externalVerificationRequired: true,
+         },
+-        receiptAssembledAt: new Date().toISOString(),
++        receiptAssembledAt: new Date(nowMs()).toISOString(),
+       };
+       receipt = writeFinalizationReceipt(receiptPathForRun, receiptPayload, reportDeadlineAt);
+     }
+-    const markerElapsed = Date.now() - deliveryStartedAt;
+-    const markerDeadlineExceeded = markerElapsed > RESULT_DELIVERY_TIMEOUT_MS;
+-    const marker = `ROLLBACK_GUARD_STDOUT_WRITE_FAILED:${reason}:exitCode=${effectiveCode}:fallback=${fbPath ?? "none"}:runId=${EXECUTION_ID}:stderrWritten=${stderrWritten}:stderrError=${stderrError ?? "none"}:fallbackWritten=${fallback.written}:fallbackError=${fallback.error ?? "none"}:delivered=${delivered}:durable=${fallbackDurable}:deliveryFailed=${!delivered}:exitCodeEnforcedByDelivery=${exitCodeEnforcedByDelivery}:directorySynced=${fallback.directorySynced === true}:deliveryElapsedMs=${markerElapsed}:deliveryBudgetMs=${RESULT_DELIVERY_TIMEOUT_MS}:deliveryDeadlineExceeded=${markerDeadlineExceeded}:finalizeError=${fallbackFinalize?.error ?? "none"}:durableScope=PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE:stdoutCompletedAfterDeadline=${stdoutObserved ? stdoutObserved.completedAfterDeadline === true : "none"}:stdoutWriteStage=${stdoutObserved?.stage ?? "none"}:finalizeAttempted=${fallbackFinalize?.attempted === true}:finalizeReplaced=${fallbackFinalize?.replaced === true}:finalizeErrorStage=${fallbackFinalize?.errorStage ?? "none"}:finalizeDeadlineExceededDuring=${fallbackFinalize?.deadlineExceededDuring ?? "none"}:finalizeDirectorySyncedAfterReplace=${fallbackFinalize?.directorySyncedAfterReplace === true}:finalizePostReplaceReadbackVerified=${fallbackFinalize?.postReplaceReadbackVerified === true}:receiptPath=${receiptPathForRun ?? "none"}:receiptWritten=${receipt.written === true}:receiptError=${receipt.error ?? "none"}:completedAt=${new Date(deliveryCompletedAt).toISOString()}:totalDeliveryElapsedMs=${totalDeliveryElapsedMs}:deadlineStatus=${deadlineStatusAtCompletion}:deadlineContract=COOPERATIVE_SOFT_DEADLINE\n`;
+-    const markerDeadlineAt = Math.min(reportDeadlineAt, Date.now() + MARKER_REPORT_MAX_WAIT_MS);
+-    if (Date.now() < markerDeadlineAt) { try { writeAllSyncFd(2, Buffer.from(marker, "utf8"), MARKER_REPORT_MAX_WAIT_MS, markerDeadlineAt); } catch {} }
++    const markerNow = nowMs();
++    const markerElapsed = markerNow - deliveryStartedAt;
++    const markerDeadlineExceeded = deadlineReachedAt(markerNow, deliveryDeadlineAt);
++    const marker = `ROLLBACK_GUARD_STDOUT_WRITE_FAILED:${reason}:exitCode=${effectiveCode}:fallback=${fbPath ?? "none"}:runId=${EXECUTION_ID}:stderrWritten=${stderrWritten}:stderrError=${stderrError ?? "none"}:fallbackWritten=${fallback.written}:fallbackError=${fallback.error ?? "none"}:delivered=${delivered}:durable=${fallbackDurable}:deliveryFailed=${!delivered}:exitCodeEnforcedByDelivery=${exitCodeEnforcedByDelivery}:directorySynced=${fallback.directorySynced === true}:deliveryElapsedMs=${markerElapsed}:deliveryBudgetMs=${RESULT_DELIVERY_TIMEOUT_MS}:deliveryDeadlineExceeded=${markerDeadlineExceeded}:finalizeError=${fallbackFinalize?.error ?? "none"}:durableScope=PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE:stdoutCompletedAfterDeadline=${stdoutObserved ? stdoutObserved.completedAfterDeadline === true : "none"}:stdoutWriteStage=${stdoutObserved?.stage ?? "none"}:finalizeAttempted=${fallbackFinalize?.attempted === true}:finalizeReplaced=${fallbackFinalize?.replaced === true}:finalizeErrorStage=${fallbackFinalize?.errorStage ?? "none"}:finalizeDeadlineExceededDuring=${fallbackFinalize?.deadlineExceededDuring ?? "none"}:finalizeDirectorySyncedAfterReplace=${fallbackFinalize?.directorySyncedAfterReplace === true}:finalizePostReplaceReadbackVerified=${fallbackFinalize?.postReplaceReadbackVerified === true}:receiptPath=${receiptPathForRun ?? "none"}:receiptWritten=${receipt.written === true}:receiptError=${receipt.error ?? "none"}:completedAt=${new Date(deliveryCompletedAt).toISOString()}:totalDeliveryElapsedMs=${totalDeliveryElapsedMs}:deadlineStatus=${deadlineStatusAtCompletion}:deadlineContract=COOPERATIVE_SOFT_DEADLINE:deadlineBoundary=REACHED_AT_EQUALITY:receiptSchema=d03-rollback-guard-finalization-receipt-v2\n`;
++    const markerDeadlineAt = Math.min(reportDeadlineAt, nowMs() + MARKER_REPORT_MAX_WAIT_MS);
++    if (nowMs() < markerDeadlineAt) { try { writeAllSyncFd(2, Buffer.from(marker, "utf8"), MARKER_REPORT_MAX_WAIT_MS, markerDeadlineAt); } catch {} }
+   }
+   // DB 연결 정리는 비동기로 요청만 하고, stdout 은 이미 전체 기록됐으므로 곧바로 종료해도 절단이 없다.
+   try { if (client && typeof client.end === "function") { client.end().catch(() => {}); } } catch {}
+@@ -1409,6 +1648,8 @@ function canonicalJson(value) {
+   return "null";
+ }
+ const sha256Hex = (text) => createHash("sha256").update(text).digest("hex");
++/** EXT-R16-04: 원시 바이트 기준 지문 — 텍스트 변환 후 재해싱하지 않고 실제 읽은 바이트를 그대로 해싱한다. */
++const sha256Bytes = (buf) => createHash("sha256").update(buf).digest("hex");
+ const jsonEqual = (a, b) => canonicalJson(a) === canonicalJson(b);
+ const draftFingerprint = (draft) => sha256Hex(canonicalJson(draft));
+ const rowFingerprint = (row) => sha256Hex(canonicalJson({

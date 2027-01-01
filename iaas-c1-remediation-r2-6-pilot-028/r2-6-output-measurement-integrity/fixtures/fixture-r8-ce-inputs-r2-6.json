@@ -1,0 +1,228 @@
+{
+ "fixture_id": "FIX-R8-CE-INPUTS-R2-6",
+ "schema": "iaas-c1-r2-6.r8-ce-inputs.1",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-027",
+ "source_round": 8,
+ "note_ko": "Round 8 §19 폐쇄형 반례 R8-CE-01~08 입력과 기대 결과. 합성 보호 영역·합성 감사 이벤트·합성 열거 오류 주입만 사용하며 실제 동결 원본·권한 변경은 하지 않는다.",
+ "R8-CE-01": {
+  "description_ko": "기본 임시 출력 루트가 합성 보호 영역에 속하는 조건(--output-root 미지정, --temp-base가 합성 보호 영역 내부) -> 생성 전 거부(exit 2), 보호 영역 신규 파일 0·신규 디렉터리 0",
+  "expected": {
+   "returncode": 2,
+   "refusal_token": "PATH_POLICY_REJECTED",
+   "writes_performed": 0,
+   "protected_area_new_files": 0,
+   "protected_area_new_dirs": 0,
+   "post_creation_removal_not_accepted": true
+  }
+ },
+ "R8-CE-02": {
+  "description_ko": "명시적 출력은 외부, 임시 샤본드 기준 경로는 합성 보호 영역 -> 샌드박스 생성 전 거부(exit 2), 허용 목록 등록 0, 보호 영역 쓰기 0",
+  "expected": {
+   "returncode": 2,
+   "refusal_token": "PATH_POLICY_REJECTED",
+   "allowed_roots_registered": 0,
+   "protected_area_new_files": 0,
+   "protected_area_new_dirs": 0,
+   "external_out_root_created": false
+  }
+ },
+ "R8-CE-03": {
+  "description_ko": "동일·하위·직접 상위·다단계 상위·파일시스템 최상위('/') 경로 분류 단위시험(실제 최상위 경로에 파일을 생성하지 않음)",
+  "cases": [
+   {
+    "case_id": "SAME",
+    "expected_relation": "SAME",
+    "expected_decision": "REJECTED"
+   },
+   {
+    "case_id": "DIRECT_CHILD",
+    "expected_relation": "INSIDE_PROTECTED",
+    "expected_decision": "REJECTED"
+   },
+   {
+    "case_id": "DEEP_DESCENDANT",
+    "expected_relation": "INSIDE_PROTECTED",
+    "expected_decision": "REJECTED"
+   },
+   {
+    "case_id": "DIRECT_PARENT",
+    "expected_relation": "ANCESTOR_OF_PROTECTED",
+    "expected_decision": "REJECTED"
+   },
+   {
+    "case_id": "MULTI_LEVEL_ANCESTOR",
+    "expected_relation": "ANCESTOR_OF_PROTECTED",
+    "expected_decision": "REJECTED"
+   },
+   {
+    "case_id": "FILESYSTEM_ROOT",
+    "expected_relation": "ANCESTOR_OF_PROTECTED",
+    "expected_decision": "REJECTED"
+   },
+   {
+    "case_id": "PREFIX_SIMILAR_SIBLING",
+    "expected_relation": "DISJOINT",
+    "expected_decision": "ACCEPTED"
+   },
+   {
+    "case_id": "DISJOINT_EXTERNAL",
+    "expected_relation": "DISJOINT",
+    "expected_decision": "ACCEPTED"
+   }
+  ],
+  "expected": {
+   "all_cases_exact": true,
+   "root_vs_root_relation": "SAME",
+   "root_vs_frozen_root_relation": "ANCESTOR_OF_PROTECTED",
+   "frozen_root_vs_root_relation": "INSIDE_PROTECTED",
+   "root_write_attempted": false
+  }
+ },
+ "R8-CE-04": {
+  "description_ko": "합성 감사 이벤트 3종: 허용 귀속(dir_fd->허용 샌드박스) -> 허용 그룹, 비허용 귀속(dir_fd->허용 밖) -> 위반 그룹, 귀속 미확인(무효 dir_fd) -> UNRESOLVED. 미확인 존재 시 완전 감사 PASS 불가",
+  "expected": {
+   "allowed_attribution_group": "written_under_isolated_temp_sandboxes",
+   "disallowed_attribution_group": "written_outside_allowed_roots",
+   "unattributed_group": "UNRESOLVED",
+   "complete_isolation_pass_with_unresolved": false,
+   "unresolved_events": 1,
+   "written_outside_allowed_roots": 1,
+   "written_under_isolated_temp_sandboxes": 1
+  }
+ },
+ "R8-CE-05": {
+  "description_ko": "감사 종료 수명주기: 임시 정리를 감사 스냅샷 이전에 수행해 측정 범위에 포함하고, 측정 종료 시점과 관측 이후 선언 작업(최종 6파일, 출력 루트 아래)을 명시. 미관측 작업을 무접촉으로 자동 확정하지 않는다",
+  "expected": {
+   "temp_cleanup_included": true,
+   "cleanup_remaining_sandboxes": 0,
+   "measured_until_declared": true,
+   "post_snapshot_write_count": 6,
+   "post_snapshot_writes_all_under_output_root": true,
+   "unobserved_after_snapshot_declared": true,
+   "unobserved_claimed_no_write": false,
+   "external_verification_declared": true
+  }
+ },
+ "R8-CE-06": {
+  "description_ko": "기존 합성 기준선 파일 정상 + 신규 하위 경로 열거 오류 주입 -> INCOMPLETE·added=null·검사 FAIL, 동결 매니페스트 비교도 같은 오류를 정상으로 처리하지 않음",
+  "expected": {
+   "added_status": "INCOMPLETE",
+   "added": null,
+   "completeness_verdict": "FAIL",
+   "complete_measurement_pass_allowed": false,
+   "frozen_manifest_enumeration_complete": false,
+   "frozen_compare_unchanged": false,
+   "frozen_compare_status": "INCOMPLETE"
+  }
+ },
+ "R8-CE-07": {
+  "description_ko": "구·신규 경로 동일 실패 입력: 공통 ES04 실패 사실을 정의하고, 신규 모델은 실제 입력 핀과 CP-02 차단·전이 0, 과거 모델(R2.3 consume_to_s07)은 ES04 입력 슬롯 미지원 사실을 실제 호출·민감도 시험으로 확인",
+  "common_failure_fact": {
+   "fact_id": "ES04-FAIL-COMMON-R2-6",
+   "description_ko": "ES04 재사용 가능성·신선도 검증 실패(ES04-03 verdict=FAIL) — CP-02 소비 자격 단계에서 차단되어야 하는 공통 실패 사실",
+   "es04_override": {
+    "ES04-03": {
+     "present": true,
+     "readable": true,
+     "binding_matches": true,
+     "verdict": "FAIL",
+     "fresh": true
+    }
+   },
+   "expected_new_model": {
+    "terminated_at": "CP-02",
+    "prefix_passed": false,
+    "transitions": {
+     "crr_created": 0,
+     "approval_consumed": 0,
+     "a1_fixed": 0,
+     "eol_created": 0,
+     "candidate1_dispatched": 0
+    }
+   },
+   "base_fixture_ref": "downloads/iaas-c1-r2-4-state-binding-correction-20261231/fixtures/fixture-connected-normal-path-r2-4.json",
+   "legacy_base_fixture_ref": "downloads/iaas-c1-r2-3-state-evidence-correction-20261231/fixtures/fixture-connected-normal-path.json"
+  },
+  "expected_legacy_defect_signature": {
+   "legacy_step_ids": [
+    "CP-01"
+   ],
+   "legacy_cp02_present": false,
+   "legacy_transitions": {
+    "crr_created": 1,
+    "approval_consumed": 1,
+    "a1_fixed": 1,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   },
+   "new_path_blocks_at_cp02_zero_transitions": true
+  },
+  "expected": {
+   "common_fact_pinned": true,
+   "new_model_input_pinned": true,
+   "legacy_model_input_pinned": true,
+   "common_fact_override_matches_executed_new_input": true,
+   "legacy_es04_input_supported": false,
+   "legacy_input_sensitivity_transitions_identical": true,
+   "semantic_equivalence_status": "NOT_APPLICABLE_LEGACY_INPUT_SCHEMA_LACKS_ES04_FAILURE_FACT",
+   "es04_failure_fact_transferred_to_legacy": false,
+   "new_model_terminated_at": "CP-02",
+   "new_model_zero_transitions": true,
+   "defect_model_rejected": true,
+   "judge_status": "DEFECT_REPRODUCED"
+  }
+ },
+ "R8-CE-08": {
+  "description_ko": "관측값 변동과 제출 레코드 연동: 결함 재현·미재현·호출 불가·신규 차단 실패·미관측 5입력에서 판정 함수 반환값이 달라지고, 제출 레코드(R6-CE-06·R7-CE-05)가 실제 관측과 판정 반환값에서 직접 파생됨을 확인",
+  "variations": [
+   {
+    "name": "DEFECT_REPRODUCED",
+    "override": {},
+    "expected_status": "DEFECT_REPRODUCED",
+    "expected_defect_model_rejected": true
+   },
+   {
+    "name": "NOT_REPRODUCED",
+    "override": {
+     "legacy_step_ids": [
+      "CP-01",
+      "CP-02"
+     ]
+    },
+    "expected_status": "NOT_REPRODUCED",
+    "expected_defect_model_rejected": false
+   },
+   {
+    "name": "CALL_IMPOSSIBLE",
+    "override": {
+     "legacy_callable": false
+    },
+    "expected_status": "NOT_VERIFIED",
+    "expected_defect_model_rejected": false
+   },
+   {
+    "name": "NEW_PATH_BLOCK_FAILED",
+    "override": {
+     "new_path_blocks_at_cp02_zero_transitions": false
+    },
+    "expected_status": "NOT_REPRODUCED",
+    "expected_defect_model_rejected": false
+   },
+   {
+    "name": "UNOBSERVED_FIELD",
+    "drop_field": "legacy_transitions",
+    "expected_status": "NOT_APPLICABLE",
+    "expected_defect_model_rejected": null
+   }
+  ],
+  "expected": {
+   "variation_count": 5,
+   "all_variations_match": true,
+   "record_linkage_ok": true,
+   "r6_ce_06_observed_from_record_matches_judge": true,
+   "r7_ce_05_observed_from_record_matches_judge": true,
+   "no_constant_defect_model_rejected_in_records": true
+  }
+ }
+}

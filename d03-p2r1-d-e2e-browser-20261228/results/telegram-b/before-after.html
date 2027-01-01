@@ -1,0 +1,99 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
+body { font-family: "Noto Sans CJK KR", "Noto Sans KR", sans-serif; background:#f7f7f5; color:#1c1c1a; margin:0; padding:28px 32px; width:1400px; }
+h1 { font-size: 22px; margin: 0 0 4px; } .sub { color:#5c5c58; font-size:12.5px; margin-bottom:14px; }
+.note { background:#fff; border:1px solid #e6e4dd; border-radius:10px; padding:10px 14px; font-size:12px; color:#3c3c38; margin-bottom:16px; }
+.card { background:#fff; border:1px solid #e6e4dd; border-radius:14px; padding:14px 16px; margin-bottom:14px; }
+.card h3 { font-size:14px; margin:0 0 10px; } .tag { font-size:10.5px; font-weight:600; color:#11693a; background:#e9f7ee; border-radius:99px; padding:2px 8px; margin-left:6px; }
+.cols { display:flex; gap:12px; } .col { flex:1; border-radius:10px; padding:10px 12px; font-size:12px; }
+.before { background:#f6f6f4; border:1px solid #e6e4dd; } .after { background:#eef7f1; border:1px solid #cfe8d7; }
+.col .h { font-size:11px; font-weight:700; color:#5c5c58; margin-bottom:6px; } pre { font-family:"Noto Sans Mono CJK KR", monospace; font-size:11.5px; white-space:pre-wrap; margin:0 0 8px; line-height:1.5; }
+.sum { font-size:11.5px; color:#3c3c38; border-top:1px dashed #d8d6cf; padding-top:6px; }
+</style></head><body>
+<h1>Telegram/요약 B안 시안 — 현행 vs 제안 (기존 골든 무수정)</h1>
+<div class="sub">D-03 P2-R1-D · 2026-12-28 · 캡처: results/telegram-b/current.json vs proposed.json · 골든 14/14 diff 0 (제품·B안 트리 모두)</div>
+<div class="note">규칙: 보류(HELD)·충돌(CONFLICT) 행은 금액 대신 상태 라벨. 부분합은 <b>개별 소유권 · 동일 사건 · 중복 없음</b>이 모두 입증될 때만 숫자로 표시하고, 아니면 금액 없이 사유만 적는다. 정상만 있는 대조군(S6)은 전체 메시지가 바이트 동일하다.</div>
+
+    <section class="card">
+      <h3>S1 정상 A·C + HELD B — 부분합 산출 조건 충족(INDIVIDUAL·동일 사건·중복 없음) <span class="tag">변경</span></h3>
+      <div class="cols">
+        <div class="col before"><div class="h">현행 (A)</div><pre>발행대상
+• 정상투자조합A · 투자 100.0억 원 (전체 조달규모의 50.0%)
+• 정상투자조합C · 투자 20.0억 원 (전체 조달규모의 10.0%)
+• 보류투자조합 (회사와의 관계: 계열회사)
+• 미상환 내역 확인 불가</pre><div class="sum">요약: 정상투자조합A · 투자 100.0억 원, 정상투자조합C · 투자 20.0억 원, 보류투자조합</div></div>
+        <div class="col after"><div class="h">B안 (제안)</div><pre>발행대상
+• 정상투자조합A · 투자 100.0억 원 (전체 조달규모의 50.0%)
+• 정상투자조합C · 투자 20.0억 원 (전체 조달규모의 10.0%)
+• 보류투자조합 (금액 보류 · 회사와의 관계: 계열회사)
+확인된 금액 120.0억 원 (보류 1건 제외)
+• 미상환 내역 확인 불가</pre><div class="sum">요약: 정상투자조합A · 투자 100.0억 원, 정상투자조합C · 투자 20.0억 원, 보류투자조합 · 금액 보류</div></div>
+      </div>
+    </section>
+    <section class="card">
+      <h3>S2 정상 A + CONFLICT B — 금액 충돌 포함 부분합 <span class="tag">변경</span></h3>
+      <div class="cols">
+        <div class="col before"><div class="h">현행 (A)</div><pre>발행대상
+• 정상투자조합A · 투자 100.0억 원 (전체 조달규모의 50.0%)
+• 충돌투자조합 (회사와의 관계: 계열회사)
+• 미상환 내역 확인 불가</pre><div class="sum">요약: 정상투자조합A · 투자 100.0억 원, 충돌투자조합</div></div>
+        <div class="col after"><div class="h">B안 (제안)</div><pre>발행대상
+• 정상투자조합A · 투자 100.0억 원 (전체 조달규모의 50.0%)
+• 충돌투자조합 (금액 충돌 · 회사와의 관계: 계열회사)
+확인된 금액 100.0억 원 (보류 1건(금액 충돌 1건 포함) 제외)
+• 미상환 내역 확인 불가</pre><div class="sum">요약: 정상투자조합A · 투자 100.0억 원, 충돌투자조합 · 금액 충돌</div></div>
+      </div>
+    </section>
+    <section class="card">
+      <h3>S3 HELD 후보 소유권 GROUP_TOTAL — 부분합 조건 미충족(금액 미표시) <span class="tag">변경</span></h3>
+      <div class="cols">
+        <div class="col before"><div class="h">현행 (A)</div><pre>발행대상
+• 정상투자조합A · 투자 100.0억 원 (전체 조달규모의 50.0%)
+• 그룹총액조합 (회사와의 관계: 계열회사)
+• 미상환 내역 확인 불가</pre><div class="sum">요약: 정상투자조합A · 투자 100.0억 원, 그룹총액조합</div></div>
+        <div class="col after"><div class="h">B안 (제안)</div><pre>발행대상
+• 정상투자조합A · 투자 100.0억 원 (전체 조달규모의 50.0%)
+• 그룹총액조합 (금액 보류 · 회사와의 관계: 계열회사)
+※ 보류 1건 제외 — 부분합 산출 조건(개별 소유권·동일 사건·중복 없음)이 입증되지 않아 확인된 금액 합계를 표시하지 않습니다.
+• 미상환 내역 확인 불가</pre><div class="sum">요약: 정상투자조합A · 투자 100.0억 원, 그룹총액조합 · 금액 보류</div></div>
+      </div>
+    </section>
+    <section class="card">
+      <h3>S4 원천 이름 중복 — 부분합 조건 미충족(금액 미표시) <span class="tag">변경</span></h3>
+      <div class="cols">
+        <div class="col before"><div class="h">현행 (A)</div><pre>발행대상
+• 정상투자조합A · 투자 200.0억 원 (전체 조달규모의 100.0%)
+• 보류투자조합 (회사와의 관계: 계열회사)
+• 미상환 내역 확인 불가</pre><div class="sum">요약: 정상투자조합A · 투자 200.0억 원, 보류투자조합</div></div>
+        <div class="col after"><div class="h">B안 (제안)</div><pre>발행대상
+• 정상투자조합A · 투자 200.0억 원 (전체 조달규모의 100.0%)
+• 보류투자조합 (금액 보류 · 회사와의 관계: 계열회사)
+※ 보류 1건 제외 — 부분합 산출 조건(개별 소유권·동일 사건·중복 없음)이 입증되지 않아 확인된 금액 합계를 표시하지 않습니다.
+• 미상환 내역 확인 불가</pre><div class="sum">요약: 정상투자조합A · 투자 200.0억 원, 보류투자조합 · 금액 보류</div></div>
+      </div>
+    </section>
+    <section class="card">
+      <h3>S5 HELD 단독 — 확정 금액 행 없음(합계 미표시) <span class="tag">변경</span></h3>
+      <div class="cols">
+        <div class="col before"><div class="h">현행 (A)</div><pre>발행대상
+• 보류투자조합 (회사와의 관계: 계열회사)
+• 미상환 내역 확인 불가</pre><div class="sum">요약: 보류투자조합</div></div>
+        <div class="col after"><div class="h">B안 (제안)</div><pre>발행대상
+• 보류투자조합 (금액 보류 · 회사와의 관계: 계열회사)
+※ 보류 1건 제외 — 금액이 확정된 대상자가 없어 합계를 표시하지 않습니다.
+• 미상환 내역 확인 불가</pre><div class="sum">요약: 보류투자조합 · 금액 보류</div></div>
+      </div>
+    </section>
+    <section class="card">
+      <h3>S6 정상만(대조군) — 전체 메시지 바이트 동일 <span class="tag">변화 없음 · renderDisclosure 바이트 동일</span></h3>
+      <div class="cols">
+        <div class="col before"><div class="h">현행 (A)</div><pre>발행대상
+• 정상투자조합A · 투자 100.0억 원 (전체 조달규모의 50.0%)
+• 정상투자조합C · 투자 20.0억 원 (전체 조달규모의 10.0%)
+• 미상환 내역 확인 불가</pre><div class="sum">요약: 정상투자조합A · 투자 100.0억 원 (전체 조달규모의 83.3%), 정상투자조합C · 투자 20.0억 원 (전체 조달규모의 16.7%)</div></div>
+        <div class="col after"><div class="h">B안 (제안)</div><pre>발행대상
+• 정상투자조합A · 투자 100.0억 원 (전체 조달규모의 50.0%)
+• 정상투자조합C · 투자 20.0억 원 (전체 조달규모의 10.0%)
+• 미상환 내역 확인 불가</pre><div class="sum">요약: 정상투자조합A · 투자 100.0억 원 (전체 조달규모의 83.3%), 정상투자조합C · 투자 20.0억 원 (전체 조달규모의 16.7%)</div></div>
+      </div>
+    </section>
+</body></html>
