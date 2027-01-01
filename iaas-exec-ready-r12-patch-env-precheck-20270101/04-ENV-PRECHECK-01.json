@@ -1,0 +1,327 @@
+{
+  "schema": "iaas.env_precheck.1",
+  "case_id": "IAAS-FIELD-ENV-PRECHECK-01",
+  "related_patch": "IAAS-EXEC-READY-R12-PATCH-01",
+  "executed_at_kst": "2027-01-01T21:05:00+09:00",
+  "observation_window_kst": "2027-01-01T20:55:00+09:00 ~ 2027-01-01T21:05:00+09:00",
+  "scope": "READ_ONLY_FACTS_ONLY",
+  "targets": {
+    "oracle_vm_host_alias": "dart2",
+    "vm_access": "existing SSH configuration, read-only commands only",
+    "local_workspace": "/workspace (package files, GitHub read-only API, local clone metadata)",
+    "excluded": "no VM file write, no service start/stop/edit, no user creation, no firewall change, no GitHub change, no Pickle App change, no external AI model call, no real audit execution"
+  },
+  "boundary": {
+    "iaas_only": true,
+    "d03_mixed": false,
+    "approval_issued": false,
+    "approval_consumed": false,
+    "field_pilot_authorized": false,
+    "real_execution": "BLOCKED",
+    "vm_changes": 0,
+    "vm_service_changes": 0,
+    "vm_file_writes": 0,
+    "github_writes": 0,
+    "github_app_changes": 0,
+    "external_ai_model_calls": 0,
+    "secret_values_printed": 0,
+    "note": "A concurrent cleanup worker is removing approved temp files on the VM (observed at /tmp/codex-blind-audit-20270101). Transient disk-size and temp-file drift is ignored for this precheck."
+  },
+  "status_counts": {
+    "VERIFIED": 2,
+    "UNVERIFIED": 3,
+    "CHANGE_REQUIRED": 4,
+    "total": 9
+  },
+  "hk_attestation_inputs": [
+    {
+      "id": "HK-ATTEST-20270101-USAGE",
+      "source": "HK 2027-01-01 attestation (재측정 아님, 이번 점검에서 독립 실측하지 않음)",
+      "content": "블라인드 감사 1회가 5시간 창의 10%, 주간 창의 2%를 사용한 것으로 HK가 확인·진술. 실시간 CLI 사용량 조회 API는 모델을 호출하지 않고는 사용할 수 없음.",
+      "independent_reverification": "UNVERIFIED"
+    },
+    {
+      "id": "HK-ATTEST-20270101-IAAS-LAB",
+      "source": "HK 2027-01-01 attestation + R1.2 결정 카드의 HK 직접 UI 관측(익명화)",
+      "content": "조직 rhk103-iaas-lab은 Actions: Disable 상태이며 Pickle App이 All repositories에 대해 read/write 권한을 가진다.",
+      "independent_reverification": "PARTIAL — 조직 존재·저장소 2개(iaas-sim, iaas-evidence)는 GitHub API로 확인했으나, 조직 Actions 권한 읽기는 API 403(integration not privileged)으로 거부되어 HK 진술 기록으로만 남김. Pickle integration token으로 조회한 iaas-evidence 메타데이터의 permissions에는 push/admin이 표시되어 증언과 정합."
+    }
+  ],
+  "items": [
+    {
+      "id": "zero_additional_charge_enforcement",
+      "requirement": "추가 과금 차단 — 실제 0달러 사전 강제 여부",
+      "status": "UNVERIFIED",
+      "summary": "ChatGPT Business 결제·상한(추가 과금 차단) 설정은 ChatGPT 계정 UI/관리 콘솔에서만 확인 가능하며, VM·로컬 읽기 전용 사실만으로는 확인할 수 없다. CLI 도움말에도 지출/한도 하드캡을 강제하는 플래그가 없다. 오프라인 소프트웨어 가드의 preflight 차단은 계정 측 과금을 대체하지 못한다.",
+      "observed": [
+        "codex-cli 0.178.0의 `codex --help`·`codex exec --help` 명령/옵션 목록에 billing·quota·spend limit 관련 명령이나 플래그가 없음.",
+        "VM 환경변수 이름에 codex/openai/otel/telemetry/analytics/proxy 계열이 0건이며, ~/.codex/config.toml과 /etc/codex도 없음(로컬 강제 설정 없음).",
+        "codex-watch.service가 opc 사용자·같은 ~/.codex/auth.json(Business 계정)으로 active 상태이며, 감시 디렉터리 2곳에 파일이 생기면 network_access=true codex exec를 실행할 수 있음 → 파일럿 가드 밖에서 같은 계정 사용량을 소비할 경로가 존재.",
+        "패키지의 오프라인 가드는 additional_charge_ceiling_microusd=0과 BUSINESS_REMAINING_USAGE=UNVERIFIED에서 preflight를 FAIL_CLOSED로 막지만, 이는 합성 소프트웨어 통제이며 계정 결제 한도를 증명하지 않음."
+      ],
+      "evidence": [
+        {
+          "command": "codex --help / codex exec --help (full command and option lists)",
+          "output": "subcommands: agents, exec, review, login, logout, mcp, plugin, app-server, remote-control, completion, update, doctor, sandbox, debug, resume, queue, archive, delete, migrate-rollouts, migrate-nfs-db, unarchive, fork, exec-server, features, help. billing/quota/usage/limit 명령 없음. exec 옵션에도 과금 한도 플래그 없음."
+        },
+        {
+          "command": "env | cut -d= -f1 | grep -Ei 'codex|openai|otel|telemetry|analytics|proxy|do_not_track|anthropic' | wc -l",
+          "output": "0"
+        },
+        {
+          "command": "systemctl is-active codex-watch.service; systemctl show codex-watch.service -p User -p ExecStart",
+          "output": "active; User=opc; ExecStart=/usr/bin/python3 /home/opc/codex-collab/watch.py"
+        }
+      ],
+      "why_status": "계정 측 추가 과금 차단 설정은 읽기 전용 로컬·VM 사실로 검증 불가능하고, 모델 호출 없는 계정 API 조회 수단도 확인되지 않았으므로 UNVERIFIED.",
+      "next_step": "HK가 ChatGPT Business 관리 콘솔에서 요금제·추가 과금/상한 설정 화면을 직접 확인해 증빙하거나, 실행 중 계정 사용을 분리·중지(예: codex-watch 등 같은 계정 사용원 격리)하는 별도 승인 필요. 추정으로 VERIFIED 처리하지 않음."
+    },
+    {
+      "id": "remaining_usage_and_metering",
+      "requirement": "계정 포함 사용량·잔여량 확인 및 계량 단위 대응",
+      "status": "UNVERIFIED",
+      "summary": "실시간 잔여 사용량은 모델 호출 없이 조회할 CLI 명령/API가 확인되지 않아 독립 실측하지 못했다. HK의 2027-01-01 진술(블라인드 감사 1회 = 5시간 창 10%, 주간 창 2%)만 기록되어 있다. 호출별 토큰 사용량은 코드가 출력하는 사용량 객체로 관측 가능함을 확인했다.",
+      "observed": [
+        "codex-cli 0.178.0 명령 목록에 usage·quota·limits 조회 명령이 없음.",
+        "codex-watch 로그(watch.log) 마지막 줄(2026-12-26 14:43:13 GMT, seq=362, rc=0)에 input_tokens·cached_input_tokens·cache_write_input_tokens·output_tokens·reasoning_output_tokens가 기록됨 — 호출별 토큰 계량은 관측 가능.",
+        "HK 2027-01-01 진술: 블라인드 감사 1회 사용량 = 5시간 창의 10%, 주간 창의 2% (이번 점검에서 독립 재측정 안 함).",
+        "승인 상한 4종(max_model_service_requests, max_total_usage, max_elapsed_seconds, max_output_volume)은 여전히 null(미확정)이며, Business usage 단위와 승인 상한 단위의 등가성은 미검증."
+      ],
+      "evidence": [
+        {
+          "command": "codex --help (command list)",
+          "output": "usage/quota/limits 명령 없음"
+        },
+        {
+          "command": "tail -c 600 /home/opc/codex-collab/watch.log",
+          "output": "[2026-12-26 14:43:13] codex exec rc=0 seq=362 usage={\"input_tokens\": 275044, \"cached_input_tokens\": 220567, \"cache_write_input_tokens\": 0, \"output_tokens\": 2584, \"reasoning_output_tokens\": 645} ..."
+        },
+        {
+          "command": "stat -c '%n %s %a %U:%G %y' /home/opc/codex-collab/watch.log /home/opc/codex-collab/seen.json",
+          "output": "watch.log 190848 644 opc:opc 2026-12-26 14:43:13 +0000; seen.json 107116 644 opc:opc 2026-12-26 14:43:13 +0000"
+        }
+      ],
+      "why_status": "실시간 잔여량·창 소진율은 모델 호출 없이 조회할 수단이 없고, HK 진술은 독립 실측이 아니며, 계량 단위 등가성도 미확인이므로 UNVERIFIED.",
+      "next_step": "HK 계정 UI 증빙(사용량 화면) 또는 승인된 조회 수단으로만 확인. 호출별 토큰 계량은 watch.log/JSONL usage 객체로 수집 가능(도구 준비됨)."
+    },
+    {
+      "id": "os_and_watcher_isolation_feasibility",
+      "requirement": "실행 계정 분리 가능성 및 감시 서비스 격리 가능성",
+      "status": "CHANGE_REQUIRED",
+      "summary": "기술 수단(bubblewrap 샌드박스, 별도 OS 사용자, systemd 격리)은 존재하나, 현재 환경은 단일 대화형 계정 opc(uid 1000)가 sudo NOPASSWD:ALL을 가지며 모든 앱·감시 서비스가 같은 opc로 실행되어 OS 경계가 실효적으로 강제되지 않는다. 격리 강제를 위해서는 환경 변경이 필요하다.",
+      "observed": [
+        "대화형 계정은 root와 opc(uid=1000, gid=1000, 그룹 adm·systemd-journal)뿐이며 별도 감사자 계정이 없음.",
+        "`sudo -n -l` 결과 opc에게 `(ALL) NOPASSWD:ALL` 권한이 있음. /etc/sudoers.d/90-cloud-init-users에 `opc ALL=(ALL) NOPASSWD:ALL` 규칙이 존재. 즉 opc로 실행되는 모든 프로세스(Pickle·codex 포함)가 root로 승격 가능해 사용자 분리만으로는 쓰기·접근 경계가 성립하지 않음.",
+        "bubblewrap 0.6.3-1.el9_9.1.aarch64가 /usr/bin/bwrap에 설치되어 있고, `bwrap --unshare-net --ro-bind / / /usr/sbin/ip -br link`가 rc=0으로 실행되어 네임스페이스 안에서 loopback만 보임. `bwrap --unshare-user --ro-bind / / /bin/true`도 rc=0 → bwrap 샌드박스 실행 가능.",
+        "codex-watch.service: active·enabled, MainPID 3644645, User=opc, WorkingDirectory=/home/opc/codex-collab, ExecStart=/usr/bin/python3 /home/opc/codex-collab/watch.py, 2026-12-18 16:09:14 GMT부터 가동, NRestarts=0. systemd 타이머·opc crontab에는 codex-watch 트리거 없음.",
+        "watch.py 인자: codex exec --skip-git-repo-check --sandbox workspace-write --config approval_policy=\"never\" -C /home/opc/dart-collab --add-dir /home/opc/codex-collab --add-dir /home/opc/.codex/skills --add-dir /home/opc/dart -c model_reasoning_effort=\"high\" -c sandbox_workspace_write.network_access=true --json -o <last>. 즉 감시기가 띄운 codex는 4개 루트에 쓰기 가능하고 네트워크 접근이 켜져 있음.",
+        "감시 디렉터리는 /home/opc/dart-collab/to-codex/와 /home/opc/dart-collab/from-muse/ 두 곳이며 최상위 일반 파일만 소비(from-muse/status.json은 제외). 마지막 watch.log 기록은 2026-12-26 14:43:13 GMT(seq=362 rc=0), to-codex 최신 파일 mtime도 2026-12-26 14:42 UTC로 이후 신규 활동 0.",
+        "다른 서비스(dart-collab·dart-monitor·dart-collab-ghsync·self-hosted runner oracle-dart2)도 모두 User=opc로 동작. claude-watch.service는 inactive(dead)."
+      ],
+      "evidence": [
+        {
+          "command": "id; getent passwd | awk ... (uid>=1000 or 0)",
+          "output": "uid=1000(opc) gid=1000(opc) groups=1000(opc),4(adm),190(systemd-journal); root:0; opc:1000"
+        },
+        {
+          "command": "sudo -n -l; sudo -n cat /etc/sudoers.d/90-cloud-init-users",
+          "output": "User opc may run the following commands on dart2: (ALL) NOPASSWD: ALL; 규칙: opc ALL=(ALL) NOPASSWD:ALL"
+        },
+        {
+          "command": "command -v bwrap; bwrap --version; bwrap --unshare-net --ro-bind / / /usr/sbin/ip -br link; echo RC=$?",
+          "output": "/usr/bin/bwrap; bubblewrap 0.6.3; lo UNKNOWN <LOOPBACK,UP,LOWER_UP>; RC=0"
+        },
+        {
+          "command": "systemctl show codex-watch.service -p MainPID -p User -p ExecStart -p WorkingDirectory -p ActiveEnterTimestamp -p SubState; systemctl is-enabled codex-watch.service",
+          "output": "MainPID=3644645; User=opc; ExecStart=/usr/bin/python3 /home/opc/codex-collab/watch.py; WorkingDirectory=/home/opc/codex-collab; ActiveEnterTimestamp=Fri 2026-12-18 16:09:14 GMT; SubState=running; enabled"
+        },
+        {
+          "command": "sed -n '155,195p' /home/opc/codex-collab/watch.py",
+          "output": "args = [CODEX_BIN, exec, --skip-git-repo-check, --sandbox, workspace-write, --config, approval_policy=\"never\", -C, /home/opc/dart-collab, --add-dir, /home/opc/codex-collab, --add-dir, /home/opc/.codex/skills, --add-dir, /home/opc/dart, -c, model_reasoning_effort=\"high\", -c, sandbox_workspace_write.network_access=true, --json, -o, last_msg, prompt]"
+        }
+      ],
+      "why_status": "격리 수단은 실재하지만 현재 강제된 경계는 없음(단일 uid + 전체 sudo + 같은 계정의 활성 감시기). 현재 통제로 인정할 수 없어 CHANGE_REQUIRED.",
+      "next_step": "파일럿 전 별도 승인으로: (a) 별도 실행 계정 또는 bwrap 샌드박스 래퍼 적용, (b) opc의 NOPASSWD:ALL 제한/감사자 계정 분리, (c) codex-watch.service와 같은 계정·같은 자격증명 공유 차단(정지 또는 별도 계정 이전). 이번 작업에서는 변경하지 않음."
+    },
+    {
+      "id": "cli_analytics_telemetry_enforcement",
+      "requirement": "CLI 분석·텔레메트리 전송 통제 가능성",
+      "status": "VERIFIED",
+      "summary": "현재 VM의 codex-cli 0.178.0에는 분석·텔레메트리·OTel을 켜는 영구 설정 파일이 없고(~/.codex/config.toml 부재, /etc/codex 부재, 관련 환경변수 0건) 도움말에도 별도 analytics/telemetry 플래그가 없다. 클린 환경 실행과 사용자 설정 무시 플래그가 확인되어 통제 조합이 가능하다. 단, 로컬에 installation_id 파일이 존재하고 CLI가 자체 텔레메트리 옵트아웃 플래그를 문서화하지 않으므로 '영구 설정 0' 상태 확인으로 한정한다.",
+      "observed": [
+        "codex-cli 0.178.0 (npm @openai/codex 0.178.0, /home/opc/.npm-global/bin/codex -> lib/node_modules/@openai/codex/bin/codex.js).",
+        "/home/opc/.codex/config.toml 부재, /etc/codex 부재. ~/.codex/config* 파일 0개. /etc/environment 비어 있고 /etc/profile·profile.d·bashrc·profile에 CODEX/OPENAI/OTEL/TELEMETRY/ANALYTICS/PROXY 환경변수 0건. 현재 셸 환경변수 이름에도 해당 0건.",
+        "codex --help와 codex exec --help 전체에서 analytics/telemetry/otel 전용 플래그 없음. 확인된 관련 옵션: --ignore-user-config($CODEX_HOME/config.toml 미로드), --ephemeral(세션 파일 미영속), --disable <FEATURE>, --strict-config, -s/--sandbox read-only, --skip-git-repo-check.",
+        "~/.codex 목록에 installation_id(36바이트), state_5.sqlite, thread_history_1.sqlite, logs_2.sqlite, sessions/ 등 로컬 상태·식별 파일이 존재(파일명·크기만 확인, 내용·auth.json 값 미열람).",
+        "codex-watch.service 환경은 HOME=/home/opc, PATH만 명시."
+      ],
+      "evidence": [
+        {
+          "command": "/home/opc/.npm-global/bin/codex --version; codex --help | grep -Ein 'analytics|telemetry|otel|disable|feature|sandbox|network'",
+          "output": "codex-cli 0.178.0; 매칭은 sandbox, features, --enable/--disable <FEATURE>, -s --sandbox read-only|workspace-write|danger-full-access 등만 존재(analytics/telemetry/otel 매칭 0)"
+        },
+        {
+          "command": "stat /home/opc/.codex/config.toml; ls -ld /etc/codex; env | cut -d= -f1 | grep -Eic 'codex|openai|otel|telemetry|analytics'",
+          "output": "config.toml: No such file or directory; /etc/codex: No such file or directory; 환경변수 count=0"
+        },
+        {
+          "command": "ls -la /home/opc/.codex | head -40",
+          "output": "auth.json(600), installation_id(36B), sqlite 파일들, sessions/, skills/ 등 존재(내용 미출력)"
+        }
+      ],
+      "why_status": "현재 상태에서 분석·텔레메트리를 활성화하는 영구 설정·환경변수가 0건임을 실측 확인했고, 클린 환경·--ignore-user-config·--ephemeral 조합으로 실행 통제가 가능함을 확인했으므로 VERIFIED(현재 상태 기준). 전용 옵트아웃 플래그 부재와 installation_id 존재는 한계로 명시.",
+      "next_step": "파일럿 실행 시 env -i 최소 allowlist + --ignore-user-config + --ephemeral 조합을 고정하고, 실행 전 config.toml 부재·관련 환경변수 0을 재확인. 향후 CLI 업데이트로 옵트아웃 플래그가 생기면 재평가."
+    },
+    {
+      "id": "external_egress_enforcement",
+      "requirement": "외부 통신 — 승인 외 전송 차단 가능성",
+      "status": "CHANGE_REQUIRED",
+      "summary": "호스트 방화벽(firewalld)은 active/enabled지만 public 존에서 dhcpv6-client·http·https·ssh를 허용하고 iptables filter 정책이 INPUT/FORWARD/OUTPUT 모두 ACCEPT라 아웃바운드 egress가 사실상 제한되지 않는다. 프로세스 단위 격리(bwrap --unshare-net)는 실행 가능함을 확인했다. 현재 호스트 강제 차단 계층은 없음 → 변경 필요.",
+      "observed": [
+        "firewalld.service: active, enabled. firewall-cmd --state=running, --list-all: zone public(active), interfaces enp0s6, services dhcpv6-client http https ssh, ports 없음, rich rules 없음.",
+        "sudo iptables -S: filter 테이블 정책 -P INPUT ACCEPT, -P FORWARD ACCEPT, -P OUTPUT ACCEPT. OUTPUT에는 OCI BareMetalInstanceServices(메타데이터 서비스 대역) 예외 체인만 존재. nftables 패키지 설치됨(테이블 ip filter는 iptables-nft 관리).",
+        "bwrap --unshare-net --ro-bind / / /usr/sbin/ip -br link → rc=0, 네임스페이스 안에서 loopback만 표시 → 프로세스 단위 네트워크 차단 수단은 사용 가능.",
+        "codex-watch가 띄우는 codex exec에는 sandbox_workspace_write.network_access=true가 명시되어 있어 감시기 경로는 네트워크 접근이 열려 있음."
+      ],
+      "evidence": [
+        {
+          "command": "systemctl is-active firewalld; firewall-cmd --list-all",
+          "output": "active; public (active) target default, interfaces enp0s6, services dhcpv6-client http https ssh, ports empty, rich rules empty"
+        },
+        {
+          "command": "sudo -n iptables -S | head -40",
+          "output": "-P INPUT ACCEPT; -P FORWARD ACCEPT; -P OUTPUT ACCEPT; OUTPUT에 BareMetalInstanceServices 예외 체인"
+        },
+        {
+          "command": "bwrap --unshare-net --ro-bind / / /usr/sbin/ip -br link; echo RC=$?",
+          "output": "lo UNKNOWN <LOOPBACK,UP,LOWER_UP>; RC=0"
+        }
+      ],
+      "why_status": "현재 호스트 계층 egress 차단이 없고(OUTPUT ACCEPT), 프로세스 샌드박스는 아직 적용되지 않았으므로 CHANGE_REQUIRED.",
+      "next_step": "파일럿 프로세스에 bwrap --unshare-net 적용(또는 승인된 전용 egress 프록시/방화벽 규칙)하고, codex-watch 경로의 network_access=true를 분리·제한하는 별도 승인 필요. 이번 작업에서는 방화벽·서비스 변경 0."
+    },
+    {
+      "id": "independent_collector_and_evidence_store_feasibility",
+      "requirement": "독립 기록 — 개발자 단독 수정·삭제 불가 여부",
+      "status": "CHANGE_REQUIRED",
+      "summary": "현재 VM에는 opc가 쓸 수 없는 증거 경로가 없다. 모든 앱 디렉터리가 opc 소유이고 opc는 NOPASSWD sudo로 root까지 승격 가능하다. 외부 GitHub의 rhk103-iaas-lab/iaas-evidence 저장소는 비공개·빈 저장소로 존재하지만 Pickle integration에 push 권한이 보이며, 독립 append-only 보장은 없다. 독립 수집기·비-Pickle 쓰기 불가 경로는 환경 변경이 필요하다.",
+      "observed": [
+        "/home/opc는 700 opc:opc, /home/opc/dart-collab·/home/opc/dart·/opt/dart-collab·/opt/dart-monitor·/home/opc/codex-collab은 755 opc:opc. /srv는 root:root 빈 디렉터리, /var/lib·/var/log·/opt는 root 소유지만 opc가 sudo로 접근 가능.",
+        "VM에서 authority/collector 전용 디렉터리나 별도 수집 사용자·서비스는 발견되지 않음(검색 결과 없음).",
+        "GitHub 조직 rhk103-iaas-lab 저장소: iaas-sim(private, env_policy.json·env_verify.py·synthetic_fixture.json 존재), iaas-evidence(private, 기본 브랜치 main, 내용은 빈 저장소 응답, 워크플로 0). GitHub API로 조회한 iaas-evidence 권한 블록에 push=true·admin=true 표시(Pickle integration token 기준).",
+        "bwrap --ro-bind / / 로 읽기 전용 뷰는 만들 수 있으나 원본 파일 소유자가 opc라 샌드박스 밖 opc 프로세스는 여전히 쓰기 가능."
+      ],
+      "evidence": [
+        {
+          "command": "stat -c '%n %a %U:%G' /home/opc /home/opc/dart-collab /opt/dart-collab /opt/dart-monitor /srv /var/log",
+          "output": "/home/opc 700 opc:opc; /home/opc/dart-collab 755 opc:opc; /opt/dart-collab 755 opc:opc; /opt/dart-monitor 755 opc:opc; /srv 755 root:root (empty); /var/log 755 root:root"
+        },
+        {
+          "command": "find /home/opc/dart-collab /home/opc/codex-collab /opt/dart-collab -maxdepth 3 \\( -iname '*authority*' -o -iname '*collector*' \\)",
+          "output": "해당 수집기·권한 원장 파일 없음"
+        },
+        {
+          "command": "gh api repos/rhk103-iaas-lab/iaas-evidence; gh api repos/rhk103-iaas-lab/iaas-evidence/contents; gh api repos/rhk103-iaas-lab/iaas-evidence/actions/workflows",
+          "output": "private=true, default_branch=main, permissions push/admin=true; contents: This repository is empty (404); workflows total_count=0"
+        }
+      ],
+      "why_status": "비-Pickle-writable 경로·독립 수집기가 현재 없고, sudo 전체 권한과 Pickle 쓰기 권한 때문에 저장소·호스트 어느 쪽도 독립 append-only를 보장하지 못하므로 CHANGE_REQUIRED.",
+      "next_step": "별도 승인으로 (a) 전용 수집 사용자·root 소유 append-only 디렉터리(또는 외부 append-only 저장소) 구성 + opc sudo 제한, 또는 (b) 외부 통제 계정이 소유한 증거 저장소와 쓰기 분리. 이번 작업에서는 변경 0."
+    },
+    {
+      "id": "actual_hk_decision_authority_resolution",
+      "requirement": "HK 권한 증명 — 실제 결정의 독립 확인 가능성",
+      "status": "CHANGE_REQUIRED",
+      "summary": "현재 HK 전용 결정은 채팅 지시와 GitHub 계정(rhk103) 커밋/문서로만 남으며, 서명되거나 독립 보관된 HK 권한 원장은 실환경에 존재하지 않는다. R1.2 카드도 HK_AUTHORITY_LEDGER = NOT_AVAILABLE_IN_REAL_ENV로 명시했고, VM 검색에서도 실제 권한 원장 파일이 없었다. 독립 확인은 불가하며 실제 원장 도입이 필요하다.",
+      "observed": [
+        "코드의 실제 인수 전이는 신뢰 권한 원장 항목이 없으면 HK_AUTHORITY_LEDGER_UNAVAILABLE로 FAIL_CLOSED 처리(합성 시험 헬퍼 make_synthetic_hk_authority_entry는 synthetic_only=true, 오프라인 전용).",
+        "VM의 /home/opc/dart-collab·/home/opc/codex-collab·/opt/dart-collab 검색에서 authority ledger 파일 없음(발견된 것은 일반 작업 원장·문서류뿐).",
+        "현재 HK 결정 확인 방식: 사용자 채팅 발화 + GitHub rhk103 계정의 커밋/문서 기록(계정 소유 기반). HK만 발급 가능한 서명 원장·독립 수집기록은 확인되지 않음."
+      ],
+      "evidence": [
+        {
+          "command": "grep -n 'HK_AUTHORITY_LEDGER' 06-HK-DECISION-CARD-R1.2.md",
+          "output": "HK_AUTHORITY_LEDGER = NOT_AVAILABLE_IN_REAL_ENV (합성 시험 원장만 사용 — 실환경 최종 인수 비활성)"
+        },
+        {
+          "command": "find /home/opc/dart-collab /home/opc/codex-collab /opt/dart-collab -maxdepth 3 -iname '*authority*'",
+          "output": "실제 authority ledger 파일 0건"
+        },
+        {
+          "command": "grep -n 'make_synthetic_hk_authority_entry' src/budget_guard.py",
+          "output": "합성 HK 권한 원장 항목 생성 함수 존재(synthetic_only=True, 오프라인 시험 전용)"
+        }
+      ],
+      "why_status": "실환경에 독립 확인 가능한 HK 권한 원장이 존재하지 않아 실제 결정의 독립 확인이 불가능하므로 CHANGE_REQUIRED.",
+      "next_step": "HK 결정을 독립 서명·보관하는 실환경 권한 원장(또는 HK 확인 가능한 별도 기록 경로)을 도입하는 별도 승인 필요. 도입 전까지 실환경 PILOT_ACCEPTED는 FAIL_CLOSED 유지."
+    },
+    {
+      "id": "real_input_sensitive_scan_readiness",
+      "requirement": "실제 입력 — 기존 비민감 사본 재사용 및 민감정보 스캔 준비도",
+      "status": "UNVERIFIED",
+      "summary": "패키지에 민감정보 스캐너(sensitive_scan.py, 20종 패턴)가 있고 패키지 메타데이터 스캔은 PASS_0_HITS로 동작함을 알고 있으나, 실제 감사 입력(DB 스냅샷·원본 소스)에 대한 스캔은 실행되지 않았다. VM에는 별도 스캔 스크립트·sqlite3 CLI가 없고, 청소 작업자가 임시 감사 디렉터리의 DB 스냅샷을 제거 중이어서 현재 스캔할 실제 입력 사본이 남아 있지 않다.",
+      "observed": [
+        "src/sensitive_scan.py: 20종 정규식 패턴과 scan_package/scan_text 제공, 05-SENSITIVE-SCAN.json은 패키지 파일 전수 스캔 결과(합성·메타데이터 한정)로 PASS_0_HITS.",
+        "VM `find /home/opc /opt/dart-collab -maxdepth 3 \\( -iname '*sensitive*' -o -iname '*scan*' -o -iname '*pii*' \\)` 결과 0건. python3 3.9.25와 jq는 있고 sqlite3 CLI는 미설치.",
+        "/tmp/codex-blind-audit-20270101은 2027-01-01 11:59 UTC 관측 시 21개 항목이 남아 있었으나 이전 기록의 DB 스냅샷(dart-ro-*.sqlite)은 보이지 않음(동시 청소 작업자에 의한 제거 진행). 소스 스냅샷 디렉터리는 mode 555 read-only로 존재. 파일 내용·실데이터 행은 열람하지 않음.",
+        "패키지 스캐너의 정규식은 패키지 메타데이터용이며 실제 DB 스냅샷(수백 MB) 스캔 성능·커버리지는 미검증."
+      ],
+      "evidence": [
+        {
+          "command": "grep -c 're.compile' src/sensitive_scan.py (local package)",
+          "output": "20 patterns (패키지 내장 스캐너)"
+        },
+        {
+          "command": "find /home/opc /opt/dart-collab -maxdepth 3 \\( -iname '*sensitive*' -o -iname '*scan*' -o -iname '*pii*' \\)",
+          "output": "0건"
+        },
+        {
+          "command": "ls -ld /tmp/codex-blind-audit-20270101; ls /tmp/codex-blind-audit-20270101 | wc -l; ls -la /tmp/codex-blind-audit-20270101 | grep -Ei 'sqlite|db'",
+          "output": "dir exists (700 opc:opc); 21 entries; DB 스냅샷 파일 없음(관측 시점 기준, 청소 작업 진행 중)"
+        }
+      ],
+      "why_status": "스캐너 도구는 존재하지만 실제 입력 사본이 현재 없고 실제 입력 스캔이 수행되지 않았으므로 UNVERIFIED.",
+      "next_step": "실제 입력 사본 재생성·보존 여부를 HK가 결정하고, 별도 승인 후 실제 입력 스캔을 실행해 결과를 기록. 도구는 패키지 스캐너를 재사용하되 대용량 스캔 성능 검증 필요."
+    },
+    {
+      "id": "track_a_pickle_app_dependency_check",
+      "requirement": "TRACK A — rhk103/dart 및 활성 워크플로의 rhk103-iaas-lab 의존 여부 확인",
+      "status": "VERIFIED",
+      "summary": "rhk103/dart는 개인 네임스페이스 rhk103 소속이며 워크플로 3개 모두 self-hosted(VM runner)에서 돌고 어느 파일에도 rhk103-iaas-lab 참조가 없다. GitHub 코드 검색도 0건. VM Actions runner(oracle-dart2)도 rhk103/dart에 등록되어 있다. 조직 rhk103-iaas-lab에는 iaas-sim·iaas-evidence 두 저장소만 있고 활성 워크플로 의존은 없다. 단, 조직 Actions:Disable 및 Pickle App 권한에 관한 HK 진술은 API 403으로 독립 재확인하지 못했다.",
+      "observed": [
+        "gh repo view rhk103/dart: private=true, defaultBranchRef=main, nameWithOwner=rhk103/dart.",
+        "워크플로 3개: CI(.github/workflows/ci.yml, active), DART Public Disclosures Collector(dart-collector.yml, disabled_manually), Deploy to Oracle Cloud(deploy-oracle.yml, active). 모두 runs-on: [self-hosted, linux, arm64].",
+        "3개 워크플로 파일 본문 grep에서 iaas·lab·pickle 문자열 0건. GitHub 코드 검색 q='rhk103-iaas-lab repo:rhk103/dart' total_count=0.",
+        "VM runner 메타데이터(/opt/actions-runner/.runner): agentName=oracle-dart2, gitHubUrl=https://github.com/rhk103/dart → 개인 저장소 러너.",
+        "조직 rhk103-iaas-lab 존재 확인, 저장소 2개: iaas-sim(private, env_policy.json·env_verify.py·synthetic_fixture.json), iaas-evidence(private, 빈 저장소, 워크플로 0).",
+        "조직 Actions 권한 읽기(gh api orgs/rhk103-iaas-lab/actions/permissions)는 403 Resource not accessible by integration으로 거부 → HK 진술(Actions: Disable)은 API 독립 재확인 불가. Pickle integration으로 본 iaas-evidence permissions에는 push/admin=true 표시(HK 진술 read/write와 정합)."
+      ],
+      "evidence": [
+        {
+          "command": "gh api repos/rhk103/dart/actions/workflows?per_page=100 --jq '.total_count, (.workflows[] | ...)'",
+          "output": "3; CI .github/workflows/ci.yml active; DART Public Disclosures Collector .github/workflows/dart-collector.yml disabled_manually; Deploy to Oracle Cloud .github/workflows/deploy-oracle.yml active"
+        },
+        {
+          "command": "for f in ci.yml dart-collector.yml deploy-oracle.yml; do gh api repos/rhk103/dart/contents/.github/workflows/$f --jq .content | base64 -d | grep -Ei 'iaas|lab|pickle'; done",
+          "output": "0 matches"
+        },
+        {
+          "command": "head -20 /opt/actions-runner/.runner (VM)",
+          "output": "agentName: oracle-dart2; gitHubUrl: https://github.com/rhk103/dart"
+        },
+        {
+          "command": "gh api orgs/rhk103-iaas-lab/actions/permissions",
+          "output": "HTTP 403 Resource not accessible by integration"
+        }
+      ],
+      "why_status": "활성 워크플로·러너·코드 검색으로 rhk103-iaas-lab 의존 0을 실측 확인했으므로 의존성 점검은 VERIFIED. 조직 권한 세부는 HK 진술로만 남기고 독립 재확인 불가를 명시.",
+      "next_step": "후속으로 조직 Actions:Disable·Pickle App 권한 완화(HK-E02-B)는 HK 결정 사항으로 유지. 이번 작업에서 GitHub 설정 변경 0."
+    }
+  ],
+  "limits": [
+    "이 점검은 읽기 전용 사실 기록이며 어떤 운영 VM 파일·서비스·사용자·방화벽·GitHub 설정·Pickle App도 변경하지 않았다.",
+    "실제 외부 AI 감사·모델 호출은 0회이며, codex는 --version/--help만 실행했다.",
+    "비밀값(토큰·auth.json 내용·환경변수 값)은 열람·출력하지 않았다. 파일 존재·권한·크기만 확인했다.",
+    "동시 청소 작업자로 인해 /tmp 감사 디렉터리 내용·디스크 크기는 시점에 따라 달라질 수 있어 크기 비교는 하지 않았다."
+  ]
+}
