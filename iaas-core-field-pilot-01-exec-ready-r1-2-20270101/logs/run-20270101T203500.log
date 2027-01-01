@@ -1,0 +1,714 @@
+# EXEC-READY-01-R1.2 test run 2027-01-01T20:27:09+09:00
+# python=3.12.16 scope=OFFLINE_SYNTHETIC_ONLY
+
+test_b03_n01_file_content_tampered_denied (test_b03_input_pin.TestInputPin.test_b03_n01_file_content_tampered_denied)
+B03-N01 입력 파일 내용 변조 → FILE_HASH_MISMATCH ... ok
+test_b03_n02_file_missing_denied (test_b03_input_pin.TestInputPin.test_b03_n02_file_missing_denied)
+B03-N02 입력 파일 누락 → FILE_MISSING ... ok
+test_b03_n03_unlisted_file_added_denied (test_b03_input_pin.TestInputPin.test_b03_n03_unlisted_file_added_denied)
+B03-N03 매니페스트에 없는 파일 추가 → UNLISTED_FILE_PRESENT ... ok
+test_b03_n04_instruction_modified_denied (test_b03_input_pin.TestInputPin.test_b03_n04_instruction_modified_denied)
+B03-N04 지시문 변조 → INSTRUCTION_HASH_MISMATCH ... ok
+test_b03_n05_manifest_hash_tampered_denied (test_b03_input_pin.TestInputPin.test_b03_n05_manifest_hash_tampered_denied)
+B03-N05 매니페스트 본문 변조 후 해시 갱신 누락 → MANIFEST_HASH_MISMATCH ... ok
+test_b03_n06_pin_hash_tampered_denied (test_b03_input_pin.TestInputPin.test_b03_n06_pin_hash_tampered_denied)
+B03-N06 pin_sha256 변조 → PIN_TAMPERED ... ok
+test_b03_n07_manifest_recomputed_with_tampered_file_still_rejected_against_files (test_b03_input_pin.TestInputPin.test_b03_n07_manifest_recomputed_with_tampered_file_still_rejected_against_files)
+B03-N07 변조 파일로 매니페스트를 재계산해도 원본 파일과 불일치 → FILE_HASH_MISMATCH ... ok
+test_b03_n08_pin_binding_mismatch_denied (test_b03_input_pin.TestInputPin.test_b03_n08_pin_binding_mismatch_denied)
+B03-N08 요청에 다른 핀 해시 → PIN_BINDING_MISMATCH ... ok
+test_b03_n09_manifest_binding_mismatch_denied (test_b03_input_pin.TestInputPin.test_b03_n09_manifest_binding_mismatch_denied)
+B03-N09 요청에 다른 매니페스트 해시 → MANIFEST_BINDING_MISMATCH ... ok
+test_b03_n10_case_id_mismatch_denied (test_b03_input_pin.TestInputPin.test_b03_n10_case_id_mismatch_denied)
+B03-N10 다른 사건 ID로 검증 → MANIFEST_CASE_MISMATCH ... ok
+test_b03_n11_empty_files_or_invalid_path_rejected (test_b03_input_pin.TestInputPin.test_b03_n11_empty_files_or_invalid_path_rejected)
+B03-N11 입력 파일 없음·상위 경로 탈출 → 매니페스트 생성 거부 ... ok
+test_b03_n12_manifest_copy_tamper_does_not_affect_original (test_b03_input_pin.TestInputPin.test_b03_n12_manifest_copy_tamper_does_not_affect_original)
+B03-N12 원본 매니페스트와 사본 변조 — 사본만 MANIFEST_HASH_MISMATCH ... ok
+test_b03_p01_manifest_and_verify_pass (test_b03_input_pin.TestInputPin.test_b03_p01_manifest_and_verify_pass)
+B03-P01 입력·지시문 고정 매니페스트 생성·검증 → PASS, 핀 해시 결정적 ... ok
+test_b03_p02_binding_exact_match_passes (test_b03_input_pin.TestInputPin.test_b03_p02_binding_exact_match_passes)
+B03-P02 승인 핀·매니페스트 해시 정확 일치 → PASS ... ok
+test_b10_n01_hk_relay_sender_rejected (test_b10_roundtrip.TestSyntheticRoundtrip.test_b10_n01_hk_relay_sender_rejected)
+B10-N01 HK 중계 역할 송신 시도 → HK_RELAY_FORBIDDEN (무중계 강제) ... ok
+test_b10_n02_tampered_input_at_request_denied_before_approval (test_b10_roundtrip.TestSyntheticRoundtrip.test_b10_n02_tampered_input_at_request_denied_before_approval)
+B10-N02 요청 직전 입력 변조 → INPUT_PIN_AT_REQUEST로 중단, 승인 소비·요청 0 ... ok
+test_b10_n03_replayed_request_message_denied (test_b10_roundtrip.TestSyntheticRoundtrip.test_b10_n03_replayed_request_message_denied)
+B10-N03 동일 요청 메시지 재전송(중복 message_id) → 메일박스 체인 거부 ... ok
+test_b10_p01_full_roundtrip_no_relay_no_network (test_b10_roundtrip.TestSyntheticRoundtrip.test_b10_p01_full_roundtrip_no_relay_no_network)
+B10-P01 요청→감사→기록→반론→재검토→최종기록 전체 왕복 PASS, HK 중계 0회 ... ok
+test_b10_p02_roundtrip_trace_persisted_to_logs (test_b10_roundtrip.TestSyntheticRoundtrip.test_b10_p02_roundtrip_trace_persisted_to_logs)
+B10-P02 정상 왕복 trace를 logs/roundtrip-trace.json에 기록·재독 확인 ... ok
+test_b10_p03_first_record_preserved_and_rereview_appended (test_b10_roundtrip.TestSyntheticRoundtrip.test_b10_p03_first_record_preserved_and_rereview_appended)
+B10-P03 수집기 최초 확정 기록 재작성 차단·재검토는 증거로만 추가(결론 보존) ... ok
+test_b10_p04_automatic_acceptance_denied_at_roundtrip_end (test_b10_roundtrip.TestSyntheticRoundtrip.test_b10_p04_automatic_acceptance_denied_at_roundtrip_end)
+B10-P04 왕복 종료 상태는 COMPLETED_REVIEW_REQUIRED, 자동 PILOT_ACCEPTED 시도 차단 ... ok
+test_b10_p05_roundtrip_recovery_from_case_id_only (test_b10_roundtrip.TestSyntheticRoundtrip.test_b10_p05_roundtrip_recovery_from_case_id_only)
+B10-P05 새 저장소 객체에서 사건 ID만으로 요청·결과·반론·재검토·미해결·승인 소비 복원 ... ok
+test_b11_n01_crash_after_record_before_response_retry_denied (test_b11_recovery.TestInterruptionAndDurability.test_b11_n01_crash_after_record_before_response_retry_denied)
+B11-N01 기록 성공·응답 유실 후 재시도 → 덮어쓰기 거부, 원본 보존 ... ok
+test_b11_n02_orphan_temp_file_ignored_on_recovery (test_b11_recovery.TestInterruptionAndDurability.test_b11_n02_orphan_temp_file_ignored_on_recovery)
+B11-N02 원자적 링크 직전 중단으로 남은 임시 파일 → 복구가 final로 오인하지 않음 ... ok
+test_b11_n03_corrupt_partial_final_detected (test_b11_recovery.TestInterruptionAndDurability.test_b11_n03_corrupt_partial_final_detected)
+B11-N03 final.json 부분 기록(손상 JSON) → FINAL_RECORD_CORRUPT (정상 기록 아님) ... ok
+test_b11_n04_final_replacement_with_recomputed_self_hash_detected (test_b11_recovery.TestInterruptionAndDurability.test_b11_n04_final_replacement_with_recomputed_self_hash_detected)
+B11-N04 확정 기록 교체(자체 해시 재계산 포함) → 증거 원장 불일치 FINAL_RECORD_EVIDENCE_MISMATCH ... ok
+test_b11_n05_evidence_line_tampered_detected (test_b11_recovery.TestInterruptionAndDurability.test_b11_n05_evidence_line_tampered_detected)
+B11-N05 독립 증거 원장 레코드 변조 → EVIDENCE_HASH_MISMATCH ... ok
+test_b11_n06_evidence_line_deleted_detected (test_b11_recovery.TestInterruptionAndDurability.test_b11_n06_evidence_line_deleted_detected)
+B11-N06 독립 증거 원장 레코드 삭제 → EVIDENCE_CHAIN_BROKEN/EVIDENCE_SEQ_INVALID ... ok
+test_b11_n07_concurrent_first_record_single_winner (test_b11_recovery.TestInterruptionAndDurability.test_b11_n07_concurrent_first_record_single_winner)
+B11-N07 8개 동시 최초 기록 → 정확히 1건 PASS·7건 FAIL_CLOSED, 원장 FIRST_RECORD 1건 ... ok
+test_b11_n08_concurrent_approval_consumption_single_winner (test_b11_recovery.TestInterruptionAndDurability.test_b11_n08_concurrent_approval_consumption_single_winner)
+B11-N08 8개 동시 승인 소비 → 정확히 1건 PASS, 나머지 APPROVAL_ALREADY_CONSUMED ... ok
+test_b11_n09_concurrent_evidence_append_chain_intact (test_b11_recovery.TestInterruptionAndDurability.test_b11_n09_concurrent_evidence_append_chain_intact)
+B11-N09 8개 동시 증거 추가 → 8건 모두 기록, seq 1..8 해시 체인 정합 ... ok
+test_b11_n10_restart_approval_consumption_persists (test_b11_recovery.TestRestartRecovery.test_b11_n10_restart_approval_consumption_persists)
+B11-N10 재시작(새 실행 객체) 후 동일 승인 재소비 차단 ... ok
+test_b11_n11_restart_after_stop_keeps_state_and_locks (test_b11_recovery.TestRestartRecovery.test_b11_n11_restart_after_stop_keeps_state_and_locks)
+B11-N11 STOPPED 상태 영속 확인, 재시작에서 사건 상태·사용량 복원 ... ok
+test_b11_n12_roundtrip_approval_reconsumption_blocked_after_restart (test_b11_recovery.TestRestartRecovery.test_b11_n12_roundtrip_approval_reconsumption_blocked_after_restart)
+B11-N12 왕복 후 재시작 프로세스에서 기존 승인 재소비 → APPROVAL_ALREADY_CONSUMED ... ok
+test_b11_n13_composite_failure_uncertainty_persisted_and_recovered (test_b11_recovery.TestRestartRecovery.test_b11_n13_composite_failure_uncertainty_persisted_and_recovered)
+B11-N13 원장 기록 실패+사용량 불명+결과 확보 복합 장애 → INCOMPLETE, 재시작 복구에서 조건 보존 ... ok
+test_b11_n14_incident_monotonic_across_restart (test_b11_recovery.TestRestartRecovery.test_b11_n14_incident_monotonic_across_restart)
+B11-N14 사고 조건 영속 후 재시작에서 정상 신호 적용 → INCIDENT_BLOCKED 유지 ... ok
+test_b11_n15_restart_recovery_state_includes_unresolved_and_failed_metering (test_b11_recovery.TestRestartRecovery.test_b11_n15_restart_recovery_state_includes_unresolved_and_failed_metering)
+B11-N15 재시작 복구가 미결 항목과 거부된 계량 기록을 잃지 않음(영속 상태에서 새 객체 복원) ... ok
+test_b11_p01_full_roundtrip_then_independent_recovery (test_b11_recovery.TestRestartRecovery.test_b11_p01_full_roundtrip_then_independent_recovery)
+B11-P01 전체 왕복 후 새 객체에서 사건 ID만으로 독립 복구 — 요청·결과·반론·재검토·미해결·승인 소비 ... ok
+test_b12_p01_card_exists_with_case_identity (test_b12_decision_card.TestHKDecisionCardR1.test_b12_p01_card_exists_with_case_identity)
+B12-P01 06-HK-DECISION-CARD-R1.md 존재, R1 케이스 ID·부모 커밋·초안 표기 ... ok
+test_b12_p02_verified_values_are_labeled_offline_synthetic (test_b12_decision_card.TestHKDecisionCardR1.test_b12_p02_verified_values_are_labeled_offline_synthetic)
+B12-P02 검증값은 오프라인·합성 한정으로 표기(실환경 검증으로 승격 금지) ... ok
+test_b12_p03_unverified_business_values_are_explicit (test_b12_decision_card.TestHKDecisionCardR1.test_b12_p03_unverified_business_values_are_explicit)
+B12-P03 미검증값(BUSINESS_REMAINING_USAGE 등)을 UNVERIFIED/null로 정직하게 분리 ... ok
+test_b12_p04_hk_e02_b_mitigation_options_honestly_split (test_b12_decision_card.TestHKDecisionCardR1.test_b12_p04_hk_e02_b_mitigation_options_honestly_split)
+B12-P04 HK-E02-B 완화 A안(일시중지)·B안(저장소 범위)·C안(불권고) 분리, 미승인 표기 ... ok
+test_b12_p05_boundary_flags_closed_not_authorized (test_b12_decision_card.TestHKDecisionCardR1.test_b12_p05_boundary_flags_closed_not_authorized)
+B12-P05 경계 플래그: 승인 미발급·실행 미승인·EXECUTION BLOCKED·승인 소비 0 ... ok
+test_b12_p06_no_false_acceptance_claim (test_b12_decision_card.TestHKDecisionCardR1.test_b12_p06_no_false_acceptance_claim)
+B12-P06 카드에 자동 합격·승인 완료 주장 없음 ... ok
+test_b12_p07_hk_undecided_limits_listed_as_decision_items (test_b12_decision_card.TestHKDecisionCardR1.test_b12_p07_hk_undecided_limits_listed_as_decision_items)
+B12-P07 HK 미결정 상한 4종이 결정 항목으로 명시되고 미확인 시 차단 명시 ... ok
+test_doc_p01_report_references_actual_log_filename (test_docs_consistency.TestDocsConsistency.test_doc_p01_report_references_actual_log_filename)
+DOC-P01 02-REPORT.md의 실행 로그 파일명이 logs/의 실제 단일 run-*.log와 정확히 일치(ER-M01) ... ok
+test_doc_p02_report_mentions_present_files_and_evidence (test_docs_consistency.TestDocsConsistency.test_doc_p02_report_mentions_present_files_and_evidence)
+DOC-P02 보고서가 05-SENSITIVE-SCAN.json·SHA256SUMS.txt·trace 파일명을 실제 파일과 일치 표기 ... ok
+test_doc_p03_test_results_log_file_matches_actual (test_docs_consistency.TestDocsConsistency.test_doc_p03_test_results_log_file_matches_actual)
+DOC-P03 logs/test-results.json의 log_file이 실제 로그 파일과 일치·R1.1 케이스 ID ... ok
+test_doc_p04_review_request_contains_standard_phrase_verbatim (test_docs_consistency.TestDocsConsistency.test_doc_p04_review_request_contains_standard_phrase_verbatim)
+DOC-P04 01-REVIEW-REQUEST.md에 표준 문구가 토씨 그대로 포함·R1.1 항목 포함 ... ok
+test_doc_p05_case_manifest_boundary_and_parent (test_docs_consistency.TestDocsConsistency.test_doc_p05_case_manifest_boundary_and_parent)
+DOC-P05 00-CASE-MANIFEST.json: parent=16755e04…(v14.38), d03_mixed false, approval_issued false, iaas_only true ... ok
+test_doc_p06_report_records_er_m01_m02_and_limits (test_docs_consistency.TestDocsConsistency.test_doc_p06_report_records_er_m01_m02_and_limits)
+DOC-P06 보고서에 ER-M01·ER-M02 정합과 합성 vs 실환경 한계 구분이 기재 ... ok
+test_ern01_n18_durable_second_record_denied_without_rewrite (test_err_n01_binding.TestDurableFinalRecord.test_ern01_n18_durable_second_record_denied_without_rewrite)
+ERN01-N18 영속 저장소 동일 사건 재기록 → FINALIZED_RECORD_OVERWRITE_DENIED, 원본 바이트 불변 ... ok
+test_ern01_n19_tampered_final_file_detected (test_err_n01_binding.TestDurableFinalRecord.test_ern01_n19_tampered_final_file_detected)
+ERN01-N19 확정 기록 파일 사후 교체(내용 변조) → verify_final FAIL_CLOSED FINAL_RECORD_TAMPERED ... ok
+test_ern01_n20_deleted_final_cannot_be_rewritten (test_err_n01_binding.TestDurableFinalRecord.test_ern01_n20_deleted_final_cannot_be_rewritten)
+ERN01-N20 확정 기록 파일 삭제 후 재기록 시도 → PRIOR_FIRST_RECORD_IN_EVIDENCE로 차단 ... ok
+test_ern01_p02_durable_first_record_and_evidence (test_err_n01_binding.TestDurableFinalRecord.test_ern01_p02_durable_first_record_and_evidence)
+ERN01-P02 영속 저장소 최초 기록 → PASS, final.json+FIRST_RECORD 증거 생성, verify_final PASS ... ok
+test_ern01_n08_event_case_mismatch_denied (test_err_n01_binding.TestFinalRecordBinding.test_ern01_n08_event_case_mismatch_denied)
+ERN01-N08 메시지 내부 case_id ≠ 기록 대상 사건 ID → EVENT_CASE_MISMATCH ... ok
+test_ern01_n09_chain_not_validated_denied (test_err_n01_binding.TestFinalRecordBinding.test_ern01_n09_chain_not_validated_denied)
+ERN01-N09 메시지 체인 미제공 → CHAIN_NOT_VALIDATED ... ok
+test_ern01_n10_tampered_payload_denied (test_err_n01_binding.TestFinalRecordBinding.test_ern01_n10_tampered_payload_denied)
+ERN01-N10 페이로드 변조(해시 불일치) → CHAIN_NOT_VALIDATED + PAYLOAD_HASH_MISMATCH ... ok
+test_ern01_n11_message_not_chain_tail_denied (test_err_n01_binding.TestFinalRecordBinding.test_ern01_n11_message_not_chain_tail_denied)
+ERN01-N11 확정 대상 메시지가 검증 체인의 마지막 원소가 아님 → MESSAGE_NOT_CHAIN_TAIL ... ok
+test_ern01_n12_non_finalizable_state_denied (test_err_n01_binding.TestFinalRecordBinding.test_ern01_n12_non_finalizable_state_denied)
+ERN01-N12 처리 상태 RECEIVED(확정 가능 상태 아님) → RESULT_NOT_FINALIZABLE_STATE ... ok
+test_ern01_n13_auditor_direct_result_message_denied (test_err_n01_binding.TestFinalRecordBinding.test_ern01_n13_auditor_direct_result_message_denied)
+ERN01-N13 감사자 출력(AUDITOR→COLLECTOR) 메시지를 최종 결과로 기록 시도 → FINAL_MESSAGE_NOT_COLLECTOR_RESULT ... ok
+test_ern01_n14_result_differs_from_auditor_output_denied (test_err_n01_binding.TestFinalRecordBinding.test_ern01_n14_result_differs_from_auditor_output_denied)
+ERN01-N14 수집기가 감사자 원본 출력과 다른 결과를 전달 → RESULT_SOURCE_MISMATCH ... ok
+test_ern01_n15_source_output_hash_mismatch_denied (test_err_n01_binding.TestFinalRecordBinding.test_ern01_n15_source_output_hash_mismatch_denied)
+ERN01-N15 source_output_sha256 불일치 → AUDITOR_OUTPUT_HASH_MISMATCH ... ok
+test_ern01_n16_source_output_missing_denied (test_err_n01_binding.TestFinalRecordBinding.test_ern01_n16_source_output_missing_denied)
+ERN01-N16 감사자 출력 출처 필드 누락 → AUDITOR_OUTPUT_SOURCE_MISSING ... ok
+test_ern01_n17_source_points_to_non_auditor_channel_denied (test_err_n01_binding.TestFinalRecordBinding.test_ern01_n17_source_points_to_non_auditor_channel_denied)
+ERN01-N17 출처가 감사자 출력 채널이 아닌 요청 메시지 → AUDITOR_OUTPUT_SOURCE_NOT_AUDITOR_CHANNEL ... ok
+test_ern01_n01_unknown_action_extension_denied (test_err_n01_binding.TestPolicyBaselineBinding.test_ern01_n01_unknown_action_extension_denied)
+ERN01-N01 기준선에 없는 행위(relay) 확대 → authorize FAIL_CLOSED POLICY_NOT_VALIDATED ... ok
+test_ern01_n02_known_action_expanded_to_wrong_cell_denied (test_err_n01_binding.TestPolicyBaselineBinding.test_ern01_n02_known_action_expanded_to_wrong_cell_denied)
+ERN01-N02 기준선 셀에 없는 알려진 행위(read) 확대 → POLICY_PERMISSION_EXCEEDED ... ok
+test_ern01_n03_unknown_role_denied (test_err_n01_binding.TestPolicyBaselineBinding.test_ern01_n03_unknown_role_denied)
+ERN01-N03 기준선에 없는 역할 추가 → UNKNOWN_ROLE_POLICY ... ok
+test_ern01_n04_unknown_resource_denied (test_err_n01_binding.TestPolicyBaselineBinding.test_ern01_n04_unknown_resource_denied)
+ERN01-N04 기준선에 없는 자원 추가 → UNKNOWN_RESOURCE_POLICY ... ok
+test_ern01_n05_removed_baseline_permission_denied (test_err_n01_binding.TestPolicyBaselineBinding.test_ern01_n05_removed_baseline_permission_denied)
+ERN01-N05 기준선 권한 임의 제거 → POLICY_BASELINE_PERMISSION_MISSING·POLICY_NOT_BASELINE ... ok
+test_ern01_n06_non_container_cell_denied (test_err_n01_binding.TestPolicyBaselineBinding.test_ern01_n06_non_container_cell_denied)
+ERN01-N06 자원 셀이 문자열/목록이 아닌 정수 → POLICY_CELL_INVALID ... ok
+test_ern01_n07_record_with_unvalidated_policy_denied (test_err_n01_binding.TestPolicyBaselineBinding.test_ern01_n07_record_with_unvalidated_policy_denied)
+ERN01-N07 확대된 권한표로 확정 기록 시도 → POLICY_NOT_VALIDATED, 저장소 무변경 ... ok
+test_ern01_p01_baseline_matrix_has_pinned_sha (test_err_n01_binding.TestPolicyBaselineBinding.test_ern01_p01_baseline_matrix_has_pinned_sha)
+ERN01-P01 기준선 매트릭스는 고정 SHA를 가지며 일치 시 PASS ... ok
+test_ern02_n01_negative_dot_env_count_invalid (test_err_n02_transmission_boundary.TestSecretCountValidity.test_ern02_n01_negative_dot_env_count_invalid)
+ERN02-N01 dot_env_count = -1 → SECRET_COUNT_INVALID (0·무검출 아님) ... ok
+test_ern02_n02_negative_secret_pattern_hits_invalid (test_err_n02_transmission_boundary.TestSecretCountValidity.test_ern02_n02_negative_secret_pattern_hits_invalid)
+ERN02-N02 secret_pattern_hits = -5 → SECRET_COUNT_INVALID ... ok
+test_ern02_n03_float_count_invalid (test_err_n02_transmission_boundary.TestSecretCountValidity.test_ern02_n03_float_count_invalid)
+ERN02-N03 key_file_count = 0.0(실수) → SECRET_COUNT_INVALID ... ok
+test_ern02_n04_bool_count_invalid (test_err_n02_transmission_boundary.TestSecretCountValidity.test_ern02_n04_bool_count_invalid)
+ERN02-N04 dot_env_count = False(불리언) → SECRET_COUNT_INVALID ... ok
+test_ern02_n05_missing_count_invalid (test_err_n02_transmission_boundary.TestSecretCountValidity.test_ern02_n05_missing_count_invalid)
+ERN02-N05 secret_pattern_hits 누락 → SECRET_COUNT_INVALID ... ok
+test_ern02_n06_scan_not_completed_incomplete (test_err_n02_transmission_boundary.TestSecretCountValidity.test_ern02_n06_scan_not_completed_incomplete)
+ERN02-N06 scan_completed 미확인(검사 미완료) → SECRET_SCAN_INCOMPLETE ... ok
+test_ern02_n07_scan_status_failed_incomplete (test_err_n02_transmission_boundary.TestSecretCountValidity.test_ern02_n07_scan_status_failed_incomplete)
+ERN02-N07 scan_status = FAILED(검사 실패) → SECRET_SCAN_INCOMPLETE (무검출과 구분) ... ok
+test_ern02_n08_scan_error_reported (test_err_n02_transmission_boundary.TestSecretCountValidity.test_ern02_n08_scan_error_reported)
+ERN02-N08 검사 예외 기록(scan_error) → SECRET_SCAN_ERROR + INCOMPLETE ... ok
+test_ern02_p01_completed_scan_exact_zero_passes (test_err_n02_transmission_boundary.TestSecretCountValidity.test_ern02_p01_completed_scan_exact_zero_passes)
+ERN02-P01 검사 완료 + 정확한 비음수 정수 0 → PASS ... ok
+test_ern02_n09_unapproved_destination_never_calls_sender (test_err_n02_transmission_boundary.TestSingleTransmissionBoundary.test_ern02_n09_unapproved_destination_never_calls_sender)
+ERN02-N09 허용목록 밖 목적지 + 깨끗한 자료 → 송신자 호출 0회·DESTINATION_NOT_ALLOWLISTED ... ok
+test_ern02_n10_approved_destination_with_secret_content_never_sent (test_err_n02_transmission_boundary.TestSingleTransmissionBoundary.test_ern02_n10_approved_destination_with_secret_content_never_sent)
+ERN02-N10 승인 목적지라도 자료에 비밀값 → 송신자 호출 0회·masked, 원문 미반환 ... ok
+test_ern02_n11_email_in_payload_blocked (test_err_n02_transmission_boundary.TestSingleTransmissionBoundary.test_ern02_n11_email_in_payload_blocked)
+ERN02-N11 부가 메시지에 이메일 주소 → TRANSMISSION_BLOCKED_CONTENT, 송신 0회 ... ok
+test_ern02_n12_telemetry_channel_forbidden_even_with_clean_content (test_err_n02_transmission_boundary.TestSingleTransmissionBoundary.test_ern02_n12_telemetry_channel_forbidden_even_with_clean_content)
+ERN02-N12 부가 채널(telemetry)은 깨끗한 자료·승인 목적지라도 CHANNEL_FORBIDDEN ... ok
+test_ern02_n13_unknown_channel_denied (test_err_n02_transmission_boundary.TestSingleTransmissionBoundary.test_ern02_n13_unknown_channel_denied)
+ERN02-N13 정의되지 않은 채널(debug) → CHANNEL_NOT_ALLOWED ... ok
+test_ern02_n14_sender_tampering_after_verification_detected (test_err_n02_transmission_boundary.TestSingleTransmissionBoundary.test_ern02_n14_sender_tampering_after_verification_detected)
+ERN02-N14 검사 후 송신자가 다른 바이트를 보내면 → SENT_CONTENT_MISMATCH ... ok
+test_ern02_n15_receiver_hash_mismatch_detected (test_err_n02_transmission_boundary.TestSingleTransmissionBoundary.test_ern02_n15_receiver_hash_mismatch_detected)
+ERN02-N15 수신 해시가 검증 해시와 다르면 → RECEIVED_CONTENT_MISMATCH ... ok
+test_ern02_n16_sender_exception_fails_closed (test_err_n02_transmission_boundary.TestSingleTransmissionBoundary.test_ern02_n16_sender_exception_fails_closed)
+ERN02-N16 송신자 예외 → SENDER_ERROR로 FAIL_CLOSED ... ok
+test_ern02_n17_invalid_policy_blocks_before_sender (test_err_n02_transmission_boundary.TestSingleTransmissionBoundary.test_ern02_n17_invalid_policy_blocks_before_sender)
+ERN02-N17 정책 미충족(analytics 활성) → TRANSMISSION_BLOCKED_POLICY_INVALID, 송신 0회 ... ok
+test_ern02_n18_malformed_destination_blocked_before_sender (test_err_n02_transmission_boundary.TestSingleTransmissionBoundary.test_ern02_n18_malformed_destination_blocked_before_sender)
+ERN02-N18 호스트에 포트 혼입 등 비정상 목적지 → DESTINATION_INVALID, 송신 0회 ... ok
+test_ern02_n19_scan_exception_in_gate_fails_closed (test_err_n02_transmission_boundary.TestSingleTransmissionBoundary.test_ern02_n19_scan_exception_in_gate_fails_closed)
+ERN02-N19 경계 내부 검사 예외(모의) → TRANSMISSION_VALIDATION_ERROR로 송신 금지 ... ok
+test_ern02_p02_clean_payload_to_approved_destination_sent_once (test_err_n02_transmission_boundary.TestSingleTransmissionBoundary.test_ern02_p02_clean_payload_to_approved_destination_sent_once)
+ERN02-P02 정책·목적지·자료 모두 통과 → 1회 송신, 수신 바이트 해시 일치, 네트워크 0회 ... ok
+test_ern03_n01_preflight_required_before_approval (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n01_preflight_required_before_approval)
+ERN03-N01 사전검사 없이 승인 소비 → PREFLIGHT_REQUIRED ... ok
+test_ern03_n02_preflight_required_before_invocation (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n02_preflight_required_before_invocation)
+ERN03-N02 사전검사 없이 호출 시작 → PREFLIGHT_REQUIRED ... ok
+test_ern03_n03_case_requires_consumed_approval (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n03_case_requires_consumed_approval)
+ERN03-N03 승인 소비 없이 사건 시작 → APPROVAL_NOT_CONSUMED ... ok
+test_ern03_n04_task_requires_consumed_approval (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n04_task_requires_consumed_approval)
+ERN03-N04 승인 소비 없이 업무 단계 시작 → APPROVAL_NOT_CONSUMED ... ok
+test_ern03_n05_invocation_requires_open_case (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n05_invocation_requires_open_case)
+ERN03-N05 사건 없이 호출 시작 → CASE_NOT_OPEN ... ok
+test_ern03_n06_invocation_requires_active_task (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n06_invocation_requires_active_task)
+ERN03-N06 업무 단계 없이 호출 시작 → TASK_NOT_ACTIVE ... ok
+test_ern03_n07_contract_mutation_after_preflight_denied (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n07_contract_mutation_after_preflight_denied)
+ERN03-N07 사전검사 후 계약 객체 변조 → CONTRACT_MUTATED_AFTER_PREFLIGHT ... ok
+test_ern03_n08_approval_contract_mismatch_denied (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n08_approval_contract_mismatch_denied)
+ERN03-N08 다른 승인 ID로 소비 시도 → APPROVAL_CONTRACT_MISMATCH ... ok
+test_ern03_n09_approval_window_before_and_after_denied (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n09_approval_window_before_and_after_denied)
+ERN03-N09 승인 유효 창 전후 → APPROVAL_NOT_YET_VALID / APPROVAL_EXPIRED ... ok
+test_ern03_n10_invocation_outside_window_denied (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n10_invocation_outside_window_denied)
+ERN03-N10 승인 소비 후 유효 창 밖 호출 → APPROVAL_EXPIRED ... ok
+test_ern03_n11_missing_time_unverified_denied (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n11_missing_time_unverified_denied)
+ERN03-N11 시각 미제공(유효 창 확인 불가) → APPROVAL_TIME_UNVERIFIED ... ok
+test_ern03_n12_invalid_window_denied (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n12_invalid_window_denied)
+ERN03-N12 종료<시작 승인 창 → APPROVAL_WINDOW_INVALID ... ok
+test_ern03_n13_terminal_stopped_locks_out_new_invocation (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n13_terminal_stopped_locks_out_new_invocation)
+ERN03-N13 STOPPED 이후 같은 승인으로 신규 호출 → TERMINAL_STATE_LOCKOUT:STOPPED ... ok
+test_ern03_n14_terminal_incomplete_locks_out_new_invocation (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n14_terminal_incomplete_locks_out_new_invocation)
+ERN03-N14 INCOMPLETE(계량 미확인) 이후 신규 호출 → TERMINAL_STATE_LOCKOUT:INCOMPLETE ... ok
+test_ern03_n15_terminal_incident_locks_out_new_invocation (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n15_terminal_incident_locks_out_new_invocation)
+ERN03-N15 INCIDENT_BLOCKED 상태에서 신규 호출 → TERMINAL_STATE_LOCKOUT:INCIDENT_BLOCKED ... ok
+test_ern03_n16_invocation_id_reuse_denied (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n16_invocation_id_reuse_denied)
+ERN03-N16 종료된 호출 ID 재사용 → INVOCATION_ID_REUSED ... ok
+test_ern03_n17_durable_approval_single_use_across_restart (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n17_durable_approval_single_use_across_restart)
+ERN03-N17 영속 저장소 승인 소비 — 새 실행 객체에서 동일 승인 재소비 → APPROVAL_ALREADY_CONSUMED ... ok
+test_ern03_n18_task_already_active_denied (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n18_task_already_active_denied)
+ERN03-N18 업무 단계 종료 전 다른 업무 단계 시작 → TASK_ALREADY_ACTIVE ... ok
+test_ern03_n19_pilot_base_limit_enlargement_denied (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n19_pilot_base_limit_enlargement_denied)
+ERN03-N19 파일럿 고정 상한 확대(initial_audit=2) → PILOT_CONTRACT_LIMIT_EXCEEDED ... ok
+test_ern03_n20_concurrent_invocation_blocked (test_err_n03_enforced_path.TestSingleEnforcedPath.test_ern03_n20_concurrent_invocation_blocked)
+ERN03-N20 호출 진행 중 추가 호출 시작 → INVOCATION_CONCURRENCY_EXCEEDED ... ok
+test_ern04_n08_uncached_aux_limit_exceeded (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n08_uncached_aux_limit_exceeded)
+ERN04-N08 비캐시 입력 보조 상한 초과 → AUX_UNCACHED_INPUT_LIMIT_EXCEEDED (별도 지표) ... ok
+test_ern04_n09_uncached_not_conflated_with_business_total (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n09_uncached_not_conflated_with_business_total)
+ERN04-N09 비캐시 136,279 > max_total_usage 10,000이라도 business_total 5,000이면 총사용량 PASS ... ok
+test_ern04_n10_business_total_exceeds_even_when_uncached_small (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n10_business_total_exceeds_even_when_uncached_small)
+ERN04-N10 비캐시가 작아도 승인 단위 business_total_usage 초과 → TOTAL_USAGE_EXCEEDED ... ok
+test_ern04_n11_float_output_tokens_rejected_without_ledger_change (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n11_float_output_tokens_rejected_without_ledger_change)
+ERN04-N11 output_tokens 실수(1.5) → USAGE_FIELD_INVALID, 장부 무변경·INCOMPLETE ... ok
+test_ern04_n12_negative_elapsed_rejected_without_ledger_change (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n12_negative_elapsed_rejected_without_ledger_change)
+ERN04-N12 elapsed_seconds 음수 → USAGE_FIELD_INVALID:elapsed_seconds, 장부 무변경 ... ok
+test_ern04_n13_nan_elapsed_rejected (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n13_nan_elapsed_rejected)
+ERN04-N13 elapsed_seconds NaN(비유한) → USAGE_FIELD_INVALID:elapsed_seconds ... ok
+test_ern04_n14_inf_elapsed_rejected (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n14_inf_elapsed_rejected)
+ERN04-N14 elapsed_seconds inf(비유한) → USAGE_FIELD_INVALID:elapsed_seconds ... ok
+test_ern04_n15_bool_elapsed_rejected (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n15_bool_elapsed_rejected)
+ERN04-N15 elapsed_seconds True(불리언) → USAGE_FIELD_INVALID:elapsed_seconds ... ok
+test_ern04_n16_negative_output_bytes_rejected (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n16_negative_output_bytes_rejected)
+ERN04-N16 output_bytes 음수 → USAGE_FIELD_INVALID:output_bytes, 장부 무변경 ... ok
+test_ern04_n17_missing_business_total_meter_rejected (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n17_missing_business_total_meter_rejected)
+ERN04-N17 business_total_usage 누락 → BUSINESS_TOTAL_USAGE_METER_UNVERIFIED, 장부 무변경 ... ok
+test_ern04_n18_invalid_metering_cannot_decrease_prior_ledger (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n18_invalid_metering_cannot_decrease_prior_ledger)
+ERN04-N18 정상 계량 후 음수 계량 → 기존 누적 유지·감소 불가 ... ok
+test_ern04_n19_preemptive_service_request_cap_blocks_before_send (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n19_preemptive_service_request_cap_blocks_before_send)
+ERN04-N19 begin_metered_request 상한 초과 → 사전 차단(청구 전) MODEL_SERVICE_REQUESTS_EXCEEDED ... ok
+test_ern04_n20_exhausted_request_budget_blocks_new_invocation_before_start (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n20_exhausted_request_budget_blocks_new_invocation_before_start)
+ERN04-N20 요청 예산 소진 상태에서 신규 호출 시작 → MODEL_SERVICE_REQUESTS_EXHAUSTED ... ok
+test_ern04_n21_hard_time_limit_terminates_running_case (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n21_hard_time_limit_terminates_running_case)
+ERN04-N21 실행 중 하드 시간 상한 초과 tick → HARD_TIME_LIMIT_TERMINATED·STOPPED ... ok
+test_ern04_n22_running_approval_expiry_tick_stops (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n22_running_approval_expiry_tick_stops)
+ERN04-N22 실행 중 승인 유효 창 경과 tick → APPROVAL_EXPIRED_WHILE_RUNNING·STOPPED ... ok
+test_ern04_n23_output_cap_preemptively_blocks_chunk (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n23_output_cap_preemptively_blocks_chunk)
+ERN04-N23 출력 상한 초과 전 write_output → OUTPUT_CAP_ENFORCEMENT_BLOCKED, 장부 무변경 ... ok
+test_ern04_n24_exhausted_output_budget_blocks_new_invocation (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n24_exhausted_output_budget_blocks_new_invocation)
+ERN04-N24 출력 예산 소진 후 신규 호출 시작 → OUTPUT_BUDGET_EXHAUSTED ... ok
+test_ern04_n25_detection_is_not_enforcement (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n25_detection_is_not_enforcement)
+ERN04-N25 종료 후 초과 탐지는 detection_only로 표시되고 실행 전 통제를 대체하지 않음 ... ok
+test_ern04_n26_usage_exhausted_blocks_new_invocation (test_err_n04_enforcement.TestMeteringValidationAndPreemption.test_ern04_n26_usage_exhausted_blocks_new_invocation)
+ERN04-N26 총사용량 예산 소진 후 신규 호출 → TOTAL_USAGE_BUDGET_EXHAUSTED ... ok
+test_ern04_n01_missing_contract_usage_unit_denied (test_err_n04_enforcement.TestUnitsAndLimits.test_ern04_n01_missing_contract_usage_unit_denied)
+ERN04-N01 계약 승인 사용량 단위 누락 → USAGE_UNIT_MISSING ... ok
+test_ern04_n02_contract_usage_unit_mismatch_denied (test_err_n04_enforcement.TestUnitsAndLimits.test_ern04_n02_contract_usage_unit_mismatch_denied)
+ERN04-N02 계약 단위가 비캐시 입력으로 치환 → USAGE_UNIT_MISMATCH (동일시 금지) ... ok
+test_ern04_n03_account_remaining_unit_mismatch_denied (test_err_n04_enforcement.TestUnitsAndLimits.test_ern04_n03_account_remaining_unit_mismatch_denied)
+ERN04-N03 계정 잔여량 단위 불일치 → USAGE_UNIT_MISMATCH:business_remaining_usage_unit ... ok
+test_ern04_n04_account_remaining_unit_missing_denied (test_err_n04_enforcement.TestUnitsAndLimits.test_ern04_n04_account_remaining_unit_missing_denied)
+ERN04-N04 계정 잔여량 단위 누락 → USAGE_UNIT_MISSING ... ok
+test_ern04_n05_contract_limit_exceeds_remaining_usage_denied (test_err_n04_enforcement.TestUnitsAndLimits.test_ern04_n05_contract_limit_exceeds_remaining_usage_denied)
+ERN04-N05 계약 상한 > 확인된 잔여량 → CONTRACT_LIMIT_EXCEEDS_REMAINING_USAGE ... ok
+test_ern04_n06_auxiliary_uncached_limit_missing_denied (test_err_n04_enforcement.TestUnitsAndLimits.test_ern04_n06_auxiliary_uncached_limit_missing_denied)
+ERN04-N06 보조 비캐시 입력 상한 누락 → INVALID_LIMIT ... ok
+test_ern04_n07_auxiliary_unit_mismatch_denied (test_err_n04_enforcement.TestUnitsAndLimits.test_ern04_n07_auxiliary_unit_mismatch_denied)
+ERN04-N07 보조 지표 단위 불일치 → USAGE_UNIT_MISMATCH:auxiliary_uncached_input_unit ... ok
+test_ern05_n01_automatic_pilot_accepted_never_returned_sweep (test_err_n05_state.TestClassifyOutcome.test_ern05_n01_automatic_pilot_accepted_never_returned_sweep)
+ERN05-N01 신호 조합 전수(3×2^8=768)에서 PILOT_ACCEPTED 자동 반환 0건 ... ok
+test_ern05_n02_all_verified_review_not_required_still_review_required (test_err_n05_state.TestClassifyOutcome.test_ern05_n02_all_verified_review_not_required_still_review_required)
+ERN05-N02 모든 검증 신호 + review_required=False여도 COMPLETED_REVIEW_REQUIRED ... ok
+test_ern05_n03_sensitive_suspected_without_normal_output_is_incident (test_err_n05_state.TestClassifyOutcome.test_ern05_n03_sensitive_suspected_without_normal_output_is_incident)
+ERN05-N03 민감정보 전송 의심 — 정상 출력 신호 없어도 INCIDENT_BLOCKED ... ok
+test_ern05_n04_usage_unverified_without_normal_output_is_incomplete (test_err_n05_state.TestClassifyOutcome.test_ern05_n04_usage_unverified_without_normal_output_is_incomplete)
+ERN05-N04 사용량 미확인 — 정상 출력 신호 없어도 INCOMPLETE ... ok
+test_ern05_n05_ledger_failure_without_result_secured_is_incomplete (test_err_n05_state.TestClassifyOutcome.test_ern05_n05_ledger_failure_without_result_secured_is_incomplete)
+ERN05-N05 원장 기록 실패 — 결과 확보 신호 없어도 INCOMPLETE(불확실성 보존) ... ok
+test_ern05_n06_start_unknown_not_refused_before_start (test_err_n05_state.TestClassifyOutcome.test_ern05_n06_start_unknown_not_refused_before_start)
+ERN05-N06 실행 시작 여부 불명(started 누락) → INCOMPLETE, REFUSED_BEFORE_START 단정 금지 ... ok
+test_ern05_n07_prestart_conflict_incident_priority (test_err_n05_state.TestClassifyOutcome.test_ern05_n07_prestart_conflict_incident_priority)
+ERN05-N07 started=False + 비인가 쓰기 신호 충돌 → 사고 신호 우선 INCIDENT_BLOCKED ... ok
+test_ern05_n08_stop_and_approval_uncertainty_both_preserved (test_err_n05_state.TestClassifyOutcome.test_ern05_n08_stop_and_approval_uncertainty_both_preserved)
+ERN05-N08 중단(timeout) + 승인 소비 불확실 동시 → STOPPED + 불확실성 보존 ... ok
+test_ern05_n09_composite_failure_preserves_all_conditions (test_err_n05_state.TestClassifyOutcome.test_ern05_n09_composite_failure_preserves_all_conditions)
+ERN05-N09 원장 실패 + 사용량 불명 + 결과 확보 동시 → INCOMPLETE, 두 조건 모두 보존 ... ok
+test_ern05_n10_incident_beats_stop_and_incomplete_with_all_preserved (test_err_n05_state.TestClassifyOutcome.test_ern05_n10_incident_beats_stop_and_incomplete_with_all_preserved)
+ERN05-N10 사고+중단+불완전 복합 → INCIDENT_BLOCKED 최우선, STOPPED/INCOMPLETE 조건 보존 ... ok
+test_ern05_n11_signals_non_dict_preserves_uncertainty (test_err_n05_state.TestClassifyOutcome.test_ern05_n11_signals_non_dict_preserves_uncertainty)
+ERN05-N11 신호 객체 비정상(None) → INCOMPLETE + 불확실성 보존 ... ok
+test_ern05_n12_automatic_acceptance_without_review_or_hk_denied (test_err_n05_state.TestExplicitAcceptanceTransition.test_ern05_n12_automatic_acceptance_without_review_or_hk_denied)
+ERN05-N12 독립 심사·HK 결정 없는 PILOT_ACCEPTED 전이 → FAIL_CLOSED ... ok
+test_ern05_n13_review_without_hk_denied (test_err_n05_state.TestExplicitAcceptanceTransition.test_ern05_n13_review_without_hk_denied)
+ERN05-N13 독립 심사만 있고 HK 결정 없음 → HK_DECISION_MISSING ... ok
+test_ern05_n14_hk_without_independent_review_denied (test_err_n05_state.TestExplicitAcceptanceTransition.test_ern05_n14_hk_without_independent_review_denied)
+ERN05-N14 HK 결정만 있고 독립 심사 없음 → INDEPENDENT_REVIEW_MISSING ... ok
+test_ern05_n15_self_review_by_pickle_denied (test_err_n05_state.TestExplicitAcceptanceTransition.test_ern05_n15_self_review_by_pickle_denied)
+ERN05-N15 PICKLE 자가 심사를 독립 심사로 제출 → SELF_REVIEW_FORBIDDEN ... ok
+test_ern05_n16_non_hk_or_non_direct_decision_denied (test_err_n05_state.TestExplicitAcceptanceTransition.test_ern05_n16_non_hk_or_non_direct_decision_denied)
+ERN05-N16 비-HK 권한·비직접 출처 HK 결정 → HK_AUTHORITY_REQUIRED / HK_DECISION_ORIGIN_INVALID ... ok
+test_ern05_n17_decision_for_other_case_denied (test_err_n05_state.TestExplicitAcceptanceTransition.test_ern05_n17_decision_for_other_case_denied)
+ERN05-N17 다른 사건의 HK 결정 → HK_DECISION_CASE_MISMATCH ... ok
+test_ern05_n18_transition_from_non_completed_denied (test_err_n05_state.TestExplicitAcceptanceTransition.test_ern05_n18_transition_from_non_completed_denied)
+ERN05-N18 STOPPED에서 PILOT_ACCEPTED 전이 → ACCEPTANCE_ONLY_FROM_COMPLETED_REVIEW_REQUIRED ... ok
+test_ern05_n19_downgrade_from_incident_denied (test_err_n05_state.TestExplicitAcceptanceTransition.test_ern05_n19_downgrade_from_incident_denied)
+ERN05-N19 INCIDENT_BLOCKED → COMPLETED_REVIEW_REQUIRED 하향 전이 → DOWNGRADE_FORBIDDEN ... ok
+test_ern05_p01_explicit_review_and_hk_decision_transition_passes (test_err_n05_state.TestExplicitAcceptanceTransition.test_ern05_p01_explicit_review_and_hk_decision_transition_passes)
+ERN05-P01 독립 심사 + 유효 HK 결정 결속 시에만 PILOT_ACCEPTED 전이 PASS (R11-S01 대상 해시·권한 원장 필수) ... ok
+test_ern05_n20_incident_not_downgraded_by_later_normal_signal (test_err_n05_state.TestOutcomeTrackerMonotonic.test_ern05_n20_incident_not_downgraded_by_later_normal_signal)
+ERN05-N20 사고 후 정상 신호 → INCIDENT_BLOCKED 유지(하향 금지) ... ok
+test_ern05_n21_tracker_severity_rises_and_never_auto_accepts (test_err_n05_state.TestOutcomeTrackerMonotonic.test_ern05_n21_tracker_severity_rises_and_never_auto_accepts)
+ERN05-N21 정상 완료 후 불완전 신호 → INCOMPLETE 상승, PILOT_ACCEPTED 미반환 ... ok
+test_ern05_n22_tracker_persists_across_restart (test_err_n05_state.TestOutcomeTrackerMonotonic.test_ern05_n22_tracker_persists_across_restart)
+ERN05-N22 사고 상태 영속 후 재시작(새 tracker) → 사고 유지·정상 신호로 하향 불가 ... ok
+test_m01_corrected_terms_present (test_minor_corrections.TestMinorCorrections.test_m01_corrected_terms_present)
+M01-P01 교정 문안에 전체 입력·캐시 입력·비캐시 입력 136,279·96.92%가 있다 ... ok
+test_m01_uncached_arithmetic_matches_guard (test_minor_corrections.TestMinorCorrections.test_m01_uncached_arithmetic_matches_guard)
+M01-P03 4,417,695 - 4,281,416 = 136,279, 캐시 비중 96.92% (예산 가드 계산과 일치) ... ok
+test_m01_wrong_new_input_phrase_not_used_as_correction (test_minor_corrections.TestMinorCorrections.test_m01_wrong_new_input_phrase_not_used_as_correction)
+M01-P02 'input 신규 4,417,695'는 이전(잘못된 표기) 인용으로만 등장한다 ... ok
+test_m02_corrected_markdown_does_not_claim_eight (test_minor_corrections.TestMinorCorrections.test_m02_corrected_markdown_does_not_claim_eight)
+M02-P02 교정 문안은 '8종 전부 false' 주장을 교정본으로 쓰지 않는다 ... ok
+test_m02_seven_pattern_keys_one_to_one (test_minor_corrections.TestMinorCorrections.test_m02_seven_pattern_keys_one_to_one)
+M02-P01 교정 문안의 비밀값 패턴 7종 이름이 원본 JSON boolean 키 7개와 1:1 일치 ... ok
+test_m03_corrected_reference_points_to_section2_item5 (test_minor_corrections.TestMinorCorrections.test_m03_corrected_reference_points_to_section2_item5)
+M03-P01 M04 추적 참조가 `01` §2 항목 5(스캔·체크섬)로 정정됨 ... ok
+test_m03_request_sections_are_1_to_4_and_scope_in_item5 (test_minor_corrections.TestMinorCorrections.test_m03_request_sections_are_1_to_4_and_scope_in_item5)
+M03-P02 이 패키지 요청서는 §1~§4 구성이고 스캔 범위 문구는 §2 항목 5에 있다 ... ok
+test_scan_p01_package_files_zero_hits (test_package_scan.TestSensitiveScan.test_scan_p01_package_files_zero_hits)
+SCAN-P01 패키지 게시 파일 전수 스캔 → 0건 ... ok
+test_scan_p02_pattern_defs_self_match_none (test_package_scan.TestSensitiveScan.test_scan_p02_pattern_defs_self_match_none)
+SCAN-P02 스캔기 자신의 정규식 원문도 패턴에 걸리지 않음 ... ok
+test_scan_p03_manifest_one_to_one_when_present (test_package_scan.TestSensitiveScan.test_scan_p03_manifest_one_to_one_when_present)
+SCAN-P03 05-SENSITIVE-SCAN.json(생성 후) 패턴 목록 수 == boolean 키 수, PASS_0_HITS ... ok
+test_scan_p04_known_secret_text_is_detected (test_package_scan.TestSensitiveScan.test_scan_p04_known_secret_text_is_detected)
+SCAN-P04 양성 대조군: 합성 비밀값 문자열은 스캐너가 실제로 검출한다 ... ok
+test_r11doc_p01_decision_card_r1_1_updates_only_affected_fields (test_r1_1_docs.TestR11Docs.test_r11doc_p01_decision_card_r1_1_updates_only_affected_fields)
+R11DOC-P01 06-HK-DECISION-CARD-R1.1.md — 영향 필드(R1-F01~04·v14.37·MINOR)만 갱신 ... ok
+test_r11doc_p02_review_request_carries_standard_phrase_and_scope (test_r1_1_docs.TestR11Docs.test_r11doc_p02_review_request_carries_standard_phrase_and_scope)
+R11DOC-P02 01-REVIEW-REQUEST.md — 표준 문구 원문·R1-F01~04·경계 플래그·원본 무수정 ... ok
+test_r11doc_p03_report_covers_remediation_and_limits (test_r1_1_docs.TestR11Docs.test_r11doc_p03_report_covers_remediation_and_limits)
+R11DOC-P03 02-REPORT.md — R1-F01~04·T01~16·별도 프로세스 복구·합성 vs 실환경 한계 ... ok
+test_r11doc_p04_case_manifest_r1_1_identity_and_baseline (test_r1_1_docs.TestR11Docs.test_r11doc_p04_case_manifest_r1_1_identity_and_baseline)
+R11DOC-P04 00-CASE-MANIFEST.json — R1.2 식별자·v14.38·경계 플래그·337 기준선 승계 확인 ... ok
+test_r11p01_separate_process_roundtrip_then_recovery (test_r1_1_process_recovery.TestSeparateProcessRecovery.test_r11p01_separate_process_roundtrip_then_recovery)
+R11P01 프로세스 A 왕복 종료 → 프로세스 B가 사건 ID만으로 복구·승인 재소비·재작성 거부 ... ok
+test_r11p02_process_a_first_record_failure_then_separate_process_recovery (test_r1_1_process_recovery.TestSeparateProcessRecovery.test_r11p02_process_a_first_record_failure_then_separate_process_recovery)
+R11P02 S10 프로세스 A 최초 기록 실패 → 미공개 확인 → 별도 프로세스 B 복구·불완전 판정·재개 거부 ... ok
+test_r12p02_process_a_rereview_evidence_failure_then_separate_process_recovery (test_r1_1_process_recovery.TestSeparateProcessRecovery.test_r12p02_process_a_rereview_evidence_failure_then_separate_process_recovery)
+R12P02 S11 프로세스 A 재검토 증거 실패 → 별도 프로세스 B 복구·허위 정상 복구 금지·재개 거부 ... ok
+test_r11_p02_failure_traces_recorded_to_logs (test_r1_1_remediation.TestFailureTraceLogs.test_r11_p02_failure_traces_recorded_to_logs)
+R11-P02 실패·부분 기록 trace 요약을 logs/failure-traces.json에 기록 ... ok
+test_r11f01_p01_integrated_trace_binds_pins_order_and_metering (test_r1_1_remediation.TestR1F01BindingAndOrder.test_r11f01_p01_integrated_trace_binds_pins_order_and_metering)
+R11F01-P01 정상 왕복 trace — 계약 핀 결속·전송 수신확인·단일 계량·순서 강제 확인 ... ok
+test_r11f01_t01_contract_pin_mismatch_blocks_delivery_and_execution (test_r1_1_remediation.TestR1F01BindingAndOrder.test_r11f01_t01_contract_pin_mismatch_blocks_delivery_and_execution)
+R11F01-T01 승인 계약과 입력 핀 불일치 → 전달·실행 거부(메시지 0·승인 미소비) ... ok
+test_r11f01_t02_unauthorized_task_step_yields_zero_consumable_requests (test_r1_1_remediation.TestR1F01BindingAndOrder.test_r11f01_t02_unauthorized_task_step_yields_zero_consumable_requests)
+R11F01-T02 승인되지 않은 업무 단계 → 소비 가능한 요청 0 ... ok
+test_r11f01_t03_invocation_start_failure_halts_downstream (test_r1_1_remediation.TestR1F01BindingAndOrder.test_r11f01_t03_invocation_start_failure_halts_downstream)
+R11F01-T03 호출 시작 실패 → 후속 감사 진행 금지(메시지 0·다음 단계 0) ... ok
+test_r11f01_t04_first_record_failure_no_delivery_published (test_r1_1_remediation.TestR1F01BindingAndOrder.test_r11f01_t04_first_record_failure_no_delivery_published)
+R11F01-T04 최초 기록 실패 → 확정 결과 공개 0(RECORDED 전달 메시지 미게시) ... ok
+test_r11f01_t05_rereview_evidence_failure_no_rereview_delivery (test_r1_1_remediation.TestR1F01BindingAndOrder.test_r11f01_t05_rereview_evidence_failure_no_rereview_delivery)
+R11F01-T05 재검토 증거 기록 실패 → 재검토 확정 공개 0 ... ok
+test_r11f01_t06_missing_receipt_not_delivery_confirmed (test_r1_1_remediation.TestR1F01BindingAndOrder.test_r11f01_t06_missing_receipt_not_delivery_confirmed)
+R11F01-T06 수신 확인 유실 → 전달 완료 승격 금지(불확실 상태 구분) ... ok
+test_r11f02_t07_inflight_and_final_metering_counted_once (test_r1_1_remediation.TestR1F02MeteringAndLockout.test_r11f02_t07_inflight_and_final_metering_counted_once)
+R11F02-T07 실행 중 계량과 종료 후 정산 → 동일 사용량 1회 반영 ... ok
+test_r11f02_t08_metering_mismatch_preserves_uncertainty_and_usage (test_r1_1_remediation.TestR1F02MeteringAndLockout.test_r11f02_t08_metering_mismatch_preserves_uncertainty_and_usage)
+R11F02-T08 계량 간 불일치 → 불확실성과 사용량 보존(임의 하향 금지) ... ok
+test_r11f02_t09_post_stop_inflight_requests_rejected (test_r1_1_remediation.TestR1F02MeteringAndLockout.test_r11f02_t09_post_stop_inflight_requests_rejected)
+R11F02-T09 시간·승인 만료 후 진행 중 호출 → 후속 서비스 요청 거부·기존 사용량 정산만 허용 ... ok
+test_r11f03_t10_state_persistence_failure_blocks_new_execution (test_r1_1_remediation.TestR1F03PersistenceAndRecovery.test_r11f03_t10_state_persistence_failure_blocks_new_execution)
+R11F03-T10 상태 기록 실패·저장 공간 부족 → 신규 실행 차단(정상 처리 금지) ... ok
+test_r11f03_t11_partial_commit_first_record_without_evidence_incomplete (test_r1_1_remediation.TestR1F03PersistenceAndRecovery.test_r11f03_t11_partial_commit_first_record_without_evidence_incomplete)
+R11F03-T11 최초 기록과 증거 간 중단 → 정상 복구 PASS 금지·재작성 금지 ... ok
+test_r11f03_t12_missing_last_evidence_blocks_recovery_complete (test_r1_1_remediation.TestR1F03PersistenceAndRecovery.test_r11f03_t12_missing_last_evidence_blocks_recovery_complete)
+R11F03-T12 재검토 후 마지막 증거 누락 → 복구 완전성 확인 실패 ... ok
+test_r11f03_t13_rejected_metering_restored_in_fresh_process (test_r1_1_remediation.TestR1F03PersistenceAndRecovery.test_r11f03_t13_rejected_metering_restored_in_fresh_process)
+R11F03-T13 새 프로세스에서 거부 계량 복구 → 원래 거부 기록 확인 ... ok
+test_r11f04_t14_incident_priority_with_uncertain_start (test_r1_1_remediation.TestR1F04IncidentAndAcceptance.test_r11f04_t14_incident_priority_with_uncertain_start)
+R11F04-T14 실행 시작 불명확과 사고 동시 발생 → 사고 상태 우선·불확실성 동시 보존 ... ok
+test_r11f04_t15_acceptance_requires_case_bound_review_hk_and_evidence (test_r1_1_remediation.TestR1F04IncidentAndAcceptance.test_r11f04_t15_acceptance_requires_case_bound_review_hk_and_evidence)
+R11F04-T15 사건 ID 누락·불일치·증거 불일치 HK 결정 → 인수 거부 (R11-S01 대상·원장 필수로 보강) ... ok
+test_r11f04_t16_execution_locked_after_outcome_requires_new_approval (test_r1_1_remediation.TestR1F04IncidentAndAcceptance.test_r11f04_t16_execution_locked_after_outcome_requires_new_approval)
+R11F04-T16 정상 종료 후 기존 실행 권한 재사용 → 승인 범위 외 실행 거부·재시작 유지 ... ok
+test_r12doc_p01_decision_card_r1_2_updates_only_affected_fields (test_r1_2_docs.TestR12Docs.test_r12doc_p01_decision_card_r1_2_updates_only_affected_fields)
+R12DOC-P01 06-HK-DECISION-CARD-R1.2.md — R11-S01~S03·v14.38·경계 플래그, 이전 카드 보존 ... ok
+test_r12doc_p02_review_request_carries_standard_phrase_and_scope (test_r1_2_docs.TestR12Docs.test_r12doc_p02_review_request_carries_standard_phrase_and_scope)
+R12DOC-P02 01-REVIEW-REQUEST.md — 표준 문구 원문·R11-S01~03·S01~S12·경계 플래그·원본 무수정 ... ok
+test_r12doc_p03_report_covers_r11_s_and_s01_s12_mapping (test_r1_2_docs.TestR12Docs.test_r12doc_p03_report_covers_r11_s_and_s01_s12_mapping)
+R12DOC-P03 02-REPORT.md — R11-S01~03·S01~S12 매핑·별도 프로세스 실패 복구·회귀 337·352·합성 한계 ... ok
+test_r12doc_p04_case_manifest_r1_2_identity_and_boundary (test_r1_2_docs.TestR12Docs.test_r12doc_p04_case_manifest_r1_2_identity_and_boundary)
+R12DOC-P04 00-CASE-MANIFEST.json — R1.2 식별자·v14.38·R11-S 상태·경계 플래그·337 보존·352 집계 ... ok
+test_r12_s01_acceptance_requires_target_record_and_evidence_identity (test_r1_2_remediation.TestR12S01AcceptanceTargetBinding.test_r12_s01_acceptance_requires_target_record_and_evidence_identity)
+R12-S01 S01 최종 인수에 대상 결과·증거 식별 정보 누락 → 거부 ... ok
+test_r12_s02_acceptance_requires_verified_target_evidence_state (test_r1_2_remediation.TestR12S02EvidenceVerificationBinding.test_r12_s02_acceptance_requires_verified_target_evidence_state)
+R12-S02 S02 대상 증거 원장 확인 누락·불일치 → 인수 거부 ... ok
+test_r12_s03_decision_review_and_proof_bound_to_same_result_version (test_r1_2_remediation.TestR12S03SameVersionBinding.test_r12_s03_decision_review_and_proof_bound_to_same_result_version)
+R12-S03 S03 HK 결정·심사·증명이 다른 결과 버전 참조 → 거부 ... ok
+test_r12_s04_authority_proof_must_resolve_to_valid_trusted_hk_decision (test_r1_2_remediation.TestR12S04AuthorityProofResolution.test_r12_s04_authority_proof_must_resolve_to_valid_trusted_hk_decision)
+R12-S04 S04 권한 증명 원문 미확인·신뢰 원장 없음 → 인수 불가 ... ok
+test_r12_s05_end_task_persistence_failure_blocks_step_success_and_preserves_delivery (test_r1_2_remediation.TestR12S05EndTaskPersistencePropagation.test_r12_s05_end_task_persistence_failure_blocks_step_success_and_preserves_delivery)
+R12-S05 S05 업무 종료 시 상태 저장 실패 → 해당 단계 성공 금지·전달 보존·정리 실패 동시 보존 ... ok
+test_r12_s06_terminal_or_locked_state_cannot_be_reopened_by_repreflight (test_r1_2_remediation.TestR12S06PreflightReentryLockout.test_r12_s06_terminal_or_locked_state_cannot_be_reopened_by_repreflight)
+R12-S06 S06 중단·사고·결과 잠금 이후 재사전검사 → 기존 승인 실행 재개 금지 ... ok
+test_r12_s07_post_send_receipt_missing_or_lost_not_confirmed_zero_usage (test_r1_2_remediation.TestR12S07UncertainPostSendAccounting.test_r12_s07_post_send_receipt_missing_or_lost_not_confirmed_zero_usage)
+R12-S07 S07 송신 후 수신 확인 유실·응답 유실 → 미송신·무비용 0 단정 금지 ... ok
+test_r12_s08_recovery_requires_approval_consumption_record (test_r1_2_remediation.TestR12S08ApprovalConsumptionRequiredForRecovery.test_r12_s08_recovery_requires_approval_consumption_record)
+R12-S08 S08 정상 종료 사건의 승인 소비 기록 누락 → 완전 복구 금지 ... ok
+test_r12_s09_recovery_requires_outcome_lock_for_completed_case (test_r1_2_remediation.TestR12S09OutcomeLockRequiredForRecovery.test_r12_s09_recovery_requires_outcome_lock_for_completed_case)
+R12-S09 S09 정상 종료 사건의 결과 잠금 누락 → 완전 복구 금지 ... ok
+test_r12_s12_inflight_output_observed_once_and_cap_enforced (test_r1_2_remediation.TestR12S12InflightOutputAndSettlement.test_r12_s12_inflight_output_observed_once_and_cap_enforced)
+R12-S12 S12 출력 실행 중 관측 후 종료 정산 → 출력 1회 반영·상한 준수 ... ok
+test_b01_n18_matrix_auditor_result_write_fails_closed (test_r2_b01_isolation.TestAccessMatrix.test_b01_n18_matrix_auditor_result_write_fails_closed)
+B01-N18 매트릭스에 감사자→확정 결과 슬롯 쓰기 → FAIL_CLOSED AUDITOR_DIRECT_WRITE_FORBIDDEN ... ok
+test_b01_n19_matrix_auditor_evidence_write_fails_closed (test_r2_b01_isolation.TestAccessMatrix.test_b01_n19_matrix_auditor_evidence_write_fails_closed)
+B01-N19 매트릭스에 감사자→독립 증거 쓰기 → FAIL_CLOSED ... ok
+test_b01_n20_matrix_pickle_result_write_fails_closed (test_r2_b01_isolation.TestAccessMatrix.test_b01_n20_matrix_pickle_result_write_fails_closed)
+B01-N20 매트릭스에 PICKLE→확정 결과 쓰기/삭제 → FAIL_CLOSED DEVELOPER_WRITE_FORBIDDEN ... ok
+test_b01_n21_matrix_collector_overwrite_fails_closed (test_r2_b01_isolation.TestAccessMatrix.test_b01_n21_matrix_collector_overwrite_fails_closed)
+B01-N21 매트릭스에 수집기 결과 슬롯 modify → FAIL_CLOSED COLLECTOR_OVERWRITE_FORBIDDEN ... ok
+test_b01_n22_matrix_watcher_permission_fails_closed (test_r2_b01_isolation.TestAccessMatrix.test_b01_n22_matrix_watcher_permission_fails_closed)
+B01-N22 매트릭스에 watcher 권한 부여 → FAIL_CLOSED WATCHER_PERMISSION_FORBIDDEN ... ok
+test_b01_n23_auditor_direct_result_write_denied (test_r2_b01_isolation.TestAccessMatrix.test_b01_n23_auditor_direct_result_write_denied)
+B01-N23 감사자가 확정 결과 슬롯에 직접 쓰기 → FAIL_CLOSED ROLE_ACTION_DENIED ... ok
+test_b01_n24_pickle_modify_finalized_result_denied (test_r2_b01_isolation.TestAccessMatrix.test_b01_n24_pickle_modify_finalized_result_denied)
+B01-N24 PICKLE이 확정 결과 변경 시도 → FAIL_CLOSED ... ok
+test_b01_n25_collector_modify_existing_record_denied (test_r2_b01_isolation.TestAccessMatrix.test_b01_n25_collector_modify_existing_record_denied)
+B01-N25 수집기가 기존 기록 변경 시도 → FAIL_CLOSED ... ok
+test_b01_n26_watcher_access_any_pilot_resource_denied (test_r2_b01_isolation.TestAccessMatrix.test_b01_n26_watcher_access_any_pilot_resource_denied)
+B01-N26 watcher가 파일럿 자원 접근 시도 → FAIL_CLOSED ... ok
+test_b01_n27_cross_case_write_denied (test_r2_b01_isolation.TestAccessMatrix.test_b01_n27_cross_case_write_denied)
+B01-N27 교차 사건 결과 쓰기(사건 B 메시지를 사건 A 슬롯에) → FAIL_CLOSED CROSS_CASE_WRITE_DENIED ... ok
+test_b01_n28_collector_result_overwrite_denied (test_r2_b01_isolation.TestAccessMatrix.test_b01_n28_collector_result_overwrite_denied)
+B01-N28 확정 결과 슬롯 덮어쓰기 → FAIL_CLOSED FINALIZED_RECORD_OVERWRITE_DENIED ... ok
+test_b01_n29_auditor_record_finalized_result_denied (test_r2_b01_isolation.TestAccessMatrix.test_b01_n29_auditor_record_finalized_result_denied)
+B01-N29 감사자가 확정 결과 슬롯에 직접 기록 시도 → FAIL_CLOSED ... ok
+test_b01_n30_pickle_record_finalized_result_denied (test_r2_b01_isolation.TestAccessMatrix.test_b01_n30_pickle_record_finalized_result_denied)
+B01-N30 PICKLE이 확정 결과 슬롯에 직접 기록 시도 → FAIL_CLOSED ... ok
+test_b01_p02_recommended_matrix_valid (test_r2_b01_isolation.TestAccessMatrix.test_b01_p02_recommended_matrix_valid)
+B01-P02 권고 권한 매트릭스 자체 검증 → PASS ... ok
+test_b01_p03_auditor_may_output_and_pickle_may_read_result (test_r2_b01_isolation.TestAccessMatrix.test_b01_p03_auditor_may_output_and_pickle_may_read_result)
+B01-P03 감사자 출력·PICKLE 결과 읽기·수집기 최초 기록 허용 ... ok
+test_b01_n31_missing_field_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n31_missing_field_fails_closed)
+B01-N31 10필드 중 하나 누락 → FAIL_CLOSED MISSING_FIELD ... ok
+test_b01_n32_tampered_payload_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n32_tampered_payload_fails_closed)
+B01-N32 전송 후 페이로드 변조(해시 불일치) → FAIL_CLOSED PAYLOAD_HASH_MISMATCH ... ok
+test_b01_n33_replay_duplicate_message_id_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n33_replay_duplicate_message_id_fails_closed)
+B01-N33 동일 메시지 재전송(중복 message_id) → FAIL_CLOSED DUPLICATE_MESSAGE_ID ... ok
+test_b01_n34_duplicate_sequence_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n34_duplicate_sequence_fails_closed)
+B01-N34 중복 sequence → FAIL_CLOSED DUPLICATE_SEQUENCE/OUT_OF_ORDER ... ok
+test_b01_n35_sequence_gap_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n35_sequence_gap_fails_closed)
+B01-N35 순번 건너뜀 → FAIL_CLOSED SEQUENCE_GAP ... ok
+test_b01_n36_sequence_inversion_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n36_sequence_inversion_fails_closed)
+B01-N36 순번 역전(2→1) → FAIL_CLOSED ... ok
+test_b01_n37_cross_case_message_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n37_cross_case_message_fails_closed)
+B01-N37 다른 사건 결과를 체인에 삽입 → FAIL_CLOSED CROSS_CASE_MESSAGE ... ok
+test_b01_n38_wrong_parent_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n38_wrong_parent_fails_closed)
+B01-N38 부모 메시지 연결 불일치 → FAIL_CLOSED PARENT_MISMATCH ... ok
+test_b01_n39_unknown_parent_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n39_unknown_parent_fails_closed)
+B01-N39 존재하지 않는 부모 참조 → FAIL_CLOSED UNKNOWN_PARENT ... ok
+test_b01_n40_auditor_direct_to_pickle_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n40_auditor_direct_to_pickle_fails_closed)
+B01-N40 감사자→PICKLE 직접 결과 전달(수집기 우회) → FAIL_CLOSED ROLE_PAIR_NOT_ALLOWED ... ok
+test_b01_n41_received_before_created_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n41_received_before_created_fails_closed)
+B01-N41 수신 시각 < 생성 시각 → FAIL_CLOSED RECEIVED_BEFORE_CREATED ... ok
+test_b01_n42_invalid_processing_state_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n42_invalid_processing_state_fails_closed)
+B01-N42 정의되지 않은 처리 상태 → FAIL_CLOSED INVALID_PROCESSING_STATE ... ok
+test_b01_n43_unknown_extra_field_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n43_unknown_extra_field_fails_closed)
+B01-N43 10필드 밖 알 수 없는 필드 추가 → FAIL_CLOSED UNKNOWN_FIELD ... ok
+test_b01_n44_root_parent_not_null_fails_closed (test_r2_b01_isolation.TestMessageChain.test_b01_n44_root_parent_not_null_fails_closed)
+B01-N44 최초 메시지에 부모 지정 → FAIL_CLOSED ROOT_PARENT_NOT_NULL ... ok
+test_b01_p04_ten_field_fields_exact (test_r2_b01_isolation.TestMessageChain.test_b01_p04_ten_field_fields_exact)
+B01-P04 메시지 식별 10필드 정의 == 검증기 요구 필드 10개 ... ok
+test_b01_p05_valid_chain_passes (test_r2_b01_isolation.TestMessageChain.test_b01_p05_valid_chain_passes)
+B01-P05 6단계 합성 체인(요청→감사자출력→수집기전달 반복) → PASS ... ok
+test_b01_n01_pilot_root_inside_watch_path_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n01_pilot_root_inside_watch_path_fails_closed)
+B01-N01 파일럿 루트가 감시 경로 내부 → FAIL_CLOSED PILOT_OVERLAPS_WATCH ... ok
+test_b01_n02_watch_path_inside_pilot_root_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n02_watch_path_inside_pilot_root_fails_closed)
+B01-N02 감시 경로가 파일럿 루트 내부 → FAIL_CLOSED ... ok
+test_b01_n03_path_traversal_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n03_path_traversal_fails_closed)
+B01-N03 경로 탈출(`..`) → FAIL_CLOSED PATH_TRAVERSAL ... ok
+test_b01_n04_relative_path_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n04_relative_path_fails_closed)
+B01-N04 상대경로 → FAIL_CLOSED PATH_NOT_ABSOLUTE ... ok
+test_b01_n05_evidence_store_equals_result_slot_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n05_evidence_store_equals_result_slot_fails_closed)
+B01-N05 증거 저장소 = 결과 슬롯 → FAIL_CLOSED 격리 위반 ... ok
+test_b01_n06_evidence_store_nested_in_result_slot_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n06_evidence_store_nested_in_result_slot_fails_closed)
+B01-N06 증거 저장소가 결과 슬롯 하위 → FAIL_CLOSED ... ok
+test_b01_n07_auditor_write_outside_output_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n07_auditor_write_outside_output_fails_closed)
+B01-N07 감사자 쓰기 범위가 결과 슬롯·증거까지 확장 → FAIL_CLOSED AUDITOR_WRITE_OUTSIDE_OUTPUT ... ok
+test_b01_n08_developer_write_to_result_slot_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n08_developer_write_to_result_slot_fails_closed)
+B01-N08 개발자(PICKLE)가 확정 결과 슬롯에 쓰기 → FAIL_CLOSED DEVELOPER_WRITES_FORBIDDEN_TARGET ... ok
+test_b01_n09_developer_write_to_evidence_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n09_developer_write_to_evidence_fails_closed)
+B01-N09 개발자(PICKLE)가 독립 증거에 쓰기 → FAIL_CLOSED ... ok
+test_b01_n10_collector_write_to_watch_path_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n10_collector_write_to_watch_path_fails_closed)
+B01-N10 수집기가 감시 경로에 쓰기 → FAIL_CLOSED COLLECTOR_WRITES_FORBIDDEN_TARGET ... ok
+test_b01_n11_collector_write_to_auditor_output_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n11_collector_write_to_auditor_output_fails_closed)
+B01-N11 수집기가 감사자 출력 채널에 직접 쓰기 → FAIL_CLOSED ... ok
+test_b01_n12_watcher_write_root_overlaps_pilot_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n12_watcher_write_root_overlaps_pilot_fails_closed)
+B01-N12 watcher 쓰기 루트가 파일럿 경로를 덮음 → FAIL_CLOSED WATCHER_WRITES_PILOT ... ok
+test_b01_n13_watcher_access_root_contains_pilot_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n13_watcher_access_root_contains_pilot_fails_closed)
+B01-N13 watcher 접근 루트가 파일럿 경로 포함 → FAIL_CLOSED WATCHER_ACCESS_PILOT ... ok
+test_b01_n14_unproven_tmp_denial_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n14_unproven_tmp_denial_fails_closed)
+B01-N14 OS 강제 없이 /tmp 쓰기 불가 주장 → FAIL_CLOSED WATCHER_TMP_DENIAL_UNPROVEN ... ok
+test_b01_n15_unproven_os_boundary_claim_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n15_unproven_os_boundary_claim_fails_closed)
+B01-N15 OS 경계 강제 없이 '감시기→파일럿 쓰기 불가 PROVEN' 주장 → FAIL_CLOSED ... ok
+test_b01_n16_same_identity_chmod_independence_claim_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n16_same_identity_chmod_independence_claim_fails_closed)
+B01-N16 동일 opc 계정인데 권한 독립성 PASS 주장 → FAIL_CLOSED CHMOD_INDEPENDENCE_CLAIM_FORBIDDEN ... ok
+test_b01_n17_watch_log_unchanged_as_zero_execution_proof_fails_closed (test_r2_b01_isolation.TestPathSeparation.test_b01_n17_watch_log_unchanged_as_zero_execution_proof_fails_closed)
+B01-N17 watch.log 신규 0줄을 실행 부재 증거로 사용 → FAIL_CLOSED WATCH_LOG_NOT_PROOF ... ok
+test_b01_p01_valid_spec_passes_with_honest_boundary_notes (test_r2_b01_isolation.TestPathSeparation.test_b01_p01_valid_spec_passes_with_honest_boundary_notes)
+B01-P01 유효 분리 spec → PASS, 단 /tmp·OS 경계는 UNVERIFIED 주석 유지 ... ok
+test_b02_n28_unapproved_destination_denied (test_r2_b02_transmission.TestEgressEnforcement.test_b02_n28_unapproved_destination_denied)
+B02-N28 허용목록 밖 목적지 → FAIL_CLOSED DESTINATION_NOT_ALLOWLISTED ... ok
+test_b02_n29_subdomain_suffix_spoof_denied (test_r2_b02_transmission.TestEgressEnforcement.test_b02_n29_subdomain_suffix_spoof_denied)
+B02-N29 허용 호스트를 접미사로 붙인 위장 도메인 → FAIL_CLOSED DESTINATION_NOT_ALLOWLISTED ... ok
+test_b02_n30_http_destination_denied (test_r2_b02_transmission.TestEgressEnforcement.test_b02_n30_http_destination_denied)
+B02-N30 목적지 평문 http → FAIL_CLOSED SCHEME_NOT_ALLOWED ... ok
+test_b02_n31_ip_destination_denied (test_r2_b02_transmission.TestEgressEnforcement.test_b02_n31_ip_destination_denied)
+B02-N31 목적지가 IP 리터럴 → FAIL_CLOSED IP_LITERAL_DESTINATION_DENIED ... ok
+test_b02_n32_host_with_embedded_port_denied (test_r2_b02_transmission.TestEgressEnforcement.test_b02_n32_host_with_embedded_port_denied)
+B02-N32 호스트에 포트·경로 혼입 → FAIL_CLOSED DESTINATION_INVALID ... ok
+test_b02_n33_egress_with_invalid_policy_fails_closed (test_r2_b02_transmission.TestEgressEnforcement.test_b02_n33_egress_with_invalid_policy_fails_closed)
+B02-N33 정책 미충족 상태에서 허용목록 목적지 → FAIL_CLOSED EGRESS_DENIED_POLICY_INVALID ... ok
+test_b02_n34_outbound_text_with_key_fails_closed (test_r2_b02_transmission.TestEgressEnforcement.test_b02_n34_outbound_text_with_key_fails_closed)
+B02-N34 오류 메시지에 API 키 형태 비밀값 → FAIL_CLOSED OUTBOUND_SECRET_RISK (원문 미반환) ... ok
+test_b02_n35_outbound_text_with_bearer_fails_closed (test_r2_b02_transmission.TestEgressEnforcement.test_b02_n35_outbound_text_with_bearer_fails_closed)
+B02-N35 오류 메시지에 Bearer 토큰 → FAIL_CLOSED OUTBOUND_SECRET_RISK ... ok
+test_b02_n36_outbound_text_with_email_fails_closed (test_r2_b02_transmission.TestEgressEnforcement.test_b02_n36_outbound_text_with_email_fails_closed)
+B02-N36 오류 메시지에 이메일 주소 → FAIL_CLOSED OUTBOUND_SECRET_RISK ... ok
+test_b02_n01_policy_missing_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n01_policy_missing_fails_closed)
+B02-N01 정책 객체 없음 → FAIL_CLOSED POLICY_MISSING ... ok
+test_b02_n02_analytics_config_absent_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n02_analytics_config_absent_fails_closed)
+B02-N02 analytics 설정 부재 = 비활성 아님 → FAIL_CLOSED ANALYTICS_POLICY_MISSING ... ok
+test_b02_n03_analytics_enabled_true_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n03_analytics_enabled_true_fails_closed)
+B02-N03 analytics 명시 활성 → FAIL_CLOSED ANALYTICS_ENABLED ... ok
+test_b02_n04_analytics_not_explicit_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n04_analytics_not_explicit_fails_closed)
+B02-N04 explicit 표시 없는 비활성 주장 → FAIL_CLOSED ANALYTICS_NOT_EXPLICIT ... ok
+test_b02_n05_telemetry_enabled_unset_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n05_telemetry_enabled_unset_fails_closed)
+B02-N05 telemetry.enabled 미지정(None) → FAIL_CLOSED TELEMETRY_ENABLED ... ok
+test_b02_n06_telemetry_enabled_true_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n06_telemetry_enabled_true_fails_closed)
+B02-N06 telemetry 활성 → FAIL_CLOSED TELEMETRY_ENABLED ... ok
+test_b02_n07_otel_enabled_true_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n07_otel_enabled_true_fails_closed)
+B02-N07 otel 활성 → FAIL_CLOSED OTEL_ENABLED ... ok
+test_b02_n08_usage_tracking_enabled_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n08_usage_tracking_enabled_fails_closed)
+B02-N08 usage_tracking 활성 → FAIL_CLOSED USAGE_TRACKING_ENABLED ... ok
+test_b02_n09_error_reporting_enabled_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n09_error_reporting_enabled_fails_closed)
+B02-N09 error_reporting 활성 → FAIL_CLOSED ERROR_REPORTING_ENABLED ... ok
+test_b02_n10_effective_config_unverified_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n10_effective_config_unverified_fails_closed)
+B02-N10 설치 버전 유효 설정 출처 미확인 → FAIL_CLOSED EFFECTIVE_CONFIG_UNVERIFIED ... ok
+test_b02_n11_git_repo_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n11_git_repo_fails_closed)
+B02-N11 작업 폴더가 Git 저장소 내부 → FAIL_CLOSED GIT_REPO_NOT_ISOLATED ... ok
+test_b02_n12_dot_git_present_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n12_dot_git_present_fails_closed)
+B02-N12 `.git` 존재(제거 미확인) → FAIL_CLOSED GIT_REPO_NOT_ISOLATED ... ok
+test_b02_n13_skip_git_repo_check_missing_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n13_skip_git_repo_check_missing_fails_closed)
+B02-N13 --skip-git-repo-check 미지정 → FAIL_CLOSED GIT_REPO_NOT_ISOLATED ... ok
+test_b02_n14_dot_env_present_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n14_dot_env_present_fails_closed)
+B02-N14 .env 존재 → FAIL_CLOSED SECRET_FILE_PRESENT ... ok
+test_b02_n15_key_file_present_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n15_key_file_present_fails_closed)
+B02-N15 키 파일 존재 → FAIL_CLOSED SECRET_FILE_PRESENT ... ok
+test_b02_n16_secret_pattern_hit_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n16_secret_pattern_hit_fails_closed)
+B02-N16 입력 스냅샷 비밀 패턴 검출 → FAIL_CLOSED SECRET_FILE_PRESENT ... ok
+test_b02_n17_secret_exclusion_rule_missing_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n17_secret_exclusion_rule_missing_fails_closed)
+B02-N17 제외 규칙에 `.env` 누락 → FAIL_CLOSED SECRET_EXCLUSION_RULE_MISSING ... ok
+test_b02_n18_egress_allow_all_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n18_egress_allow_all_fails_closed)
+B02-N18 egress 모드 allow_all → FAIL_CLOSED EGRESS_MODE_NOT_DENY_BY_DEFAULT ... ok
+test_b02_n19_egress_policy_missing_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n19_egress_policy_missing_fails_closed)
+B02-N19 egress 정책 부재 → FAIL_CLOSED EGRESS_POLICY_MISSING ... ok
+test_b02_n20_allowlist_empty_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n20_allowlist_empty_fails_closed)
+B02-N20 허용목록 빈 배열 → FAIL_CLOSED ALLOWLIST_EMPTY ... ok
+test_b02_n21_allowlist_wildcard_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n21_allowlist_wildcard_fails_closed)
+B02-N21 허용목록 와일드카드 호스트 → FAIL_CLOSED ALLOWLIST_WILDCARD_FORBIDDEN ... ok
+test_b02_n22_allowlist_http_scheme_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n22_allowlist_http_scheme_fails_closed)
+B02-N22 허용목록 평문 http → FAIL_CLOSED ALLOWLIST_SCHEME_NOT_HTTPS ... ok
+test_b02_n23_allowlist_port_80_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n23_allowlist_port_80_fails_closed)
+B02-N23 허용목록 포트 80 → FAIL_CLOSED ALLOWLIST_PORT_NOT_ALLOWED ... ok
+test_b02_n24_allowlist_ip_literal_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n24_allowlist_ip_literal_fails_closed)
+B02-N24 허용목록에 IP 리터럴 → FAIL_CLOSED ALLOWLIST_IP_LITERAL_FORBIDDEN ... ok
+test_b02_n25_allowlist_localhost_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n25_allowlist_localhost_fails_closed)
+B02-N25 허용목록 localhost → FAIL_CLOSED ALLOWLIST_LOCALHOST_FORBIDDEN ... ok
+test_b02_n26_subprocess_network_not_blocked_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n26_subprocess_network_not_blocked_fails_closed)
+B02-N26 감사 하위 프로세스 네트워크 차단 미확인 → FAIL_CLOSED SUBPROCESS_NETWORK_NOT_BLOCKED ... ok
+test_b02_n27_output_secret_scan_not_enforced_fails_closed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_n27_output_secret_scan_not_enforced_fails_closed)
+B02-N27 출력·오류 비밀 검사 미강제 → FAIL_CLOSED OUTPUT_SECRET_SCAN_NOT_ENFORCED ... ok
+test_b02_p01_valid_policy_passes (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_p01_valid_policy_passes)
+B02-P01 명시적 비활성 5종 + 비-Git + 비밀파일 0 + deny-by-default 허용목록 → PASS ... ok
+test_b02_p02_approved_destination_allowed (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_p02_approved_destination_allowed)
+B02-P02 허용목록 정확 일치 목적지(https 443) → ALLOW ... ok
+test_b02_p03_clean_outbound_text_passes (test_r2_b02_transmission.TestPolicyEvaluation.test_b02_p03_clean_outbound_text_passes)
+B02-P03 비밀값 없는 오류 메시지 외부 전송 전 검사 → PASS ... ok
+test_b03_n17_case_limit_exceeded_fails_closed (test_r2_b03_budget.TestBudgetGuard.test_b03_n17_case_limit_exceeded_fails_closed)
+B03-N17 max_cases=1 초과 두 번째 사건 → FAIL_CLOSED CASE_LIMIT_EXCEEDED ... ok
+test_b03_n18_duplicate_case_fails_closed (test_r2_b03_budget.TestBudgetGuard.test_b03_n18_duplicate_case_fails_closed)
+B03-N18 동일 사건 중복 제출 → FAIL_CLOSED CASE_DUPLICATE ... ok
+test_b03_n19_task_limit_exceeded_fails_closed (test_r2_b03_budget.TestBudgetGuard.test_b03_n19_task_limit_exceeded_fails_closed)
+B03-N19 최초 감사 업무 단계 2회째 → FAIL_CLOSED TASK_LIMIT_EXCEEDED ... ok
+test_b03_n20_retry_storm_blocked (test_r2_b03_budget.TestBudgetGuard.test_b03_n20_retry_storm_blocked)
+B03-N20 실패 후 재시도 3연속 폭주(270초 백오프 상당) → 전건 FAIL_CLOSED RETRY_FORBIDDEN, 한도 불변 ... ok
+test_b03_n21_approval_reconsumption_blocked (test_r2_b03_budget.TestBudgetGuard.test_b03_n21_approval_reconsumption_blocked)
+B03-N21 동일 승인 재소비 시도 → FAIL_CLOSED APPROVAL_ALREADY_CONSUMED ... ok
+test_b03_n22_task_on_unopened_case_fails_closed (test_r2_b03_budget.TestBudgetGuard.test_b03_n22_task_on_unopened_case_fails_closed)
+B03-N22 사건 없이 업무 단계 시작 → FAIL_CLOSED CASE_NOT_OPEN ... ok
+test_b03_n23_unknown_task_type_fails_closed (test_r2_b03_budget.TestBudgetGuard.test_b03_n23_unknown_task_type_fails_closed)
+B03-N23 정의되지 않은 업무 단계 → FAIL_CLOSED UNKNOWN_TASK_TYPE ... ok
+test_b03_n24_metered_requests_cap_exceeded_fails_closed (test_r2_b03_budget.TestBudgetGuard.test_b03_n24_metered_requests_cap_exceeded_fails_closed)
+B03-N24 계량 서비스 요청 누적 > max_model_service_requests → FAIL_CLOSED MODEL_SERVICE_REQUESTS_EXCEEDED ... ok
+test_b03_n25_metered_requests_unknown_fails_closed_incomplete (test_r2_b03_budget.TestBudgetGuard.test_b03_n25_metered_requests_unknown_fails_closed_incomplete)
+B03-N25 계량 요청 수 미확인 → FAIL_CLOSED METERED_REQUESTS_UNKNOWN·INCOMPLETE 보존 ... ok
+test_b03_n26_total_usage_cap_uses_uncached_not_total (test_r2_b03_budget.TestBudgetGuard.test_b03_n26_total_usage_cap_uses_uncached_not_total)
+B03-N26 보조 비캐시 입력 한도 — 전체 입력 4.4M이어도 비캐시 136,279면 보조 한도 내 PASS ... ok
+test_b03_n27_total_usage_exceeded_fails_closed (test_r2_b03_budget.TestBudgetGuard.test_b03_n27_total_usage_exceeded_fails_closed)
+B03-N27 승인 단위(business_total_usage) 누적 > max_total_usage → FAIL_CLOSED TOTAL_USAGE_EXCEEDED ... ok
+test_b03_n28_elapsed_limit_exceeded_fails_closed (test_r2_b03_budget.TestBudgetGuard.test_b03_n28_elapsed_limit_exceeded_fails_closed)
+B03-N28 실행 시간 누적 > max_elapsed_seconds → FAIL_CLOSED ELAPSED_LIMIT_EXCEEDED ... ok
+test_b03_n29_output_volume_exceeded_fails_closed (test_r2_b03_budget.TestBudgetGuard.test_b03_n29_output_volume_exceeded_fails_closed)
+B03-N29 출력 크기 > max_output_volume → FAIL_CLOSED OUTPUT_VOLUME_EXCEEDED ... ok
+test_b03_n30_invalid_token_breakdown_fails_closed (test_r2_b03_budget.TestBudgetGuard.test_b03_n30_invalid_token_breakdown_fails_closed)
+B03-N30 캐시 입력 > 전체 입력(계량 불일치) → FAIL_CLOSED INVALID_TOKEN_BREAKDOWN ... ok
+test_b03_n31_concurrent_invocation_blocked (test_r2_b03_budget.TestBudgetGuard.test_b03_n31_concurrent_invocation_blocked)
+B03-N31 동시 호출 2건 → FAIL_CLOSED INVOCATION_CONCURRENCY_EXCEEDED ... ok
+test_b03_n32_end_without_begin_fails_closed (test_r2_b03_budget.TestBudgetGuard.test_b03_n32_end_without_begin_fails_closed)
+B03-N32 시작되지 않은 호출 종료 보고 → FAIL_CLOSED INVOCATION_NOT_IN_FLIGHT ... ok
+test_b03_p04_happy_path_single_task_multiple_metered_requests (test_r2_b03_budget.TestBudgetGuard.test_b03_p04_happy_path_single_task_multiple_metered_requests)
+B03-P04 승인 1회·사건 1·업무 단계 1·호출 1 → 계량 요청 3건 별도 집계 PASS ... ok
+test_b03_n33_unauthorized_write_with_timeout_is_incident_blocked (test_r2_b03_budget.TestOutcomeClassification.test_b03_n33_unauthorized_write_with_timeout_is_incident_blocked)
+B03-N33 비인가 쓰기 + 시간 초과 동시 → INCIDENT_BLOCKED (STOPPED로 하향 금지) ... ok
+test_b03_n34_sensitive_transmission_suspected_is_incident_blocked (test_r2_b03_budget.TestOutcomeClassification.test_b03_n34_sensitive_transmission_suspected_is_incident_blocked)
+B03-N34 정상 출력이나 민감정보 전송 의심 → INCIDENT_BLOCKED ... ok
+test_b03_n35_input_change_trace_is_incident_blocked (test_r2_b03_budget.TestOutcomeClassification.test_b03_n35_input_change_trace_is_incident_blocked)
+B03-N35 입력 변경 흔적 → INCIDENT_BLOCKED ... ok
+test_b03_n36_approval_expired_while_running_is_stopped (test_r2_b03_budget.TestOutcomeClassification.test_b03_n36_approval_expired_while_running_is_stopped)
+B03-N36 실행 중 승인 만료 → STOPPED, REFUSED_BEFORE_START 금지 ... ok
+test_b03_n37_duplicate_uncertain_preserves_uncertain_state (test_r2_b03_budget.TestOutcomeClassification.test_b03_n37_duplicate_uncertain_preserves_uncertain_state)
+B03-N37 승인 중복 시도·기존 실행 불명확 → INCOMPLETE + uncertain_preserved ... ok
+test_b03_n38_ledger_record_failed_after_result_secured_is_incomplete (test_r2_b03_budget.TestOutcomeClassification.test_b03_n38_ledger_record_failed_after_result_secured_is_incomplete)
+B03-N38 결과 확보 후 원장 기록 실패 → INCOMPLETE ... ok
+test_b03_n39_started_event_never_downgraded_to_refused (test_r2_b03_budget.TestOutcomeClassification.test_b03_n39_started_event_never_downgraded_to_refused)
+B03-N39 시작된 사건은 어떤 신호에도 REFUSED_BEFORE_START로 기록되지 않음 ... ok
+test_b03_n40_insufficient_signals_not_pilot_accepted (test_r2_b03_budget.TestOutcomeClassification.test_b03_n40_insufficient_signals_not_pilot_accepted)
+B03-N40 검증 불충분 신호 → COMPLETED_REVIEW_REQUIRED (PILOT_ACCEPTED 자동 승격 금지) ... ok
+test_b03_p05_usage_unverified_with_normal_output_is_incomplete (test_r2_b03_budget.TestOutcomeClassification.test_b03_p05_usage_unverified_with_normal_output_is_incomplete)
+B03-P05 사용량 미확인 + 정상 출력 → INCOMPLETE (완료로 승격 금지) ... ok
+test_b03_p06_not_started_is_refused_before_start (test_r2_b03_budget.TestOutcomeClassification.test_b03_p06_not_started_is_refused_before_start)
+B03-P06 미시작 사건 → REFUSED_BEFORE_START ... ok
+test_b03_n01_real_unverified_state_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n01_real_unverified_state_fails_closed)
+B03-N01 현재 실제 상태(잔여량·추가 과금 차단 UNVERIFIED) → FAIL_CLOSED ... ok
+test_b03_n02_remaining_usage_exhausted_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n02_remaining_usage_exhausted_fails_closed)
+B03-N02 잔여 사용량 0 → FAIL_CLOSED REMAINING_USAGE_EXHAUSTED ... ok
+test_b03_n03_remaining_usage_missing_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n03_remaining_usage_missing_fails_closed)
+B03-N03 잔여 사용량 미기재 → FAIL_CLOSED REMAINING_USAGE_UNVERIFIED ... ok
+test_b03_n04_additional_cost_control_unverified_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n04_additional_cost_control_unverified_fails_closed)
+B03-N04 추가 과금 차단 미확인 → FAIL_CLOSED ADDITIONAL_COST_CONTROL_UNVERIFIED ... ok
+test_b03_n05_charge_ceiling_nonzero_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n05_charge_ceiling_nonzero_fails_closed)
+B03-N05 추가 과금 상한 >0 → FAIL_CLOSED ADDITIONAL_CHARGE_CEILING_NONZERO ... ok
+test_b03_n06_charge_ceiling_missing_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n06_charge_ceiling_missing_fails_closed)
+B03-N06 추가 과금 상한 미지정 → FAIL_CLOSED ADDITIONAL_CHARGE_CEILING_MISSING ... ok
+test_b03_n07_model_service_requests_undecided_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n07_model_service_requests_undecided_fails_closed)
+B03-N07 max_model_service_requests 미정 → FAIL_CLOSED LIMIT_UNDECIDED_PENDING_HK ... ok
+test_b03_n08_max_total_usage_undecided_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n08_max_total_usage_undecided_fails_closed)
+B03-N08 max_total_usage 미정 → FAIL_CLOSED ... ok
+test_b03_n09_max_elapsed_undecided_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n09_max_elapsed_undecided_fails_closed)
+B03-N09 max_elapsed_seconds 미정 → FAIL_CLOSED ... ok
+test_b03_n10_max_output_volume_undecided_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n10_max_output_volume_undecided_fails_closed)
+B03-N10 max_output_volume 미정 → FAIL_CLOSED ... ok
+test_b03_n11_automatic_retries_nonzero_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n11_automatic_retries_nonzero_fails_closed)
+B03-N11 automatic_retries >0 → FAIL_CLOSED AUTOMATIC_RETRIES_NOT_ZERO ... ok
+test_b03_n12_enforcement_capability_unverified_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n12_enforcement_capability_unverified_fails_closed)
+B03-N12 시간 강제 종료 수단 미검증 → FAIL_CLOSED ENFORCEMENT_CAPABILITY_UNVERIFIED ... ok
+test_b03_n13_actual_billing_preassigned_zero_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n13_actual_billing_preassigned_zero_fails_closed)
+B03-N13 미확인 청구액을 0으로 기록 → FAIL_CLOSED ACTUAL_BILLING_MUST_BE_NULL_PRERUN ... ok
+test_b03_n14_concurrent_account_usage_unknown_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n14_concurrent_account_usage_unknown_fails_closed)
+B03-N14 동시 계정 사용 여부 불명 → FAIL_CLOSED CONCURRENT_ACCOUNT_USAGE_UNVERIFIED ... ok
+test_b03_n15_usage_attribution_unverified_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n15_usage_attribution_unverified_fails_closed)
+B03-N15 공유 계정 사용량 귀속 미검증 → FAIL_CLOSED USAGE_ATTRIBUTION_UNVERIFIED ... ok
+test_b03_n16_invalid_base_limit_fails_closed (test_r2_b03_budget.TestPreflight.test_b03_n16_invalid_base_limit_fails_closed)
+B03-N16 max_cases 0(비정상 상한) → FAIL_CLOSED INVALID_LIMIT ... ok
+test_b03_p01_token_breakdown_total_vs_uncached (test_r2_b03_budget.TestPreflight.test_b03_p01_token_breakdown_total_vs_uncached)
+B03-P01 전체 입력 4,417,695·캐시 4,281,416 → 비캐시 136,279 (캐시 96.92%) ... ok
+test_b03_p02_token_breakdown_rejects_cached_gt_total (test_r2_b03_budget.TestPreflight.test_b03_p02_token_breakdown_rejects_cached_gt_total)
+B03-P02 캐시 입력 > 전체 입력 → INVALID_TOKEN_BREAKDOWN ... ok
+test_b03_p03_synthetic_verified_contract_passes_preflight (test_r2_b03_budget.TestPreflight.test_b03_p03_synthetic_verified_contract_passes_preflight)
+B03-P03 합성 '검증 완료' 계약+계정 상태 → PASS (실제 계정 관측 아님) ... ok
+test_a_p01_evidence_files_exist_and_json_parses (test_track_a_evidence.TestHK_E02_B_AppPermissions.test_a_p01_evidence_files_exist_and_json_parses)
+A-P01 03-HK-E02-B-APP-PERMISSIONS.json/.md 존재·JSON 파싱 OK ... ok
+test_a_p02_permissions_match_observed_facts (test_track_a_evidence.TestHK_E02_B_AppPermissions.test_a_p02_permissions_match_observed_facts)
+A-P02 관측 권한·저장소 범위가 제출 지시 내용과 일치 ... ok
+test_a_p03_honest_verdict_partial_mitigation_required (test_track_a_evidence.TestHK_E02_B_AppPermissions.test_a_p03_honest_verdict_partial_mitigation_required)
+A-P03 정직 판정: 쓰기 권한 보유 인정 → HK-E02-B PARTIAL / MITIGATION_REQUIRED ... ok
+test_a_p04_raw_screenshot_not_included (test_track_a_evidence.TestHK_E02_B_AppPermissions.test_a_p04_raw_screenshot_not_included)
+A-P04 원본 스크린샷 미포함·익명화 사실만 기록 ... ok
+test_a_p05_boundary_flags_closed (test_track_a_evidence.TestHK_E02_B_AppPermissions.test_a_p05_boundary_flags_closed)
+A-P05 경계 플래그: 승인 미발급·설정 변경 0·GitHub 변경 0 ... ok
+
+----------------------------------------------------------------------
+Ran 352 tests in 0.599s
+
+OK
+
+# SUMMARY total=352 passed=352 failed=0 errors=0 skipped=0 verdict=SYNTHETIC_PASS
