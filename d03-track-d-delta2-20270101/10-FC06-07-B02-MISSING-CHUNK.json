@@ -1,0 +1,78 @@
+{
+  "schema": "d03-track-d-delta2-b02-missing-chunk-v1",
+  "runId": "3689bd5dfc2d44579ff14def0cd75e5c",
+  "guard": {
+    "host": "127.0.0.1",
+    "port": 55493,
+    "dbName": "dart_d2_run_fc06",
+    "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)",
+    "purpose": "fc06-b02-missing-chunk",
+    "runId": "3689bd5dfc2d44579ff14def0cd75e5c",
+    "ownership": "fresh_disposable_db"
+  },
+  "executedAt": "2027-01-01T10:48:35.001Z",
+  "existingSentEvidenceFingerprint": "40f3dcc5b46e36f1",
+  "fc06": {
+    "null": {
+      "result": "persistence_failed",
+      "mockSendCalls": 0,
+      "existingSentUnchanged": true,
+      "noNewChunkRows": true,
+      "pass": true
+    },
+    "empty": {
+      "result": "persistence_failed",
+      "mockSendCalls": 0,
+      "existingSentUnchanged": true,
+      "noNewChunkRows": true,
+      "pass": true
+    },
+    "blank": {
+      "result": "persistence_failed",
+      "mockSendCalls": 0,
+      "existingSentUnchanged": true,
+      "noNewChunkRows": true,
+      "pass": true
+    }
+  },
+  "callsiteCheck": {
+    "result": {
+      "ok": true
+    },
+    "mockSendCalls": 0,
+    "evidenceUnchanged": true,
+    "branchEntered": false,
+    "pass": true,
+    "note": "eligibilityRow 가 없으면(공시 미저장) disclosureId null 이라 누락 복구 분기가 실행되지 않는다(전송 0). 저장 공시 경로는 logicalKeyForDisclosureRow 가 항상 비어있지 않은 해시를 만들지만, assertDispatchable 에 trim 후 빈값이면 chunk_logical_key_missing 으로 차단하는 방어 분기를 추가했다."
+  },
+  "positiveControl": {
+    "result": "sent",
+    "mockSendCalls": 1,
+    "newChunk": {
+      "status": "sent",
+      "messageId": 880001,
+      "logicalKeyMatchesTrimmed": true
+    },
+    "pass": true
+  },
+  "fc07": {
+    "verdict": {
+      "eligible": false,
+      "reasonCodes": [
+        "HOLD_NOT_ELIGIBLE",
+        "DUPLICATE_LOOKUP_FAILED"
+      ],
+      "statusBucket": "HOLD_DUPLICATE_GROUP"
+    },
+    "pass": true
+  },
+  "checks": {
+    "fc06_null_logical_key_blocked": true,
+    "fc06_empty_logical_key_blocked": true,
+    "fc06_blank_logical_key_blocked": true,
+    "fc06_callsite_missing_logical_key_blocked": true,
+    "fc06_valid_logical_key_positive_control": true,
+    "fc07_duplicate_lookup_failure_blocks": true
+  },
+  "allPassed": true
+}

@@ -1,0 +1,13 @@
+# DELTA2 교정 매트릭스 (6건 + 가드 + 해시 + TD-20)
+
+| # | ID | 지적 요지 | 변경(파일) | 부정/양성 시험 | 결과 |
+|---|---|---|---|---|---|
+| 1 | `EXT-DD1-B01` | NULL 미상환 회차 포함 시 원장 집계와 공개 API 완전성 불일치 | `capital-ledger-store.ts`(완전성 판정 단일화, 오버행 SQL NULL 포함, unknown/held 카운트), `routes/public.ts`, `routes/admin/reports.ts`, `inspector-model.ts`, `inspector.tsx`, `portal.tsx` | FC-01 같은 근거·다른 인스턴스+NULL → 전원 held; FC-02 정상+NULL → partial, confirmed false; FC-03a 전부 NULL → unconfirmed(0원 확정 금지); FC-03b 실제 0 → complete; FC-03c unavailable; 실 842개사 3경로 불일치 0; HTTP 4/4 | PASS (`04`,`05`) |
+| 2 | `EXT-DD1-B02` | 누락 청크 복구에서 logicalKey 미확보 시 의도 선저장 없이 실전송 진입 | `service.ts`: `sendMissingTelegramChunks` logicalKey 필수(trim, null/빈/공백 → persistence_failed), 무조건 의도행 insert 후 전송, `assertDispatchable` `chunk_logical_key_missing` 차단; 중복 문맥 조회 실패 `HOLD_DUPLICATE_GROUP/DUPLICATE_LOOKUP_FAILED` | logicalKey null/빈/공백 → 모의 전송 0·sent 증거 불변; 유효 키 양성 대조 1회; 조회 실패(컬럼 은닉) → 보수 차단 | PASS (`10`) |
+| 3 | `EXT-DD1-M01` | 금액 차이만으로 별개 의무 확정, 근거 과장 | `disclosure-eligibility.ts`: 기본 판정 전 전체 행 대상 교차 인스턴스 독립성(`다른 비어있지 않은 접수번호 OR 다른 발행일`), 모호 인스턴스 구성원 전원 `HOLD_ECONOMIC_IDENTITY`; `disclosure-eligibility.test.mjs` | 21그룹 17 별개+4 미확정; 이전 실제 제외 12행/93,010,000,000원 → 미확정 4행만 보류; 별개 의무 임의 제거 0 | PASS (`07`) |
+| 4 | `EXT-DD1-M02` | SQL↔JS 효력일 계약 미세 불일치 | `capital-ledger-extract.ts`: `effectiveDate ?? rceptDt` (detail 폴백 제거); 테스트 `disclosure-eligibility.test.mjs`, `capital-ledger.test.mjs` | 1,150건 불일치 0; NULL+detail 미래 → 포함, 컬럼 미래+detail 과거 → 제외, 컬럼 과거+detail 미래 → 포함; 실데이터 NULL 0·detail≠컬럼 0 | PASS (`06`) |
+| 5 | `EXT-DD1-M03` | 지속 무발송 정책·시험 전송·자동 연결 경계 | `disclosure-dispatch.ts`: 정책 행 부재 → `row_missing` 억제; `telegram.ts`: `DART_TELEGRAM_TRANSPORT=disabled` 래치; `routes/admin/operations.ts`: 시험 전송 미리보기 | 실제 자식 프로세스 재기동 차단; 정책 행 삭제 fail-closed; 제한 모드 시험/직접 전송 0; 관리자 `/admin/telegram/test` preview 200; 자동 원장 계약값 일치 | PASS (`09`) |
+| 6 | `EXT-DD1-M04` | 운영 복구 계약 명시·실증 | `migration/*-rollback.sql`, `*-restore.sql` (DRAFT 강화: 스냅샷 매니페스트, 해시 검증, 누락/최신증거 거부, ACCESS EXCLUSIVE 잠금, 트랜잭션 로컬 스냅샷 신원) | 스키마 유지 호환 롤백 증거 불변·전송 0; 왕복 2회 지문 동일; 해시 변조/미등록 스냅샷/최신 증거/행 누락 거부; 동시 쓰기 `55P03` | PASS (`11`) |
+| 7 | `EXT-DD1-S01` (§10) | 검증 스크립트의 기존 데이터 삭제 위험 | `scripts/db-target-guard.mjs`(방법 A: `dart_d2_run_*` 신규 폐기 DB, 이전 마커 0, 11개 테이블 충돌 검사 후 삭제 없이 거부, 소유 원장), 노송 프로브 광범위 DELETE 제거 | 각 프로브는 실행마다 새 DB에서만 실행; 충돌 시 실행 거부 | PASS (코드·실행 로그) |
+| 8 | `EXT-DD1-N01` (§2.2) | 기준 패치 SHA-256 63자 오기 | 보고서·매니페스트·본문 | `eed69e…2bf9` 64자 실바이트 `sha256sum` 일치 | PASS |
+| 9 | `TD-20` (§12) | R17-G 결합 계보 | `13-TD20-PROVENANCE.json` | R17-G 패치 SHA-256 `48682700…d076`·113파일 실물 확인, 교집합 6파일, 역적용 실패로 HEAD 미포함 확인, 최종 후보 tree·빌드 지문 기록 | PARTIAL (결합 미수행, 계보 명시) |
