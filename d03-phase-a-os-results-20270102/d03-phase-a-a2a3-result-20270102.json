@@ -1,0 +1,288 @@
+{
+ "schema": "d03-phase-a-a2a3-result-v1",
+ "generatedAtUtc": "2027-01-01T17:56:14Z",
+ "task": "D-03 PHASE-A Steps A2 & A3 — no-send startup guard proof & controlled-stop proof (isolated PG, temporary systemd units)",
+ "approval": {
+  "phaseAMarker": "D03_HK_APPROVED_PHASE_A=1",
+  "approvedBy": "HK",
+  "candidateApiManifestApprovalRef": "#186520"
+ },
+ "hostRole": "oracle-vm (anonymized: hostname omitted)",
+ "platform": {
+  "systemdMajor": "252",
+  "node": "v22.23.5",
+  "isolatedPg": "initdb cluster under /var/tmp/d03-phase-a-*; loopback port 56000-56999 only; live 5432 never used"
+ },
+ "verdict": "PASS",
+ "candidateFingerprintPreCheck": {
+  "commit": "75b90adb8a389ab85c08e732f7b1f7252b521613",
+  "tree": "c4c8e9601b77a91383f3beca7366418d99773ecf",
+  "apiDistManifestSha256": "85e149e91e649556bb8ff935a83e50b7084dd2122db662dfbe11527678200e2d",
+  "apiDistFiles": 198,
+  "adminDistManifestSha256": "e4163111cf394a805cdffa1258840ea755448decc4b78c42255ff99f5a104dab",
+  "adminDistFiles": 104,
+  "trackCMigrationSha256": "24cd9e945e36e3b3d884d5348254477db8803923b480e0c9e6a5b3e393b8fde7",
+  "guardEnvStringPresentInApiDistFiles": 22,
+  "localCheckPassed": true,
+  "vmCheckPassed": true,
+  "failClosedDrill": {
+   "positive": {
+    "rc": 0,
+    "result": "candidate-identity OK"
+   },
+   "negApiManifest": {
+    "rc": 9,
+    "abort": "api dist manifest mismatch"
+   },
+   "negAdminManifest": {
+    "rc": 9,
+    "abort": "admin dist manifest mismatch"
+   },
+   "negMigrationSha": {
+    "rc": 9,
+    "abort": "migration sha mismatch"
+   },
+   "negGuardString": {
+    "rc": 9,
+    "abort": "guard env string absent from api dist"
+   },
+   "result": "PASS"
+  }
+ },
+ "transfer": {
+  "temporaryTargetDir": "/var/tmp/d03-phase-a-cand (removed after verification)",
+  "tarballBytes": 162150521,
+  "tarballSha256": "066c1dd8251f901b513489214ea503fce8c206a1dc8ca887d2eaae6524c6278a",
+  "extractedSizeHuman": "650M",
+  "vmDiskAfterExtract": "20G used / 9.9G avail / 67%",
+  "preservedExactly": [
+   "artifacts/api-server/dist (198 files, manifest 85e149e9...)",
+   "artifacts/dart-admin/dist/public (104 files, manifest e4163111...)",
+   "lib/db/migrations (incl. 2027-01-01-d03-v856-track-c-idempotency.sql 24cd9e94...)",
+   "node_modules (root + artifacts/api-server/node_modules)"
+  ],
+  "excludedSourceBloat": [
+   "tests",
+   "docs",
+   ".github",
+   ".agents",
+   ".ast-grep",
+   "deploy (incl. deploy/restore-data.sql; excluding it prevents the historical-restore path from running on the empty isolated DB)",
+   "artifacts/api-server/src",
+   "artifacts/api-server/test",
+   "artifacts/dart-admin/src",
+   "artifacts/dart-admin/test",
+   "artifacts/dart-admin/node_modules",
+   "artifacts/mockup-sandbox"
+  ]
+ },
+ "scripts": {
+  "prepPackage": "/workspace/downloads/d03-phase-a-prep-20270102 (untouched; SHA256SUMS 24/24 OK)",
+  "workingCopyDir": "/workspace/.tmp/d03-phase-a-run-20270102/scripts",
+  "files": {
+   "phase-a-lib.sh": "3a9522ed5bf20a3cc9adaf728ab30862edab1b003e0ed1650d3ce2a9b8deeab5",
+   "phase-a-20-startup-guard.sh": "83d751a34666ae2ff317f1c28530fa659a944c92d9a321d37613a2e39c1e96b9",
+   "phase-a-30-controlled-stop.sh": "87bef24849d99c11ef7f2bd7c61365c92d4697ff248a577e503a5f1601000d61"
+  }
+ },
+ "a2": {
+  "cases": {
+   "POS": {
+    "guardEnvApplied": true,
+    "guardVerifiedLog": true,
+    "aliveAfter4s": true,
+    "blockedLogSeen": false,
+    "policyStillTrue": true,
+    "readinessNote": "healthz 리스닝은 준비 완료로 보지 않음(가드는 listen 이후 실행). 판정은 가드 통과 로그+생존으로만 한다.",
+    "pass_": true
+   },
+   "NEG-FALSE": {
+    "guardEnvApplied": true,
+    "exitStatus": "1",
+    "blockedLogSeen": true,
+    "guardVerifiedSeen": false,
+    "pass_": true
+   },
+   "NEG-MISSING": {
+    "exitStatus": "1",
+    "blockedLogSeen": true,
+    "guardVerifiedSeen": false,
+    "appAutoDdlRecreatedTable": "true",
+    "appAutoDdlRowValue": "false",
+    "pass_": true
+   },
+   "NEG-LOOKUP-ERR": {
+    "exitStatus": "1",
+    "blockedLogSeen": true,
+    "guardVerifiedSeen": false,
+    "pass_": true
+   }
+  },
+  "seedAutoDdlPolicyValue": "false",
+  "postMigrationPolicyValue": "true",
+  "prodUnitFingerprintBefore": "f288712671c226c8de8d697f2cfee624406937fac6b8c968b3c1f1a87b0ab9ea",
+  "prodUnitFingerprintAfter": "f288712671c226c8de8d697f2cfee624406937fac6b8c968b3c1f1a87b0ab9ea",
+  "prodUnitUnchanged": true,
+  "verdict": "PASS",
+  "scriptExitCode": 0,
+  "runId": "20270101T175251Z",
+  "script": {
+   "name": "phase-a-20-startup-guard.sh",
+   "sha256": "83d751a34666ae2ff317f1c28530fa659a944c92d9a321d37613a2e39c1e96b9",
+   "executedUnmodifiedVsPrep": true,
+   "library": {
+    "name": "phase-a-lib.sh (working copy)",
+    "sha256": "3a9522ed5bf20a3cc9adaf728ab30862edab1b003e0ed1650d3ce2a9b8deeab5",
+    "change": "D03_CAND_API_MANIFEST_EXPECT updated to HK [#186520]-approved clean-rebuild value 85e149e9... (from stale 00f469f8...); all other checks identical"
+   }
+  }
+ },
+ "a3": {
+  "checks": {
+   "preActiveAndListening": true,
+   "preGuardEnvApplied": true,
+   "stopInactiveMainPidZero": true,
+   "stopNotListening": true,
+   "stopNoChildren": true,
+   "noAutoRestart5s": true,
+   "dbEvidencePreserved": true,
+   "policyStillTrueAfterStop": true,
+   "unitDefinitionRetainedAfterStop": true,
+   "egressDenyRetainedAfterStop": true,
+   "restartGuardPassedAgain": true,
+   "prodUnitUnchanged": true
+  },
+  "observed": {
+   "preActive": "active",
+   "preMainPidPresent": true,
+   "preListening": true,
+   "preChildrenPresent": false,
+   "postLoadState": "loaded",
+   "postActive": "inactive",
+   "postMainPidZero": true,
+   "postListening": false,
+   "postDeny": "::/0 0.0.0.0/0",
+   "postAllowLoopbackOnly": "::1/128 127.0.0.0/8",
+   "after5sActive": "inactive",
+   "dbFingerprintBeforeSha": "ad77ffe257a7a029",
+   "dbFingerprintAfterSha": "ad77ffe257a7a029",
+   "restartGuardPassed": true,
+   "restartActive": "active"
+  },
+  "verdict": "PASS",
+  "scriptExitCode": 0,
+  "runId": "20270101T175326Z",
+  "script": {
+   "name": "phase-a-30-controlled-stop.sh (adapted working copy)",
+   "sha256": "87bef24849d99c11ef7f2bd7c61365c92d4697ff248a577e503a5f1601000d61",
+   "prepOriginalSha256": "abf08b05deecb2956200c8fcb7b9c5474949cbe596e1da142a7901f2d70a3451",
+   "executedUnmodifiedVsPrep": false,
+   "change": "A3 main test unit defined as temporary unit file /run/systemd/system/d03-phase-a-stop-main-<runid>.service (same approved pattern and identical properties as d03_cand_start: User/Group=opc, WorkingDirectory=candidate, Restart=no, TimeoutStopSec=30, KillMode=control-group, IPAddressDeny=any, IPAddressAllow=localhost, guard env=1, no /etc/dart-monitor.env, no tokens) instead of systemd-run transient unit; added preGuardEnvApplied and unitDefinitionRetainedAfterStop checks; IPAddressDeny retention check accepts systemd 252 normalized form ('::/0 0.0.0.0/0') and requires pre==post; cleanup removes the unit file + daemon-reload.",
+   "adaptationReason": "Empirical probe on this VM (systemd 252) showed a systemd-run transient unit is unloaded on stop (LoadState=not-found, IPAddressDeny property empty) and 'systemctl start' then fails rc=5, so the prep script as-written could not demonstrate post-stop IPAddressDeny retention or restart re-guard. The unit-file form keeps the definition loaded after stop (LoadState=loaded, ActiveState=inactive, MainPID=0, IPAddressDeny='::/0 0.0.0.0/0' retained) and allows the same unit to be started again. Boundary unchanged: only /run/systemd/system/d03-phase-a-*.service temporary units.",
+   "library": "same working-copy phase-a-lib.sh (sha256 above), plus helper d03_cand_unitfile_write/remove"
+  }
+ },
+ "liveServiceInvariance": {
+  "preSnapshotAtUtc": "2027-01-01T17:51:55Z",
+  "postSnapshotAtUtc": "2027-01-01T17:54:16Z",
+  "identicalExceptTimestamp": true,
+  "prodUnitFingerprintBefore": "f288712671c226c8de8d697f2cfee624406937fac6b8c968b3c1f1a87b0ab9ea",
+  "prodUnitFingerprintAfter": "f288712671c226c8de8d697f2cfee624406937fac6b8c968b3c1f1a87b0ab9ea",
+  "prodUnitInvariantFingerprintSha256": "f288712671c226c8de8d697f2cfee624406937fac6b8c968b3c1f1a87b0ab9ea",
+  "activeState": "active",
+  "subState": "running",
+  "mainPid": 1722439,
+  "mainPidSameAsBrief": true,
+  "execMainStartTimestamp": "Wed 2026-12-23 11:39:29 GMT",
+  "restart": "always",
+  "dropInBasenames": [
+   "10-postgres.conf",
+   "ipv4.conf",
+   "power-map.conf"
+  ],
+  "dropInFileSha256": {
+   "10-postgres.conf": "831af6f7737c8a0d013750c489993fde07e219caccaf89c0856038f3bee14a2b",
+   "ipv4.conf": "a2968a754284ac881449c4b7b3a77ff0191dca6a9e20a5558536fdeee0595bcf",
+   "power-map.conf": "728014dd425b76a0c209a56d93ca302c905688e2701c7f3187855d9be55d8368"
+  },
+  "ipAddressDeny": "",
+  "ipAddressAllow": "",
+  "currentReleaseCommit": "2d06f5234018261301610ca72474a69fda299223",
+  "releasesPresent": [
+   "2d06f5234018261301610ca72474a69fda299223",
+   "82d53a251bd5df1160c78527979cc276681a8a84",
+   "960d0295e90f1cdb17e80cf9c40ea378f3a77ce7"
+  ],
+  "healthzHttp": 200,
+  "healthzBody": {
+   "status": "ok",
+   "version": "20261223-0839",
+   "commit": "2d06f5234018",
+   "buildTime": "2026-12-23T08:39:00+09:00"
+  },
+  "d03UnitsAfterCleanup": 0
+ },
+ "cleanup": {
+  "temporaryUnitsRemoved": true,
+  "runSystemdD03Units": 0,
+  "systemctlListUnitsD03": 0,
+  "failedD03Units": 0,
+  "varTmpD03Paths": 0,
+  "isolatedPgProcesses": 0,
+  "livePgProcessesUntouched": true,
+  "vmEvidenceDirsKeptForAudit": [
+   "/home/opc/d03-phase-a-evidence-20270101T175251Z (mode 700, A2)",
+   "/home/opc/d03-phase-a-evidence-20270101T175326Z (mode 700, A3)"
+  ]
+ },
+ "safety": {
+  "telegramApiCalls": 0,
+  "telegramTokensProvided": 0,
+  "dartCollectionCalls": 0,
+  "liveServiceStopRestart": 0,
+  "liveDbWrites": 0,
+  "liveDropinsOrFirewallChanged": 0,
+  "candidateProcessUnitsNetwork": "IPAddressDeny=any IPAddressAllow=localhost on every candidate unit",
+  "candidateUnitsEnv": "only isolated DATABASE_URL/port + DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=1; /etc/dart-monitor.env not used; no Telegram tokens"
+ },
+ "honestNotes": [
+  "A3 script was adapted (see a3.script) because systemd 252 transient units (systemd-run) are unloaded on stop; the temporary unit-file form preserves the IPAddressDeny=any definition after stop and permits same-unit restart. A2 ran with the prep script unmodified except phase-a-lib.sh API manifest value approved by HK [#186520] (85e149e9...).",
+  "systemd normalizes IPAddressDeny=any to '::/0 0.0.0.0/0' and IPAddressAllow=localhost to '::1/128 127.0.0.0/8' in systemctl show output; retention check compares normalized values pre==post.",
+  "NEG-MISSING: app auto-DDL recreated dart_delivery_policy with suppress_telegram=false and the guard blocked startup (exit 1) — matches EXT-PCS-OP01 finding (05-DEFAULT-FALSE-DDL-FINDING).",
+  "NEG-LOOKUP-ERR used a closed loopback port -> ECONNREFUSED -> guard blocked startup (exit 1).",
+  "Seed used the app's own auto-DDL on an empty isolated DB and observed suppress_telegram=false; after dropping the table and applying the official Track C migration, policy became true.",
+  "Adapter probe evidence (systemd transient lifecycle): systemd-run unit after stop -> LoadState=not-found, IPAddressDeny empty, systemctl start rc=5."
+ ],
+ "anonymizationScan": {
+  "patterns": [
+   "email",
+   "github_pat",
+   "mobile_phone_kr",
+   "ocid",
+   "openai_sk",
+   "pem_private_key",
+   "public_ipv4",
+   "public_ipv6",
+   "telegram_bot_token"
+  ],
+  "hits": {
+   "public_ipv4": 0,
+   "public_ipv6": 0,
+   "telegram_bot_token": 0,
+   "openai_sk": 0,
+   "github_pat": 0,
+   "pem_private_key": 0,
+   "ocid": 0,
+   "email": 0,
+   "mobile_phone_kr": 0
+  },
+  "totalHits": 0,
+  "allowedLoopbackOnlyTokens": [
+   "::/0",
+   "0.0.0.0/0",
+   "::1/128",
+   "127.0.0.0/8"
+  ],
+  "verdict": "PASS_0_HITS"
+ }
+}
