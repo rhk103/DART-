@@ -1,0 +1,175 @@
+{
+  "schema": "d03-track-d-integrated-e2e-probe-v1",
+  "executedAt": "2027-01-01T07:59:19.202Z",
+  "database": "isolated PG 18.7 127.0.0.1:55491 (copy of prod dump 2027-01-01)",
+  "network": {
+    "realTelegramCalls": 0,
+    "mockSenderOnly": true,
+    "fetchCallsBeforeScenarios": 0,
+    "fetchCallsDuringScenarios": 0,
+    "fetchUrls": [],
+    "zeroNetwork": true
+  },
+  "scenarios": {
+    "concurrent10": {
+      "requests": 10,
+      "sentOutcomes": 1,
+      "blockedOutcomes": 9,
+      "mockSendCalls": 1,
+      "disclosureStatus": "sent",
+      "dispatchAttempts": 1,
+      "chunkRows": 1,
+      "chunkStatuses": [
+        "sent"
+      ],
+      "chatIdRecorded": true,
+      "logicalKey64Hex": true,
+      "logicalKeyMatchesContract": true,
+      "generation": [
+        0
+      ],
+      "pass": true
+    },
+    "deliveryUnknown": {
+      "firstError": "simulated timeout after request sent",
+      "disclosureStatus": "failed",
+      "skipReason": "발송 결과 불명 — 운영자 확인 필요 (자동 재발송 금지)",
+      "chunkStatuses": [
+        "delivery_unknown"
+      ],
+      "chatIdRecorded": true,
+      "mockSendCallsFirstAttempt": 1,
+      "autoRetryAttempts": {
+        "reDispatchOutcome": "blocked",
+        "reDispatchReasons": [
+          "delivery_unknown"
+        ],
+        "claimResult": "null",
+        "chunkRetryStatus": "delivery_unknown"
+      },
+      "mockSendCallsAutoRetry": 0,
+      "pass": true,
+      "manualConfirmedRedelivery": {
+        "outcome": "sent",
+        "sendsTotal": 2,
+        "status": "sent",
+        "generation": 1,
+        "pass": true
+      }
+    },
+    "ineligible": {
+      "cases": [
+        {
+          "code": "C01_SHARE_CANCELLATION_OVERPARSE",
+          "outcome": "blocked",
+          "reasons": [
+            "HOLD_NOT_ELIGIBLE",
+            "C01_SHARE_CANCELLATION_OVERPARSE"
+          ],
+          "status": "quarantined",
+          "pass": true
+        },
+        {
+          "code": "AMOUNT_SAFE_INTEGER_OVERFLOW",
+          "outcome": "blocked",
+          "reasons": [
+            "HOLD_NOT_ELIGIBLE",
+            "UNSAFE_INTEGER",
+            "AMOUNT_SAFE_INTEGER_OVERFLOW",
+            "EXTREME_AMOUNT"
+          ],
+          "status": "quarantined",
+          "pass": true
+        },
+        {
+          "code": "FUTURE_EVENT_DATE",
+          "outcome": "blocked",
+          "reasons": [
+            "HOLD_NOT_ELIGIBLE",
+            "FUTURE_DATE_ANOMALY",
+            "FUTURE_EVENT_DATE"
+          ],
+          "status": "quarantined",
+          "pass": true
+        },
+        {
+          "code": "PENDING_REVIEW",
+          "outcome": "blocked",
+          "reasons": [
+            "HOLD_NOT_ELIGIBLE",
+            "PENDING_REVIEW"
+          ],
+          "status": "quarantined",
+          "pass": true
+        },
+        {
+          "code": "EXTREME_SHARES",
+          "outcome": "blocked",
+          "reasons": [
+            "HOLD_NOT_ELIGIBLE",
+            "EXTREME_SHARES"
+          ],
+          "status": "quarantined",
+          "pass": true
+        },
+        {
+          "code": "DUPLICATE_EVENT",
+          "outcome": "blocked",
+          "reasons": [
+            "HOLD_NOT_ELIGIBLE",
+            "DUPLICATE_EVENT"
+          ],
+          "pass": true
+        }
+      ],
+      "mockSendCalls": 0,
+      "interfaceVerdict": {
+        "eligible": true,
+        "reasonCodes": [],
+        "statusBucket": "ELIGIBLE"
+      },
+      "interfaceShapeOk": true,
+      "unifiedContractKeyMatch": true,
+      "pass": true
+    },
+    "chunkRecovery": {
+      "totalChunks": 3,
+      "alreadySentIndex": 0,
+      "failedIndex": 1,
+      "missingIndex": 2,
+      "outcome": "already_sent",
+      "mockSendCalls": 2,
+      "resentAlreadySentChunk": 0,
+      "sentChunks": [
+        "chunk2",
+        "chunk1"
+      ],
+      "sentIndexes": [
+        0,
+        1,
+        2
+      ],
+      "disclosureStatus": "sent",
+      "pass": true
+    },
+    "logicalChunkUnique": {
+      "logicalKey": "1d95417299a38aae0ebc9bfa11331ba6541cede84f03bbfd9539b0924ce517d6",
+      "duplicateInsertRows": 0,
+      "pass": true
+    },
+    "claimTokenCas": {
+      "firstClaim": {
+        "attempts": 1,
+        "generation": 0
+      },
+      "secondClaim": "null",
+      "staleMark": false,
+      "midStatus": "sending",
+      "validMark": true,
+      "finalStatus": "sent",
+      "messageId": 940002,
+      "pass": true
+    }
+  },
+  "allPassed": true
+}

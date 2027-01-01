@@ -1,0 +1,18 @@
+=== [POST-APPLY] columns
+dart_digest_runs.generation integer default=0 notnull=NO
+dart_disclosures.dispatch_generation integer default=0 notnull=NO
+dart_telegram_chunks.chat_id text default=- notnull=YES
+dart_telegram_chunks.generation integer default=0 notnull=NO
+dart_telegram_chunks.logical_key text default=- notnull=YES
+=== [POST-APPLY] indexes
+dart_telegram_chunks_delivery_unknown_idx :: CREATE INDEX dart_telegram_chunks_delivery_unknown_idx ON public.dart_telegram_chunks USING btree (status) WHERE (status = 'delivery_unknown'::text)
+dart_telegram_chunks_logical_dest_gen_chunk_unique :: CREATE UNIQUE INDEX dart_telegram_chunks_logical_dest_gen_chunk_unique ON public.dart_telegram_chunks USING btree (logical_key, chat_id, generation, chunk_index) WHERE (logical_key IS NOT NULL)
+dart_telegram_chunks_logical_key_chunk_g0_unique :: CREATE UNIQUE INDEX dart_telegram_chunks_logical_key_chunk_g0_unique ON public.dart_telegram_chunks USING btree (logical_key, chunk_index) WHERE ((logical_key IS NOT NULL) AND (generation = 0))
+=== [POST-APPLY] new column values (existing rows)
+disclosures_nonzero_gen=0 total=17702
+chunks_nonnull_key=0 nonzero_gen=0 total=2762
+digest_nonzero_gen=0 total=64
+=== [POST-APPLY] row counts unchanged
+dart_disclosures|17702
+dart_telegram_chunks|2762
+dart_digest_runs|64
