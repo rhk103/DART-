@@ -1,0 +1,1097 @@
+{
+  "phase": "post",
+  "guard": "/workspace/.tmp/d03_r17b/scripts/rollback_guard.mjs",
+  "guardSha256": "92a1ee18cd1e3b1436aecfb14017746249c279cd06ecd1ca3a107155be4e8015",
+  "modulePath": "/workspace/.tmp/d03_r17b/dart/artifacts/api-server/dist/lib/correction-history-snapshot.mjs",
+  "startedAt": "2027-01-01T02:52:14.984Z",
+  "finishedAt": "2027-01-01T02:52:20.052Z",
+  "elapsedMs": 5051.922,
+  "checks": [
+    {
+      "id": "RB-160",
+      "name": "§10.3 정상 v3 대상의 원천 정정 ID null 계약 — originCorrectionId 키 생략(decoded null, DISCLOSURE_SCOPE_ONLY)은 정상 direct 로 RESTORE 허용(rc 2→downgrade COMMITTED 2행·봉투 0), 원시 봉투의 명시적 originCorrectionId:null 은 형상 오류로 거부(ORIGIN_PROVENANCE_INVALID unproven·RESTORE_TARGET_UNVERIFIED·rc 3 격리·DB 무변경)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "guardSha256": "92a1ee18cd1e3b1436aecfb14017746249c279cd06ecd1ca3a107155be4e8015",
+        "cases": {
+          "absentKeyAllows": {
+            "pass": true,
+            "chk": 2,
+            "dg": 0,
+            "decoded": {
+              "kind": "direct",
+              "envelopeVersion": 3,
+              "originCorrectionId": null
+            },
+            "tRow": {
+              "id": 1,
+              "kind": "downgrade_to_draft",
+              "issue": null,
+              "issueClass": null,
+              "exemptibleWithAllowUntrusted": null,
+              "shapeIssue": null,
+              "provenanceStatus": null,
+              "provenanceIssue": null
+            },
+            "rRow": {
+              "id": 2,
+              "kind": "downgrade_to_draft",
+              "issue": null,
+              "issueClass": null,
+              "exemptibleWithAllowUntrusted": null,
+              "shapeIssue": null,
+              "provenanceStatus": null,
+              "provenanceIssue": null
+            },
+            "dbChanged": 2,
+            "envLeft": 0
+          },
+          "explicitNullRejected": {
+            "pass": true,
+            "decodedKind": "malformed",
+            "chk": 2,
+            "dg": 3,
+            "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+            "tRow": {
+              "id": 1,
+              "kind": "block_untrusted",
+              "issue": "ORIGIN_PROVENANCE_INVALID",
+              "issueClass": "provenance",
+              "exemptibleWithAllowUntrusted": false,
+              "shapeIssue": "INVALID_ENVELOPE_SHAPE",
+              "provenanceStatus": "unproven",
+              "provenanceIssue": "ORIGIN_PROVENANCE_INVALID"
+            },
+            "rRow": {
+              "id": 2,
+              "kind": "block_untrusted",
+              "issue": "RESTORE_TARGET_UNVERIFIED",
+              "issueClass": "provenance",
+              "exemptibleWithAllowUntrusted": false,
+              "shapeIssue": null,
+              "provenanceStatus": "unproven",
+              "provenanceIssue": "RESTORE_TARGET_UNVERIFIED"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-161",
+      "name": "손상 대상의 원천 귀속 미입증 — 대상 행 봉투가 손상돼 직접 해독 불가(targetDecoded 비-direct)이면 손상·정상 두 RESTORE 경로 모두 RESTORE_TARGET_UNVERIFIED(unproven)·강제 격리(rc 3·대체 초안 미보존·DB 무변경)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "damagedRestore": {
+            "pass": true,
+            "chk": 2,
+            "dg": 3,
+            "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+            "nl": {
+              "id": 2,
+              "kind": "block_untrusted",
+              "issue": "RESTORE_TARGET_UNVERIFIED",
+              "issueClass": "provenance",
+              "exemptibleWithAllowUntrusted": false,
+              "shapeIssue": "ENVELOPE_INTEGRITY_MISMATCH",
+              "provenanceStatus": "unproven",
+              "provenanceIssue": "RESTORE_TARGET_UNVERIFIED"
+            },
+            "blocking": {
+              "id": 2,
+              "issue": "RESTORE_TARGET_UNVERIFIED",
+              "issueClass": "provenance",
+              "shapeIssue": "ENVELOPE_INTEGRITY_MISMATCH",
+              "provenanceStatus": "unproven",
+              "provenanceIssue": "RESTORE_TARGET_UNVERIFIED",
+              "hasFallbackDraft": false,
+              "fallbackDraftWithheld": true,
+              "exemptibleWithAllowUntrusted": false
+            },
+            "forced": [
+              2
+            ]
+          },
+          "directRestore": {
+            "pass": true,
+            "chk": 2,
+            "dg": 3,
+            "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+            "nl": {
+              "id": 2,
+              "kind": "block_untrusted",
+              "issue": "RESTORE_TARGET_UNVERIFIED",
+              "issueClass": "provenance",
+              "exemptibleWithAllowUntrusted": false,
+              "shapeIssue": null,
+              "provenanceStatus": "unproven",
+              "provenanceIssue": "RESTORE_TARGET_UNVERIFIED"
+            },
+            "blocking": {
+              "id": 2,
+              "issue": "RESTORE_TARGET_UNVERIFIED",
+              "issueClass": "provenance",
+              "shapeIssue": null,
+              "provenanceStatus": "unproven",
+              "provenanceIssue": "RESTORE_TARGET_UNVERIFIED",
+              "hasFallbackDraft": false,
+              "fallbackDraftWithheld": true,
+              "exemptibleWithAllowUntrusted": false
+            },
+            "forced": [
+              2
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-162",
+      "name": "연쇄 RESTORE에서 대상 행 귀속 변화 — 유효 연쇄(r1→r2→r3, 전건 downgrade_to_draft)에서 r2 봉투의 originCorrectionId 가 r1.id 로 바뀌면 r2=ORIGIN_ROW_ID_MISMATCH(conflict), r3=RESTORE_TARGET_ATTRIBUTION_ROW_MISMATCH(conflict, 대상 귀속 변화 전파)·rc 3 강제 격리·DB 무변경",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "chkBefore": 2,
+        "beforeKinds": [
+          "1:downgrade_to_draft",
+          "2:downgrade_to_draft",
+          "3:downgrade_to_draft"
+        ],
+        "chk": 2,
+        "dg": 3,
+        "code": "UNTRUSTED_PROVENANCE_QUARANTINED",
+        "row1": {
+          "id": 1,
+          "kind": "downgrade_to_draft",
+          "issue": null,
+          "issueClass": null,
+          "exemptibleWithAllowUntrusted": null,
+          "shapeIssue": null,
+          "provenanceStatus": null,
+          "provenanceIssue": null
+        },
+        "row2": {
+          "id": 2,
+          "kind": "block_untrusted",
+          "issue": "ORIGIN_ROW_ID_MISMATCH",
+          "issueClass": "provenance",
+          "exemptibleWithAllowUntrusted": false,
+          "shapeIssue": null,
+          "provenanceStatus": "conflict",
+          "provenanceIssue": "ORIGIN_ROW_ID_MISMATCH"
+        },
+        "row3": {
+          "id": 3,
+          "kind": "block_untrusted",
+          "issue": "RESTORE_TARGET_ATTRIBUTION_ROW_MISMATCH",
+          "issueClass": "provenance",
+          "exemptibleWithAllowUntrusted": false,
+          "shapeIssue": null,
+          "provenanceStatus": "conflict",
+          "provenanceIssue": "RESTORE_TARGET_ATTRIBUTION_ROW_MISMATCH"
+        },
+        "forced": [
+          2,
+          3
+        ],
+        "envLeft": 3
+      }
+    },
+    {
+      "id": "RB-163",
+      "name": "EXT-R15-06 commitOutcome null/undefined — NOT_STARTED 환원 금지·커밋 불명확 상태로 fail-closed(commitOutcome=COMMIT_OUTCOME_UNKNOWN·databaseChanged/databaseOperationSucceeded/commitConfirmed=null·권한 전부 false·재대조/개입 요구·rc 0 금지 1 강제·DB 무변경)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "null": {
+            "pass": true,
+            "code": 1,
+            "valid": false,
+            "commitOutcome": "COMMIT_OUTCOME_UNKNOWN",
+            "observed": null,
+            "invalidKind": "null",
+            "violations": [
+              "commitOutcome:invalid:null",
+              "databaseChanged:must-be-null-when-commit-unknown:true",
+              "databaseOperationSucceeded:must-be-null-when-commit-unknown:true",
+              "operationSucceeded:must-not-be-true-when-commit-unknown",
+              "reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true",
+              "exitCode:0-with-unresolved-reconciliation"
+            ],
+            "databaseChanged": null,
+            "databaseOperationSucceeded": null,
+            "commitConfirmed": null,
+            "writeRequired": true,
+            "permissions": {
+              "legacy": false,
+              "rollback": false,
+              "prereq": false
+            },
+            "reconciliationRequired": true,
+            "dbReconciliationRequired": true,
+            "evidenceRepairRequired": true,
+            "enforced": 1
+          },
+          "undefined": {
+            "pass": true,
+            "code": 1,
+            "valid": false,
+            "commitOutcome": "COMMIT_OUTCOME_UNKNOWN",
+            "observed": null,
+            "invalidKind": "undefined",
+            "violations": [
+              "commitOutcome:invalid:undefined",
+              "databaseChanged:must-be-null-when-commit-unknown:false",
+              "operationSucceeded:must-not-be-true-when-commit-unknown",
+              "reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true",
+              "exitCode:0-with-unresolved-reconciliation"
+            ],
+            "databaseChanged": null,
+            "databaseOperationSucceeded": null,
+            "commitConfirmed": null,
+            "writeRequired": true,
+            "permissions": {
+              "legacy": false,
+              "rollback": false,
+              "prereq": false
+            },
+            "reconciliationRequired": true,
+            "dbReconciliationRequired": true,
+            "evidenceRepairRequired": true,
+            "enforced": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-164",
+      "name": "EXT-R15-06 commitOutcome 빈 문자열·공백 문자열 — 손상 상태로 취급(NOT_STARTED 아님·COMMIT_OUTCOME_UNKNOWN·databaseChanged=null·권한 false·재대조/개입 요구·rc 1 강제·원관측값 보존)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "empty": {
+            "pass": true,
+            "code": 1,
+            "valid": false,
+            "commitOutcome": "COMMIT_OUTCOME_UNKNOWN",
+            "observed": "",
+            "invalidKind": "empty-string",
+            "violations": [
+              "commitOutcome:invalid:empty-string",
+              "databaseChanged:must-be-null-when-commit-unknown:false",
+              "operationSucceeded:must-not-be-true-when-commit-unknown",
+              "reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true",
+              "exitCode:0-with-unresolved-reconciliation"
+            ],
+            "databaseChanged": null,
+            "databaseOperationSucceeded": null,
+            "commitConfirmed": null,
+            "writeRequired": true,
+            "permissions": {
+              "legacy": false,
+              "rollback": false,
+              "prereq": false
+            },
+            "reconciliationRequired": true,
+            "dbReconciliationRequired": true,
+            "evidenceRepairRequired": true,
+            "enforced": 1
+          },
+          "whitespace": {
+            "pass": true,
+            "code": 1,
+            "valid": false,
+            "commitOutcome": "COMMIT_OUTCOME_UNKNOWN",
+            "observed": " ",
+            "invalidKind": "whitespace-string",
+            "violations": [
+              "commitOutcome:invalid:whitespace-string",
+              "databaseChanged:must-be-null-when-commit-unknown:false",
+              "operationSucceeded:must-not-be-true-when-commit-unknown",
+              "reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true",
+              "exitCode:0-with-unresolved-reconciliation"
+            ],
+            "databaseChanged": null,
+            "databaseOperationSucceeded": null,
+            "commitConfirmed": null,
+            "writeRequired": true,
+            "permissions": {
+              "legacy": false,
+              "rollback": false,
+              "prereq": false
+            },
+            "reconciliationRequired": true,
+            "dbReconciliationRequired": true,
+            "evidenceRepairRequired": true,
+            "enforced": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-165",
+      "name": "EXT-R15-06 commitOutcome 타입 손상(0·false·빈 배열·객체) — NOT_STARTED 환원 금지·COMMIT_OUTCOME_UNKNOWN·databaseChanged=null·권한 false·재대조/개입 요구·rc 1 강제",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "zero": {
+            "pass": true,
+            "code": 1,
+            "valid": false,
+            "commitOutcome": "COMMIT_OUTCOME_UNKNOWN",
+            "observed": 0,
+            "invalidKind": "number:0",
+            "violations": [
+              "commitOutcome:invalid:number:0",
+              "databaseChanged:must-be-null-when-commit-unknown:false",
+              "operationSucceeded:must-not-be-true-when-commit-unknown",
+              "reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true",
+              "exitCode:0-with-unresolved-reconciliation"
+            ],
+            "databaseChanged": null,
+            "databaseOperationSucceeded": null,
+            "commitConfirmed": null,
+            "writeRequired": true,
+            "permissions": {
+              "legacy": false,
+              "rollback": false,
+              "prereq": false
+            },
+            "reconciliationRequired": true,
+            "dbReconciliationRequired": true,
+            "evidenceRepairRequired": true,
+            "enforced": 1
+          },
+          "false": {
+            "pass": true,
+            "code": 1,
+            "valid": false,
+            "commitOutcome": "COMMIT_OUTCOME_UNKNOWN",
+            "observed": false,
+            "invalidKind": "boolean:false",
+            "violations": [
+              "commitOutcome:invalid:boolean:false",
+              "databaseChanged:must-be-null-when-commit-unknown:false",
+              "operationSucceeded:must-not-be-true-when-commit-unknown",
+              "reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true",
+              "exitCode:0-with-unresolved-reconciliation"
+            ],
+            "databaseChanged": null,
+            "databaseOperationSucceeded": null,
+            "commitConfirmed": null,
+            "writeRequired": true,
+            "permissions": {
+              "legacy": false,
+              "rollback": false,
+              "prereq": false
+            },
+            "reconciliationRequired": true,
+            "dbReconciliationRequired": true,
+            "evidenceRepairRequired": true,
+            "enforced": 1
+          },
+          "emptyArray": {
+            "pass": true,
+            "code": 1,
+            "valid": false,
+            "commitOutcome": "COMMIT_OUTCOME_UNKNOWN",
+            "observed": "array[0]",
+            "invalidKind": "array",
+            "violations": [
+              "commitOutcome:invalid:array",
+              "databaseChanged:must-be-null-when-commit-unknown:false",
+              "operationSucceeded:must-not-be-true-when-commit-unknown",
+              "reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true",
+              "exitCode:0-with-unresolved-reconciliation"
+            ],
+            "databaseChanged": null,
+            "databaseOperationSucceeded": null,
+            "commitConfirmed": null,
+            "writeRequired": true,
+            "permissions": {
+              "legacy": false,
+              "rollback": false,
+              "prereq": false
+            },
+            "reconciliationRequired": true,
+            "dbReconciliationRequired": true,
+            "evidenceRepairRequired": true,
+            "enforced": 1
+          },
+          "object": {
+            "pass": true,
+            "code": 1,
+            "valid": false,
+            "commitOutcome": "COMMIT_OUTCOME_UNKNOWN",
+            "observed": "object",
+            "invalidKind": "object",
+            "violations": [
+              "commitOutcome:invalid:object",
+              "databaseChanged:must-be-null-when-commit-unknown:false",
+              "operationSucceeded:must-not-be-true-when-commit-unknown",
+              "reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true",
+              "exitCode:0-with-unresolved-reconciliation"
+            ],
+            "databaseChanged": null,
+            "databaseOperationSucceeded": null,
+            "commitConfirmed": null,
+            "writeRequired": true,
+            "permissions": {
+              "legacy": false,
+              "rollback": false,
+              "prereq": false
+            },
+            "reconciliationRequired": true,
+            "dbReconciliationRequired": true,
+            "evidenceRepairRequired": true,
+            "enforced": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-166",
+      "name": "EXT-R15-06 commitOutcome 키 누락·누락+실제 변경 사실(databaseChanged=true·databaseOperationSucceeded=true·commitConfirmed=true) 충돌 — 미시작으로 추정하지 않음·COMMIT_OUTCOME_UNKNOWN·databaseChanged=null(false 보정 금지)·권한 false·재대조/개입 요구·rc 0 금지",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "missing": {
+            "pass": true,
+            "code": 1,
+            "valid": false,
+            "commitOutcome": "COMMIT_OUTCOME_UNKNOWN",
+            "observed": null,
+            "invalidKind": "missing",
+            "violations": [
+              "commitOutcome:invalid:missing",
+              "databaseChanged:must-be-null-when-commit-unknown:false",
+              "operationSucceeded:must-not-be-true-when-commit-unknown",
+              "reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true",
+              "exitCode:0-with-unresolved-reconciliation"
+            ],
+            "databaseChanged": null,
+            "databaseOperationSucceeded": null,
+            "commitConfirmed": null,
+            "writeRequired": true,
+            "permissions": {
+              "legacy": false,
+              "rollback": false,
+              "prereq": false
+            },
+            "reconciliationRequired": true,
+            "dbReconciliationRequired": true,
+            "evidenceRepairRequired": true,
+            "enforced": 1
+          },
+          "missingWithCommitFacts": {
+            "pass": true,
+            "code": 2,
+            "commitOutcome": "COMMIT_OUTCOME_UNKNOWN",
+            "databaseChanged": null,
+            "databaseOperationSucceeded": null,
+            "commitConfirmed": null,
+            "violations": [
+              "commitOutcome:invalid:missing",
+              "databaseChanged:must-be-null-when-commit-unknown:true",
+              "databaseOperationSucceeded:must-be-null-when-commit-unknown:true",
+              "operationSucceeded:must-not-be-true-when-commit-unknown",
+              "commitConfirmed:contradicts-commitOutcome:true:expected:null",
+              "reconciliationRequired:not-equal-operatorInterventionRequired:false:expected:true"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-167",
+      "name": "EXT-R15-06 COMMIT 완료 뒤 결과 계약 손상(commitOutcome null + databaseChanged=true·databaseOperationSucceeded=true·commitConfirmed=true) — COMMIT_OUTCOME_UNKNOWN·databaseChanged=null(변경 사실 부정 금지)·databaseOperationSucceeded=null·권한 false·재대조/개입 요구·rc 0 금지(1 강제)·실제 DB COMMITTED(봉투 0)·백업/완료 기록 runId 동일·이후 읽기 전용 check rc 0",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 1,
+        "commitOutcome": "COMMIT_OUTCOME_UNKNOWN",
+        "databaseChanged": null,
+        "dbChanged": 2,
+        "envLeft": 0,
+        "violations": [
+          "commitOutcome:invalid:null",
+          "databaseChanged:must-be-null-when-commit-unknown:true",
+          "databaseOperationSucceeded:must-be-null-when-commit-unknown:true",
+          "operationSucceeded:must-not-be-true-when-commit-unknown",
+          "commitConfirmed:contradicts-commitOutcome:true:expected:null",
+          "databaseReconciliationRequired:contradicts-commitOutcome:false:expected:true",
+          "legacyCodeStartAllowed:with-reconciliation-or-intervention-required",
+          "exitCode:0-with-unresolved-reconciliation"
+        ],
+        "backupRunId": "e5958856-6b35-4c8a-b9f9-ad3993529a35",
+        "recordRunId": "e5958856-6b35-4c8a-b9f9-ad3993529a35"
+      }
+    },
+    {
+      "id": "RB-168",
+      "name": "EXT-R15-07 fallback 최초 완료 후 최종 부분 쓰기 실패(임시 파일 쓰기 ENOSPC 주입) — rename 전 실패로 1단계 PENDING 스냅샷이 혼합 손상 없이 온전히 보존(파싱 가능·비즈니스 결과 유지)·임시 파일 정리·receipt 에 사후 관찰(replaced=false·error=ENOSPC·errorStage=TEMP_WRITE·snapshotNowOnDiskSha256=파일 sha)·rc 2 유지",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "snapshotPhase": "PROVISIONAL_BEFORE_VERIFICATION",
+        "receiptFinalize": {
+          "strategy": "TEMP_FILE_WRITE_FSYNC_READBACK_INODE_RECHECK_RENAME_ATOMIC_REPLACE",
+          "attempted": true,
+          "replaced": false,
+          "replacedAt": null,
+          "error": "ENOSPC",
+          "errorStage": "TEMP_WRITE",
+          "contentWritten": false,
+          "fileSynced": false,
+          "truncateVerified": false,
+          "readbackVerified": false,
+          "renameAttempted": false,
+          "directorySyncedAfterReplace": false,
+          "directorySyncError": null,
+          "postReplaceReadbackVerified": false,
+          "postReplaceReadbackStatus": "NOT_ATTEMPTED",
+          "postReplaceReadbackError": null,
+          "postReplaceBytes": null,
+          "postReplaceSha256": null,
+          "deadlineExceededDuring": null,
+          "startedAt": "2027-01-01T02:52:16.686Z",
+          "completedAt": "2027-01-01T02:52:16.686Z",
+          "tempPath": "/workspace/.tmp/d03_r17b/results/rb-r16b-post/rb-tmp/rb-168.fallback.json.r16-a45d8dc3-77fe-4181-8324-5933cfe052cd.finalize.tmp",
+          "tempPathCleaned": true
+        },
+        "receiptSnapshot": {
+          "disk": {
+            "replacementObserved": false,
+            "observedSha256": null,
+            "observedBytes": null,
+            "readbackStatus": "NOT_ATTEMPTED",
+            "readbackError": null,
+            "observationMethod": "NOT_ATTEMPTED_REPLACEMENT_NOT_OBSERVED"
+          },
+          "provisional": {
+            "expectedSha256": "b79ad35f5ade6b61ecd368d650266a058a6437af8da32e850f4fe25df914c26f",
+            "observedSha256": "b79ad35f5ade6b61ecd368d650266a058a6437af8da32e850f4fe25df914c26f",
+            "observedBytes": 5965,
+            "readbackStatus": "MATCH",
+            "identityVerified": true,
+            "error": null,
+            "observationMethod": "DIRECT_REREAD_AFTER_FINALIZE_DID_NOT_REPLACE"
+          },
+          "identityChecks": {
+            "initial": "MATCHED",
+            "preReplace": "NOT_ATTEMPTED"
+          }
+        },
+        "tempLeft": false,
+        "leftover": [],
+        "fbJsonKeys": 40
+      }
+    },
+    {
+      "id": "RB-169",
+      "name": "EXT-R15-07 fallback 최종 동기화 실패 — (a) 임시 파일 fsync EIO → rename 전 중단·1단계 PENDING 스냅샷 보존·임시 파일 정리·receipt(replaced=false·errorStage=TEMP_FSYNC) (b) 교체 후 디렉터리 fsync EIO → 새 스냅샷은 온전(재읽기 일치)하되 receipt.finalize.directorySyncedAfterReplace=false·finalSnapshotDurability=NOT_CONFIRMED…·최종 스냅샷은 자기 내구성을 주장하지 않음",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "tempFsyncFail": {
+            "pass": true,
+            "code": 2,
+            "snapshotPhase": "PROVISIONAL_BEFORE_VERIFICATION",
+            "receiptFinalize": {
+              "strategy": "TEMP_FILE_WRITE_FSYNC_READBACK_INODE_RECHECK_RENAME_ATOMIC_REPLACE",
+              "attempted": true,
+              "replaced": false,
+              "replacedAt": null,
+              "error": "EIO",
+              "errorStage": "TEMP_FSYNC",
+              "contentWritten": true,
+              "fileSynced": false,
+              "truncateVerified": true,
+              "readbackVerified": false,
+              "renameAttempted": false,
+              "directorySyncedAfterReplace": false,
+              "directorySyncError": null,
+              "postReplaceReadbackVerified": false,
+              "postReplaceReadbackStatus": "NOT_ATTEMPTED",
+              "postReplaceReadbackError": null,
+              "postReplaceBytes": null,
+              "postReplaceSha256": null,
+              "deadlineExceededDuring": null,
+              "startedAt": "2027-01-01T02:52:16.767Z",
+              "completedAt": "2027-01-01T02:52:16.767Z",
+              "tempPath": "/workspace/.tmp/d03_r17b/results/rb-r16b-post/rb-tmp/rb-169a.fallback.json.r16-1d02d73f-0fd2-4d86-b5e3-1f80cacc6d4c.finalize.tmp",
+              "tempPathCleaned": true
+            },
+            "tempLeft": false
+          },
+          "dirFsyncAfterReplaceFail": {
+            "pass": true,
+            "code": 2,
+            "snapshotPhase": "FINAL_AFTER_DELIVERY",
+            "receiptFinalize": {
+              "strategy": "TEMP_FILE_WRITE_FSYNC_READBACK_INODE_RECHECK_RENAME_ATOMIC_REPLACE",
+              "attempted": true,
+              "replaced": true,
+              "replacedAt": "2027-01-01T02:52:16.858Z",
+              "error": null,
+              "errorStage": null,
+              "contentWritten": true,
+              "fileSynced": true,
+              "truncateVerified": true,
+              "readbackVerified": true,
+              "renameAttempted": true,
+              "directorySyncedAfterReplace": false,
+              "directorySyncError": "EIO",
+              "postReplaceReadbackVerified": true,
+              "postReplaceReadbackStatus": "MATCH",
+              "postReplaceReadbackError": null,
+              "postReplaceBytes": 6383,
+              "postReplaceSha256": "3065c8d549ced8457225164a9eae180a1ffced66562a3846050043664759f0a2",
+              "deadlineExceededDuring": null,
+              "startedAt": "2027-01-01T02:52:16.849Z",
+              "completedAt": "2027-01-01T02:52:16.858Z",
+              "tempPath": "/workspace/.tmp/d03_r17b/results/rb-r16b-post/rb-tmp/rb-169b.fallback.json.r16-480a1d11-7726-46b4-9e9a-20727e26aa16.finalize.tmp",
+              "tempPathCleaned": true
+            },
+            "completion": "NOT_CONFIRMED_DIRECTORY_FSYNC_FAILED_OR_SKIPPED",
+            "marker": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-170",
+      "name": "EXT-R15-07 fallback 최종 재읽기 불일치 — (a) rename 전 임시 파일 재읽기 불일치 → 교체 중단·1단계 PENDING 스냅샷 보존·임시 파일 정리·receipt(replaced=false·errorStage=TEMP_READBACK) (b) 교체 후 재읽기 불일치 → replaced=true 이나 postReplaceReadbackVerified=false·errorStage=POST_REPLACE_READBACK 를 receipt 에 사후 기록",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "tempReadbackMismatch": {
+            "pass": true,
+            "code": 2,
+            "snapshotPhase": "PROVISIONAL_BEFORE_VERIFICATION",
+            "receiptFinalize": {
+              "strategy": "TEMP_FILE_WRITE_FSYNC_READBACK_INODE_RECHECK_RENAME_ATOMIC_REPLACE",
+              "attempted": true,
+              "replaced": false,
+              "replacedAt": null,
+              "error": "FALLBACK_READBACK_MISMATCH",
+              "errorStage": "TEMP_READBACK",
+              "contentWritten": true,
+              "fileSynced": true,
+              "truncateVerified": true,
+              "readbackVerified": false,
+              "renameAttempted": false,
+              "directorySyncedAfterReplace": false,
+              "directorySyncError": null,
+              "postReplaceReadbackVerified": false,
+              "postReplaceReadbackStatus": "NOT_ATTEMPTED",
+              "postReplaceReadbackError": null,
+              "postReplaceBytes": null,
+              "postReplaceSha256": null,
+              "deadlineExceededDuring": null,
+              "startedAt": "2027-01-01T02:52:16.943Z",
+              "completedAt": "2027-01-01T02:52:16.953Z",
+              "tempPath": "/workspace/.tmp/d03_r17b/results/rb-r16b-post/rb-tmp/rb-170a.fallback.json.r16-051384d5-3d23-4d50-ba95-763d1ce69794.finalize.tmp",
+              "tempPathCleaned": true
+            },
+            "tempLeft": false
+          },
+          "postReplaceReadbackMismatch": {
+            "pass": true,
+            "code": 2,
+            "snapshotPhase": "FINAL_AFTER_DELIVERY",
+            "receiptFinalize": {
+              "strategy": "TEMP_FILE_WRITE_FSYNC_READBACK_INODE_RECHECK_RENAME_ATOMIC_REPLACE",
+              "attempted": true,
+              "replaced": true,
+              "replacedAt": "2027-01-01T02:52:17.042Z",
+              "error": "FALLBACK_POST_REPLACE_READBACK_MISMATCH",
+              "errorStage": "POST_REPLACE_READBACK",
+              "contentWritten": true,
+              "fileSynced": true,
+              "truncateVerified": true,
+              "readbackVerified": true,
+              "renameAttempted": true,
+              "directorySyncedAfterReplace": true,
+              "directorySyncError": null,
+              "postReplaceReadbackVerified": false,
+              "postReplaceReadbackStatus": "MISMATCH",
+              "postReplaceReadbackError": "FALLBACK_POST_REPLACE_READBACK_MISMATCH",
+              "postReplaceBytes": 6383,
+              "postReplaceSha256": "0f9bfd9d0154a39bbd99808fd18e05748137a3e4cf307fe5a9fca4d1b957e6ec",
+              "deadlineExceededDuring": null,
+              "startedAt": "2027-01-01T02:52:17.034Z",
+              "completedAt": "2027-01-01T02:52:17.053Z",
+              "tempPath": "/workspace/.tmp/d03_r17b/results/rb-r16b-post/rb-tmp/rb-170b.fallback.json.r16-d9bafa4a-1cd2-486d-aa52-c8867d24af01.finalize.tmp",
+              "tempPathCleaned": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-171",
+      "name": "EXT-R15-07 최종 파일 크기 조정 실패(임시 파일 ftruncate EIO 주입) — rename 전 중단·1단계 PENDING 스냅샷 보존·임시 파일 정리·receipt(replaced=false·errorStage=TEMP_TRUNCATE·truncateVerified=false)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "snapshotPhase": "PROVISIONAL_BEFORE_VERIFICATION",
+        "receiptFinalize": {
+          "strategy": "TEMP_FILE_WRITE_FSYNC_READBACK_INODE_RECHECK_RENAME_ATOMIC_REPLACE",
+          "attempted": true,
+          "replaced": false,
+          "replacedAt": null,
+          "error": "EIO",
+          "errorStage": "TEMP_TRUNCATE",
+          "contentWritten": true,
+          "fileSynced": false,
+          "truncateVerified": false,
+          "readbackVerified": false,
+          "renameAttempted": false,
+          "directorySyncedAfterReplace": false,
+          "directorySyncError": null,
+          "postReplaceReadbackVerified": false,
+          "postReplaceReadbackStatus": "NOT_ATTEMPTED",
+          "postReplaceReadbackError": null,
+          "postReplaceBytes": null,
+          "postReplaceSha256": null,
+          "deadlineExceededDuring": null,
+          "startedAt": "2027-01-01T02:52:17.134Z",
+          "completedAt": "2027-01-01T02:52:17.135Z",
+          "tempPath": "/workspace/.tmp/d03_r17b/results/rb-r16b-post/rb-tmp/rb-171.fallback.json.r16-6bc2bdb7-472f-431d-88f4-81d640c0f835.finalize.tmp",
+          "tempPathCleaned": true
+        },
+        "tempLeft": false
+      }
+    },
+    {
+      "id": "RB-172",
+      "name": "EXT-R15-07 stdout·stderr 실패 및 최종화(rename) 실패 동시 발생 — 원래 비정상 rc 2 보존·1단계 PENDING 스냅샷이 유효 JSON 으로 보존(파싱 가능·비즈니스 결과 유지)·receipt(replaced=false·errorStage=RENAME_ATOMIC_REPLACE)·임시 파일 정리·runId 일치·잔여 임시 파일 0",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "snapshotPhase": "PROVISIONAL_BEFORE_VERIFICATION",
+        "receiptFinalize": {
+          "strategy": "TEMP_FILE_WRITE_FSYNC_READBACK_INODE_RECHECK_RENAME_ATOMIC_REPLACE",
+          "attempted": true,
+          "replaced": false,
+          "replacedAt": null,
+          "error": "EIO",
+          "errorStage": "RENAME_ATOMIC_REPLACE",
+          "contentWritten": true,
+          "fileSynced": true,
+          "truncateVerified": true,
+          "readbackVerified": true,
+          "renameAttempted": true,
+          "directorySyncedAfterReplace": false,
+          "directorySyncError": null,
+          "postReplaceReadbackVerified": false,
+          "postReplaceReadbackStatus": "NOT_ATTEMPTED",
+          "postReplaceReadbackError": null,
+          "postReplaceBytes": null,
+          "postReplaceSha256": null,
+          "deadlineExceededDuring": null,
+          "startedAt": "2027-01-01T02:52:17.232Z",
+          "completedAt": "2027-01-01T02:52:17.241Z",
+          "tempPath": "/workspace/.tmp/d03_r17b/results/rb-r16b-post/rb-tmp/rb-172.fallback.json.r16-e652327c-5d65-4c27-968d-ea4e8c8ebd38.finalize.tmp",
+          "tempPathCleaned": true
+        },
+        "tempLeft": false,
+        "leftover": [],
+        "snapshotParseable": true
+      }
+    },
+    {
+      "id": "RB-173",
+      "name": "EXT-R15-08 최종 완전 쓰기 직후 마감 초과(stdout 단일 쓰기 지연 340ms·예산 600ms·stdout 하위 마감 300ms) — 마지막 쓰기가 마감 이후 완료된 사실을 검출(FULL_WRITE_COMPLETED_AFTER_DEADLINE·stdoutCompletedAfterDeadline=true·stdoutBytesWritten=기대 바이트)·stdout 1차 JSON 은 완료 미관측 필드를 null/UNKNOWN 으로 유지·fallback 최종 스냅샷·receipt 원자 교체·rc 2 보존",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "elapsedMs": 441,
+        "stdoutRd": {
+          "runId": "bfe81dfe-2822-4899-b600-1266a23119cc",
+          "primaryChannel": "stdout",
+          "fallbackConfigured": true,
+          "fallbackPath": "/workspace/.tmp/d03_r17b/results/rb-r16b-post/rb-tmp/rb-173.fallback.json",
+          "deliveryTimeoutMs": 600,
+          "deliveryBudgetMs": 600,
+          "deadlineContract": "COOPERATIVE_SOFT_DEADLINE",
+          "deadlineBoundary": {
+            "comparator": ">=",
+            "equality": "REACHED",
+            "completionStatusAtEquality": "EXCEEDED"
+          },
+          "reportGraceMs": 1000,
+          "deliveryStartedAt": "2027-01-01T02:52:17.313Z",
+          "channel": "stdout",
+          "snapshotPhase": "PRIMARY_SNAPSHOT_BEFORE_STDOUT_WRITE",
+          "snapshotAt": "2027-01-01T02:52:17.313Z",
+          "elapsedUntilSnapshotMs": 0,
+          "deliveryDeadlineAt": "2027-01-01T02:52:17.913Z",
+          "stdoutDeadlineMs": 300,
+          "deliveryElapsedMs": null,
+          "deliveryDeadlineExceeded": null,
+          "completedAt": null,
+          "totalDeliveryElapsedMs": null,
+          "deadlineStatus": "UNKNOWN_AT_STDOUT_SNAPSHOT",
+          "completionObservation": "NOT_OBSERVABLE_BEFORE_STDOUT_WRITE_COMPLETES"
+        },
+        "stdoutWritten": 5231,
+        "stdoutExpected": 5231,
+        "stdoutReceivedBytes": 5231,
+        "stdoutWriteCompletedAt": "2027-01-01T02:52:17.657Z",
+        "stdoutDeadlineAbs": 1798771937613,
+        "fbStdout": {
+          "stdoutError": "DELIVERY_TIMEOUT",
+          "stage": "FULL_WRITE_COMPLETED_AFTER_DEADLINE",
+          "after": true
+        },
+        "receiptReplaced": true,
+        "receiptCompletion": {
+          "observedAt": "2027-01-01T02:52:17.689Z",
+          "completedAt": "2027-01-01T02:52:17.689Z",
+          "totalDeliveryElapsedMs": 376,
+          "deliveryDeadlineExceededAtCompletion": false,
+          "deadlineStatus": "WITHIN_BUDGET",
+          "deadlineBoundaryContract": {
+            "comparator": ">=",
+            "equality": "REACHED",
+            "completionStatusAtEquality": "EXCEEDED",
+            "stageEntryRule": "BLOCKED_WHEN_DEADLINE_REACHED",
+            "hardDeadlineGuaranteed": false
+          },
+          "stdoutWritten": false,
+          "stderrWritten": true,
+          "delivered": true,
+          "durableScope": "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+          "finalSnapshotDurability": "DIRECTORY_FSYNC_OBSERVED_AFTER_REPLACE",
+          "finalizationObservation": {
+            "finalizeStartedAt": "2027-01-01T02:52:17.669Z",
+            "finalizeCompletedAt": "2027-01-01T02:52:17.689Z",
+            "deliveryElapsedBeforeFinalizeMs": 356,
+            "finalizationElapsedMs": 20,
+            "note": "finalizationElapsedMs = totalDeliveryElapsedMs − deliveryElapsedMs(최종화 직전 스냅샷 경과). 기능 계약과 성능 임계값(100ms·200ms 등)은 분리해 판정한다."
+          },
+          "externalVerificationRequired": true
+        }
+      }
+    },
+    {
+      "id": "RB-174",
+      "name": "EXT-R15-08 동기화 중 마감 초과 — (a) 최종화 임시 파일 fsync 가 마감을 넘겨 완료(700ms 지연·예산 600ms) → rename 진입 금지·1단계 PENDING 스냅샷 보존·receipt(deadlineExceededDuring=TEMP_FSYNC·replaced=false·deadlineStatus=EXCEEDED) (b) 1단계 fsync 지연 → 진행 중 스냅샷 완료 후 새 단계(stderr 쓰기·최종화) 진입 금지·receipt 에 초과 관찰·rc 2 보존·유예 안 종료",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "budgetMs": 600,
+        "cases": {
+          "finalizeTempFsyncSlow": {
+            "pass": true,
+            "code": 2,
+            "elapsedMs": 797,
+            "snapshotPhase": "PROVISIONAL_BEFORE_VERIFICATION",
+            "receiptFinalize": {
+              "strategy": "TEMP_FILE_WRITE_FSYNC_READBACK_INODE_RECHECK_RENAME_ATOMIC_REPLACE",
+              "attempted": true,
+              "replaced": false,
+              "replacedAt": null,
+              "error": "DELIVERY_TIMEOUT",
+              "errorStage": "TEMP_FSYNC",
+              "contentWritten": true,
+              "fileSynced": true,
+              "truncateVerified": true,
+              "readbackVerified": false,
+              "renameAttempted": false,
+              "directorySyncedAfterReplace": false,
+              "directorySyncError": null,
+              "postReplaceReadbackVerified": false,
+              "postReplaceReadbackStatus": "NOT_ATTEMPTED",
+              "postReplaceReadbackError": null,
+              "postReplaceBytes": null,
+              "postReplaceSha256": null,
+              "deadlineExceededDuring": "TEMP_FSYNC",
+              "startedAt": "2027-01-01T02:52:17.777Z",
+              "completedAt": "2027-01-01T02:52:18.489Z",
+              "tempPath": "/workspace/.tmp/d03_r17b/results/rb-r16b-post/rb-tmp/rb-174a.fallback.json.r16-4e5129bc-2316-42be-8a51-2808f9fa6c97.finalize.tmp",
+              "tempPathCleaned": true
+            },
+            "completion": {
+              "observedAt": "2027-01-01T02:52:18.489Z",
+              "completedAt": "2027-01-01T02:52:18.489Z",
+              "totalDeliveryElapsedMs": 728,
+              "deliveryDeadlineExceededAtCompletion": true,
+              "deadlineStatus": "EXCEEDED",
+              "deadlineBoundaryContract": {
+                "comparator": ">=",
+                "equality": "REACHED",
+                "completionStatusAtEquality": "EXCEEDED",
+                "stageEntryRule": "BLOCKED_WHEN_DEADLINE_REACHED",
+                "hardDeadlineGuaranteed": false
+              },
+              "stdoutWritten": false,
+              "stderrWritten": false,
+              "delivered": true,
+              "durableScope": "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+              "finalSnapshotDurability": "UNCHANGED_PROVISIONAL_SNAPSHOT",
+              "finalizationObservation": {
+                "finalizeStartedAt": "2027-01-01T02:52:17.777Z",
+                "finalizeCompletedAt": "2027-01-01T02:52:18.489Z",
+                "deliveryElapsedBeforeFinalizeMs": 16,
+                "finalizationElapsedMs": 712,
+                "note": "finalizationElapsedMs = totalDeliveryElapsedMs − deliveryElapsedMs(최종화 직전 스냅샷 경과). 기능 계약과 성능 임계값(100ms·200ms 등)은 분리해 판정한다."
+              },
+              "externalVerificationRequired": true
+            },
+            "tempLeft": false
+          },
+          "stage1FsyncSlow": {
+            "pass": true,
+            "code": 2,
+            "elapsedMs": 784,
+            "snapshotPhase": "PROVISIONAL_BEFORE_VERIFICATION",
+            "stage1Exceeded": "FILE_FSYNC",
+            "finalizeDeadlineExceeded": "BEFORE_ENTRY",
+            "stderr": {
+              "written": false,
+              "stage": "PRE_WRITE_ENTRY_BEFORE_DEADLINE_CHECK"
+            },
+            "completion": {
+              "observedAt": "2027-01-01T02:52:19.279Z",
+              "completedAt": "2027-01-01T02:52:19.279Z",
+              "totalDeliveryElapsedMs": 716,
+              "deliveryDeadlineExceededAtCompletion": true,
+              "deadlineStatus": "EXCEEDED",
+              "deadlineBoundaryContract": {
+                "comparator": ">=",
+                "equality": "REACHED",
+                "completionStatusAtEquality": "EXCEEDED",
+                "stageEntryRule": "BLOCKED_WHEN_DEADLINE_REACHED",
+                "hardDeadlineGuaranteed": false
+              },
+              "stdoutWritten": false,
+              "stderrWritten": false,
+              "delivered": true,
+              "durableScope": "PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE",
+              "finalSnapshotDurability": "UNCHANGED_PROVISIONAL_SNAPSHOT",
+              "finalizationObservation": {
+                "finalizeStartedAt": "2027-01-01T02:52:19.279Z",
+                "finalizeCompletedAt": "2027-01-01T02:52:19.279Z",
+                "deliveryElapsedBeforeFinalizeMs": 716,
+                "finalizationElapsedMs": 0,
+                "note": "finalizationElapsedMs = totalDeliveryElapsedMs − deliveryElapsedMs(최종화 직전 스냅샷 경과). 기능 계약과 성능 임계값(100ms·200ms 등)은 분리해 판정한다."
+              },
+              "externalVerificationRequired": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-175",
+      "name": "EXT-R15-08 전달 경과시간과 외부 관측값 비교 — (a) stdout 정상 성공: 1차 JSON 은 deliveryElapsedMs/deliveryDeadlineExceeded=null·completedAt/totalDeliveryElapsedMs=null·deadlineStatus=UNKNOWN_AT_STDOUT_SNAPSHOT, 실측 snapshotAt·elapsedUntilSnapshotMs 일치·외부 경과 ≥ 스냅샷 경과 (b) fallback 경로: receipt completedAt−deliveryStartedAt = totalDeliveryElapsedMs ≤ 외부 관측 경과·최종 스냅샷은 완료 미관측(null) 유지",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "stdoutSuccess": {
+            "pass": true,
+            "code": 2,
+            "elapsedUntilSnapshotMs": 0,
+            "externalElapsedMs": 63,
+            "deadlineStatus": "UNKNOWN_AT_STDOUT_SNAPSHOT",
+            "completedAt": null,
+            "totalDeliveryElapsedMs": null
+          },
+          "fallbackReceiptVsExternal": {
+            "pass": true,
+            "functionalContractSatisfied": true,
+            "performanceThresholdSatisfied": true,
+            "finalizationMs": 18,
+            "performanceThresholds": {
+              "finalizationTargetMs": 100
+            },
+            "code": 2,
+            "totalDeliveryElapsedMs": 33,
+            "externalElapsedMs": 99,
+            "snapshotElapsed": 15,
+            "snapshotCompletedAt": null,
+            "receiptCompletedAt": "2027-01-01T02:52:19.450Z",
+            "receiptAssembledAt": "2027-01-01T02:52:19.450Z",
+            "deadlineStatus": "WITHIN_BUDGET"
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-176",
+      "name": "EXT-R15-08 기존 실패 종료코드의 전달 실패 시 보존 — stdout·stderr·fallback 디렉터리 부재로 전달 전면 실패해도 원래 비정상 종료코드를 rc 7 로 덮지 않는다: rc 3(격리 차단) 유지·rc 2(봉투 잔존) 유지·rc 1(상태 계약 위반 강제) 유지·DB 무변경",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "rc3Preserved": {
+            "pass": true,
+            "code": 3,
+            "envLeft": 1,
+            "rowId": 1
+          },
+          "rc2Preserved": {
+            "pass": true,
+            "code": 2
+          },
+          "rc1Preserved": {
+            "pass": true,
+            "code": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "RB-177",
+      "name": "EXT-R15-08 정상 결과 기록 후 runId 기반 재대조 — (a) stdout 성공 downgrade: stdout runId=resultDelivery.runId=백업 runId=완료 기록 runId·백업 sha 일치·이후 읽기 전용 check rc 0(봉투 0) (b) fallback 경로: 최종 스냅샷·receipt·stderr·백업·완료 기록 runId 동일·receipt 교체 확인·재대조 일치",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "cases": {
+          "stdoutRunIdReconcile": {
+            "pass": true,
+            "code": 0,
+            "runId": "38c85cea-f601-4e2c-8c26-acc210122fc1",
+            "backupRunId": "38c85cea-f601-4e2c-8c26-acc210122fc1",
+            "recordRunId": "38c85cea-f601-4e2c-8c26-acc210122fc1",
+            "chkAfter": 0,
+            "observedEnvelopeCount": 0
+          },
+          "fallbackRunIdReconcile": {
+            "pass": true,
+            "code": 0,
+            "runId": "9bfe04c1-74df-4833-980d-5970b700be5b",
+            "stderrRunId": "9bfe04c1-74df-4833-980d-5970b700be5b",
+            "receiptRunId": "9bfe04c1-74df-4833-980d-5970b700be5b",
+            "backupRunId": "9bfe04c1-74df-4833-980d-5970b700be5b",
+            "recordRunId": "9bfe04c1-74df-4833-980d-5970b700be5b",
+            "chkAfter": 0,
+            "observedEnvelopeCount": 0
+          }
+        }
+      }
+    }
+  ],
+  "summary": {
+    "total": 18,
+    "pass": 18,
+    "fail": 0,
+    "failed": []
+  }
+}

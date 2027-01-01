@@ -1,0 +1,702 @@
+{
+  "phase": "post",
+  "guard": "/workspace/.tmp/d03_r17g/scripts/rollback_guard.mjs",
+  "guardSha256": "92a1ee18cd1e3b1436aecfb14017746249c279cd06ecd1ca3a107155be4e8015",
+  "modulePath": "/workspace/.tmp/d03_r17g/dart/artifacts/api-server/dist/lib/correction-history-snapshot.mjs",
+  "startedAt": "2027-01-01T03:43:39.936Z",
+  "finishedAt": "2027-01-01T03:43:43.357Z",
+  "elapsedMs": 3413.495,
+  "checks": [
+    {
+      "id": "RB-178",
+      "name": "EXT-R16-04 교체 성공·재읽기 실패(post-replace 재읽기 EIO 주입) — 예상값(intended=파일 sha)과 실제 관측을 분리: replacementObserved=true·readbackStatus=UNAVAILABLE·observedSha256=null(예상값으로 채우지 않음)·errorStage=POST_REPLACE_READBACK, 소비자는 READBACK_STATUS_UNAVAILABLE·RECEIPT_OBSERVED_SHA_NULL 로 거부(accepted=false)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "fbPhase": "FINAL_AFTER_DELIVERY",
+        "intended": {
+          "phase": "FINAL_AFTER_DELIVERY",
+          "sha256": "83c351939c4eebb603c4b9a81f520087b5f68926a28ec8a219b5679d27558460",
+          "bytes": 6377
+        },
+        "disk": {
+          "replacementObserved": true,
+          "observedSha256": null,
+          "observedBytes": null,
+          "readbackStatus": "UNAVAILABLE",
+          "readbackError": "EIO",
+          "observationMethod": "RAW_BYTE_REREAD_AFTER_REPLACE"
+        },
+        "finalize": {
+          "strategy": "TEMP_FILE_WRITE_FSYNC_READBACK_INODE_RECHECK_RENAME_ATOMIC_REPLACE",
+          "attempted": true,
+          "replaced": true,
+          "replacedAt": "2027-01-01T03:43:40.096Z",
+          "error": "POST_REPLACE_READBACK_FAILED:EIO",
+          "errorStage": "POST_REPLACE_READBACK",
+          "contentWritten": true,
+          "fileSynced": true,
+          "truncateVerified": true,
+          "readbackVerified": true,
+          "renameAttempted": true,
+          "directorySyncedAfterReplace": true,
+          "directorySyncError": null,
+          "postReplaceReadbackVerified": false,
+          "postReplaceReadbackStatus": "UNAVAILABLE",
+          "postReplaceReadbackError": "EIO",
+          "postReplaceBytes": null,
+          "postReplaceSha256": null,
+          "deadlineExceededDuring": null,
+          "startedAt": "2027-01-01T03:43:40.065Z",
+          "completedAt": "2027-01-01T03:43:40.108Z",
+          "tempPath": "/workspace/.tmp/d03_r17g/results/rb-r17b-fs/rb-tmp/rb-178.fallback.json.r16-e46357d5-2e31-45b3-8519-d34114b2f11d.finalize.tmp",
+          "tempPathCleaned": true
+        },
+        "oldFields": {
+          "snapshotNowOnDisk": null,
+          "snapshotNowOnDiskSha256": null
+        },
+        "fileSha": "83c351939c4eebb603c4b9a81f520087b5f68926a28ec8a219b5679d27558460",
+        "consumerVerdict": "REJECTED",
+        "consumerReasons": [
+          "READBACK_STATUS_UNAVAILABLE",
+          "POST_REPLACE_READBACK_NOT_VERIFIED",
+          "RECEIPT_OBSERVED_SHA_NULL"
+        ],
+        "preEvidence": "제거됨"
+      },
+      "startedAt": "2027-01-01T03:43:39.970Z",
+      "finishedAt": "2027-01-01T03:43:40.168Z",
+      "order": 1
+    },
+    {
+      "id": "RB-179",
+      "name": "EXT-R16-04 교체 성공·내용 불일치(교체 후 재읽기 바이트 변조 주입) — intended.sha256(=디스크 파일 sha)과 disk.observedSha256(실제 읽은 변조 바이트 지문)이 서로 다른 필드로 분리·readbackStatus=MISMATCH·replacementObserved=true, 소비자는 MISMATCH·NOT_INTENDED·STALE 로 거부",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "intended": {
+          "phase": "FINAL_AFTER_DELIVERY",
+          "sha256": "c1c638be95f2f425cb651f41dfcb471f253e5d41ebed07c8b316ed3b4d1e5c75",
+          "bytes": 6377
+        },
+        "disk": {
+          "replacementObserved": true,
+          "observedSha256": "78d7c2386be8b4faac4bc7a80c9897b13f67fba517818330eab7c3c7d66f2295",
+          "observedBytes": 6377,
+          "readbackStatus": "MISMATCH",
+          "readbackError": "FALLBACK_POST_REPLACE_READBACK_MISMATCH",
+          "observationMethod": "RAW_BYTE_REREAD_AFTER_REPLACE"
+        },
+        "fileSha": "c1c638be95f2f425cb651f41dfcb471f253e5d41ebed07c8b316ed3b4d1e5c75",
+        "oldFields": {
+          "snapshotNowOnDisk": null,
+          "snapshotNowOnDiskSha256": null
+        },
+        "consumerVerdict": "REJECTED",
+        "consumerReasons": [
+          "READBACK_STATUS_MISMATCH",
+          "POST_REPLACE_READBACK_NOT_VERIFIED",
+          "RECEIPT_OBSERVED_NOT_INTENDED",
+          "SNAPSHOT_STALE_VS_RECEIPT_OBSERVATION"
+        ]
+      },
+      "startedAt": "2027-01-01T03:43:40.171Z",
+      "finishedAt": "2027-01-01T03:43:40.323Z",
+      "order": 2
+    },
+    {
+      "id": "RB-180",
+      "name": "EXT-R16-04·05 교체 전 원본 신원 불일치(교체 직전 재확인에서 다른 inode 관측 주입) — initial=MATCHED·preReplace=MISMATCHED 분리, rename 미시도·replaced=false, provisional.readbackStatus=UNKNOWN·observedSha256=null(identityVerified=false)로 기존 스냅샷 보존을 확정하지 않음, 소비자 거부",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "fbPhase": "PROVISIONAL_BEFORE_VERIFICATION",
+        "identityChecks": {
+          "initial": "MATCHED",
+          "preReplace": "MISMATCHED",
+          "initialDetail": {
+            "state": "MATCHED",
+            "checkedAt": 1798775020403,
+            "expected": {
+              "dev": 65074,
+              "ino": 1081702
+            },
+            "observed": {
+              "dev": 65074,
+              "ino": 1081702
+            },
+            "error": null
+          },
+          "preReplaceDetail": {
+            "state": "MISMATCHED",
+            "checkedAt": 1798775020415,
+            "expected": {
+              "dev": 65074,
+              "ino": 1081702
+            },
+            "observed": {
+              "dev": 65074,
+              "ino": 1081703
+            },
+            "error": null
+          }
+        },
+        "finalize": {
+          "replaced": false,
+          "error": "FINALIZE_TARGET_CHANGED",
+          "errorStage": "TARGET_IDENTITY_RECHECK_BEFORE_RENAME"
+        },
+        "disk": {
+          "replacementObserved": false,
+          "observedSha256": null,
+          "observedBytes": null,
+          "readbackStatus": "NOT_ATTEMPTED",
+          "readbackError": null,
+          "observationMethod": "NOT_ATTEMPTED_REPLACEMENT_NOT_OBSERVED"
+        },
+        "provisional": {
+          "expectedSha256": "22b0b9e928f550095410dc3e979932f23d951e2c87ea0aef942ef6df9c419a55",
+          "observedSha256": null,
+          "observedBytes": null,
+          "readbackStatus": "UNKNOWN",
+          "identityVerified": false,
+          "error": null,
+          "observationMethod": "SKIPPED_TARGET_IDENTITY_NOT_CONFIRMED"
+        },
+        "leftoverTemp": [],
+        "consumerVerdict": "REJECTED",
+        "consumerReasons": [
+          "SNAPSHOT_PHASE_NOT_FINAL:PROVISIONAL_BEFORE_VERIFICATION",
+          "RECEIPT_FINALIZE_NOT_REPLACED",
+          "REPLACEMENT_NOT_OBSERVED",
+          "PRE_REPLACE_TARGET_IDENTITY_NOT_MATCHED:MISMATCHED",
+          "READBACK_STATUS_NOT_ATTEMPTED",
+          "POST_REPLACE_READBACK_NOT_VERIFIED",
+          "RECEIPT_OBSERVED_SHA_NULL",
+          "SNAPSHOT_CONTENT_NOT_INTENDED",
+          "SNAPSHOT_BYTES_NOT_INTENDED",
+          "DURABILITY_DIRECTORY_FSYNC_NOT_CONFIRMED"
+        ]
+      },
+      "startedAt": "2027-01-01T03:43:40.325Z",
+      "finishedAt": "2027-01-01T03:43:40.455Z",
+      "order": 3
+    },
+    {
+      "id": "RB-181",
+      "name": "EXT-R16-05 임시 파일 쓰기 실패(ENOSPC 주입) — 최초 신원 검사 MATCHED 와 별도로 교체 직전 최종 신원 검사는 NOT_ATTEMPTED(checkedAt=null)로 표시(단일 불리언 targetInodeRechecked 제거), provisional 직접 재읽기 MATCH(디스크 파일 sha)·final 은 NOT_ATTEMPTED, 소비자 거부",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "identityChecks": {
+          "initial": "MATCHED",
+          "preReplace": "NOT_ATTEMPTED"
+        },
+        "preReplaceDetail": {
+          "state": "NOT_ATTEMPTED",
+          "checkedAt": null,
+          "expected": {
+            "dev": 65074,
+            "ino": 1081712
+          },
+          "observed": null,
+          "error": null
+        },
+        "oldTargetInodeRechecked": null,
+        "disk": {
+          "replacementObserved": false,
+          "observedSha256": null,
+          "observedBytes": null,
+          "readbackStatus": "NOT_ATTEMPTED",
+          "readbackError": null,
+          "observationMethod": "NOT_ATTEMPTED_REPLACEMENT_NOT_OBSERVED"
+        },
+        "provisional": {
+          "expectedSha256": "645731a8b10aaac355a4ff1211e8bcf76f32cca74d9f91f3aac17b87db7fd6f7",
+          "observedSha256": "645731a8b10aaac355a4ff1211e8bcf76f32cca74d9f91f3aac17b87db7fd6f7",
+          "observedBytes": 5961,
+          "readbackStatus": "MATCH",
+          "identityVerified": true,
+          "error": null,
+          "observationMethod": "DIRECT_REREAD_AFTER_FINALIZE_DID_NOT_REPLACE"
+        },
+        "fileSha": "645731a8b10aaac355a4ff1211e8bcf76f32cca74d9f91f3aac17b87db7fd6f7",
+        "consumerVerdict": "REJECTED",
+        "consumerReasons": [
+          "SNAPSHOT_PHASE_NOT_FINAL:PROVISIONAL_BEFORE_VERIFICATION",
+          "RECEIPT_FINALIZE_NOT_REPLACED",
+          "REPLACEMENT_NOT_OBSERVED",
+          "PRE_REPLACE_TARGET_IDENTITY_NOT_MATCHED:NOT_ATTEMPTED",
+          "READBACK_STATUS_NOT_ATTEMPTED",
+          "POST_REPLACE_READBACK_NOT_VERIFIED",
+          "RECEIPT_OBSERVED_SHA_NULL",
+          "SNAPSHOT_CONTENT_NOT_INTENDED",
+          "SNAPSHOT_BYTES_NOT_INTENDED",
+          "DURABILITY_DIRECTORY_FSYNC_NOT_CONFIRMED"
+        ]
+      },
+      "startedAt": "2027-01-01T03:43:40.458Z",
+      "finishedAt": "2027-01-01T03:43:40.569Z",
+      "order": 4
+    },
+    {
+      "id": "RB-182",
+      "name": "EXT-R16-05 교체 직전 최종 신원 재검사 stat 실패(EIO 주입) — initialTargetIdentity=MATCHED 와 별도로 preReplaceTargetIdentity=UNAVAILABLE(error=EIO·observed=null), replaced=false, provisional UNKNOWN·observedSha256=null, 소비자 거부",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "identityChecks": {
+          "initial": "MATCHED",
+          "preReplace": "UNAVAILABLE"
+        },
+        "preReplaceDetail": {
+          "state": "UNAVAILABLE",
+          "checkedAt": 1798775020658,
+          "expected": {
+            "dev": 65074,
+            "ino": 1081731
+          },
+          "observed": null,
+          "error": "EIO"
+        },
+        "finalize": {
+          "replaced": false,
+          "error": "FINALIZE_TARGET_STAT_FAILED:EIO",
+          "errorStage": "TARGET_IDENTITY_RECHECK_BEFORE_RENAME"
+        },
+        "disk": {
+          "replacementObserved": false,
+          "observedSha256": null,
+          "observedBytes": null,
+          "readbackStatus": "NOT_ATTEMPTED",
+          "readbackError": null,
+          "observationMethod": "NOT_ATTEMPTED_REPLACEMENT_NOT_OBSERVED"
+        },
+        "provisional": {
+          "expectedSha256": "0fbf7cd27e3a4ee19070609e99ef1f1b0680e42ae0c3404bb27922627ef8e178",
+          "observedSha256": null,
+          "observedBytes": null,
+          "readbackStatus": "UNKNOWN",
+          "identityVerified": false,
+          "error": null,
+          "observationMethod": "SKIPPED_TARGET_IDENTITY_NOT_CONFIRMED"
+        },
+        "consumerVerdict": "REJECTED",
+        "consumerReasons": [
+          "SNAPSHOT_PHASE_NOT_FINAL:PROVISIONAL_BEFORE_VERIFICATION",
+          "RECEIPT_FINALIZE_NOT_REPLACED",
+          "REPLACEMENT_NOT_OBSERVED",
+          "PRE_REPLACE_TARGET_IDENTITY_NOT_MATCHED:UNAVAILABLE",
+          "READBACK_STATUS_NOT_ATTEMPTED",
+          "POST_REPLACE_READBACK_NOT_VERIFIED",
+          "RECEIPT_OBSERVED_SHA_NULL",
+          "SNAPSHOT_CONTENT_NOT_INTENDED",
+          "SNAPSHOT_BYTES_NOT_INTENDED",
+          "DURABILITY_DIRECTORY_FSYNC_NOT_CONFIRMED"
+        ]
+      },
+      "startedAt": "2027-01-01T03:43:40.571Z",
+      "finishedAt": "2027-01-01T03:43:40.700Z",
+      "order": 5
+    },
+    {
+      "id": "RB-183",
+      "name": "EXT-R16-05 교체 후 디렉터리 fsync 실패(EIO 주입) — 내용 재읽기는 MATCH(observed=intended=파일 sha)이지만 durability.directoryFsyncAfterReplaceCompleted=false·finalSnapshotDurability=NOT_CONFIRMED…, 소비자는 CONTENT_OBSERVED_DURABILITY_UNCONFIRMED(accepted=false)로 정상 복구 완료로 승격하지 않음",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "durability": {
+          "tempFileFsyncCompleted": true,
+          "directoryFsyncAfterReplaceCompleted": false,
+          "postReplaceReadbackCompleted": true,
+          "postReplaceReadbackStatus": "MATCH",
+          "finalSnapshotDurability": "NOT_CONFIRMED_DIRECTORY_FSYNC_FAILED_OR_SKIPPED",
+          "externalConsumerVerificationCompleted": false,
+          "externalConsumerVerificationNote": "생산자는 외부 소비자의 검증 완료를 주장하지 않는다 — 소비자 판정은 별도 도구(r17b_receipt_consumer.mjs)의 몫이다."
+        },
+        "disk": {
+          "replacementObserved": true,
+          "observedSha256": "0b2d8fe0fe686b78a9452a015f727079928e129dbcc0ac6383c0c276b193fec8",
+          "observedBytes": 6377,
+          "readbackStatus": "MATCH",
+          "readbackError": null,
+          "observationMethod": "RAW_BYTE_REREAD_AFTER_REPLACE"
+        },
+        "completionDurability": "NOT_CONFIRMED_DIRECTORY_FSYNC_FAILED_OR_SKIPPED",
+        "consumerVerdict": "CONTENT_OBSERVED_DURABILITY_UNCONFIRMED",
+        "consumerReasons": [
+          "DURABILITY_DIRECTORY_FSYNC_NOT_CONFIRMED"
+        ]
+      },
+      "startedAt": "2027-01-01T03:43:40.702Z",
+      "finishedAt": "2027-01-01T03:43:40.823Z",
+      "order": 6
+    },
+    {
+      "id": "RB-184",
+      "name": "EXT-R16-05 마감 정확히 동일 시각(시계를 전달 마감 시각으로 고정 주입·예산 600ms) — 단일 경계 비교(instant >= deadline = REACHED): 경계에서 새 단계 진입 금지(stdout 쓰기 PRE_WRITE_ENTRY_BEFORE_DEADLINE_CHECK·stdout 0바이트)와 완료 상태 EXCEEDED 가 일치(deadlineStatus=EXCEEDED·deliveryDeadlineExceeded=true·elapsed=600), 전달 전면 실패로 rc 7 강제, 경계 함수 동일 시각 평가 REACHED→EXCEEDED",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "budgetMs": 600,
+        "code": 7,
+        "stdoutBytes": 0,
+        "marker": "ROLLBACK_GUARD_STDOUT_WRITE_FAILED:DELIVERY_TIMEOUT:exitCode=7:fallback=none:runId=c62743ae-dedf-40f0-aa0f-8029b6e8be05:stderrWritten=false:stderrError=DELIVERY_TIMEOUT:fallbackWritten=false:fallbackError=none:delivered=false:durable=false:deliveryFailed=true:exitCodeEnforcedByDelivery=true:directorySynced=false:deliveryElapsedMs=600:deliveryBudgetMs=600:deliveryDeadlineExceeded=true:finalizeError=none:durableScope=PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRITE:stdoutCompletedAfterDeadline=false:stdoutWriteStage=PRE_WRITE_ENTRY_BEFORE_DEADLINE_CHECK:finalizeAttempted=false:finalizeReplaced=false:finalizeErrorStage=none:finalizeDeadlineExceededDuring=none:finalizeDirectorySyncedAfterReplace=false:finalizePostReplaceReadbackVerified=false:receiptPath=none:receiptWritten=false:receiptError=none:completedAt=2027-01-01T03:43:41.485Z:totalDeliveryElapsedMs=600:deadlineStatus=EXCEEDED:deadlineContract=COOPERATIVE_SOFT_DEADLINE:deadlineBoundary=REACHED_AT_EQUALITY:receiptSchema=d03-rollback-guard-finalization-receipt-v2",
+        "boundarySourcePresent": true,
+        "equalityProbe": {
+          "reached": true,
+          "status": "EXCEEDED"
+        }
+      },
+      "startedAt": "2027-01-01T03:43:40.825Z",
+      "finishedAt": "2027-01-01T03:43:40.892Z",
+      "order": 7
+    },
+    {
+      "id": "RB-185",
+      "name": "EXT-R16-M04 최종화 100ms 초과(최종화 fsync 150ms 지연 주입·예산 30000ms) — 기능 계약(교체·재읽기 MATCH·지문 일치·시각 관계·WITHIN_BUDGET)은 충족, 성능 임계값 100ms 만 미충족(performanceThreshold100msSatisfied=false·200ms=true)으로 분리 기록 — 기대 완화 아님·소프트 마감 정상(deadlineExceededDuring=null)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "finalizationObservation": {
+          "finalizeStartedAt": "2027-01-01T03:43:40.963Z",
+          "finalizeCompletedAt": "2027-01-01T03:43:41.140Z",
+          "deliveryElapsedBeforeFinalizeMs": 14,
+          "finalizationElapsedMs": 177,
+          "note": "finalizationElapsedMs = totalDeliveryElapsedMs − deliveryElapsedMs(최종화 직전 스냅샷 경과). 기능 계약과 성능 임계값(100ms·200ms 등)은 분리해 판정한다."
+        },
+        "functionalContractSatisfied": true,
+        "performanceThresholds": {
+          "100": false,
+          "200": true
+        },
+        "completion": {
+          "deadlineStatus": "WITHIN_BUDGET",
+          "deliveryDeadlineExceededAtCompletion": false,
+          "totalDeliveryElapsedMs": 191
+        },
+        "consumerVerdict": "CONFIRMED_FINAL_SNAPSHOT"
+      },
+      "startedAt": "2027-01-01T03:43:40.894Z",
+      "finishedAt": "2027-01-01T03:43:41.185Z",
+      "order": 8
+    },
+    {
+      "id": "RB-186",
+      "name": "EXT-R16-M04 최종화 200ms 초과(최종화 fsync 260ms 지연 주입·예산 30000ms) — 100ms·200ms 성능 임계값은 모두 미충족으로 기록되지만 소프트 마감 예산 안이므로 정상 소프트 마감 판정(WITHIN_BUDGET·deadlineExceededDuring=null·기능 계약 충족·소비자 CONFIRMED_FINAL_SNAPSHOT)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "finalizationObservation": {
+          "finalizeStartedAt": "2027-01-01T03:43:41.260Z",
+          "finalizeCompletedAt": "2027-01-01T03:43:41.537Z",
+          "deliveryElapsedBeforeFinalizeMs": 15,
+          "finalizationElapsedMs": 277,
+          "note": "finalizationElapsedMs = totalDeliveryElapsedMs − deliveryElapsedMs(최종화 직전 스냅샷 경과). 기능 계약과 성능 임계값(100ms·200ms 등)은 분리해 판정한다."
+        },
+        "functionalContractSatisfied": true,
+        "performanceThresholds": {
+          "100": false,
+          "200": false
+        },
+        "completion": {
+          "deadlineStatus": "WITHIN_BUDGET",
+          "deliveryDeadlineExceededAtCompletion": false,
+          "totalDeliveryElapsedMs": 292
+        },
+        "consumerVerdict": "CONFIRMED_FINAL_SNAPSHOT"
+      },
+      "startedAt": "2027-01-01T03:43:41.186Z",
+      "finishedAt": "2027-01-01T03:43:41.577Z",
+      "order": 9
+    },
+    {
+      "id": "RB-187",
+      "name": "EXT-R16-05 최종화 마감 초과(최종화 fsync 700ms 지연·예산 600ms) — 초과 관측(deadlineExceededDuring=TEMP_FSYNC·error=DELIVERY_TIMEOUT)과 완료 상태(deadlineStatus=EXCEEDED·deliveryDeadlineExceededAtCompletion=true·total>=600) 일치, replaced=false·replacementObserved=false·provisional 직접 재읽기 MATCH, 스냅샷 내부 상태도 elapsed>=budget⇔EXCEEDED 로 일치, 소비자 거부",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "budgetMs": 600,
+        "code": 2,
+        "snapshotPhase": "PROVISIONAL_BEFORE_VERIFICATION",
+        "finalize": {
+          "replaced": false,
+          "deadlineExceededDuring": "TEMP_FSYNC",
+          "error": "DELIVERY_TIMEOUT",
+          "errorStage": "TEMP_FSYNC",
+          "fileSynced": true
+        },
+        "completion": {
+          "deadlineStatus": "EXCEEDED",
+          "deliveryDeadlineExceededAtCompletion": true,
+          "totalDeliveryElapsedMs": 726
+        },
+        "snapshotDelivery": {
+          "deliveryElapsedMs": 4,
+          "deadlineStatus": "WITHIN_BUDGET_AT_SNAPSHOT",
+          "deliveryDeadlineExceeded": false
+        },
+        "disk": {
+          "replacementObserved": false,
+          "observedSha256": null,
+          "observedBytes": null,
+          "readbackStatus": "NOT_ATTEMPTED",
+          "readbackError": null,
+          "observationMethod": "NOT_ATTEMPTED_REPLACEMENT_NOT_OBSERVED"
+        },
+        "provisional": {
+          "expectedSha256": "fdd71fe77654bc3209fb14d5d44b9afbecea66a5dd2fa503fc091a394cc17257",
+          "observedSha256": "fdd71fe77654bc3209fb14d5d44b9afbecea66a5dd2fa503fc091a394cc17257",
+          "observedBytes": 5955,
+          "readbackStatus": "MATCH",
+          "identityVerified": true,
+          "error": null,
+          "observationMethod": "DIRECT_REREAD_AFTER_FINALIZE_DID_NOT_REPLACE"
+        },
+        "consumerVerdict": "REJECTED",
+        "consumerReasons": [
+          "SNAPSHOT_PHASE_NOT_FINAL:PROVISIONAL_BEFORE_VERIFICATION",
+          "RECEIPT_FINALIZE_NOT_REPLACED",
+          "REPLACEMENT_NOT_OBSERVED",
+          "PRE_REPLACE_TARGET_IDENTITY_NOT_MATCHED:NOT_ATTEMPTED",
+          "READBACK_STATUS_NOT_ATTEMPTED",
+          "POST_REPLACE_READBACK_NOT_VERIFIED",
+          "RECEIPT_OBSERVED_SHA_NULL",
+          "SNAPSHOT_CONTENT_NOT_INTENDED",
+          "SNAPSHOT_BYTES_NOT_INTENDED",
+          "DURABILITY_DIRECTORY_FSYNC_NOT_CONFIRMED"
+        ]
+      },
+      "startedAt": "2027-01-01T03:43:41.579Z",
+      "finishedAt": "2027-01-01T03:43:42.400Z",
+      "order": 10
+    },
+    {
+      "id": "RB-188",
+      "name": "EXT-R16-04 receipt 작성 실패(ENOSPC 주입) — 스냅샷은 최종 단계(FINAL_AFTER_DELIVERY)지만 자기 인증 없음(finalizationSelfCertified=false·fallbackFinalized 없음·completedAt/total null), 부분 receipt 파일 제거(receiptWritten=false·receiptError=ENOSPC), 소비자는 RECEIPT_MISSING 으로 거부 — 완료 증거 임의 승격 금지",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "receiptPath": "/workspace/.tmp/d03_r17g/results/rb-r17b-fs/rb-tmp/rb-188.fallback.json.f062bec0-ba69-46d8-bbd3-d49c81fceb9e.receipt.json",
+        "receiptExists": false,
+        "fbPhase": "FINAL_AFTER_DELIVERY",
+        "selfCertified": false,
+        "fallbackFinalizedPresent": false,
+        "marker": "ROLLBACK_GUARD_STDOUT_WRITE_FAILED:ENOSPC:exitCode=2:fallback=/workspace/.tmp/d03_r17g/results/rb-r17b-fs/rb-tmp/rb-188.fallback.json:runId=f062bec0-ba69-46d8-bbd3-d49c81fceb9e:stderrWritten=true:stderrError=none:fallbackWritten=true:fallbackError=none:delivered=true:durable=true:deliveryFailed=false:exitCodeEnforcedByDelivery=false:directorySynced=true:deliveryElapsedMs=35:deliveryBudgetMs=30000:deliveryDeadlineExceeded=false:finalizeError=none:durableScope=PROVISIONAL_SNAPSHOT_AFTER_STAGE1_WRI",
+        "consumerVerdict": "REJECTED",
+        "consumerReasons": [
+          "RECEIPT_MISSING"
+        ]
+      },
+      "startedAt": "2027-01-01T03:43:42.402Z",
+      "finishedAt": "2027-01-01T03:43:42.520Z",
+      "order": 11
+    },
+    {
+      "id": "RB-189",
+      "name": "EXT-R16-04 receipt와 실제 스냅샷 불일치 → 소비자 거부 — (대조) 정상 receipt·스냅샷은 CONFIRMED_FINAL_SNAPSHOT(accepted=true, exit 0), (a) 스냅샷 바이트 사후 변조 시 STALE·NOT_INTENDED·BYTES_NOT_INTENDED 로 거부, (b) observedSha256 만 바꾼 위조 receipt 도 NOT_INTENDED·STALE 로 거부",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "code": 2,
+        "fileSha": "66d8cb92eef80c8699ac8205dac593f3676ba20ddfdbb4f0290b0add14c73c5c",
+        "baseline": {
+          "code": 0,
+          "verdict": "CONFIRMED_FINAL_SNAPSHOT",
+          "reasons": []
+        },
+        "tampered": {
+          "code": 3,
+          "verdict": "REJECTED",
+          "reasons": [
+            "SNAPSHOT_STALE_VS_RECEIPT_OBSERVATION",
+            "SNAPSHOT_CONTENT_NOT_INTENDED",
+            "SNAPSHOT_BYTES_NOT_INTENDED"
+          ]
+        },
+        "forgedReceipt": {
+          "code": 3,
+          "verdict": "REJECTED",
+          "reasons": [
+            "RECEIPT_OBSERVED_NOT_INTENDED",
+            "SNAPSHOT_STALE_VS_RECEIPT_OBSERVATION"
+          ]
+        }
+      },
+      "startedAt": "2027-01-01T03:43:42.522Z",
+      "finishedAt": "2027-01-01T03:43:42.685Z",
+      "order": 12
+    },
+    {
+      "id": "RB-190",
+      "name": "EXT-R16-05 잘못된 실행 신원 결합 → 소비자 재대조 실패 — (대조) 자기 실행(runId) 결합은 CONFIRMED_FINAL_SNAPSHOT, (a) receipt.runId 를 다른 실행 runId 로 바꾸면 RUN_ID_RECEIPT_DELIVERY_MISMATCH·RUN_ID_SNAPSHOT_MISMATCH 로 거부, (b) 다른 실행의 스냅샷을 결합하면 RUN_ID_SNAPSHOT_MISMATCH·RUN_ID_SNAPSHOT_DELIVERY_MISMATCH 로 거부, (c) 기대 실행 ID 불일치도 거부",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "runIdA": "98835cc9-8291-4c49-82fd-97eb998ea35c",
+        "runIdB": "33eba984-e7bd-4f48-b5c8-3e8894ff071c",
+        "baseline": {
+          "code": 0,
+          "verdict": "CONFIRMED_FINAL_SNAPSHOT"
+        },
+        "wrongReceiptRunId": {
+          "code": 3,
+          "verdict": "REJECTED",
+          "reasons": [
+            "RUN_ID_RECEIPT_DELIVERY_MISMATCH",
+            "RUN_ID_SNAPSHOT_MISMATCH",
+            "RUN_ID_SNAPSHOT_DELIVERY_MISMATCH"
+          ]
+        },
+        "crossBound": {
+          "code": 3,
+          "verdict": "REJECTED",
+          "reasons": [
+            "RECEIPT_PATH_NOT_REFERENCED_BY_SNAPSHOT",
+            "RUN_ID_SNAPSHOT_MISMATCH",
+            "RUN_ID_SNAPSHOT_DELIVERY_MISMATCH",
+            "SNAPSHOT_STALE_VS_RECEIPT_OBSERVATION",
+            "SNAPSHOT_CONTENT_NOT_INTENDED"
+          ]
+        },
+        "expectMismatch": {
+          "code": 3,
+          "verdict": "REJECTED",
+          "reasons": [
+            "RUN_ID_EXPECTED_MISMATCH"
+          ]
+        }
+      },
+      "startedAt": "2027-01-01T03:43:42.687Z",
+      "finishedAt": "2027-01-01T03:43:42.985Z",
+      "order": 13
+    },
+    {
+      "id": "RB-191",
+      "name": "EXT-R16-M03 실제 실행 시작·종료 시각 기록 순서 불변조건 — startedAt 은 시험 시작 시점(첫 check 이전·모든 receipt completedAt 이전), 각 check 는 startedAt<=finishedAt·이전 check 종료 이후 순차 실행, 지금 시각은 마지막 check 종료 이후, elapsedMs 는 단조 경과와 일치. 역사 대조: r16b-1 하네스의 startedAt 은 RB-175 receiptCompletedAt 보다 늦게 기록됨(결함 확인)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "startedAt": "2027-01-01T03:43:39.936Z",
+        "finishedAt": "2027-01-01T03:43:42.987Z",
+        "elapsedMs": 3043.514,
+        "wallMs": 3051,
+        "priorCheckCount": 13,
+        "firstCheckStartedAt": "2027-01-01T03:43:39.970Z",
+        "lastPriorCheckFinishedAt": "2027-01-01T03:43:42.985Z",
+        "monotonic": true,
+        "startedBeforeAllReceipts": true,
+        "receiptTimeCount": 12,
+        "earliestReceiptCompletedAt": "2027-01-01T03:43:40.108Z",
+        "elapsedConsistent": true,
+        "endAfterLastCheck": true,
+        "historicalDefect": {
+          "file": "/workspace/downloads/d03-p2r16-g-final-integrated-20270101/results/rb-r16b-post-attempt1/r16b-rb.json",
+          "harnessStartedAt": "2026-12-31T16:08:47.862Z",
+          "rb175ReceiptCompletedAt": "2026-12-31T16:08:47.133Z",
+          "startedAfterReceipt": true
+        }
+      },
+      "startedAt": "2027-01-01T03:43:42.987Z",
+      "finishedAt": "2027-01-01T03:43:42.991Z",
+      "order": 14
+    },
+    {
+      "id": "RB-192",
+      "name": "EXT-R16-M04 최초 실패 및 재실행 → 양쪽 결과 보존 — 역사: R16-G 최초 시도(rb-r16b-post-attempt1) RB-175 FAIL 은 최종화 358ms>100ms 성능 임계값 미충족(기능 계약은 충족)이고 재실행 결과는 PASS — 두 파일 모두 보존(해시 기록). 이번 실행: 최초 시도(150ms 지연 주입) functional=true·performance=false·legacyCombinedPass=false, 재실행 functional=true, 두 runId·결과를 rb-175-attempts.json 에 나란히 보존(집계: firstAttemptPassed=false·functionalContractSatisfied=true)",
+      "pass": true,
+      "detail": {
+        "phase": "post",
+        "attemptsPath": "/workspace/.tmp/d03_r17g/results/rb-r17b-fs/rb-175-attempts.json",
+        "historical": {
+          "firstAttempt": {
+            "file": "/workspace/downloads/d03-p2r16-g-final-integrated-20270101/results/rb-r16b-post-attempt1/r16b-rb.json",
+            "sha256": "a217e068f90f64adda28cc081d775add3fe74a55aef7a057b12605817e013445",
+            "rb175Pass": false,
+            "totalDeliveryElapsedMs": 378,
+            "snapshotElapsedMs": 20,
+            "finalizationMs": 358,
+            "deadlineStatus": "WITHIN_BUDGET",
+            "externalElapsedMs": 457,
+            "firstAttemptPassed": false,
+            "functionalContractSatisfied": true,
+            "performanceThresholdSatisfied": false
+          },
+          "retry": {
+            "file": "/workspace/downloads/d03-p2r16-g-final-integrated-20270101/results/rb-r16b-post/r16b-rb.json",
+            "sha256": "de8204ad4d65a6bb41e29224f2a44c212ed557632c29ed9a3305b316561ca542",
+            "rb175Pass": true
+          }
+        },
+        "live": {
+          "firstAttempt": {
+            "guardSha256": "92a1ee18cd1e3b1436aecfb14017746249c279cd06ecd1ca3a107155be4e8015",
+            "code": 2,
+            "runId": "4899a55c-9921-430d-aa62-67a341590bfa",
+            "snapshotPhase": "FINAL_AFTER_DELIVERY",
+            "receiptSha256": "2338f14ffcdbbe6ea6278fe58f181c1b5713ef11ec13266aaa65cd08ab4dc286",
+            "finalizationElapsedMs": 172,
+            "deadlineStatus": "WITHIN_BUDGET",
+            "functionalContractSatisfied": true,
+            "performanceThresholdSatisfied": false,
+            "legacyCombinedPass": false
+          },
+          "retry": {
+            "guardSha256": "92a1ee18cd1e3b1436aecfb14017746249c279cd06ecd1ca3a107155be4e8015",
+            "code": 2,
+            "runId": "8100409e-025a-4d22-9719-7e7b169972dc",
+            "snapshotPhase": "FINAL_AFTER_DELIVERY",
+            "receiptSha256": "f4b16cd7403d6ada852485be8ae2cac0aa9ac8ec8352f2490759df0b8de12f29",
+            "finalizationElapsedMs": 16,
+            "deadlineStatus": "WITHIN_BUDGET",
+            "functionalContractSatisfied": true,
+            "performanceThresholdSatisfied": true,
+            "legacyCombinedPass": true
+          }
+        },
+        "aggregate": {
+          "historicalFirstAttemptPassed": false,
+          "historicalRetryPassed": true,
+          "historicalFunctionalContractSatisfied": true,
+          "historicalPerformanceThresholdSatisfied": false,
+          "liveFirstAttemptPassed": false,
+          "liveRetryPassed": true,
+          "functionalContractSatisfied": true,
+          "performanceThresholdSatisfied": {
+            "firstAttempt": false,
+            "retry": true
+          },
+          "retryReason": "최초 시도는 최종화 100ms 성능 임계값만 미충족(기능 계약 충족). 최초 시도 결과를 삭제하지 않고 재실행 결과와 나란히 보존한다."
+        }
+      },
+      "startedAt": "2027-01-01T03:43:42.991Z",
+      "finishedAt": "2027-01-01T03:43:43.355Z",
+      "order": 15
+    }
+  ],
+  "timing": {
+    "startedAt": "2027-01-01T03:43:39.936Z",
+    "finishedAt": "2027-01-01T03:43:43.357Z",
+    "elapsedMs": 3413.495,
+    "startedAtRecordedAtTestStart": true,
+    "firstCheckStartedAt": "2027-01-01T03:43:39.970Z",
+    "lastCheckFinishedAt": "2027-01-01T03:43:43.355Z",
+    "orderInvariant": true
+  },
+  "summary": {
+    "total": 15,
+    "pass": 15,
+    "fail": 0,
+    "failed": []
+  }
+}

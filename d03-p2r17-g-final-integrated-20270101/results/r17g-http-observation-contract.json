@@ -1,0 +1,2236 @@
+{
+ "schema": "d03-r17g-http-observation-contract-v2-refixed",
+ "supersedes": "d03-r17c-http-observation-contract-v2 (r16a legacy detail keys)",
+ "recordShape": "R17-A r17a suite: check.observation {status, durationMs, financial:{fields, fieldPresence}, allWarningCodes, messages:{detail, error}} + case-specialized observation objects (F16-14 shapes, F16-15 timing, F16-16 concurrent/standalone, F16-17 oracle cases)",
+ "checks": {
+  "FIN-H21": {
+   "0": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "status",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 400,
+      "from": "status",
+      "condition": "res.status === 400"
+     },
+     {
+      "field": "financial.fields.possibleTotalMin",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 9000000000,
+      "from": "min",
+      "condition": "w.possibleTotalMin === 90 * EOK"
+     },
+     {
+      "field": "financial.fields.feasibleMaximum",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 27000000000,
+      "from": "max",
+      "condition": "w.feasibleMaximum === 270 * EOK"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "EXACT",
+      "from": "maxSt",
+      "condition": "w.feasibleMaximumStatus === \"EXACT\""
+     },
+     {
+      "field": "financial.fields.fundingComparison",
+      "type": "string",
+      "op": "EQ",
+      "expected": "POSSIBLE_EXCESS",
+      "from": "fc",
+      "condition": "w.fundingComparison === \"POSSIBLE_EXCESS\""
+     },
+     {
+      "field": "financial.fields.fundingComparisonBasis",
+      "type": "string",
+      "op": "EQ",
+      "expected": "FEASIBLE_RANGE_EXCEEDS_FUNDING",
+      "from": "basis",
+      "condition": "w.fundingComparisonBasis === \"FEASIBLE_RANGE_EXCEEDS_FUNDING\""
+     }
+    ],
+    "relations": [],
+    "r17cSource": "r16a/FIN-H21/0"
+   },
+   "1": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "financial.fields.feasibleMaximum",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 27000000000,
+      "from": "maxProof.max",
+      "condition": "maxProof.feasibleMaximum === 270 * EOK"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.maximumSearchComplete",
+      "type": "boolean",
+      "op": "EQ",
+      "expected": true,
+      "from": "maxProof.complete",
+      "condition": "maxProof.maximumSearchComplete === true"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.interpretationArithmeticUnrepresentable",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 0,
+      "from": "maxProof.iar",
+      "condition": "maxProof.interpretationArithmeticUnrepresentable === 0"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.selectedUnitAmounts",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 3,
+      "from": "maxProof.units",
+      "condition": "maxProof.selectedUnitAmounts?.length === 3"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.selectedUnitAmounts",
+      "type": "array",
+      "op": "ARRAY_SOME_FIELD_PREFIX",
+      "expected": {
+       "field": "unitKey",
+       "prefix": "unconstrained-max:9000000000"
+      },
+      "from": "maxProof.units",
+      "condition": "maxProof.selectedUnitAmounts.some(u => String(u.unitKey).startsWith(\"unconstrained-max:9000000000\"))"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.selectedUnitAmounts",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 3,
+      "from": "maxProof.n",
+      "condition": "maxProof.assignmentByRow?.length === 3"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.assignmentByRow",
+      "type": "array",
+      "op": "EACH_OBJECT_STR_FIELD",
+      "expected": "rowRef",
+      "from": "maxProof.rows",
+      "condition": "maxProof.assignmentByRow rows (object with rowRef)"
+     },
+     {
+      "field": "financial.fields.possibleMaxRatioPercent",
+      "type": "number",
+      "op": "EQ",
+      "expected": 135,
+      "from": "pmr",
+      "condition": "w.possibleMaxRatioPercent === 135"
+     },
+     {
+      "field": "financial.fields.possibleMaxRatioPercentKind",
+      "type": "string",
+      "op": "EQ",
+      "expected": "EXACT_FEASIBLE_MAXIMUM",
+      "from": "kind",
+      "condition": "w.possibleMaxRatioPercentKind === \"EXACT_FEASIBLE_MAXIMUM\""
+     },
+     {
+      "field": "financial.fields.feasibleMaximumRatioPercent",
+      "type": "number",
+      "op": "EQ",
+      "expected": 135,
+      "from": "fmr",
+      "condition": "w.feasibleMaximumRatioPercent === 135"
+     }
+    ],
+    "relations": [
+     {
+      "op": "SUM_FIELD_EQ",
+      "condition": "sum(selectedUnitAmounts.amount) == feasibleMaximum",
+      "time": false,
+      "array": "financial.fields.feasibleMaximumProof.selectedUnitAmounts",
+      "field": "amount",
+      "target": "financial.fields.feasibleMaximum"
+     },
+     {
+      "op": "LEN_EQ",
+      "condition": "assignmentByRow.length === selectedUnitAmounts.length",
+      "time": false,
+      "a": "financial.fields.feasibleMaximumProof.assignmentByRow",
+      "b": "financial.fields.feasibleMaximumProof.selectedUnitAmounts"
+     },
+     {
+      "op": "UNIQUE_FIELD",
+      "condition": "assignmentByRow rowRef unique (no duplicated assignment row)",
+      "time": false,
+      "array": "financial.fields.feasibleMaximumProof.assignmentByRow",
+      "field": "rowRef"
+     },
+     {
+      "op": "REFS_IN",
+      "condition": "assignmentByRow.unitKey ∈ selectedUnitAmounts.unitKey",
+      "time": false,
+      "array": "financial.fields.feasibleMaximumProof.assignmentByRow",
+      "field": "unitKey",
+      "targetArray": "financial.fields.feasibleMaximumProof.selectedUnitAmounts",
+      "targetField": "unitKey"
+     },
+     {
+      "op": "EQ_NUM",
+      "condition": "feasibleMaximumRatioPercent === possibleMaxRatioPercent",
+      "time": false,
+      "a": "financial.fields.feasibleMaximumRatioPercent",
+      "b": "financial.fields.possibleMaxRatioPercent"
+     }
+    ],
+    "r17cSource": "r16a/FIN-H21/1"
+   },
+   "2": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "CONTAINS",
+      "expected": "가능한 최대 합계 27,000,000,000원",
+      "from": "detailFull",
+      "condition": "String(w?.detail ?? \"\").includes(`가능한 최대 합계 ${fmt(270 * EOK)}`) — full text, not a 600-char preview"
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "CONTAINS",
+      "expected": "POSSIBLE_EXCESS(FEASIBLE_RANGE_EXCEEDS_FUNDING)",
+      "from": "detailFull",
+      "condition": "String(w?.detail ?? \"\").includes(\"POSSIBLE_EXCESS(FEASIBLE_RANGE_EXCEEDS_FUNDING)\")"
+     },
+     {
+      "field": "messages.error",
+      "type": "string",
+      "op": "CONTAINS",
+      "expected": "가능한 최대 합계 27,000,000,000원",
+      "from": "errorFull",
+      "condition": "String(res.json?.error ?? \"\").includes(`가능한 최대 합계 ${fmt(270 * EOK)}`)"
+     },
+     {
+      "field": "messages.error",
+      "type": "string",
+      "op": "CONTAINS",
+      "expected": "POSSIBLE_EXCESS",
+      "from": "errorFull",
+      "condition": "String(res.json?.error ?? \"\").includes(\"POSSIBLE_EXCESS\")"
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "FULL_TEXT_NOT_TRUNCATED",
+      "expected": true,
+      "from": "fullText",
+      "condition": "messages stored in full (untruncated detailFull/errorFull), no preview slicing"
+     }
+    ],
+    "relations": [],
+    "r17cSource": "r16a/FIN-H21/2"
+   }
+  },
+  "FIN-H22": {
+   "0": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "status",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 400,
+      "from": "status",
+      "condition": "res.status === 400"
+     },
+     {
+      "field": "financial.fields.possibleTotalMin",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 18000000000,
+      "from": "min",
+      "condition": "w.possibleTotalMin === 180 * EOK"
+     },
+     {
+      "field": "financial.fields.feasibleMaximum",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 27000000000,
+      "from": "max",
+      "condition": "w.feasibleMaximum === 270 * EOK"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "EXACT",
+      "from": "maxSt",
+      "condition": "w.feasibleMaximumStatus === \"EXACT\""
+     },
+     {
+      "field": "financial.fields.relaxedUpperBound",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 27000000000,
+      "from": "legacyMax",
+      "condition": "w.possibleTotalMax === 270 * EOK"
+     },
+     {
+      "field": "financial.fields.fundingComparison",
+      "type": "string",
+      "op": "EQ",
+      "expected": "POSSIBLE_EXCESS",
+      "from": "fc",
+      "condition": "w.fundingComparison === \"POSSIBLE_EXCESS\""
+     },
+     {
+      "field": "financial.fields.fundingComparisonBasis",
+      "type": "string",
+      "op": "EQ",
+      "expected": "FEASIBLE_RANGE_EXCEEDS_FUNDING",
+      "from": "basis",
+      "condition": "w.fundingComparisonBasis === \"FEASIBLE_RANGE_EXCEEDS_FUNDING\""
+     }
+    ],
+    "relations": [],
+    "r17cSource": "r16a/FIN-H22/0"
+   },
+   "1": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "financial.fields.feasibleMaximumProof.selectedUnitAmounts",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 4,
+      "from": "units",
+      "condition": "maxProof.selectedUnitAmounts?.length === 4"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.selectedUnitAmounts",
+      "type": "array",
+      "op": "ARRAY_FIELD_SORTED_EQ",
+      "expected": {
+       "field": "amount",
+       "sorted": [
+        4000000000,
+        5000000000,
+        9000000000,
+        9000000000
+       ]
+      },
+      "from": "units",
+      "condition": "JSON.stringify(selectedUnitAmounts.map(u => u.amount).sort((a,b)=>a-b)) === JSON.stringify([40,50,90,90] * EOK)"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.assignmentByRow",
+      "type": "array",
+      "op": "EACH_OBJECT_STR_FIELD",
+      "expected": "rowRef",
+      "from": "rows",
+      "condition": "maxProof.assignmentByRow rows (object with rowRef)"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.selectedUnitAmounts",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 4,
+      "from": "n",
+      "condition": "maxProof.assignmentByRow?.length === 4"
+     }
+    ],
+    "relations": [
+     {
+      "op": "LEN_EQ",
+      "condition": "assignmentByRow.length === selectedUnitAmounts.length",
+      "time": false,
+      "a": "financial.fields.feasibleMaximumProof.assignmentByRow",
+      "b": "financial.fields.feasibleMaximumProof.selectedUnitAmounts"
+     },
+     {
+      "op": "UNIQUE_FIELD",
+      "condition": "assignmentByRow rowRef unique",
+      "time": false,
+      "array": "financial.fields.feasibleMaximumProof.assignmentByRow",
+      "field": "rowRef"
+     },
+     {
+      "op": "REFS_IN",
+      "condition": "assignmentByRow.unitKey ∈ selectedUnitAmounts.unitKey",
+      "time": false,
+      "array": "financial.fields.feasibleMaximumProof.assignmentByRow",
+      "field": "unitKey",
+      "targetArray": "financial.fields.feasibleMaximumProof.selectedUnitAmounts",
+      "targetField": "unitKey"
+     }
+    ],
+    "r17cSource": "r16a/FIN-H22/1"
+   }
+  },
+  "FIN-H23": {
+   "0": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "status",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 400,
+      "from": "status",
+      "condition": "res.status === 400"
+     },
+     {
+      "field": "financial.fields.feasibleMinProof.feasibleMinStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "CONSERVATIVE_ONLY",
+      "from": "st",
+      "condition": "proof?.feasibleMinStatus === \"CONSERVATIVE_ONLY\""
+     },
+     {
+      "field": "financial.fields.feasibleMinProof.reason",
+      "type": "string",
+      "op": "EQ",
+      "expected": "RECURSION_DEPTH_EXCEEDED",
+      "from": "reason",
+      "condition": "proof?.reason === \"RECURSION_DEPTH_EXCEEDED\""
+     },
+     {
+      "field": "financial.fields.feasibleMinProof.acceptedInterpretations",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 0,
+      "from": "acc",
+      "condition": "proof?.acceptedInterpretations === 0"
+     },
+     {
+      "field": "financial.fields.feasibilityState",
+      "type": "string",
+      "op": "EQ",
+      "expected": "NOT_ESTABLISHED",
+      "from": "fState",
+      "condition": "proof?.feasibilityState === \"NOT_ESTABLISHED\""
+     },
+     {
+      "field": "financial.fields.optimizationState",
+      "type": "string",
+      "op": "EQ",
+      "expected": "NOT_RUN",
+      "from": "oState",
+      "condition": "proof?.optimizationState === \"NOT_RUN\""
+     },
+     {
+      "field": "financial.fields.fundingComparison",
+      "type": "string",
+      "op": "EQ",
+      "expected": "UNKNOWN",
+      "from": "fc",
+      "condition": "w.fundingComparison === \"UNKNOWN\""
+     },
+     {
+      "field": "financial.fields.fundingComparisonBasis",
+      "type": "string",
+      "op": "EQ",
+      "expected": "RANGE_UNCONFIRMED",
+      "from": "basis",
+      "condition": "w.fundingComparisonBasis === \"RANGE_UNCONFIRMED\""
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "NOT_CONTAINS",
+      "expected": "DEFINITE_EXCESS",
+      "from": "detailFull",
+      "condition": "!String(w?.detail ?? \"\").includes(\"DEFINITE_EXCESS\")"
+     },
+     {
+      "field": "messages.error",
+      "type": "string",
+      "op": "NOT_CONTAINS",
+      "expected": "WITHIN(RELAXED",
+      "from": "errorFull",
+      "condition": "!String(res.json?.error ?? \"\").includes(\"WITHIN(RELAXED\")"
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "FULL_TEXT_NOT_TRUNCATED",
+      "expected": true,
+      "from": "fullText",
+      "condition": "messages stored in full (untruncated detailFull/errorFull)"
+     }
+    ],
+    "relations": [],
+    "r17cSource": "r16a/FIN-H23/0"
+   },
+   "1": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "financial.fields.feasibleMaximumStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "RELAXED_UPPER_BOUND",
+      "from": "maxSt",
+      "condition": "w?.feasibleMaximumStatus === \"RELAXED_UPPER_BOUND\""
+     },
+     {
+      "field": "financial.fields.feasibleMaximum",
+      "type": "null",
+      "op": "IS_NULL",
+      "expected": null,
+      "from": "max",
+      "condition": "w?.feasibleMaximum === null"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumRatioPercent",
+      "type": "null",
+      "op": "IS_NULL",
+      "expected": null,
+      "from": "fmr",
+      "condition": "w?.feasibleMaximumRatioPercent === null"
+     },
+     {
+      "field": "financial.fields.possibleMaxRatioPercent",
+      "type": "number",
+      "op": "EQ",
+      "expected": 36,
+      "from": "pmr",
+      "condition": "w?.possibleMaxRatioPercent === 36"
+     },
+     {
+      "field": "financial.fields.possibleMaxRatioPercentKind",
+      "type": "string",
+      "op": "EQ",
+      "expected": "RELAXED_UPPER_BOUND_ESTIMATE",
+      "from": "kind",
+      "condition": "w?.possibleMaxRatioPercentKind === \"RELAXED_UPPER_BOUND_ESTIMATE\""
+     },
+     {
+      "field": "financial.fields.relaxedUpperBoundRatioPercent",
+      "type": "number",
+      "op": "EQ",
+      "expected": 36,
+      "from": "rur",
+      "condition": "w?.relaxedUpperBoundRatioPercent === 36"
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "CONTAINS",
+      "expected": "실현 가능한 최대 비율 미확정",
+      "from": "detailFull",
+      "condition": "String(w?.detail ?? \"\").includes(\"실현 가능한 최대 비율 미확정\")"
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "CONTAINS",
+      "expected": "행 합산 상한(완화) 비율 36.0%",
+      "from": "detailFull",
+      "condition": "String(w?.detail ?? \"\").includes(\"행 합산 상한(완화) 비율 36.0%\")"
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "REGEX_NOT_MATCH",
+      "expected": "[·] 가능한 최대 비율",
+      "from": "detailFull",
+      "condition": "!/[·] 가능한 최대 비율/.test(String(w?.detail ?? \"\"))"
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "NOT_CONTAINS",
+      "expected": "가능한 최대 비율 36.0%",
+      "from": "detailFull",
+      "condition": "!String(w?.detail ?? \"\").includes(\"가능한 최대 비율 36.0%\")"
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "FULL_TEXT_NOT_TRUNCATED",
+      "expected": true,
+      "from": "fullText",
+      "condition": "messages stored in full (untruncated detailFull/errorFull)"
+     }
+    ],
+    "relations": [
+     {
+      "op": "EQ_NUM",
+      "condition": "relaxedUpperBoundRatioPercent === possibleMaxRatioPercent",
+      "time": false,
+      "a": "financial.fields.relaxedUpperBoundRatioPercent",
+      "b": "financial.fields.possibleMaxRatioPercent"
+     }
+    ],
+    "r17cSource": "r16a/FIN-H23/1"
+   }
+  },
+  "FIN-H24": {
+   "0": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "status",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 400,
+      "from": "status",
+      "condition": "res.status === 400"
+     },
+     {
+      "field": "financial.fields.possibleTotalMin",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 18000000000,
+      "from": "min",
+      "condition": "w.possibleTotalMin === 180 * EOK"
+     },
+     {
+      "field": "financial.fields.feasibleMaximum",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 27000000000,
+      "from": "max",
+      "condition": "w.feasibleMaximum === 270 * EOK"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "EXACT",
+      "from": "maxSt",
+      "condition": "w.feasibleMaximumStatus === \"EXACT\""
+     },
+     {
+      "field": "financial.fields.relaxedUpperBound",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 54000000000,
+      "from": "legacyMax",
+      "condition": "w.possibleTotalMax === 540 * EOK"
+     },
+     {
+      "field": "financial.fields.relaxedUpperBound",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 54000000000,
+      "from": "relaxedUpperBound",
+      "condition": "w.relaxedUpperBound === 540 * EOK"
+     },
+     {
+      "field": "financial.fields.fundingComparison",
+      "type": "string",
+      "op": "EQ",
+      "expected": "DEFINITE_EXCESS",
+      "from": "fc",
+      "condition": "w.fundingComparison === \"DEFINITE_EXCESS\""
+     },
+     {
+      "field": "financial.fields.fundingComparisonBasis",
+      "type": "string",
+      "op": "EQ",
+      "expected": "FEASIBLE_MINIMUM_EXCEEDS_FUNDING",
+      "from": "basis",
+      "condition": "w.fundingComparisonBasis === \"FEASIBLE_MINIMUM_EXCEEDS_FUNDING\""
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.maximumSearchComplete",
+      "type": "boolean",
+      "op": "EQ",
+      "expected": true,
+      "from": "complete",
+      "condition": "maxProof?.maximumSearchComplete === true"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.selectedUnitAmounts",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 3,
+      "from": "units",
+      "condition": "maxProof?.selectedUnitAmounts?.length === 3"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.assignmentByRow",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 6,
+      "from": "rows",
+      "condition": "maxProof?.assignmentByRow?.length === 6"
+     }
+    ],
+    "relations": [
+     {
+      "op": "SUM_FIELD_EQ",
+      "condition": "sum(selectedUnitAmounts.amount) == feasibleMaximum",
+      "time": false,
+      "array": "financial.fields.feasibleMaximumProof.selectedUnitAmounts",
+      "field": "amount",
+      "target": "financial.fields.feasibleMaximum"
+     },
+     {
+      "op": "UNIQUE_FIELD",
+      "condition": "assignmentByRow rowRef unique",
+      "time": false,
+      "array": "financial.fields.feasibleMaximumProof.assignmentByRow",
+      "field": "rowRef"
+     },
+     {
+      "op": "REFS_IN",
+      "condition": "assignmentByRow.unitKey ∈ selectedUnitAmounts.unitKey",
+      "time": false,
+      "array": "financial.fields.feasibleMaximumProof.assignmentByRow",
+      "field": "unitKey",
+      "targetArray": "financial.fields.feasibleMaximumProof.selectedUnitAmounts",
+      "targetField": "unitKey"
+     }
+    ],
+    "r17cSource": "r16a/FIN-H24/0"
+   },
+   "1": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "financial.fields.feasibleMaximumRatioPercent",
+      "type": "number",
+      "op": "EQ",
+      "expected": 225,
+      "from": "fmr",
+      "condition": "w?.feasibleMaximumRatioPercent === 225"
+     },
+     {
+      "field": "financial.fields.relaxedUpperBoundRatioPercent",
+      "type": "number",
+      "op": "EQ",
+      "expected": 450,
+      "from": "rur",
+      "condition": "w?.relaxedUpperBoundRatioPercent === 450"
+     },
+     {
+      "field": "financial.fields.possibleMaxRatioPercent",
+      "type": "number",
+      "op": "EQ",
+      "expected": 225,
+      "from": "pmr",
+      "condition": "w?.possibleMaxRatioPercent === 225"
+     },
+     {
+      "field": "financial.fields.possibleMaxRatioPercentKind",
+      "type": "string",
+      "op": "EQ",
+      "expected": "EXACT_FEASIBLE_MAXIMUM",
+      "from": "kind",
+      "condition": "w?.possibleMaxRatioPercentKind === \"EXACT_FEASIBLE_MAXIMUM\""
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "CONTAINS",
+      "expected": "· 가능한 최대 비율 225.0%",
+      "from": "detailFull",
+      "condition": "String(w?.detail ?? \"\").includes(\"· 가능한 최대 비율 225.0%\")"
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "NOT_CONTAINS",
+      "expected": "450.0%",
+      "from": "detailFull",
+      "condition": "!String(w?.detail ?? \"\").includes(\"450.0%\")"
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "CONTAINS",
+      "expected": "실현 가능한 최대 합계 27,000,000,000원",
+      "from": "detailFull",
+      "condition": "String(w?.detail ?? \"\").includes(`실현 가능한 최대 합계 ${fmt(270 * EOK)}`)"
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "CONTAINS",
+      "expected": "행 합산 상한(완화) 54,000,000,000원",
+      "from": "detailFull",
+      "condition": "String(w?.detail ?? \"\").includes(`행 합산 상한(완화) ${fmt(540 * EOK)}`)"
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "FULL_TEXT_NOT_TRUNCATED",
+      "expected": true,
+      "from": "fullText",
+      "condition": "messages stored in full (untruncated detailFull/errorFull)"
+     }
+    ],
+    "relations": [
+     {
+      "op": "EQ_NUM",
+      "condition": "feasibleMaximumRatioPercent === possibleMaxRatioPercent",
+      "time": false,
+      "a": "financial.fields.feasibleMaximumRatioPercent",
+      "b": "financial.fields.possibleMaxRatioPercent"
+     }
+    ],
+    "r17cSource": "r16a/FIN-H24/1"
+   }
+  },
+  "FIN-H25": {
+   "0": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "status",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 400,
+      "from": "status",
+      "condition": "res.status === 400"
+     },
+     {
+      "field": "financial.fields.feasibleMinProof.acceptedInterpretations",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 1,
+      "from": "acc",
+      "condition": "proof?.acceptedInterpretations === 1"
+     },
+     {
+      "field": "financial.fields.feasibleMinProof.arithmeticUnrepresentableInterpretations",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 1,
+      "from": "ar",
+      "condition": "proof?.arithmeticUnrepresentableInterpretations === 1"
+     }
+    ],
+    "relations": [],
+    "r17cSource": "r16a/FIN-H25/0"
+   },
+   "1": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "financial.fields.feasibleMaximum",
+      "type": "null",
+      "op": "IS_NULL",
+      "expected": null,
+      "from": "max",
+      "condition": "unsafe?.feasibleMaximum === null"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "UNCONFIRMED",
+      "from": "maxSt",
+      "condition": "unsafe?.feasibleMaximumStatus === \"UNCONFIRMED\""
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.feasibleMaximumStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "UNCONFIRMED",
+      "from": "maxProof.st",
+      "condition": "maxProof?.feasibleMaximumStatus === \"UNCONFIRMED\""
+     },
+     {
+      "field": "financial.fields.feasibleMaximum",
+      "type": "null",
+      "op": "IS_NULL",
+      "expected": null,
+      "from": "maxProof.max",
+      "condition": "maxProof?.feasibleMaximum === null"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.reason",
+      "type": "string",
+      "op": "EQ",
+      "expected": "UNSAFE_INTEGER_SUM",
+      "from": "maxProof.reason",
+      "condition": "maxProof?.reason === \"UNSAFE_INTEGER_SUM\""
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.maximumSearchComplete",
+      "type": "boolean",
+      "op": "EQ",
+      "expected": false,
+      "from": "maxProof.complete",
+      "condition": "maxProof?.maximumSearchComplete === false"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.interpretationArithmeticUnrepresentable",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 1,
+      "from": "maxProof.iar",
+      "condition": "maxProof?.interpretationArithmeticUnrepresentable === 1"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.selectedUnitAmounts",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 0,
+      "from": "maxProof.units",
+      "condition": "Array.isArray(maxProof?.selectedUnitAmounts) && length === 0"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumProof.assignmentByRow",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 0,
+      "from": "maxProof.rows",
+      "condition": "Array.isArray(maxProof?.assignmentByRow) && length === 0"
+     }
+    ],
+    "relations": [],
+    "r17cSource": "r16a/FIN-H25/1"
+   }
+  },
+  "FIN-H26": {
+   "0": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "status",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 400,
+      "from": "status",
+      "condition": "res.status === 400"
+     },
+     {
+      "field": "financial.fields.feasibleMinProof.feasibleMinStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "CONSERVATIVE_ONLY",
+      "from": "st",
+      "condition": "proof?.feasibleMinStatus === \"CONSERVATIVE_ONLY\""
+     },
+     {
+      "field": "financial.fields.feasibleMinProof.reason",
+      "type": "string",
+      "op": "EQ",
+      "expected": "SEARCH_BUDGET_EXCEEDED",
+      "from": "reason",
+      "condition": "proof?.reason === \"SEARCH_BUDGET_EXCEEDED\""
+     },
+     {
+      "field": "financial.fields.feasibleMinProof.searchSteps",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 400001,
+      "from": "steps",
+      "condition": "proof?.searchSteps === 400001"
+     },
+     {
+      "field": "financial.fields.feasibleMinProof.acceptedInterpretations",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 1,
+      "from": "acc",
+      "condition": "proof?.acceptedInterpretations === 1"
+     },
+     {
+      "field": "financial.fields.feasibilityState",
+      "type": "string",
+      "op": "EQ",
+      "expected": "PROVEN_FEASIBLE",
+      "from": "fState",
+      "condition": "proof?.feasibilityState === \"PROVEN_FEASIBLE\""
+     },
+     {
+      "field": "financial.fields.optimizationState",
+      "type": "string",
+      "op": "EQ",
+      "expected": "PARTIAL",
+      "from": "oState",
+      "condition": "proof?.optimizationState === \"PARTIAL\""
+     }
+    ],
+    "relations": [],
+    "r17cSource": "r16a/FIN-H26/0"
+   },
+   "1": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "financial.fields.feasibleMaximum",
+      "type": "null",
+      "op": "IS_NULL",
+      "expected": null,
+      "from": "max",
+      "condition": "w?.feasibleMaximum === null"
+     },
+     {
+      "field": "financial.fields.feasibleMaximumStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "RELAXED_UPPER_BOUND",
+      "from": "maxSt",
+      "condition": "w?.feasibleMaximumStatus === \"RELAXED_UPPER_BOUND\""
+     },
+     {
+      "field": "financial.fields.fundingComparison",
+      "type": "string",
+      "op": "EQ",
+      "expected": "WITHIN",
+      "from": "fc",
+      "condition": "w?.fundingComparison === \"WITHIN\""
+     },
+     {
+      "field": "financial.fields.fundingComparisonBasis",
+      "type": "string",
+      "op": "EQ",
+      "expected": "RELAXED_UPPER_BOUND_WITHIN_FUNDING",
+      "from": "basis",
+      "condition": "w?.fundingComparisonBasis === \"RELAXED_UPPER_BOUND_WITHIN_FUNDING\""
+     },
+     {
+      "field": "durationMs",
+      "type": "number",
+      "op": "RANGE",
+      "expected": {
+       "min": 0,
+       "max": 15000
+      },
+      "from": "durationMs",
+      "condition": "res.durationMs < 10000"
+     }
+    ],
+    "relations": [],
+    "r17cSource": "r16a/FIN-H26/1"
+   }
+  },
+  "FIN-H25B": {
+   "0": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "status",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 400,
+      "condition": "status 400"
+     },
+     {
+      "field": "financial.fields.feasibleMinStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "CONSERVATIVE_ONLY",
+      "condition": "F16-05 fractional input cannot exclude interpretations → minimum not EXACT"
+     },
+     {
+      "field": "financial.fields.feasibilityState",
+      "type": "string",
+      "op": "EQ",
+      "expected": "PROVEN_FEASIBLE",
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.optimizationState",
+      "type": "string",
+      "op": "EQ",
+      "expected": "PARTIAL",
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.fundingComparison",
+      "type": "string",
+      "op": "EQ",
+      "expected": "UNKNOWN",
+      "condition": ""
+     }
+    ],
+    "relations": []
+   }
+  },
+  "F16-14": {
+   "0": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "status",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 200,
+      "condition": "row-count maximum shape under 512KB accepted"
+     },
+     {
+      "field": "bytes",
+      "type": "integer",
+      "op": "RANGE",
+      "expected": {
+       "min": 490000,
+       "max": 524287
+      },
+      "condition": "under 512KB limit"
+     },
+     {
+      "field": "rows",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 5200,
+      "condition": ""
+     },
+     {
+      "field": "durationMs",
+      "type": "number",
+      "op": "RANGE",
+      "expected": {
+       "min": 0,
+       "max": 15000
+      },
+      "condition": ""
+     }
+    ],
+    "relations": []
+   },
+   "1": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "status",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 400,
+      "condition": "dense-candidate shape under 512KB → business rejection, not 500"
+     },
+     {
+      "field": "bytes",
+      "type": "integer",
+      "op": "RANGE",
+      "expected": {
+       "min": 490000,
+       "max": 524287
+      },
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.feasibleMinStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "CONSERVATIVE_ONLY",
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.feasibilityState",
+      "type": "string",
+      "op": "EQ",
+      "expected": "NOT_ESTABLISHED",
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.optimizationState",
+      "type": "string",
+      "op": "EQ",
+      "expected": "NOT_RUN",
+      "condition": ""
+     },
+     {
+      "field": "durationMs",
+      "type": "number",
+      "op": "RANGE",
+      "expected": {
+       "min": 0,
+       "max": 15000
+      },
+      "condition": ""
+     }
+    ],
+    "relations": []
+   },
+   "2": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "status",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 413,
+      "condition": "over 512KB rejected with 413 PAYLOAD_TOO_LARGE, not 500"
+     },
+     {
+      "field": "bytes",
+      "type": "integer",
+      "op": "RANGE",
+      "expected": {
+       "min": 524288,
+       "max": 2000000
+      },
+      "condition": ""
+     },
+     {
+      "field": "messages.error",
+      "type": "string",
+      "op": "CONTAINS",
+      "expected": "512KB",
+      "condition": ""
+     },
+     {
+      "field": "durationMs",
+      "type": "number",
+      "op": "RANGE",
+      "expected": {
+       "min": 0,
+       "max": 15000
+      },
+      "condition": ""
+     }
+    ],
+    "relations": []
+   },
+   "3": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "shapes",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 3,
+      "condition": "three input shapes recorded"
+     },
+     {
+      "field": "shapes",
+      "type": "array",
+      "op": "ALL_ITEMS_EQ_OBJECT_FIELD",
+      "expected": {
+       "field": "status",
+       "notEqual": 500
+      },
+      "condition": ""
+     }
+    ],
+    "relations": [
+     {
+      "op": "NO_ITEM_FIELD_EQ",
+      "array": "shapes",
+      "field": "status",
+      "value": 500,
+      "condition": "500 internal error occurrences == 0"
+     }
+    ]
+   }
+  },
+  "F16-17": {
+   "0": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "cases",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 6,
+      "condition": "six funding limits MIN-1..MAX+1"
+     },
+     {
+      "field": "independentOracle.min",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 18000000000,
+      "condition": ""
+     },
+     {
+      "field": "independentOracle.max",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 27000000000,
+      "condition": ""
+     },
+     {
+      "field": "cases",
+      "type": "array",
+      "op": "ALL_ITEMS_TRUE_FIELD",
+      "expected": {
+       "field": "pass"
+      },
+      "condition": ""
+     },
+     {
+      "field": "cases",
+      "type": "array",
+      "op": "EACH_OBJECT_STR_FIELD",
+      "expected": {
+       "field": "observation.financial.fields.fundingComparisonBasis"
+      },
+      "condition": ""
+     }
+    ],
+    "relations": [
+     {
+      "op": "CASES_ORACLE_MATCH",
+      "condition": "each of the 6 cases: observed fundingComparison/fundingComparisonBasis equals the independent oracle arithmetic on (limit, min, max)"
+     }
+    ]
+   }
+  },
+  "F16-18": {
+   "0": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "status",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 400,
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.feasibleMaximumStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "EXACT",
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.possibleMaxRatioPercentKind",
+      "type": "string",
+      "op": "EQ",
+      "expected": "EXACT_FEASIBLE_MAXIMUM",
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.feasibleMaximumRatioPercent",
+      "type": "number",
+      "op": "EQ",
+      "expected": 225,
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.possibleMaxRatioPercent",
+      "type": "number",
+      "op": "EQ",
+      "expected": 225,
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.relaxedUpperBoundRatioPercent",
+      "type": "number",
+      "op": "EQ",
+      "expected": 450,
+      "condition": ""
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "CONTAINS",
+      "expected": "· 가능한 최대 비율 225.0%",
+      "condition": ""
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "NOT_CONTAINS",
+      "expected": "450.0%",
+      "condition": ""
+     }
+    ],
+    "relations": [
+     {
+      "op": "EQ_NUM",
+      "a": "financial.fields.feasibleMaximumRatioPercent",
+      "b": "financial.fields.possibleMaxRatioPercent"
+     }
+    ]
+   },
+   "1": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "status",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 400,
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.feasibleMaximumStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "RELAXED_UPPER_BOUND",
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.feasibleMaximum",
+      "type": "null",
+      "op": "IS_NULL",
+      "expected": null,
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.feasibleMaximumRatioPercent",
+      "type": "null",
+      "op": "IS_NULL",
+      "expected": null,
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.possibleMaxRatioPercentKind",
+      "type": "string",
+      "op": "EQ",
+      "expected": "RELAXED_UPPER_BOUND_ESTIMATE",
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.relaxedUpperBoundRatioPercent",
+      "type": "number",
+      "op": "EQ",
+      "expected": 36,
+      "condition": ""
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "CONTAINS",
+      "expected": "실현 가능한 최대 비율 미확정 · 행 합산 상한(완화) 비율 36.0%",
+      "condition": ""
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "REGEX_NOT_MATCH",
+      "expected": "[·] 가능한 최대 비율",
+      "condition": ""
+     }
+    ],
+    "relations": [
+     {
+      "op": "EQ_NUM",
+      "a": "financial.fields.relaxedUpperBoundRatioPercent",
+      "b": "financial.fields.possibleMaxRatioPercent"
+     }
+    ]
+   },
+   "2": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "status",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 400,
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.feasibleMaximumStatus",
+      "type": "string",
+      "op": "EQ",
+      "expected": "UNCONFIRMED",
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.feasibleMaximum",
+      "type": "null",
+      "op": "IS_NULL",
+      "expected": null,
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.feasibleMaximumRatioPercent",
+      "type": "null",
+      "op": "IS_NULL",
+      "expected": null,
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.relaxedUpperBoundRatioPercent",
+      "type": "null",
+      "op": "IS_NULL",
+      "expected": null,
+      "condition": ""
+     },
+     {
+      "field": "financial.fields.possibleMaxRatioPercentKind",
+      "type": "null",
+      "op": "IS_NULL",
+      "expected": null,
+      "condition": ""
+     },
+     {
+      "field": "messages.detail",
+      "type": "string",
+      "op": "NOT_CONTAINS",
+      "expected": "540.0%",
+      "condition": ""
+     }
+    ],
+    "relations": []
+   }
+  },
+  "F16-15": {
+   "0": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "preparedCount",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 5,
+      "condition": ""
+     },
+     {
+      "field": "prepareDurationsMs",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 5,
+      "condition": ""
+     },
+     {
+      "field": "batchStartedOffsetMs",
+      "type": "number",
+      "op": "EQ",
+      "expected": 0,
+      "condition": ""
+     },
+     {
+      "field": "wallMs",
+      "type": "number",
+      "op": "RANGE",
+      "expected": {
+       "min": 0,
+       "max": 30000
+      },
+      "condition": ""
+     },
+     {
+      "field": "durationsMs",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 5,
+      "condition": ""
+     },
+     {
+      "field": "durationsMs",
+      "type": "array",
+      "op": "ALL_ITEMS_RANGE",
+      "expected": {
+       "min": 0,
+       "max": 15000
+      },
+      "condition": ""
+     }
+    ],
+    "relations": []
+   },
+   "1": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "maxDurationMs",
+      "type": "number",
+      "op": "EQ_NUM_ARRAY_MAX",
+      "expected": {
+       "array": "durationsMs"
+      },
+      "condition": ""
+     },
+     {
+      "field": "wallMs",
+      "type": "number",
+      "op": "RANGE",
+      "expected": {
+       "min": 0,
+       "max": 30000
+      },
+      "condition": ""
+     }
+    ],
+    "relations": [
+     {
+      "op": "MAX_LE_TARGET",
+      "array": "durationsMs",
+      "target": "wallMs",
+      "tolerance": 1,
+      "condition": "max(durationsMs) <= wallMs + 1 (monotonic performance.now; batch wall >= max individual)"
+     }
+    ]
+   },
+   "2": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "serverEntered",
+      "type": "integer",
+      "op": "EQ",
+      "expected": 5,
+      "condition": ""
+     },
+     {
+      "field": "serverMaxInFlight",
+      "type": "integer",
+      "op": "GTE",
+      "expected": 2,
+      "condition": ""
+     }
+    ],
+    "relations": []
+   }
+  },
+  "F16-16": {
+   "0": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "concurrent",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 2,
+      "condition": ""
+     },
+     {
+      "field": "concurrent",
+      "type": "array",
+      "op": "ALL_ITEMS_EQ_OBJECT_FIELD",
+      "expected": {
+       "field": "status",
+       "notEqual": 500
+      },
+      "condition": ""
+     },
+     {
+      "field": "concurrent",
+      "type": "array",
+      "op": "EACH_OBJECT_STR_FIELD",
+      "expected": {
+       "field": "financial.fields.feasibleMaximumStatus"
+      },
+      "condition": ""
+     }
+    ],
+    "relations": [
+     {
+      "op": "CONCURRENT_PAIRWISE_PRESERVED",
+      "condition": "concurrent pairwise response keeps possibleTotalMin 18e9, feasibleMaximum 27e9 EXACT, DEFINITE_EXCESS"
+     }
+    ]
+   },
+   "1": {
+    "source": "r17a",
+    "requirements": [
+     {
+      "field": "standalone",
+      "type": "object",
+      "op": "TYPE_ONLY",
+      "expected": null,
+      "condition": ""
+     },
+     {
+      "field": "concurrent",
+      "type": "array",
+      "op": "LEN_EQ",
+      "expected": 2,
+      "condition": ""
+     }
+    ],
+    "relations": [
+     {
+      "op": "CONCURRENT_EQUALS_STANDALONE",
+      "condition": "business fields of the concurrent request equal the standalone request"
+     }
+    ]
+   }
+  }
+ },
+ "remap": {
+  "r17cRequirements": 98,
+  "mappedToR17ARecord": 98,
+  "notCaptured": [
+   {
+    "r17cCheck": "r16a/FIN-H27/0",
+    "field": "status",
+    "op": "EQ",
+    "expected": 200,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/0",
+    "field": "bytes",
+    "op": "RANGE",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/0",
+    "field": "durationMs",
+    "op": "RANGE",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/1",
+    "field": "status",
+    "op": "EQ",
+    "expected": 400,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/1",
+    "field": "bytes",
+    "op": "RANGE",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/1",
+    "field": "durationMs",
+    "op": "RANGE",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/1",
+    "field": "st",
+    "op": "EQ",
+    "expected": "CONSERVATIVE_ONLY",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/1",
+    "field": "reason",
+    "op": "IN",
+    "expected": [
+     "SEARCH_BUDGET_EXCEEDED",
+     "RECURSION_DEPTH_EXCEEDED"
+    ],
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/2",
+    "field": "status",
+    "op": "EQ",
+    "expected": 400,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/2",
+    "field": "bytes",
+    "op": "RANGE",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/2",
+    "field": "durationMs",
+    "op": "RANGE",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/2",
+    "field": "st",
+    "op": "EQ",
+    "expected": "CONSERVATIVE_ONLY",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/2",
+    "field": "reason",
+    "op": "IN",
+    "expected": [
+     "SEARCH_BUDGET_EXCEEDED",
+     "RECURSION_DEPTH_EXCEEDED",
+     "INCONSISTENT_EVIDENCE"
+    ],
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/3",
+    "field": "status",
+    "op": "EQ",
+    "expected": 400,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/3",
+    "field": "bytes",
+    "op": "RANGE",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/3",
+    "field": "durationMs",
+    "op": "RANGE",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/3",
+    "field": "reason",
+    "op": "ANY_OF_OR",
+    "expected": [
+     {
+      "field": "reason",
+      "op": "EQ",
+      "expected": "AMBIGUOUS_ROW_IDENTITY"
+     },
+     {
+      "field": "errorFull",
+      "op": "CONTAINS",
+      "expected": "DUPLICATE_ARRAY_IDENTITY"
+     }
+    ],
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/3",
+    "field": "wcodes",
+    "op": "TYPE_ONLY",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/3",
+    "field": "errorFull",
+    "op": "TYPE_ONLY",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/3",
+    "field": "fullText",
+    "op": "EQ",
+    "expected": true,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/4",
+    "field": "statuses",
+    "op": "LEN_EQ",
+    "expected": 5,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/4",
+    "field": "statuses",
+    "op": "ALL_ITEMS_EQ",
+    "expected": 400,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/4",
+    "field": "durations",
+    "op": "LEN_EQ",
+    "expected": 5,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/4",
+    "field": "durations",
+    "op": "ALL_ITEMS_RANGE",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/4",
+    "field": "durations",
+    "op": "MAX_LT",
+    "expected": 15000,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/4",
+    "field": "wallMs",
+    "op": "RANGE",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/5",
+    "field": "min",
+    "op": "EQ",
+    "expected": 18000000000,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/5",
+    "field": "max",
+    "op": "EQ",
+    "expected": 27000000000,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/5",
+    "field": "maxSt",
+    "op": "EQ",
+    "expected": "EXACT",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16a/FIN-H27/5",
+    "field": "fc",
+    "op": "EQ",
+    "expected": "DEFINITE_EXCESS",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/0",
+    "field": "status",
+    "op": "EQ",
+    "expected": 400,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/0",
+    "field": "st",
+    "op": "EQ",
+    "expected": "CONSERVATIVE_ONLY",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/0",
+    "field": "reason",
+    "op": "EQ",
+    "expected": "SEARCH_BUDGET_EXCEEDED",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/0",
+    "field": "budget",
+    "op": "EQ",
+    "expected": 3,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/0",
+    "field": "steps",
+    "op": "EQ",
+    "expected": 4,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/0",
+    "field": "acc",
+    "op": "EQ",
+    "expected": 0,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/0",
+    "field": "fState",
+    "op": "EQ",
+    "expected": "NOT_ESTABLISHED",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/0",
+    "field": "oState",
+    "op": "EQ",
+    "expected": "NOT_RUN",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/1",
+    "field": "clb",
+    "op": "EQ",
+    "expected": 27000000000,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/1",
+    "field": "fc",
+    "op": "EQ",
+    "expected": "UNKNOWN",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/1",
+    "field": "basis",
+    "op": "EQ",
+    "expected": "RANGE_UNCONFIRMED",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/1",
+    "field": "detailFull",
+    "op": "NOT_CONTAINS",
+    "expected": "DEFINITE_EXCESS",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/1",
+    "field": "errorFull",
+    "op": "NOT_CONTAINS",
+    "expected": "DEFINITE_EXCESS",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/1",
+    "field": "detailFull",
+    "op": "CONTAINS",
+    "expected": "UNKNOWN(RANGE_UNCONFIRMED)",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/1",
+    "field": "fullText",
+    "op": "EQ",
+    "expected": true,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/2",
+    "field": "maxSt",
+    "op": "EQ",
+    "expected": "RELAXED_UPPER_BOUND",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/2",
+    "field": "max",
+    "op": "IS_NULL",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/2",
+    "field": "fmr",
+    "op": "IS_NULL",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/2",
+    "field": "pmr",
+    "op": "EQ",
+    "expected": 270,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/2",
+    "field": "kind",
+    "op": "EQ",
+    "expected": "RELAXED_UPPER_BOUND_ESTIMATE",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/2",
+    "field": "rur",
+    "op": "EQ",
+    "expected": 270,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/2",
+    "field": "detailFull",
+    "op": "CONTAINS",
+    "expected": "실현 가능한 최대 비율 미확정 · 행 합산 상한(완화) 비율 270.0%",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/2",
+    "field": "detailFull",
+    "op": "REGEX_NOT_MATCH",
+    "expected": "[·] 가능한 최대 비율",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget3/FIN-H28/2",
+    "field": "fullText",
+    "op": "EQ",
+    "expected": true,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/0",
+    "field": "status",
+    "op": "EQ",
+    "expected": 400,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/0",
+    "field": "st",
+    "op": "EQ",
+    "expected": "CONSERVATIVE_ONLY",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/0",
+    "field": "reason",
+    "op": "EQ",
+    "expected": "SEARCH_BUDGET_EXCEEDED",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/0",
+    "field": "budget",
+    "op": "EQ",
+    "expected": 4,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/0",
+    "field": "steps",
+    "op": "EQ",
+    "expected": 5,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/0",
+    "field": "acc",
+    "op": "EQ",
+    "expected": 1,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/0",
+    "field": "fState",
+    "op": "EQ",
+    "expected": "PROVEN_FEASIBLE",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/0",
+    "field": "oState",
+    "op": "EQ",
+    "expected": "PARTIAL",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/1",
+    "field": "fc",
+    "op": "EQ",
+    "expected": "DEFINITE_EXCESS",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/1",
+    "field": "basis",
+    "op": "EQ",
+    "expected": "LOWER_BOUND_EXCEEDS_FUNDING",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/1",
+    "field": "detailFull",
+    "op": "CONTAINS",
+    "expected": "DEFINITE_EXCESS(LOWER_BOUND_EXCEEDS_FUNDING)",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/1",
+    "field": "errorFull",
+    "op": "CONTAINS",
+    "expected": "DEFINITE_EXCESS",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/1",
+    "field": "fmr",
+    "op": "IS_NULL",
+    "expected": null,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/1",
+    "field": "kind",
+    "op": "EQ",
+    "expected": "RELAXED_UPPER_BOUND_ESTIMATE",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/1",
+    "field": "rur",
+    "op": "EQ",
+    "expected": 300,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/1",
+    "field": "detailFull",
+    "op": "REGEX_NOT_MATCH",
+    "expected": "[·] 가능한 최대 비율",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H29/1",
+    "field": "fullText",
+    "op": "EQ",
+    "expected": true,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H30/0",
+    "field": "status",
+    "op": "EQ",
+    "expected": 400,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H30/0",
+    "field": "fState",
+    "op": "EQ",
+    "expected": "PROVEN_FEASIBLE",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H30/0",
+    "field": "oState",
+    "op": "EQ",
+    "expected": "PARTIAL",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H30/0",
+    "field": "max",
+    "op": "EQ",
+    "expected": 18000000000,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H30/0",
+    "field": "fc",
+    "op": "EQ",
+    "expected": "WITHIN",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H30/0",
+    "field": "basis",
+    "op": "EQ",
+    "expected": "RELAXED_UPPER_BOUND_WITHIN_FUNDING",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H30/0",
+    "field": "detailFull",
+    "op": "CONTAINS",
+    "expected": "WITHIN(RELAXED_UPPER_BOUND_WITHIN_FUNDING)",
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   },
+   {
+    "r17cCheck": "r16aBudget4/FIN-H30/0",
+    "field": "fullText",
+    "op": "EQ",
+    "expected": true,
+    "reason": "scenario not re-run in the R17-A observation-bearing r17a suite; legacy r16a_budget detail does not store the observation field"
+   }
+  ],
+  "legacyScenariosNotReRun": []
+ },
+ "universal": {
+  "requirements": [
+   {
+    "field": "observationPresent",
+    "type": "boolean",
+    "op": "EQ",
+    "expected": true,
+    "condition": "check.observation object present"
+   },
+   {
+    "field": "fieldsCheckedPresent",
+    "type": "boolean",
+    "op": "EQ",
+    "expected": true,
+    "condition": "check.fieldsChecked non-empty array"
+   }
+  ]
+ }
+}

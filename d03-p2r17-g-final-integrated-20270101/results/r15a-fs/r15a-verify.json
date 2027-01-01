@@ -1,0 +1,296 @@
+{
+  "summary": {
+    "phase": "post",
+    "tag": "r15a-fs",
+    "tree": "/workspace/.tmp/d03_r17g/dart",
+    "startedAt": "2027-01-01T03:42:24.938Z",
+    "finishedAt": "2027-01-01T03:42:25.122Z",
+    "total": 6,
+    "pass": 6,
+    "fail": 0,
+    "checks": 15,
+    "checksPass": 15,
+    "failedCases": [],
+    "passedCases": [
+      "FIN-H11",
+      "FIN-H12",
+      "FIN-H13",
+      "FIN-H14",
+      "FIN-H15",
+      "FIN-H16"
+    ],
+    "expectedCases": 6
+  },
+  "cases": [
+    {
+      "caseId": "FIN-H11",
+      "title": "R15-A F14-05 — FIN-H06 실현 최대 270억 vs 행 합산 상한 540억 분리",
+      "checks": [
+        {
+          "name": "400 · possibleTotalMin 180억 · feasibleMaximum 270억 EXACT · possibleTotalMax 540억 RELAXED_ROW_SUM_UPPER_BOUND",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "min": 18000000000,
+            "max": 27000000000,
+            "maxSt": "EXACT",
+            "legacyMax": 54000000000
+          }
+        },
+        {
+          "name": "최대 증거: 3단위×90억 · 6행 배정 · 가능한 최대 비율 225.0%(실현 최대 기준)",
+          "pass": true,
+          "detail": {
+            "maxProof": {
+              "units": [
+                {
+                  "unitKey": "group:G-R15G1",
+                  "amount": 9000000000
+                },
+                {
+                  "unitKey": "group:G-R15G2",
+                  "amount": 9000000000
+                },
+                {
+                  "unitKey": "group:G-R15G3",
+                  "amount": 9000000000
+                }
+              ],
+              "n": 6
+            },
+            "pmr": 225
+          }
+        },
+        {
+          "name": "detail·error 에 실현 가능한 최대 합계 270억 · 행 합산 상한(완화) 540억 문구 일치",
+          "pass": true,
+          "detail": {
+            "detail": "소유권 범위 미확인: 보수적 하한 9,000,000,000원 · 실현 가능한 최소 합계 18,000,000,000원 · 실현 가능한 최대 합계 27,000,000,000원 · 행 합산 상한(완화) 54,000,000,000원 — 비율: 보수적 하한 비율 75.0%(하한 추정치) · 실현 가능한 최소 비율 150.0% · 가능한 최대 비율 225.0%; 조달금액 12,000,000,000원 대비 DEFINITE_EXCESS(FEASIBLE_MINIMUM_EXCEEDS_FUNDING) 상태이고, 공동·그룹 총액 소유 표식 또는 같은 이름·금액의 중복 근거 후보 12건은 개별 독립 금액의 단순 합계로 확정할 수 없습니다(소유권 근거 상태: CONFLICT, 모호 사유: SAME_CELL_GROUP_CONFLICT) — 공동 금액의 중복 귀속 여부를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "FIN-H12",
+      "title": "R15-A F14-06 — FIN-H08 조달 300억: 행 합산 상한 400억만으로 POSSIBLE_EXCESS 금지 → WITHIN",
+      "checks": [
+        {
+          "name": "400 · 실현 최소 200억 · 실현 최대 200억 EXACT · 완화 상한 400억",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "min": 20000000000,
+            "max": 20000000000,
+            "maxSt": "EXACT",
+            "legacyMax": 40000000000
+          }
+        },
+        {
+          "name": "fundingComparison WITHIN · basis FEASIBLE_MAXIMUM_WITHIN_FUNDING · detail/error 에 POSSIBLE_EXCESS 부재",
+          "pass": true,
+          "detail": {
+            "fc": "WITHIN",
+            "basis": "FEASIBLE_MAXIMUM_WITHIN_FUNDING"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "FIN-H13",
+      "title": "R15-A F14-07 — FIN-H08 조달 200억 경계값: 실현 최대=조달액 → WITHIN 정확 처리",
+      "checks": [
+        {
+          "name": "min 200억 · max 200억 · WITHIN · 실현 최소 비율 100 · 최대 비율 100 · DEFINITE/POSSIBLE 부재",
+          "pass": true,
+          "detail": {
+            "fc": "WITHIN",
+            "fr": 100,
+            "pmr": 100,
+            "detail": "소유권 범위 미확인: 보수적 하한 20,000,000,000원 · 실현 가능한 최소 합계 20,000,000,000원 · 실현 가능한 최대 합계 20,000,000,000원 · 행 합산 상한(완화) 40,000,000,000원 — 비율: 보수적 하한 비율 100.0%(하한 추정치) · 실현 가능한 최소 비율 100.0% · 가능한 최대 비율 100.0%; 조달금액 20,000,000,000원 대비 WITHIN(FEASIBLE_MAXIMUM_WITHIN_FUNDING) 상태이고, 공동·그룹 총액 소유 표식 또는 같은 이름·금액의 중복 근거 후보 8건은 개별 독립 금액의 단순 합계로 확정할 수 없습니다(소유권 근거 상태: CONFLICT, 모호 사유: SAME_CELL_GROUP_CONFLICT) — 조달금액 "
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "FIN-H14",
+      "title": "R15-A F14-08 — FIN-H08 조달 199억: 실현 최소 200억 > 199억 → DEFINITE_EXCESS",
+      "checks": [
+        {
+          "name": "min 200억 · max 200억 · DEFINITE_EXCESS · basis FEASIBLE_MINIMUM_EXCEEDS_FUNDING · 실현 최소 비율 100.5",
+          "pass": true,
+          "detail": {
+            "fc": "DEFINITE_EXCESS",
+            "basis": "FEASIBLE_MINIMUM_EXCEEDS_FUNDING",
+            "fr": 100.5
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "FIN-H15",
+      "title": "R15-A F14-09 — 실행 가능 배정 0건: DEFINITE_EXCESS·가능한 최대 금액 표현 차단, UNKNOWN 강등",
+      "checks": [
+        {
+          "name": "400 · CONSERVATIVE_ONLY · INCONSISTENT_EVIDENCE · accepted 0 · feasibleMaximum null/UNCONFIRMED",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "st": "CONSERVATIVE_ONLY",
+            "reason": "INCONSISTENT_EVIDENCE",
+            "max": null,
+            "maxSt": "UNCONFIRMED"
+          }
+        },
+        {
+          "name": "fundingComparison UNKNOWN · basis INCONSISTENT_OWNERSHIP_EVIDENCE · possibleMaxRatioPercent null · 코드 분리",
+          "pass": true,
+          "detail": {
+            "fc": "UNKNOWN",
+            "basis": "INCONSISTENT_OWNERSHIP_EVIDENCE",
+            "pmr": null,
+            "codes": [
+              "OWNERSHIP_UNIT_CAPACITY_CONFLICT",
+              "SAME_CELL_GROUP_CONFLICT"
+            ]
+          }
+        },
+        {
+          "name": "detail·error 에 DEFINITE_EXCESS·540억·가능한 최대 합계 540억 부재 · 실현 가능한 최대 합계 미확정 문구",
+          "pass": true,
+          "detail": {
+            "detail": "소유권 범위 미확인: 보수적 하한 27,000,000,000원 · 실현 가능한 최소 합계 미확정(보수적 하한값만 제공) · 실현 가능한 최대 합계 미확정 — 비율: 보수적 하한 비율 135.0%(하한 추정치) · 실현 가능한 최소 비율 미확정 · 실현 가능한 최대 비율 미확정; 조달금액 20,000,000,000원 대비 UNKNOWN(INCONSISTENT_OWNERSHIP_EVIDENCE) 상태이고, 공동·그룹 총액 소유 표식 또는 같은 이름·금액의 중복 근거 후보 12건은 개별 독립 금액의 단순 합계로 확정할 수 없습니다(소유권 근거 상태: CONFLICT, 모호 사유: OWNERSHIP_UNIT_CAPACITY_CONFLICT,SAME_CELL_GROUP_CONFLICT) — 공동 금액의 중복 귀속 여부를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요"
+          }
+        }
+      ],
+      "pass": true
+    },
+    {
+      "caseId": "FIN-H16",
+      "title": "R15-A F14-01·10·17·18 — 원본 금액·선택 해석 분리 + 확인 저장 후 재조회 역덮어쓰기 금지",
+      "checks": [
+        {
+          "name": "400 · EXACT 160억 · accepted 3 · infeasible 1 · feasibleMaximum 180억 EXACT",
+          "pass": true,
+          "detail": {
+            "status": 400,
+            "min": 16000000000,
+            "max": 18000000000,
+            "acc": 3,
+            "inf": 1
+          }
+        },
+        {
+          "name": "배정 증거: 원문 금액 rawRowAmount 70/90·70/90 보존 · selectedInterpretationAmount 분리 · 상충 상태 표시",
+          "pass": true,
+          "detail": {
+            "g70": {
+              "rowRef": "key:ROW-R15G70",
+              "bucketAmount": 7000000000,
+              "rawRowAmount": 7000000000,
+              "selectedInterpretationAmount": 7000000000,
+              "amountAgreement": "MATCH",
+              "evidenceState": "OBSERVED_AND_SELECTED",
+              "rowIdentityBasis": "ROW_KEY",
+              "unitKey": "group:G-R15",
+              "basis": "PROVEN_UNIT"
+            },
+            "g90": {
+              "rowRef": "key:ROW-R15G90",
+              "bucketAmount": 7000000000,
+              "rawRowAmount": 9000000000,
+              "selectedInterpretationAmount": 7000000000,
+              "amountAgreement": "DIFFERENT",
+              "evidenceState": "CONFLICTING_ALTERNATIVE",
+              "rowIdentityBasis": "ROW_KEY",
+              "unitKey": "group:G-R15",
+              "basis": "PROVEN_UNIT"
+            },
+            "h70": {
+              "rowRef": "key:ROW-R15H70",
+              "bucketAmount": 9000000000,
+              "rawRowAmount": 7000000000,
+              "selectedInterpretationAmount": 9000000000,
+              "amountAgreement": "DIFFERENT",
+              "evidenceState": "CONFLICTING_ALTERNATIVE",
+              "rowIdentityBasis": "ROW_KEY",
+              "unitKey": "group:H-R15",
+              "basis": "PROVEN_UNIT"
+            },
+            "h90": {
+              "rowRef": "key:ROW-R15H90",
+              "bucketAmount": 9000000000,
+              "rawRowAmount": 9000000000,
+              "selectedInterpretationAmount": 9000000000,
+              "amountAgreement": "MATCH",
+              "evidenceState": "OBSERVED_AND_SELECTED",
+              "rowIdentityBasis": "ROW_KEY",
+              "unitKey": "group:H-R15",
+              "basis": "PROVEN_UNIT"
+            },
+            "claims": [
+              {
+                "unitKey": "group:G-R15",
+                "observedAmounts": [
+                  7000000000,
+                  9000000000
+                ],
+                "selectedAmount": 7000000000
+              },
+              {
+                "unitKey": "group:H-R15",
+                "observedAmounts": [
+                  7000000000,
+                  9000000000
+                ],
+                "selectedAmount": 9000000000
+              }
+            ]
+          }
+        },
+        {
+          "name": "F14-17 문구 일치: detail 과 error 모두 하한 70/140억 · 실현 최소 160억 · 실현 최대 180억 · 완화 상한 360억",
+          "pass": true,
+          "detail": {
+            "detail": "소유권 범위 미확인: 보수적 하한 14,000,000,000원 · 실현 가능한 최소 합계 16,000,000,000원 · 실현 가능한 최대 합계 18,000,000,000원 · 행 합산 상한(완화) 36,000,000,000원 — 비율: 보수적 하한 비율 116.7%(하한 추정치) · 실현 가능한 최소 비율 133.3% · 가능한 최대 비율 150.0%; 조달금액 12,000,000,000원 대비 DEFINITE_EXCESS(FEASIBLE_MINIMUM_EXCEEDS_FUNDING) 상태이고, 공동·그룹 총액 소유 표식 또는 같은 이름·금액의 중복 근거 후보 8건은 개별 독립 금액의 단순 합계로 확정할 수 없습니다(소유권 근거 상태: CONFLICT, 모호 사유: SAME_CELL_GROUP_CONFLICT) — 공동 금액의 중복 귀속 여부를 확인하거나 acknowledgeFinancialConflict: true 로 범위 미확인을 기록해 저장해 주세요"
+          }
+        },
+        {
+          "name": "확인 저장(acknowledgeFinancialConflict:true) 200/201 · 재조회 recipientDetails 원문 금액 70/90·70/90 유지",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "error": ""
+          }
+        },
+        {
+          "name": "재조회 원본 금액 = [70억,90억,70억,90억] (선택 해석 금액으로 역덮어쓰기 없음) · 행 키 순서 보존",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "amounts": [
+              7000000000,
+              9000000000,
+              7000000000,
+              9000000000,
+              9000000000,
+              9000000000
+            ],
+            "keys": [
+              "ROW-R15G70",
+              "ROW-R15G90",
+              "ROW-R15H70",
+              "ROW-R15H90",
+              "ROW-R15C3G",
+              "ROW-R15C3H"
+            ]
+          }
+        }
+      ],
+      "pass": true
+    }
+  ]
+}

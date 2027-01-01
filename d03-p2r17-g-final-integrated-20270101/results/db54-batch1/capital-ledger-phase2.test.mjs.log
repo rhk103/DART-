@@ -1,0 +1,268 @@
+TAP version 13
+# [test-db-shim] pg.Client → postgres://r17g_test:***@127.0.0.1:55485/r17g_test
+# Subtest: 정기보고서 미상환 전환사채 표 — 코드 표에서 회차·잔액·전환가를 읽고 합계 행은 뺀다
+not ok 1 - 정기보고서 미상환 전환사채 표 — 코드 표에서 회차·잔액·전환가를 읽고 합계 행은 뺀다
+  ---
+  duration_ms: 4.94154
+  location: '/workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/capital-ledger-phase2.test.mjs:109:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    false !== true
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/capital-ledger-phase2.test.mjs:129:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.start (node:internal/test_runner/test:877:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# Subtest: 코드 없는 표 + 백만원 단위 — 금액만 단위 환산하고 가액은 원 단위로 둔다
+ok 2 - 코드 없는 표 + 백만원 단위 — 금액만 단위 환산하고 가액은 원 단위로 둔다
+  ---
+  duration_ms: 0.92318
+  ...
+# Subtest: 표 단위·기준일 읽기 — 원/천원/백만원 배수와 `기준일 :` 표기
+ok 3 - 표 단위·기준일 읽기 — 원/천원/백만원 배수와 `기준일 :` 표기
+  ---
+  duration_ms: 0.22478
+  ...
+# Subtest: 표가 없으면 빈 결과 — 사채 없는 회사가 정상
+ok 4 - 표가 없으면 빈 결과 — 사채 없는 회사가 정상
+  ---
+  duration_ms: 0.49591
+  ...
+# Subtest: 정기보고서 표 → 회차 기준선 초안: 가중치 4·기준일 잔액·최초 전환가는 비운다
+ok 5 - 정기보고서 표 → 회차 기준선 초안: 가중치 4·기준일 잔액·최초 전환가는 비운다
+  ---
+  duration_ms: 0.670969
+  ...
+# Subtest: 회차 병합 — 정기보고서 기준선이 발행결정 공시의 권면총액을 이기고 투자자는 보존된다
+ok 6 - 회차 병합 — 정기보고서 기준선이 발행결정 공시의 권면총액을 이기고 투자자는 보존된다
+  ---
+  duration_ms: 1.09583
+  ...
+# Subtest: 잔액 재계산 — 기준일 이후 확정 이벤트만 가감한다
+ok 7 - 잔액 재계산 — 기준일 이후 확정 이벤트만 가감한다
+  ---
+  duration_ms: 1.28295
+  ...
+# Subtest: 잔액 재계산 멱등 — 같은 입력으로 두 번 계산해도 같은 값(음수는 0으로 만들지 않는다)
+not ok 8 - 잔액 재계산 멱등 — 같은 입력으로 두 번 계산해도 같은 값(음수는 0으로 만들지 않는다)
+  ---
+  duration_ms: 0.72576
+  location: '/workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/capital-ledger-phase2.test.mjs:269:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    0 !== 1500000000
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1500000000
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/capital-ledger-phase2.test.mjs:298:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: 불일치 검증 — 정기보고서 잔액과 수시공시 누적이 어긋나면 접수번호·금액·차액을 문장으로 남긴다
+not ok 9 - 불일치 검증 — 정기보고서 잔액과 수시공시 누적이 어긋나면 접수번호·금액·차액을 문장으로 남긴다
+  ---
+  duration_ms: 5.28541
+  location: '/workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/capital-ledger-phase2.test.mjs:303:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'verified'
+    - 'pending_review'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pending_review'
+  actual: 'verified'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/capital-ledger-phase2.test.mjs:340:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: 불일치 검증 — 잔액보다 큰 차감, 발행총액 충돌, 전환가능주식수 산식 오차
+not ok 10 - 불일치 검증 — 잔액보다 큰 차감, 발행총액 충돌, 전환가능주식수 산식 오차
+  ---
+  duration_ms: 0.93778
+  location: '/workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/capital-ledger-phase2.test.mjs:362:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'verified'
+    - 'pending_review'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pending_review'
+  actual: 'verified'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/capital-ledger-phase2.test.mjs:406:10)
+    Test.runInAsyncScope (node:async_hooks:211:14)
+    Test.run (node:internal/test_runner/test:979:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:677:18)
+    Test.postRun (node:internal/test_runner/test:1090:19)
+    Test.run (node:internal/test_runner/test:1018:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# Subtest: 기준선 검증 — 주식수가 음수가 되면 사유를 남긴다
+ok 11 - 기준선 검증 — 주식수가 음수가 되면 사유를 남긴다
+  ---
+  duration_ms: 0.47438
+  ...
+# [test-db-shim] pg.Client → postgres://r17g_test:***@127.0.0.1:55485/r17g_test
+# Subtest: Phase 2 DDL 드리프트 — 마이그레이션 SQL과 코드 상수가 같고 검증 컬럼이 스키마에 있다
+ok 12 - Phase 2 DDL 드리프트 — 마이그레이션 SQL과 코드 상수가 같고 검증 컬럼이 스키마에 있다
+  ---
+  duration_ms: 10.632559
+  ...
+# [test-db-shim] pg.Client → postgres://r17g_test:***@127.0.0.1:55485/r17g_test
+# [03:26:38.630] [32mINFO[39m (518): [36mcapital ledger applied from stored disclosures[39m
+#     [35marea[39m: "capital_ledger"
+#     [35mreason[39m: "test"
+#     [35mcorpCode[39m: "00999001"
+#     [35mcorpName[39m: "원장실시간테스트"
+#     [35mtranches[39m: 1
+#     [35mevents[39m: 2
+#     [35mpendingReview[39m: 0
+#     [35mpruned[39m: {
+#       "tranches": 0,
+#       "events": 0
+#     }
+#     [35mcurrent[39m: {
+#       "issued": 12000000,
+#       "treasury": 0,
+#       "deltaIssued": 2000000,
+#       "deltaTreasury": 0
+#     }
+#     [35melapsedMs[39m: 21
+# [03:26:38.638] [32mINFO[39m (518): [36mcapital ledger applied from stored disclosures[39m
+#     [35marea[39m: "capital_ledger"
+#     [35mreason[39m: "test"
+#     [35mcorpCode[39m: "00999001"
+#     [35mcorpName[39m: "원장실시간테스트"
+#     [35mtranches[39m: 1
+#     [35mevents[39m: 2
+#     [35mpendingReview[39m: 0
+#     [35mpruned[39m: {
+#       "tranches": 0,
+#       "events": 0
+#     }
+#     [35mcurrent[39m: {
+#       "issued": 12000000,
+#       "treasury": 0,
+#       "deltaIssued": 2000000,
+#       "deltaTreasury": 0
+#     }
+#     [35melapsedMs[39m: 7
+# Subtest: 실시간 반영 — 같은 공시를 두 번 반영해도 회차·이벤트가 늘지 않고 잔액이 같다
+ok 13 - 실시간 반영 — 같은 공시를 두 번 반영해도 회차·이벤트가 늘지 않고 잔액이 같다
+  ---
+  duration_ms: 63.937146
+  ...
+# Subtest: 불일치 보류 — 원장 잔액보다 큰 차감이면 값을 덮지 않고 pending_review 사유를 남긴다
+not ok 14 - 불일치 보류 — 원장 잔액보다 큰 차감이면 값을 덮지 않고 pending_review 사유를 남긴다
+  ---
+  duration_ms: 26.664179
+  location: '/workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/capital-ledger-phase2.test.mjs:648:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'partial'
+    - 'pending_review'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pending_review'
+  actual: 'partial'
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/capital-ledger-phase2.test.mjs:684:14
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async withDatabase (file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/capital-ledger-phase2.test.mjs:490:12)
+    async TestContext.<anonymous> (file:///workspace/.tmp/d03_r17g/dart/artifacts/api-server/test/capital-ledger-phase2.test.mjs:649:3)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:677:7)
+  ...
+# [03:26:38.666] [32mINFO[39m (518): [36mcapital ledger applied from stored disclosures[39m
+#     [35marea[39m: "capital_ledger"
+#     [35mreason[39m: "test"
+#     [35mcorpCode[39m: "00999001"
+#     [35mcorpName[39m: "원장실시간테스트"
+#     [35mtranches[39m: 1
+#     [35mevents[39m: 2
+#     [35mpendingReview[39m: 0
+#     [35mpruned[39m: {
+#       "tranches": 0,
+#       "events": 0
+#     }
+#     [35mcurrent[39m: {
+#       "issued": 12000000,
+#       "treasury": 0,
+#       "deltaIssued": 2000000,
+#       "deltaTreasury": 0
+#     }
+#     [35melapsedMs[39m: 7
+# Subtest: 관리자 조회 API — 보류 목록·회사 원장을 200으로 돌려준다
+ok 15 - 관리자 조회 API — 보류 목록·회사 원장을 200으로 돌려준다
+  ---
+  duration_ms: 70.268676
+  ...
+# [03:26:38.721] [32mINFO[39m (518): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 1,
+#       "method": "GET",
+#       "url": "/api/admin/capital-ledger"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 29
+# [03:26:38.734] [32mINFO[39m (518): [36mrequest completed[39m
+#     [35mreq[39m: {
+#       "id": 2,
+#       "method": "GET",
+#       "url": "/api/admin/capital-ledger"
+#     }
+#     [35mres[39m: {
+#       "statusCode": 200
+#     }
+#     [35mresponseTime[39m: 7
+1..15
+# tests 15
+# suites 0
+# pass 10
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11446.089508
