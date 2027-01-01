@@ -1,0 +1,142 @@
+{
+ "fixture_id": "FIX-R9-CE-INPUTS-R2-6-1",
+ "schema": "iaas-c1-r2-6-1.r9-ce-inputs.1",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6.1",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-028",
+ "source_round": 9,
+ "note_ko": "Round 9 §18 필수 반례 R9-CE-01~04 입력과 기대 결과. 합성 보호 영역·합성 경로 판정·합성 감사 이벤트·격리 임시 디렉터리만 사용하며 실제 동결 원본에 어떤 파일도 생성하지 않는다.",
+ "R9-CE-01": {
+  "description_ko": "지정 패키지 evidence 경로 허용 조건과 필수 보호 조건이 동시에 성립하면 필수 보호 정책이 우선해 REJECTED(쓰기 전 exit 2, writes_performed=0)이고, 보호 충돌이 없는 일반 지정 evidence 경로만 ACCEPTED다",
+  "expected": {
+   "conflict_priority_decision": "REJECTED",
+   "conflict_priority_policy_rule": "P1_MANDATORY_PROTECTION_PRIORITY",
+   "normal_designated_without_conflict_decision": "ACCEPTED",
+   "normal_designated_classification": "R2_6_PACKAGE_EVIDENCE_DIR",
+   "subprocess_returncode": 2,
+   "refusal_token": "OUTPUT_ROOT_REJECTED",
+   "writes_performed": 0,
+   "evidence_dir_new_files": 0,
+   "evidence_dir_new_dirs": 0
+  }
+ },
+ "R9-CE-02": {
+  "description_ko": "보호 충돌·지정 evidence·패키지 내부 3조건의 8개 조합 전수 판정과 실제 경로 도달 가능 6조합 검증. 보호 충돌이 하나라도 존재하면 허용 불가. 실제 경로 구조상 성립하지 않는 조합은 불가능 상태로 표시한다",
+  "combinations": [
+   {
+    "bits": "000",
+    "mandatory_protected_conflict": false,
+    "designated_evidence": false,
+    "inside_verifier_package": false,
+    "expected_decision": "ACCEPTED",
+    "expected_policy_rule": "P6_ALLOWED_OUTPUT_TARGET_AFTER_ALL_CHECKS",
+    "reachable_in_real_layout": true
+   },
+   {
+    "bits": "001",
+    "mandatory_protected_conflict": false,
+    "designated_evidence": false,
+    "inside_verifier_package": true,
+    "expected_decision": "REJECTED",
+    "expected_policy_rule": "P4_PACKAGE_INTERNAL_PROHIBITION_OUTSIDE_DESIGNATED_EVIDENCE",
+    "reachable_in_real_layout": true
+   },
+   {
+    "bits": "010",
+    "mandatory_protected_conflict": false,
+    "designated_evidence": true,
+    "inside_verifier_package": false,
+    "expected_decision": "REJECTED",
+    "expected_policy_rule": "P3_ACTUAL_LOCATION_DESIGNATED_OUTSIDE_PACKAGE_INCONSISTENT",
+    "reachable_in_real_layout": false,
+    "impossible_reason_ko": "지정 evidence 경로는 검사기 패키지 내부 evidence/이므로 패키지 내부=false 조합은 실제 경로 구조상 성립하지 않는다"
+   },
+   {
+    "bits": "011",
+    "mandatory_protected_conflict": false,
+    "designated_evidence": true,
+    "inside_verifier_package": true,
+    "expected_decision": "ACCEPTED",
+    "expected_policy_rule": "P5_LIMITED_DESIGNATED_EVIDENCE_EXCEPTION",
+    "reachable_in_real_layout": true
+   },
+   {
+    "bits": "100",
+    "mandatory_protected_conflict": true,
+    "designated_evidence": false,
+    "inside_verifier_package": false,
+    "expected_decision": "REJECTED",
+    "expected_policy_rule": "P1_MANDATORY_PROTECTION_PRIORITY",
+    "reachable_in_real_layout": true
+   },
+   {
+    "bits": "101",
+    "mandatory_protected_conflict": true,
+    "designated_evidence": false,
+    "inside_verifier_package": true,
+    "expected_decision": "REJECTED",
+    "expected_policy_rule": "P1_MANDATORY_PROTECTION_PRIORITY",
+    "reachable_in_real_layout": true
+   },
+   {
+    "bits": "110",
+    "mandatory_protected_conflict": true,
+    "designated_evidence": true,
+    "inside_verifier_package": false,
+    "expected_decision": "REJECTED",
+    "expected_policy_rule": "P1_MANDATORY_PROTECTION_PRIORITY",
+    "reachable_in_real_layout": false,
+    "impossible_reason_ko": "지정 evidence 경로는 검사기 패키지 내부 evidence/이므로 패키지 내부=false 조합은 실제 경로 구조상 성립하지 않는다"
+   },
+   {
+    "bits": "111",
+    "mandatory_protected_conflict": true,
+    "designated_evidence": true,
+    "inside_verifier_package": true,
+    "expected_decision": "REJECTED",
+    "expected_policy_rule": "P1_MANDATORY_PROTECTION_PRIORITY",
+    "reachable_in_real_layout": true
+   }
+  ],
+  "expected": {
+   "combination_count": 8,
+   "all_match": true,
+   "protected_conflict_any_rejected": true,
+   "reachable_path_cases_tested": 6
+  }
+ },
+ "R9-CE-03": {
+  "description_ko": "정상적인 외부 임시 기준 경로와 기본 출력 방식(--output-root 미지정)에서 최초 디렉터리 생성 전 감사가 활성화되고, 최초 생성 이벤트(os.mkdir)가 감사 이벤트로 실제 관측된다",
+  "expected": {
+   "returncode": 0,
+   "audit_enabled_before_first_fs_creation": true,
+   "write_free_decision_stage_completed_before_audit_enable": true,
+   "first_fs_creation_observation_status": "FIRST_FS_CREATION_OBSERVED_BY_AUDIT",
+   "output_root_creation_observed_by_audit": true,
+   "first_recorded_event_is_output_root_mkdir": true,
+   "default_output_root_classification": "SYSTEM_ISOLATED_TEMP_OUTPUT_ROOT",
+   "probe_write_observed": true,
+   "written_outside_allowed_roots": 0,
+   "unresolved_events": 0,
+   "complete_isolation_pass": true
+  }
+ },
+ "R9-CE-04": {
+  "description_ko": "동일 경로에 둘 이상의 서로 다른 합성 작업 종류가 발생하면 고유 경로 수(unique_resolved_paths)와 경로·이벤트 조합 수(unique_resolved_path_event_pairs)가 달라지며, 전체 관측 이벤트 수(write_events_total)와 중복 제거 수를 혼동하지 않는다",
+  "expected": {
+   "write_events_total": 4,
+   "unique_resolved_paths": 2,
+   "unique_resolved_path_event_pairs": 3,
+   "unique_affected_paths_equals_unique_resolved_paths": true,
+   "unique_written_paths_alias_equals_pairs": true,
+   "distinct_path_less_than_pairs": true,
+   "written_under_output_root": 2,
+   "written_under_isolated_temp_sandboxes": 1,
+   "unresolved_events": 1,
+   "complete_isolation_pass_with_unresolved": false,
+   "clean_write_events_total": 3,
+   "clean_unique_resolved_paths": 2,
+   "clean_unique_resolved_path_event_pairs": 3,
+   "clean_complete_isolation_pass": true
+  }
+ }
+}

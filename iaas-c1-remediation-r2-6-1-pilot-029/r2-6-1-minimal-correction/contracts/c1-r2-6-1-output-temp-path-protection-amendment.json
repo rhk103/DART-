@@ -1,0 +1,155 @@
+{
+ "record_type": "IAAS_C1_R2_6_1_OUTPUT_TEMP_PATH_PROTECTION_AMENDMENT_CONTRACT",
+ "schema": "iaas-c1-r2-6-1.output-temp-path-protection-amendment.1",
+ "generated_at_kst": "2027-01-01T12:40:00+09:00",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6.1",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-028",
+ "source_round": 9,
+ "title_ko": "R2.6.1 N01 최소 정정: 지정 패키지 evidence/ 예외보다 필수 보호 정책(동결 입력·독립 합성 보호 루트) 충돌 검사를 먼저 수행한다. 보호 충돌이 하나라도 있으면 다른 허용 조건이 동시에 성립해도 쓰기 전 exit 2로 거부한다.",
+ "addressed_findings": [
+  "C1R26-N01"
+ ],
+ "linked_parent_findings": [
+  "C1R25-N01",
+  "C1R24-N02"
+ ],
+ "rule_version": "R2.6.1_PATH_POLICY_PRIORITY_V1",
+ "amends": {
+  "r2_6_output_temp_path_protection_contract": {
+   "path": "downloads/iaas-c1-r2-6-output-measurement-integrity-20270101/contracts/c1-r2-6-output-temp-path-protection-contract.json",
+   "sha256": "957e494bf59785378cb6a3273ebe9d62e52106fd947494f1e4c3d17ee0519a2e",
+   "originals_modified": false
+  },
+  "r2_6_audit_attribution_lifecycle_contract": {
+   "path": "downloads/iaas-c1-r2-6-output-measurement-integrity-20270101/contracts/c1-r2-6-audit-attribution-lifecycle-contract.json",
+   "sha256": "4caa3cd5bf98904392688b5b84b1c408c58d1842f11ecae6e08572822640382d",
+   "originals_modified": false
+  },
+  "r2_6_verifier": {
+   "path": "downloads/iaas-c1-r2-6-output-measurement-integrity-20270101/verify_r2_6_integrated.py",
+   "sha256": "bed3d8d5137eb3211e319f661eabe59c0cb4467922efb770c71522ba57b60f00",
+   "originals_modified": false
+  },
+  "r2_6_changelog": {
+   "path": "downloads/iaas-c1-r2-6-output-measurement-integrity-20270101/00-R2-6-CHANGELOG.md",
+   "sha256": "8d2095c969faca8cf92f5350864f9444619fa9913e45a5dc1b63e92d8758d3db",
+   "originals_modified": false
+  }
+ },
+ "r9_refs": {
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-028",
+  "round": 9,
+  "reply_path": "iaas-interop/inbox/IAAS-C1-REMEDIATION-DESIGN-R2-6-PILOT-028-R9/reply-raw.txt",
+  "reply_sha256": "858e6900995988b7fb5324146ebb413879024b00eaf41f95f06c18d166475b93",
+  "reply_bytes": 95976,
+  "reply_lines": 2142,
+  "verdict": "FAIL",
+  "recommended_next_work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6.1",
+  "findings_addressed": [
+   "C1R26-N01"
+  ],
+  "counterexamples": [
+   "R9-CE-01",
+   "R9-CE-02"
+  ],
+  "prior_partial_findings_linked": [
+   "C1R25-N01",
+   "C1R25-N02",
+   "C1R24-N02"
+  ],
+  "prior_closed_preserved": [
+   "C1R25-N03",
+   "C1R25-N04",
+   "C1R24-N04",
+   "C1R24-N05"
+  ]
+ },
+ "boundary": {
+  "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6.1",
+  "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-028",
+  "source_round": 9,
+  "status": "R2_6_1_DESIGN_ONLY_NOT_IMPLEMENTED_NOT_APPROVED",
+  "approval_issued": false,
+  "real_execution_layer_ready": false,
+  "pre_a": "NOT_RUN",
+  "hk_d7": "NOT_ISSUED",
+  "real_product_663": "NOT_RUN",
+  "execution": "BLOCKED",
+  "d03_isolated": true,
+  "d03_mixed": false,
+  "iaas_only": true,
+  "c1_implementation": "NOT_IMPLEMENTED"
+ },
+ "protection_grades": {
+  "absolute_protected": [
+   "동결 입력 8루트(R2 원본 3폴더·R2.1~R2.5)",
+   "부모 R2.6 동결 입력(43파일)",
+   "독립 합성 보호 루트(--synthetic-protected-root, 테스트 전용)"
+  ],
+  "limited_exception_target": [
+   "재현용 검사기 패키지 자체(임시 사본) 디렉터리 — 패키지 내부 금지 규칙에서만 제한 예외, 절대 보호 대상과의 충돌은 예외 없음"
+  ],
+  "ko": "지정 패키지 evidence/ 예외는 '검사기 패키지 내부 경로 금지' 규칙에만 적용된다. 동결 입력 보호나 독립 합성 보호 루트 충돌까지 면제하지 않는다."
+ },
+ "priority_policy": {
+  "order": [
+   {
+    "priority": 1,
+    "rule_id": "P1_MANDATORY_PROTECTION_PRIORITY",
+    "ko": "모든 동결 입력 보호 범위·독립 합성 보호 범위 충돌 검사(SAME/INSIDE_PROTECTED/ANCESTOR_OF_PROTECTED) — 지정 evidence 여부와 무관하게 최우선. 충돌 시 REJECTED."
+   },
+   {
+    "priority": 2,
+    "rule_id": "P2_PACKAGE_DIR_SELF_OR_ANCESTOR_FORBIDDEN",
+    "ko": "검사기 패키지 디렉터리와 동일(SAME)·상위(ANCESTOR_OF_PROTECTED) 금지"
+   },
+   {
+    "priority": 3,
+    "rule_id": "P3_ACTUAL_LOCATION_CHECK",
+    "ko": "_real() 정규화된 실제 위치 확인. 지정 evidence 표식이 실제 위치와 불일치하면 거부"
+   },
+   {
+    "priority": 4,
+    "rule_id": "P4_PACKAGE_INTERNAL_PROHIBITION",
+    "ko": "패키지 내부(INSIDE_PROTECTED) 경로 금지 — 지정 evidence가 아닌 내부 경로는 거부"
+   },
+   {
+    "priority": 5,
+    "rule_id": "P5_LIMITED_DESIGNATED_EVIDENCE_EXCEPTION",
+    "ko": "패키지 evidence/ 디렉터리에 한정해 패키지 내부 금지 규칙의 제한적 허용. 필수 보호 충돌이 없을 때만 성립"
+   },
+   {
+    "priority": 6,
+    "rule_id": "P6_RECORD_ALLOW_DECISION_THEN_CREATE",
+    "ko": "허용 결정을 기록한 뒤 출력 생성(감사 활성화 후). 생성 전 어떤 파일도 만들지 않는다"
+   }
+  ],
+  "mandatory_protection_overrides_designated_exception": true,
+  "invariant_ko": "필수 보호 경로와 충돌하는 출력 후보는 다른 허용 조건(지정 evidence·패키지 내부 등)을 동시에 만족하더라도 항상 거부한다."
+ },
+ "combination_policy": {
+  "inputs": [
+   "mandatory_protected_conflict",
+   "designated_evidence",
+   "inside_verifier_package"
+  ],
+  "truth_table": [
+   {"bits": "000", "mandatory_protected_conflict": false, "designated_evidence": false, "inside_verifier_package": false, "decision": "ACCEPTED", "policy_rule": "P6_ALLOWED_OUTPUT_TARGET_AFTER_ALL_CHECKS", "reachable_in_real_layout": true},
+   {"bits": "001", "mandatory_protected_conflict": false, "designated_evidence": false, "inside_verifier_package": true, "decision": "REJECTED", "policy_rule": "P4_PACKAGE_INTERNAL_PROHIBITION_OUTSIDE_DESIGNATED_EVIDENCE", "reachable_in_real_layout": true},
+   {"bits": "010", "mandatory_protected_conflict": false, "designated_evidence": true, "inside_verifier_package": false, "decision": "REJECTED", "policy_rule": "P3_ACTUAL_LOCATION_DESIGNATED_OUTSIDE_PACKAGE_INCONSISTENT", "reachable_in_real_layout": false},
+   {"bits": "011", "mandatory_protected_conflict": false, "designated_evidence": true, "inside_verifier_package": true, "decision": "ACCEPTED", "policy_rule": "P5_LIMITED_DESIGNATED_EVIDENCE_EXCEPTION", "reachable_in_real_layout": true},
+   {"bits": "100", "mandatory_protected_conflict": true, "designated_evidence": false, "inside_verifier_package": false, "decision": "REJECTED", "policy_rule": "P1_MANDATORY_PROTECTION_PRIORITY", "reachable_in_real_layout": true},
+   {"bits": "101", "mandatory_protected_conflict": true, "designated_evidence": false, "inside_verifier_package": true, "decision": "REJECTED", "policy_rule": "P1_MANDATORY_PROTECTION_PRIORITY", "reachable_in_real_layout": true},
+   {"bits": "110", "mandatory_protected_conflict": true, "designated_evidence": true, "inside_verifier_package": false, "decision": "REJECTED", "policy_rule": "P1_MANDATORY_PROTECTION_PRIORITY", "reachable_in_real_layout": false},
+   {"bits": "111", "mandatory_protected_conflict": true, "designated_evidence": true, "inside_verifier_package": true, "decision": "REJECTED", "policy_rule": "P1_MANDATORY_PROTECTION_PRIORITY", "reachable_in_real_layout": true}
+  ]
+ },
+ "r9_counterexamples_closed_by": [
+  "R9-CE-01",
+  "R9-CE-02"
+ ],
+ "closure_conditions_ko": [
+  "R9-CE-01: 지정 evidence 경로 허용 조건과 필수 보호 조건이 동시에 성립하면 필수 보호 정책 우선으로 REJECTED(쓰기 전 exit 2, writes_performed=0). 보호 충돌이 없는 일반 지정 evidence 경로는 ACCEPTED",
+  "R9-CE-02: 보호 충돌·패키지 내부·지정 evidence 3조건 8조합 중 보호 충돌이 하나라도 존재하면 전부 REJECTED. 실제 경로 구조상 불가능한 조합은 별도 표시"
+ ]
+}

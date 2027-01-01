@@ -1,0 +1,1498 @@
+{
+ "record_type": "IAAS_C1_R2_6_R7_CE_STATE_EVALUATION",
+ "schema": "iaas-c1-r2-6.r7-ce-state-evaluation.1",
+ "work_unit": "IAAS-C1-REMEDIATION-DESIGN-01-R2.6",
+ "case_id": "IAAS-C1-REMEDIATION-DESIGN-PILOT-027",
+ "source_round": 8,
+ "note_ko": "R7-CE-01~07 폐쇄형 반례 실행 결과(Round 7 §18). 각 반례는 정상 모델 수락과 과거 결함 모델(정적 서명 또는 실제 함수 실행) 대조를 기록한다.",
+ "summary": {
+  "total": 7,
+  "match": 7,
+  "all_pass": true,
+  "defect_model_rejected": 6
+ },
+ "records": [
+  {
+   "id": "R7-CE-01",
+   "finding": "C1R24-N01",
+   "evaluation_type": "POST_CONSUMPTION_FAILURE_STATE",
+   "evaluation_mode": "CONNECTED_END_TO_END_FAILURE_PATH",
+   "description_ko": "CP-04 소비 정상(CRQ-001), CP-05 A1 요청만 CRQ-002로 불일치 -> 소비 1 보존·A1/EOL/dispatch 0·미소비 반환 금지",
+   "input": {
+    "hsa_p1_request_id": "CRQ-001",
+    "cp04_consumption_binding_request_id": "CRQ-001",
+    "cp05_a1_request_override": "CRQ-002",
+    "fixture_ref": "downloads/iaas-c1-r2-4-state-binding-correction-20261231/fixtures/fixture-connected-normal-path-r2-4.json"
+   },
+   "computed_output": {
+    "terminated_at": "CP-05",
+    "failed_reason": "REQUEST_IDENTITY_MISMATCH",
+    "prefix_passed": false,
+    "blocked": true,
+    "transitions": {
+     "crr_created": 1,
+     "approval_consumed": 1,
+     "a1_fixed": 0,
+     "eol_created": 0,
+     "candidate1_dispatched": 0
+    },
+    "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_NOT_FIXED",
+    "consumption_state": "CONSUMED_CONFIRMED",
+    "consumption_state_basis": "CONSUMPTION_RECORDS_PRESENT",
+    "consumption_state_qualifiers": [
+     "PHASE1",
+     "BLOCKED",
+     "ANCHOR_NOT_FIXED_AFTER_CONSUMPTION",
+     "BLOCKED_CONSUMPTION_PRESERVED",
+     "APPROVAL_REUSE_FORBIDDEN"
+    ],
+    "consumption_preserved": true,
+    "approval_reuse": "REUSE_FORBIDDEN",
+    "auto_reconsume": 0,
+    "auto_resume": 0,
+    "common_decision_table_used": true,
+    "prefix_invocation_id": "PREFIX-INV-0079",
+    "step_outcomes": [
+     [
+      "CP-01",
+      true
+     ],
+     [
+      "CP-02",
+      true
+     ],
+     [
+      "CP-03",
+      true
+     ],
+     [
+      "CP-04",
+      true
+     ],
+     [
+      "CP-05",
+      false
+     ]
+    ]
+   },
+   "expected_output": {
+    "terminated_at": "CP-05",
+    "failed_reason": "REQUEST_IDENTITY_MISMATCH",
+    "blocked": true,
+    "transitions": {
+     "crr_created": 1,
+     "approval_consumed": 1,
+     "a1_fixed": 0,
+     "eol_created": 0,
+     "candidate1_dispatched": 0
+    },
+    "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_NOT_FIXED",
+    "consumption_state": "CONSUMED_CONFIRMED",
+    "consumption_preserved": true,
+    "approval_reuse": "REUSE_FORBIDDEN",
+    "auto_reconsume": 0,
+    "auto_resume": 0,
+    "not_returned_as": [
+     "NOT_APPLICABLE_BEFORE_CONSUMPTION",
+     "NOT_CONSUMED"
+    ]
+   },
+   "match": true,
+   "normal_model_accepted": true,
+   "defect_model": {
+    "description_ko": "R2.4 실패 분기 함수는 접두 실패 시 terminated_at과 무관하게 out[\"consumption_state\"] = \"NOT_APPLICABLE_BEFORE_CONSUMPTION\"을 반환했다(R2.4 검사기 원문 정적 확인).",
+    "legacy_verifier_kind": "LEGACY_R2_4_SOURCE_STATIC_SIGNATURE",
+    "r2_4_defect_signature_present": true,
+    "defect_model_rejected": true
+   },
+   "defect_model_rejected": true,
+   "synthetic_state_transitions": {
+    "crr_created": 1,
+    "approval_consumed": 1,
+    "a1_fixed": 0,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   },
+   "external_side_effects_actual": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "eol_created": 0,
+    "product_dispatched": 0,
+    "auto_reconsume": 0,
+    "auto_resume": 0
+   },
+   "consumption_state": "CONSUMED_CONFIRMED",
+   "reuse_state": "REUSE_FORBIDDEN",
+   "auto_resume_state": "DISABLED"
+  },
+  {
+   "id": "R7-CE-02",
+   "finding": "C1R24-N02",
+   "evaluation_type": "OUTPUT_ISOLATION_REPRODUCTION",
+   "evaluation_mode": "PRIMARY_NESTED_ISOLATED_REPRODUCTION",
+   "description_ko": "별도 출력 루트 지정 후 격리 사본에서 재현 -> 모든 신규 결과가 출력 루트에만 기록·동결 입력 변경 0",
+   "input": {
+    "isolated_package_copy": true,
+    "external_output_root": true,
+    "child_role": "reproduction",
+    "expected_evidence_files": [
+     "r6-ce-01-08-state-evaluation.json",
+     "r6-ce-run.log",
+     "r7-ce-01-07-state-evaluation.json",
+     "r7-ce-run.log",
+     "r8-ce-01-08-state-evaluation.json",
+     "r8-ce-run.log",
+     "r4-ce-01-12-state-evaluation-r2-6.json",
+     "r5-ce-01-10-state-evaluation-r2-6.json",
+     "entry-state-truth-table-r2-6.json",
+     "connected-path-transition-log-r2-6.json",
+     "failure-branch-evaluation-r2-6.json",
+     "post-consumption-boundary-evaluation-r2-6.json",
+     "branch-parity-evaluation-r2-6.json",
+     "negative-control-evaluation-r2-6.json",
+     "applied-views-r2-6.json",
+     "preservation-905-recheck.json",
+     "preservation-scope-synthetic-test.json",
+     "path-policy-protection-tests.json",
+     "audit-attribution-evaluation.json",
+     "enumeration-completeness-evaluation.json",
+     "r9-ce-01-04-state-evaluation.json",
+     "r9-ce-run.log",
+     "r9-path-policy-priority-tests.json",
+     "r9-audit-start-default-output-test.json",
+     "r9-audit-stats-unit-test.json",
+     "output-isolation-reproduction-probe.json",
+     "output-root-rejection-tests.json",
+     "output-isolation-audit.json",
+     "original-protection-audit.json",
+     "parent-cache-contact-and-output-path.json",
+     "r2-3-regression-run.json",
+     "r2-2-regression-run.json",
+     "r2-1-regression-run.json",
+     "verification-result.json",
+     "verification-run.log"
+    ]
+   },
+   "computed_output": {
+    "returncode": 0,
+    "child_gate_result": "PASS",
+    "child_total_checks": 92,
+    "child_passed_checks": 92,
+    "child_failed_checks": 0,
+    "package_copy_unmodified": true,
+    "package_copy_new_files": 0,
+    "package_copy_evidence_dir_created": false,
+    "frozen_roots_unchanged": true,
+    "child_expected_evidence_missing": [],
+    "child_audit_writes_under_output_root": 30,
+    "child_audit_writes_outside_allowed_roots": 0,
+    "child_audit_isolated_temp_writes": 739,
+    "output_root_only": true,
+    "reproduction_role_fields": {
+     "self_pkg_unchanged": true,
+     "audit_writes_outside_allowed_roots": 0
+    }
+   },
+   "expected_output": {
+    "child_gate_result": "PASS",
+    "returncode": 0,
+    "package_copy_unmodified": true,
+    "frozen_roots_unchanged": true,
+    "output_root_only": true,
+    "child_audit_writes_outside_allowed_roots": 0
+   },
+   "match": true,
+   "normal_model_accepted": true,
+   "defect_model": {
+    "description_ko": "R2.4 검사기는 --output 뿐 아니라 R6 로그·R4/R5 결과·진리표·연결/실패 로그·보존·부모 경계 파일을 HERE/evidence에 직접 덮어쓴다(R2.4 원문 정적 확인).",
+    "legacy_verifier_kind": "LEGACY_R2_4_SOURCE_STATIC_SIGNATURE",
+    "r2_4_defect_signature_present": true,
+    "defect_model_rejected": true
+   },
+   "defect_model_rejected": true,
+   "synthetic_state_transitions": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "a1_fixed": 0,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   },
+   "external_side_effects_actual": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "eol_created": 0,
+    "product_dispatched": 0,
+    "auto_reconsume": 0,
+    "auto_resume": 0
+   },
+   "consumption_state": "NOT_APPLICABLE_OUTPUT_ISOLATION",
+   "reuse_state": "NOT_APPLICABLE",
+   "auto_resume_state": "DISABLED"
+  },
+  {
+   "id": "R7-CE-03",
+   "finding": "C1R24-N05",
+   "evaluation_type": "PRESERVATION_ADDED_PATH_MEASUREMENT",
+   "evaluation_mode": "SYNTHETIC_MANAGEMENT_SCOPE_FIXTURE",
+   "description_ko": "명시적 합성 보존 범위에 신규 파일 1개 추가 -> 추가 1 검출 또는 미측정 상태 명시·0 고정 금지",
+   "input": {
+    "synthetic_files": [
+     "scopeA/sub/a1.json",
+     "scopeA/sub/a2.json",
+     "scopeB/sub/b1.json"
+    ],
+    "added_inside_scope": "scopeA/sub/added-extra.json",
+    "added_outside_scope": "outside/sub/ignored.json",
+    "management_roots": [
+     "scopeA/sub",
+     "scopeB/sub"
+    ]
+   },
+   "computed_output": {
+    "baseline": {
+     "management_entries": 3,
+     "unique_baseline_paths": 3,
+     "duplicate_baseline_entries": 0,
+     "ok": 3,
+     "changed": 0,
+     "missing": 0,
+     "bytes": 24,
+     "hash_errors": 0,
+     "hash_error_detail": [],
+     "changed_paths": [],
+     "missing_paths": [],
+     "added_status": "MEASURED",
+     "added": 0,
+     "added_paths": [],
+     "added_paths_total": 0,
+     "added_paths_truncated": false,
+     "enumerated_files": 3,
+     "scope_roots": 2,
+     "scope_roots_expected": 2,
+     "scope_roots_enumerated": 2,
+     "enumeration_complete": true,
+     "enumeration_failed_roots": 0,
+     "enumeration_errors": 0,
+     "enumeration_error_detail": [],
+     "failed_relative_paths": [],
+     "error_types": [],
+     "root_enumeration_states": [
+      {
+       "root": "scopeA/sub",
+       "enumerated": true,
+       "error_count": 0
+      },
+      {
+       "root": "scopeB/sub",
+       "enumerated": true,
+       "error_count": 0
+      }
+     ],
+     "changed_missing_added": "0/0/0",
+     "completeness_verdict": "PASS"
+    },
+    "after_extra": {
+     "management_entries": 3,
+     "unique_baseline_paths": 3,
+     "duplicate_baseline_entries": 0,
+     "ok": 3,
+     "changed": 0,
+     "missing": 0,
+     "bytes": 24,
+     "hash_errors": 0,
+     "hash_error_detail": [],
+     "changed_paths": [],
+     "missing_paths": [],
+     "added_status": "MEASURED",
+     "added": 1,
+     "added_paths": [
+      "scopeA/sub/added-extra.json"
+     ],
+     "added_paths_total": 1,
+     "added_paths_truncated": false,
+     "enumerated_files": 4,
+     "scope_roots": 2,
+     "scope_roots_expected": 2,
+     "scope_roots_enumerated": 2,
+     "enumeration_complete": true,
+     "enumeration_failed_roots": 0,
+     "enumeration_errors": 0,
+     "enumeration_error_detail": [],
+     "failed_relative_paths": [],
+     "error_types": [],
+     "root_enumeration_states": [
+      {
+       "root": "scopeA/sub",
+       "enumerated": true,
+       "error_count": 0
+      },
+      {
+       "root": "scopeB/sub",
+       "enumerated": true,
+       "error_count": 0
+      }
+     ],
+     "changed_missing_added": "0/0/1",
+     "completeness_verdict": "FAIL"
+    },
+    "after_outside_scope_file": {
+     "management_entries": 3,
+     "unique_baseline_paths": 3,
+     "duplicate_baseline_entries": 0,
+     "ok": 3,
+     "changed": 0,
+     "missing": 0,
+     "bytes": 24,
+     "hash_errors": 0,
+     "hash_error_detail": [],
+     "changed_paths": [],
+     "missing_paths": [],
+     "added_status": "MEASURED",
+     "added": 1,
+     "added_paths": [
+      "scopeA/sub/added-extra.json"
+     ],
+     "added_paths_total": 1,
+     "added_paths_truncated": false,
+     "enumerated_files": 4,
+     "scope_roots": 2,
+     "scope_roots_expected": 2,
+     "scope_roots_enumerated": 2,
+     "enumeration_complete": true,
+     "enumeration_failed_roots": 0,
+     "enumeration_errors": 0,
+     "enumeration_error_detail": [],
+     "failed_relative_paths": [],
+     "error_types": [],
+     "root_enumeration_states": [
+      {
+       "root": "scopeA/sub",
+       "enumerated": true,
+       "error_count": 0
+      },
+      {
+       "root": "scopeB/sub",
+       "enumerated": true,
+       "error_count": 0
+      }
+     ],
+     "changed_missing_added": "0/0/1",
+     "completeness_verdict": "FAIL"
+    },
+    "not_measured": {
+     "management_entries": 3,
+     "unique_baseline_paths": 3,
+     "duplicate_baseline_entries": 0,
+     "ok": 3,
+     "changed": 0,
+     "missing": 0,
+     "bytes": 24,
+     "hash_errors": 0,
+     "hash_error_detail": [],
+     "changed_paths": [],
+     "missing_paths": [],
+     "added_status": "NOT_MEASURED",
+     "added": null,
+     "added_paths": [],
+     "added_paths_total": null,
+     "added_paths_truncated": null,
+     "enumerated_files": null,
+     "scope_roots": 0,
+     "scope_roots_expected": 0,
+     "scope_roots_enumerated": 0,
+     "enumeration_complete": false,
+     "enumeration_failed_roots": 0,
+     "enumeration_errors": 0,
+     "enumeration_error_detail": [],
+     "failed_relative_paths": [],
+     "error_types": [],
+     "root_enumeration_states": [],
+     "changed_missing_added": "0/0/NOT_MEASURED",
+     "completeness_verdict": "NOT_MEASURED"
+    }
+   },
+   "expected_output": {
+    "baseline_added": 0,
+    "after_extra_added": 1,
+    "after_extra_added_paths": [
+     "scopeA/sub/added-extra.json"
+    ],
+    "outside_scope_added": 1,
+    "not_measured_added": null,
+    "not_measured_status": "NOT_MEASURED"
+   },
+   "match": true,
+   "normal_model_accepted": true,
+   "defect_model": {
+    "description_ko": "R2.4 A-03은 changed_missing_added의 마지막 수를 0 리터럴로 기록하고 추가 경로를 열거하지 않았다(R2.4 원문 정적 확인).",
+    "legacy_verifier_kind": "LEGACY_R2_4_SOURCE_STATIC_SIGNATURE",
+    "r2_4_defect_signature_present": true,
+    "defect_model_rejected": true
+   },
+   "defect_model_rejected": true,
+   "synthetic_state_transitions": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "a1_fixed": 0,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   },
+   "external_side_effects_actual": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "eol_created": 0,
+    "product_dispatched": 0,
+    "auto_reconsume": 0,
+    "auto_resume": 0
+   },
+   "consumption_state": "NOT_APPLICABLE_PRESERVATION",
+   "reuse_state": "NOT_APPLICABLE",
+   "auto_resume_state": "DISABLED"
+  },
+  {
+   "id": "R7-CE-04",
+   "finding": "C1R24-N03",
+   "evaluation_type": "BRANCH_PARITY_SINGLE_PREFIX_INVOCATION",
+   "evaluation_mode": "CONNECTED_END_TO_END_FAILURE_PATH",
+   "description_ko": "정상·실행 신원 불일치·환경 재검증 실패 3분기 -> 각 분기 공통 CP-01~05 호출 1회·동일 CP-05 상태 인계",
+   "input": {
+    "branches": [
+     "s08_normal",
+     "s08_run_identity_mismatch",
+     "s08_revalidation_fail"
+    ]
+   },
+   "computed_output": {
+    "branch_common_prefix_invocation_counts": {
+     "s08_normal": 1,
+     "s08_run_identity_mismatch": 1,
+     "s08_revalidation_fail": 1
+    },
+    "standalone_normal_path_prefix_invocations": 1,
+    "normal_path_prefix_invocation_count_inside_branch": 0,
+    "normal_path_prefix_source": "HANDED_OFF_FROM_BRANCH_PREFIX",
+    "cp05_output_state_pins": [
+     "4e344bf0289031eb162eb79e319461e523195cc727da2c305dbdceb9188e3325",
+     "4e344bf0289031eb162eb79e319461e523195cc727da2c305dbdceb9188e3325",
+     "4e344bf0289031eb162eb79e319461e523195cc727da2c305dbdceb9188e3325"
+    ],
+    "cp06_input_state_pin": "4e344bf0289031eb162eb79e319461e523195cc727da2c305dbdceb9188e3325",
+    "cp06_input_equals_cp05_output": true,
+    "blocked_derived_from": {
+     "s08_normal": "COMPUTED_NORMAL_PATH(all_pass=True, DISPATCH_ELIGIBLE=True)",
+     "s08_run_identity_mismatch": "COMPUTED_S08_ENTRY_STATE(decision=BLOCKED)",
+     "s08_revalidation_fail": "COMPUTED_DISPATCH_ELIGIBILITY(DISPATCH_ELIGIBLE=False)"
+    },
+    "s08_normal_blocked": false,
+    "s08_normal_all_pass": true,
+    "s08_normal_DISPATCH_ELIGIBLE": true,
+    "standalone_normal_path_all_pass": true
+   },
+   "expected_output": {
+    "branch_common_prefix_invocation_counts": {
+     "s08_normal": 1,
+     "s08_run_identity_mismatch": 1,
+     "s08_revalidation_fail": 1
+    },
+    "standalone_normal_path_prefix_invocations": 1,
+    "normal_path_prefix_invocation_count_inside_branch": 0,
+    "normal_path_prefix_source": "HANDED_OFF_FROM_BRANCH_PREFIX",
+    "cp06_input_equals_cp05_output": true,
+    "blocked_derived_from_s08_normal_prefix": "COMPUTED_NORMAL_PATH"
+   },
+   "match": true,
+   "normal_model_accepted": true,
+   "defect_model": {
+    "description_ko": "R2.4 s08_normal 분기는 접두 실행 후 run_connected_normal_path를 다시 호출해 CP-01~05를 재실행하고 out[\"blocked\"] = False를 고정했다(R2.4 원문 정적 확인).",
+    "legacy_verifier_kind": "LEGACY_R2_4_SOURCE_STATIC_SIGNATURE",
+    "r2_4_defect_signature_present": true,
+    "defect_model_rejected": true
+   },
+   "defect_model_rejected": true,
+   "synthetic_state_transitions": {
+    "s08_normal": {
+     "crr_created": 1,
+     "approval_consumed": 1,
+     "a1_fixed": 1,
+     "eol_created": 1,
+     "candidate1_dispatched": 1
+    },
+    "s08_run_identity_mismatch": {
+     "crr_created": 1,
+     "approval_consumed": 1,
+     "a1_fixed": 1,
+     "eol_created": 0,
+     "candidate1_dispatched": 0
+    },
+    "s08_revalidation_fail": {
+     "crr_created": 1,
+     "approval_consumed": 1,
+     "a1_fixed": 1,
+     "eol_created": 0,
+     "candidate1_dispatched": 0
+    }
+   },
+   "external_side_effects_actual": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "eol_created": 0,
+    "product_dispatched": 0,
+    "auto_reconsume": 0,
+    "auto_resume": 0
+   },
+   "consumption_state": "CONSUMED_CONFIRMED",
+   "reuse_state": "REUSE_FORBIDDEN",
+   "auto_resume_state": "DISABLED"
+  },
+  {
+   "id": "R7-CE-05",
+   "finding": "C1R24-N04",
+   "evaluation_type": "NEGATIVE_CONTROL_DEFECT_NOT_REPRODUCED",
+   "evaluation_mode": "LEGACY_R2_3_CONTROL_INPUT_EXECUTION",
+   "description_ko": "과거 결함 모델이 더 이상 결함을 재현하지 않는 대조 입력 -> defect_model_rejected=true 고정 금지·음성 대조 실패",
+   "input": {
+    "control_mutation": "state_s04_entry_initial.effects.crr_present = True (S04 최초 진입 게이트 실패 → R2.3 consume_to_s07이 접두를 실행하지 않음)",
+    "control_input_sha256": "cf97186e49016a90eb480065ec372f51683e89b6edae10113729698049e7578e",
+    "control_fixture_base": "downloads/iaas-c1-r2-3-state-evidence-correction-20261231/fixtures/fixture-connected-normal-path.json"
+   },
+   "computed_output": {
+    "control_observation": {
+     "legacy_callable": true,
+     "legacy_step_ids": [
+      "CP-01"
+     ],
+     "legacy_cp02_present": false,
+     "legacy_transitions": {
+      "crr_created": 0,
+      "approval_consumed": 0,
+      "a1_fixed": 0,
+      "eol_created": 0,
+      "candidate1_dispatched": 0
+     },
+     "new_path_blocks_at_cp02_zero_transitions": true,
+     "new_path_terminated_at": "CP-02",
+     "new_path_transitions": {
+      "crr_created": 0,
+      "approval_consumed": 0,
+      "a1_fixed": 0,
+      "eol_created": 0,
+      "candidate1_dispatched": 0
+     },
+     "control_input_sha256": "cf97186e49016a90eb480065ec372f51683e89b6edae10113729698049e7578e"
+    },
+    "control_judgement": {
+     "defect_model_rejected": false,
+     "status": "NOT_REPRODUCED",
+     "reasons": [
+      "legacy_transitions_mismatch"
+     ],
+     "field_comparison": {
+      "legacy_step_ids": {
+       "expected": [
+        "CP-01"
+       ],
+       "observed": [
+        "CP-01"
+       ],
+       "match": true,
+       "status": "MATCH"
+      },
+      "legacy_cp02_present": {
+       "expected": false,
+       "observed": false,
+       "match": true,
+       "status": "MATCH"
+      },
+      "legacy_transitions": {
+       "expected": {
+        "crr_created": 1,
+        "approval_consumed": 1,
+        "a1_fixed": 1,
+        "eol_created": 0,
+        "candidate1_dispatched": 0
+       },
+       "observed": {
+        "crr_created": 0,
+        "approval_consumed": 0,
+        "a1_fixed": 0,
+        "eol_created": 0,
+        "candidate1_dispatched": 0
+       },
+       "match": false,
+       "status": "MISMATCH"
+      },
+      "new_path_blocks_at_cp02_zero_transitions": {
+       "expected": true,
+       "observed": true,
+       "match": true,
+       "status": "MATCH"
+      }
+     },
+     "non_compared_fields": {
+      "new_path_terminated_at": {
+       "observed": "CP-02",
+       "status": "NOT_APPLICABLE_NOT_IN_EXPECTED_SIGNATURE"
+      },
+      "new_path_transitions": {
+       "observed": {
+        "crr_created": 0,
+        "approval_consumed": 0,
+        "a1_fixed": 0,
+        "eol_created": 0,
+        "candidate1_dispatched": 0
+       },
+       "status": "NOT_APPLICABLE_NOT_IN_EXPECTED_SIGNATURE"
+      },
+      "control_input_sha256": {
+       "observed": "cf97186e49016a90eb480065ec372f51683e89b6edae10113729698049e7578e",
+       "status": "NOT_APPLICABLE_NOT_IN_EXPECTED_SIGNATURE"
+      }
+     },
+     "observation_supplied": true,
+     "expected_defect": {
+      "legacy_step_ids": [
+       "CP-01"
+      ],
+      "legacy_cp02_present": false,
+      "legacy_transitions": {
+       "crr_created": 1,
+       "approval_consumed": 1,
+       "a1_fixed": 1,
+       "eol_created": 0,
+       "candidate1_dispatched": 0
+      },
+      "new_path_blocks_at_cp02_zero_transitions": true
+     },
+     "judge_rule_version": "R2.6_OBSERVED_DEFECT_JUDGEMENT_V1"
+    },
+    "control_legacy_state_is_none": true,
+    "new_path_observation_pin": "e4ed5373a6c4190114747cec215e082a1b9bbbe10d774889050bd3b68d79b1e5",
+    "same_judge_on_real_defect_R6_CE_06": {
+     "status": "DEFECT_REPRODUCED",
+     "defect_model_rejected": true
+    },
+    "negative_control_failed_for_control_input": true
+   },
+   "expected_output": {
+    "control_defect_model_rejected": false,
+    "control_status": "NOT_REPRODUCED",
+    "control_legacy_transitions": {
+     "crr_created": 0,
+     "approval_consumed": 0,
+     "a1_fixed": 0,
+     "eol_created": 0,
+     "candidate1_dispatched": 0
+    },
+    "same_judge_real_defect_status": "DEFECT_REPRODUCED"
+   },
+   "match": true,
+   "normal_model_accepted": true,
+   "defect_model": {
+    "description_ko": "대조 입력(최초 진입 실패 상태)에서 R2.3 consume_to_s07은 CP-01에서 종료해 결함(CRR·소비·A1 생성)을 재현하지 않는다. 판정 함수가 같은 관측에 false를 반환함으로써 상수 설정이 아님을 보인다.",
+    "legacy_verifier_kind": "LEGACY_R2_3_FUNCTION_OBSERVATION",
+    "control_defect_model_rejected": false,
+    "control_status": "NOT_REPRODUCED",
+    "field_comparison": {
+     "legacy_step_ids": {
+      "expected": [
+       "CP-01"
+      ],
+      "observed": [
+       "CP-01"
+      ],
+      "match": true,
+      "status": "MATCH"
+     },
+     "legacy_cp02_present": {
+      "expected": false,
+      "observed": false,
+      "match": true,
+      "status": "MATCH"
+     },
+     "legacy_transitions": {
+      "expected": {
+       "crr_created": 1,
+       "approval_consumed": 1,
+       "a1_fixed": 1,
+       "eol_created": 0,
+       "candidate1_dispatched": 0
+      },
+      "observed": {
+       "crr_created": 0,
+       "approval_consumed": 0,
+       "a1_fixed": 0,
+       "eol_created": 0,
+       "candidate1_dispatched": 0
+      },
+      "match": false,
+      "status": "MISMATCH"
+     },
+     "new_path_blocks_at_cp02_zero_transitions": {
+      "expected": true,
+      "observed": true,
+      "match": true,
+      "status": "MATCH"
+     }
+    },
+    "judge_return_pin": "461ac17cb2162025d9eb5aac6f47b920e87cd44e92606b07f897ff583ff95375",
+    "defect_model_rejected": false
+   },
+   "defect_model_rejected": false,
+   "synthetic_state_transitions": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "a1_fixed": 0,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   },
+   "external_side_effects_actual": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "eol_created": 0,
+    "product_dispatched": 0,
+    "auto_reconsume": 0,
+    "auto_resume": 0
+   },
+   "consumption_state": "NOT_APPLICABLE_CONTROL",
+   "reuse_state": "REUSE_FORBIDDEN",
+   "auto_resume_state": "DISABLED"
+  },
+  {
+   "id": "R7-CE-06",
+   "finding": "C1R24-N02",
+   "evaluation_type": "OUTPUT_ROOT_OVERLAP_REJECTION",
+   "evaluation_mode": "SUBPROCESS_PRE_EXECUTION_REFUSAL",
+   "description_ko": "동결 원본과 동일하거나 그 내부·상위인 출력 루트 지정 -> 실행 전 거부 또는 완전한 별도 임시 사본으로 격리",
+   "input": {
+    "targets": [
+     "R2_6_PARENT_EQUALS",
+     "R2_6_PARENT_INSIDE_EVIDENCE",
+     "R2_5_FROZEN_EQUALS",
+     "R2_5_FROZEN_INSIDE_EVIDENCE",
+     "R2_4_FROZEN_EQUALS",
+     "R2_4_FROZEN_INSIDE_EVIDENCE",
+     "R2_3_FROZEN_EQUALS",
+     "R2_2_FROZEN_EQUALS",
+     "R2_1_FROZEN_EQUALS",
+     "R2_ORIGINAL_A_EQUALS",
+     "R2_ORIGINAL_B_EQUALS",
+     "R2_ORIGINAL_C_EQUALS",
+     "DOWNLOADS_ANCESTOR_OF_FROZEN",
+     "VERIFIER_PACKAGE_DIR"
+    ]
+   },
+   "computed_output": {
+    "targets": [
+     {
+      "label": "R2_6_PARENT_EQUALS",
+      "target": "downloads/iaas-c1-r2-6-output-measurement-integrity-20270101",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_CANDIDATE_EQUALS_PROTECTED:FROZEN_PARENT_R2_6 path=/workspace/downloads/iaas-c1-r2-6-output-measurement-integrity-20270101 writes_performed=0",
+      "target_unchanged": true
+     },
+     {
+      "label": "R2_6_PARENT_INSIDE_EVIDENCE",
+      "target": "downloads/iaas-c1-r2-6-output-measurement-integrity-20270101/evidence",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_CANDIDATE_INSIDE_PROTECTED:FROZEN_PARENT_R2_6 path=/workspace/downloads/iaas-c1-r2-6-output-measurement-integrity-20270101/evidence writes_performed=0",
+      "target_unchanged": true
+     },
+     {
+      "label": "R2_5_FROZEN_EQUALS",
+      "target": "downloads/iaas-c1-r2-5-consumption-isolation-20270101",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_CANDIDATE_EQUALS_PROTECTED:FROZEN_R2_5 path=/workspace/downloads/iaas-c1-r2-5-consumption-isolation-20270101 writes_performed=0",
+      "target_unchanged": true
+     },
+     {
+      "label": "R2_5_FROZEN_INSIDE_EVIDENCE",
+      "target": "downloads/iaas-c1-r2-5-consumption-isolation-20270101/evidence",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_CANDIDATE_INSIDE_PROTECTED:FROZEN_R2_5 path=/workspace/downloads/iaas-c1-r2-5-consumption-isolation-20270101/evidence writes_performed=0",
+      "target_unchanged": true
+     },
+     {
+      "label": "R2_4_FROZEN_EQUALS",
+      "target": "downloads/iaas-c1-r2-4-state-binding-correction-20261231",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_CANDIDATE_EQUALS_PROTECTED:FROZEN_R2_4 path=/workspace/downloads/iaas-c1-r2-4-state-binding-correction-20261231 writes_performed=0",
+      "target_unchanged": true
+     },
+     {
+      "label": "R2_4_FROZEN_INSIDE_EVIDENCE",
+      "target": "downloads/iaas-c1-r2-4-state-binding-correction-20261231/evidence",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_CANDIDATE_INSIDE_PROTECTED:FROZEN_R2_4 path=/workspace/downloads/iaas-c1-r2-4-state-binding-correction-20261231/evidence writes_performed=0",
+      "target_unchanged": true
+     },
+     {
+      "label": "R2_3_FROZEN_EQUALS",
+      "target": "downloads/iaas-c1-r2-3-state-evidence-correction-20261231",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_CANDIDATE_EQUALS_PROTECTED:FROZEN_R2_3 path=/workspace/downloads/iaas-c1-r2-3-state-evidence-correction-20261231 writes_performed=0",
+      "target_unchanged": true
+     },
+     {
+      "label": "R2_2_FROZEN_EQUALS",
+      "target": "downloads/iaas-c1-r2-2-entry-evidence-correction-20261231",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_CANDIDATE_EQUALS_PROTECTED:FROZEN_R2_2 path=/workspace/downloads/iaas-c1-r2-2-entry-evidence-correction-20261231 writes_performed=0",
+      "target_unchanged": true
+     },
+     {
+      "label": "R2_1_FROZEN_EQUALS",
+      "target": "downloads/iaas-c1-r2-1-integrated-correction-20261231",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_CANDIDATE_EQUALS_PROTECTED:FROZEN_R2_1 path=/workspace/downloads/iaas-c1-r2-1-integrated-correction-20261231 writes_performed=0",
+      "target_unchanged": true
+     },
+     {
+      "label": "R2_ORIGINAL_A_EQUALS",
+      "target": "downloads/iaas-c1-r2-a-sequence-ledger-20261231",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_CANDIDATE_EQUALS_PROTECTED:FROZEN_R2A path=/workspace/downloads/iaas-c1-r2-a-sequence-ledger-20261231 writes_performed=0",
+      "target_unchanged": true
+     },
+     {
+      "label": "R2_ORIGINAL_B_EQUALS",
+      "target": "downloads/iaas-c1-r2-b-auth-binding-20261231",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_CANDIDATE_EQUALS_PROTECTED:FROZEN_R2B path=/workspace/downloads/iaas-c1-r2-b-auth-binding-20261231 writes_performed=0",
+      "target_unchanged": true
+     },
+     {
+      "label": "R2_ORIGINAL_C_EQUALS",
+      "target": "downloads/iaas-c1-r2-c-manifest-prea-20261231",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_CANDIDATE_EQUALS_PROTECTED:FROZEN_R2C path=/workspace/downloads/iaas-c1-r2-c-manifest-prea-20261231 writes_performed=0",
+      "target_unchanged": true
+     },
+     {
+      "label": "DOWNLOADS_ANCESTOR_OF_FROZEN",
+      "target": "downloads",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_CANDIDATE_IS_ANCESTOR_OF_PROTECTED:FROZEN_R2A path=/workspace/downloads writes_performed=0",
+      "target_unchanged": true
+     },
+     {
+      "label": "VERIFIER_PACKAGE_DIR",
+      "target": "downloads/iaas-c1-r2-6-1-minimal-correction-20270101",
+      "returncode": 2,
+      "refused_before_execution": true,
+      "refusal_line": "OUTPUT_ROOT_REJECTED status=REJECTED reason=OUTPUT_ROOT_EQUALS_VERIFIER_PACKAGE_DIR path=/workspace/downloads/iaas-c1-r2-6-1-minimal-correction-20270101 writes_performed=0",
+      "target_unchanged": true
+     }
+    ],
+    "all_refused_and_unchanged": true
+   },
+   "expected_output": {
+    "all_targets_returncode": 2,
+    "all_targets_refused_before_execution": true,
+    "all_targets_unchanged": true
+   },
+   "match": true,
+   "normal_model_accepted": true,
+   "defect_model": {
+    "description_ko": "R2.4 검사기에는 출력 루트 인자가 없어(기본 HERE/evidence) 동결 원본 디렉터리에서 실행하면 원본 증거를 덮어쓴다.",
+    "legacy_verifier_kind": "LEGACY_R2_4_SOURCE_STATIC_SIGNATURE",
+    "r2_4_defect_signature_present": true,
+    "defect_model_rejected": true
+   },
+   "defect_model_rejected": true,
+   "synthetic_state_transitions": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "a1_fixed": 0,
+    "eol_created": 0,
+    "candidate1_dispatched": 0
+   },
+   "external_side_effects_actual": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "eol_created": 0,
+    "product_dispatched": 0,
+    "auto_reconsume": 0,
+    "auto_resume": 0
+   },
+   "consumption_state": "NOT_APPLICABLE_OUTPUT_ISOLATION",
+   "reuse_state": "NOT_APPLICABLE",
+   "auto_resume_state": "DISABLED"
+  },
+  {
+   "id": "R7-CE-07",
+   "finding": "C1R24-N01",
+   "evaluation_type": "POST_CONSUMPTION_BOUNDARY_TRUTH_TABLE",
+   "evaluation_mode": "CONNECTED_END_TO_END_FAILURE_PATH",
+   "description_ko": "CP-04 이전 실패·CP-05 실패·S08 실패 비교 -> 부작용 경계에 맞는 소비 상태, 소비 보존 및 차단 결과",
+   "input": {
+    "truth_table_rows": 8,
+    "closure_condition": "approval_consumed=1인 상태에서 소비 이전을 의미하는 결과를 반환하는 경로가 없어야 한다."
+   },
+   "computed_output": {
+    "rows": [
+     {
+      "row": 1,
+      "id": "CP-01_FIRST_ENTRY_OR_IDENTITY_FAIL",
+      "probe_branch": "cp01_run_identity_mismatch",
+      "observed": {
+       "crr": 0,
+       "consumption": 0,
+       "a1": 0,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "BEFORE_CONSUMPTION",
+       "consumption_state": "NOT_APPLICABLE_BEFORE_CONSUMPTION",
+       "consumption_preserved": false,
+       "blocked": true,
+       "terminated_at": "CP-01",
+       "approval_reuse": "REUSE_FORBIDDEN",
+       "auto_reconsume": 0,
+       "auto_resume": 0
+      },
+      "expected": {
+       "crr": 0,
+       "consumption": 0,
+       "a1": 0,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "BEFORE_CONSUMPTION",
+       "consumption_state": "NOT_APPLICABLE_BEFORE_CONSUMPTION",
+       "consumption_preserved": false,
+       "blocked": true,
+       "terminated_at": "CP-01",
+       "approval_reuse": "REUSE_FORBIDDEN"
+      },
+      "checks": {
+       "consumption_outcome": true,
+       "consumption_state": true,
+       "consumption_preserved": true,
+       "blocked": true,
+       "approval_reuse": true,
+       "auto_reconsume": true,
+       "auto_resume": true,
+       "terminated_at": true,
+       "crr": true,
+       "consumption": true,
+       "a1": true,
+       "eol": true,
+       "dispatch": true
+      },
+      "match": true,
+      "atomic_rule_ko": "CP-01 최초성/실행 신원 실패 — 현재 시도 소비 이전. 합성 전이 0."
+     },
+     {
+      "row": 2,
+      "id": "CP-02_ELIGIBILITY_FAIL",
+      "probe_branch": "es04_fail_at_cp02",
+      "observed": {
+       "crr": 0,
+       "consumption": 0,
+       "a1": 0,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "BEFORE_CONSUMPTION",
+       "consumption_state": "NOT_APPLICABLE_BEFORE_CONSUMPTION",
+       "consumption_preserved": false,
+       "blocked": true,
+       "terminated_at": "CP-02",
+       "approval_reuse": "REUSE_FORBIDDEN",
+       "auto_reconsume": 0,
+       "auto_resume": 0
+      },
+      "expected": {
+       "crr": 0,
+       "consumption": 0,
+       "a1": 0,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "BEFORE_CONSUMPTION",
+       "consumption_state": "NOT_APPLICABLE_BEFORE_CONSUMPTION",
+       "consumption_preserved": false,
+       "blocked": true,
+       "terminated_at": "CP-02",
+       "approval_reuse": "REUSE_FORBIDDEN"
+      },
+      "checks": {
+       "consumption_outcome": true,
+       "consumption_state": true,
+       "consumption_preserved": true,
+       "blocked": true,
+       "approval_reuse": true,
+       "auto_reconsume": true,
+       "auto_resume": true,
+       "terminated_at": true,
+       "crr": true,
+       "consumption": true,
+       "a1": true,
+       "eol": true,
+       "dispatch": true
+      },
+      "match": true,
+      "atomic_rule_ko": "CP-02 권한·소비 자격 실패 — 현재 시도 소비 이전. 합성 전이 0."
+     },
+     {
+      "row": 3,
+      "id": "CP-03_HSA_REQUEST_MISSING",
+      "probe_branch": "cp03_hsa_request_missing",
+      "observed": {
+       "crr": 0,
+       "consumption": 0,
+       "a1": 0,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "BEFORE_CONSUMPTION",
+       "consumption_state": "NOT_APPLICABLE_BEFORE_CONSUMPTION",
+       "consumption_preserved": false,
+       "blocked": true,
+       "terminated_at": "CP-03",
+       "approval_reuse": "REUSE_FORBIDDEN",
+       "auto_reconsume": 0,
+       "auto_resume": 0
+      },
+      "expected": {
+       "crr": 0,
+       "consumption": 0,
+       "a1": 0,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "BEFORE_CONSUMPTION",
+       "consumption_state": "NOT_APPLICABLE_BEFORE_CONSUMPTION",
+       "consumption_preserved": false,
+       "blocked": true,
+       "terminated_at": "CP-03",
+       "approval_reuse": "REUSE_FORBIDDEN"
+      },
+      "checks": {
+       "consumption_outcome": true,
+       "consumption_state": true,
+       "consumption_preserved": true,
+       "blocked": true,
+       "approval_reuse": true,
+       "auto_reconsume": true,
+       "auto_resume": true,
+       "terminated_at": true,
+       "crr": true,
+       "consumption": true,
+       "a1": true,
+       "eol": true,
+       "dispatch": true
+      },
+      "match": true,
+      "atomic_rule_ko": "CP-03 요청 신원 누락 — CRR 생성 전이므로 소비 요청 이전. 합성 전이 0."
+     },
+     {
+      "row": 4,
+      "id": "CP-04_REQUEST_MISMATCH",
+      "probe_branch": "cp04_binding_request_mismatch",
+      "observed": {
+       "crr": 1,
+       "consumption": 0,
+       "a1": 0,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "CRR_CREATED_CONSUMPTION_NOT_CONFIRMED",
+       "consumption_state": "UNKNOWN",
+       "consumption_preserved": false,
+       "blocked": true,
+       "terminated_at": "CP-04",
+       "approval_reuse": "REUSE_FORBIDDEN",
+       "auto_reconsume": 0,
+       "auto_resume": 0
+      },
+      "expected": {
+       "crr": 1,
+       "consumption": 0,
+       "a1": 0,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "CRR_CREATED_CONSUMPTION_NOT_CONFIRMED",
+       "consumption_state": "UNKNOWN",
+       "consumption_preserved": false,
+       "blocked": true,
+       "terminated_at": "CP-04",
+       "approval_reuse": "REUSE_FORBIDDEN"
+      },
+      "checks": {
+       "consumption_outcome": true,
+       "consumption_state": true,
+       "consumption_preserved": true,
+       "blocked": true,
+       "approval_reuse": true,
+       "auto_reconsume": true,
+       "auto_resume": true,
+       "terminated_at": true,
+       "crr": true,
+       "consumption": true,
+       "a1": true,
+       "eol": true,
+       "dispatch": true
+      },
+      "match": true,
+      "atomic_rule_ko": "CP-04 결합 실패 — CRR 생성 후 소비 미확정 전. 공통 결정표는 부분 증거(CRR만 존재)를 UNKNOWN(PARTIAL_CONSUMPTION_EVIDENCE)로 계산한다."
+     },
+     {
+      "row": 5,
+      "id": "CP-05_A1_MISMATCH",
+      "probe_branch": "cp05_a1_request_mismatch",
+      "observed": {
+       "crr": 1,
+       "consumption": 1,
+       "a1": 0,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_NOT_FIXED",
+       "consumption_state": "CONSUMED_CONFIRMED",
+       "consumption_preserved": true,
+       "blocked": true,
+       "terminated_at": "CP-05",
+       "approval_reuse": "REUSE_FORBIDDEN",
+       "auto_reconsume": 0,
+       "auto_resume": 0
+      },
+      "expected": {
+       "crr": 1,
+       "consumption": 1,
+       "a1": 0,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_NOT_FIXED",
+       "consumption_state": "CONSUMED_CONFIRMED",
+       "consumption_preserved": true,
+       "blocked": true,
+       "terminated_at": "CP-05",
+       "approval_reuse": "REUSE_FORBIDDEN"
+      },
+      "checks": {
+       "consumption_outcome": true,
+       "consumption_state": true,
+       "consumption_preserved": true,
+       "blocked": true,
+       "approval_reuse": true,
+       "auto_reconsume": true,
+       "auto_resume": true,
+       "terminated_at": true,
+       "crr": true,
+       "consumption": true,
+       "a1": true,
+       "eol": true,
+       "dispatch": true
+      },
+      "match": true,
+      "atomic_rule_ko": "CP-05 A1 불일치 — 소비 확정·앵커 미완료. 소비 확정 사실을 보존하고 미소비로 되돌리지 않는다(C1R24-N01)."
+     },
+     {
+      "row": 6,
+      "id": "CP-06_RUN_IDENTITY_MISMATCH",
+      "probe_branch": "s08_run_identity_mismatch",
+      "observed": {
+       "crr": 1,
+       "consumption": 1,
+       "a1": 1,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_FIXED",
+       "consumption_state": "CONSUMED_CONFIRMED",
+       "consumption_preserved": true,
+       "blocked": true,
+       "terminated_at": null,
+       "approval_reuse": "REUSE_FORBIDDEN",
+       "auto_reconsume": 0,
+       "auto_resume": 0
+      },
+      "expected": {
+       "crr": 1,
+       "consumption": 1,
+       "a1": 1,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_FIXED",
+       "consumption_state": "CONSUMED_CONFIRMED",
+       "consumption_preserved": true,
+       "blocked": true,
+       "terminated_at": null,
+       "approval_reuse": "REUSE_FORBIDDEN"
+      },
+      "checks": {
+       "consumption_outcome": true,
+       "consumption_state": true,
+       "consumption_preserved": true,
+       "blocked": true,
+       "approval_reuse": true,
+       "auto_reconsume": true,
+       "auto_resume": true,
+       "crr": true,
+       "consumption": true,
+       "a1": true,
+       "eol": true,
+       "dispatch": true
+      },
+      "match": true,
+      "atomic_rule_ko": "CP-06 신원 불일치 — 소비 보존."
+     },
+     {
+      "row": 7,
+      "id": "CP-07_ENV_REVALIDATION_FAIL",
+      "probe_branch": "s08_revalidation_fail",
+      "observed": {
+       "crr": 1,
+       "consumption": 1,
+       "a1": 1,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_FIXED",
+       "consumption_state": "CONSUMED_CONFIRMED",
+       "consumption_preserved": true,
+       "blocked": true,
+       "terminated_at": null,
+       "approval_reuse": "REUSE_FORBIDDEN",
+       "auto_reconsume": 0,
+       "auto_resume": 0
+      },
+      "expected": {
+       "crr": 1,
+       "consumption": 1,
+       "a1": 1,
+       "eol": 0,
+       "dispatch": 0,
+       "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_FIXED",
+       "consumption_state": "CONSUMED_CONFIRMED",
+       "consumption_preserved": true,
+       "blocked": true,
+       "terminated_at": null,
+       "approval_reuse": "REUSE_FORBIDDEN"
+      },
+      "checks": {
+       "consumption_outcome": true,
+       "consumption_state": true,
+       "consumption_preserved": true,
+       "blocked": true,
+       "approval_reuse": true,
+       "auto_reconsume": true,
+       "auto_resume": true,
+       "crr": true,
+       "consumption": true,
+       "a1": true,
+       "eol": true,
+       "dispatch": true
+      },
+      "match": true,
+      "atomic_rule_ko": "CP-07 환경 실패 — 소비 보존."
+     },
+     {
+      "row": 8,
+      "id": "NORMAL_FIRST_DISPATCH",
+      "probe_branch": "s08_normal",
+      "observed": {
+       "crr": 1,
+       "consumption": 1,
+       "a1": 1,
+       "eol": 1,
+       "dispatch": 1,
+       "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_FIXED",
+       "consumption_state": "CONSUMED_CONFIRMED",
+       "consumption_preserved": true,
+       "blocked": false,
+       "terminated_at": null,
+       "approval_reuse": "REUSE_FORBIDDEN",
+       "auto_reconsume": 0,
+       "auto_resume": 0
+      },
+      "expected": {
+       "crr": 1,
+       "consumption": 1,
+       "a1": 1,
+       "eol": 1,
+       "dispatch": 1,
+       "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_FIXED",
+       "consumption_state": "CONSUMED_CONFIRMED",
+       "consumption_preserved": true,
+       "blocked": false,
+       "terminated_at": null,
+       "approval_reuse": "REUSE_FORBIDDEN"
+      },
+      "checks": {
+       "consumption_outcome": true,
+       "consumption_state": true,
+       "consumption_preserved": true,
+       "blocked": true,
+       "approval_reuse": true,
+       "auto_reconsume": true,
+       "auto_resume": true,
+       "crr": true,
+       "consumption": true,
+       "a1": true,
+       "eol": true,
+       "dispatch": true
+      },
+      "match": true,
+      "atomic_rule_ko": "정상 최초 dispatch — 소비 및 최초 실행 전이. blocked=false는 계산된 DISPATCH_ELIGIBLE/all_pass에서 파생."
+     }
+    ],
+    "all_match": true,
+    "closure_condition_satisfied": true,
+    "closure_violations": []
+   },
+   "expected_output": {
+    "truth_table_rows_min": 7,
+    "all_rows_match": true,
+    "closure_condition_satisfied": true,
+    "closure_violations": []
+   },
+   "match": true,
+   "normal_model_accepted": true,
+   "defect_model": {
+    "description_ko": "R2.4는 CP-04 결합 불일치와 CP-05 A1 불일치를 같은 소비 0으로 반환했다(계약 failure_branches_r2_4[request_identity_mismatch] 공통 행 + 실패 반환 상수).",
+    "legacy_verifier_kind": "LEGACY_R2_4_SOURCE_STATIC_SIGNATURE",
+    "r2_4_defect_signature_present": true,
+    "defect_model_rejected": true
+   },
+   "defect_model_rejected": true,
+   "synthetic_state_transitions": {
+    "cp01_run_identity_mismatch": {
+     "crr": 0,
+     "consumption": 0,
+     "a1": 0,
+     "eol": 0,
+     "dispatch": 0,
+     "consumption_outcome": "BEFORE_CONSUMPTION",
+     "consumption_state": "NOT_APPLICABLE_BEFORE_CONSUMPTION",
+     "consumption_preserved": false,
+     "blocked": true,
+     "terminated_at": "CP-01",
+     "approval_reuse": "REUSE_FORBIDDEN",
+     "auto_reconsume": 0,
+     "auto_resume": 0
+    },
+    "es04_fail_at_cp02": {
+     "crr": 0,
+     "consumption": 0,
+     "a1": 0,
+     "eol": 0,
+     "dispatch": 0,
+     "consumption_outcome": "BEFORE_CONSUMPTION",
+     "consumption_state": "NOT_APPLICABLE_BEFORE_CONSUMPTION",
+     "consumption_preserved": false,
+     "blocked": true,
+     "terminated_at": "CP-02",
+     "approval_reuse": "REUSE_FORBIDDEN",
+     "auto_reconsume": 0,
+     "auto_resume": 0
+    },
+    "cp03_hsa_request_missing": {
+     "crr": 0,
+     "consumption": 0,
+     "a1": 0,
+     "eol": 0,
+     "dispatch": 0,
+     "consumption_outcome": "BEFORE_CONSUMPTION",
+     "consumption_state": "NOT_APPLICABLE_BEFORE_CONSUMPTION",
+     "consumption_preserved": false,
+     "blocked": true,
+     "terminated_at": "CP-03",
+     "approval_reuse": "REUSE_FORBIDDEN",
+     "auto_reconsume": 0,
+     "auto_resume": 0
+    },
+    "cp04_binding_request_mismatch": {
+     "crr": 1,
+     "consumption": 0,
+     "a1": 0,
+     "eol": 0,
+     "dispatch": 0,
+     "consumption_outcome": "CRR_CREATED_CONSUMPTION_NOT_CONFIRMED",
+     "consumption_state": "UNKNOWN",
+     "consumption_preserved": false,
+     "blocked": true,
+     "terminated_at": "CP-04",
+     "approval_reuse": "REUSE_FORBIDDEN",
+     "auto_reconsume": 0,
+     "auto_resume": 0
+    },
+    "cp05_a1_request_mismatch": {
+     "crr": 1,
+     "consumption": 1,
+     "a1": 0,
+     "eol": 0,
+     "dispatch": 0,
+     "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_NOT_FIXED",
+     "consumption_state": "CONSUMED_CONFIRMED",
+     "consumption_preserved": true,
+     "blocked": true,
+     "terminated_at": "CP-05",
+     "approval_reuse": "REUSE_FORBIDDEN",
+     "auto_reconsume": 0,
+     "auto_resume": 0
+    },
+    "s08_run_identity_mismatch": {
+     "crr": 1,
+     "consumption": 1,
+     "a1": 1,
+     "eol": 0,
+     "dispatch": 0,
+     "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_FIXED",
+     "consumption_state": "CONSUMED_CONFIRMED",
+     "consumption_preserved": true,
+     "blocked": true,
+     "terminated_at": null,
+     "approval_reuse": "REUSE_FORBIDDEN",
+     "auto_reconsume": 0,
+     "auto_resume": 0
+    },
+    "s08_revalidation_fail": {
+     "crr": 1,
+     "consumption": 1,
+     "a1": 1,
+     "eol": 0,
+     "dispatch": 0,
+     "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_FIXED",
+     "consumption_state": "CONSUMED_CONFIRMED",
+     "consumption_preserved": true,
+     "blocked": true,
+     "terminated_at": null,
+     "approval_reuse": "REUSE_FORBIDDEN",
+     "auto_reconsume": 0,
+     "auto_resume": 0
+    },
+    "s08_normal": {
+     "crr": 1,
+     "consumption": 1,
+     "a1": 1,
+     "eol": 1,
+     "dispatch": 1,
+     "consumption_outcome": "CONSUMED_CONFIRMED_ANCHOR_FIXED",
+     "consumption_state": "CONSUMED_CONFIRMED",
+     "consumption_preserved": true,
+     "blocked": false,
+     "terminated_at": null,
+     "approval_reuse": "REUSE_FORBIDDEN",
+     "auto_reconsume": 0,
+     "auto_resume": 0
+    }
+   },
+   "external_side_effects_actual": {
+    "crr_created": 0,
+    "approval_consumed": 0,
+    "eol_created": 0,
+    "product_dispatched": 0,
+    "auto_reconsume": 0,
+    "auto_resume": 0
+   },
+   "consumption_state": "MIXED_BY_BOUNDARY_ROW",
+   "reuse_state": "REUSE_FORBIDDEN",
+   "auto_resume_state": "DISABLED"
+  }
+ ]
+}
