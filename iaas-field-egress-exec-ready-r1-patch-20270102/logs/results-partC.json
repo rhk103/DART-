@@ -1,0 +1,161 @@
+{
+  "schema": "iaas.field_egress_exec_ready_r1_test_results.1",
+  "work_id": "IAAS-FIELD-EGRESS-EXEC-READY-R1-PATCH",
+  "case_id": "IAAS-FIELD-ENV-BOUNDARY-01",
+  "executed_at_utc": "2027-01-02T10:26:20Z",
+  "duration_s": 142.48,
+  "total": 18,
+  "counts": {
+    "PASS": 18,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0
+  },
+  "modules": [
+    "test_n01_result_integrity",
+    "test_n02_authority",
+    "test_n03_isolation",
+    "test_n04_permissions_contract",
+    "test_n05_apply_rollback",
+    "test_n06_evidence",
+    "test_n07_patch01",
+    "test_n08_integrated",
+    "test_n09_apply_prep01_eb_p01",
+    "test_n10_apply_prep01_eb_p02",
+    "test_n11_apply_prep01_eb_p03",
+    "test_n12_os_val_prep_ap_s",
+    "test_n13_osval_r1r5_f1_f3",
+    "test_n14_osval_r6r9_safety",
+    "test_n15_field_egress_safety",
+    "test_n16_governed_ledger_binding",
+    "test_n17_exec_ready_r1",
+    "test_n18_exec_ready_r1_patch"
+  ],
+  "environment": {
+    "kind": "OFFLINE_SYNTHETIC_HARNESS",
+    "real_vm": false,
+    "real_nft": false,
+    "real_bwrap": false,
+    "real_ssh_keygen": false,
+    "ed25519_crypto": "real (python cryptography Ed25519 + SSHSIG format test double)",
+    "ephemeral_keys_deleted_at_end": true,
+    "test_root_deleted_at_end": true,
+    "test_doubles": [
+      "tests/tools/fakesys.py GF-R hooks (TEST_FAKE_SUDO_FAIL_MANIFEST_PROBE_ONCE, TEST_FAKE_PGREP_FAIL_ON_CALL, TEST_FAKE_SYSTEMCTL_FAIL, TEST_FAKE_GETENT_PASSWD_NOTFOUND)",
+      "tests/tools/fake-bwrap.py counted field-egress probe scenarios (TEST_BWRAP_EGRESS_PROBE: verified/redirect_302/redirect_followed/san_mismatch/verify_bypass/peer_not_pinned/transfer_limit/elapsed_limit/tls_failed; legacy TEST_BWRAP_TLS mapping)",
+      "tests/tools/fakesys.py (id/getent/stat/sudo/install/chown/chmod/nft/useradd/pgrep/pkill/visudo/systemctl/ss/df/cp/sync; sudo emulates root DAC override for unreadable paths incl. ancestor traverse; fault hooks: TEST_FAKE_SUDO_DENY_MATCH, TEST_FAKE_ARM_ON_CMD, TEST_FAKE_INSTALL_PROTECT_MATCH)",
+      "tests/tools/fake-bwrap.py (bwrap argv capture + probe scenarios + nft drop-counter increment)",
+      "tests/tools/ssh-keygen -> tests/tools/ed25519_sshsig.py (ssh-keygen -Y verify test double)"
+    ]
+  },
+  "results": [
+    {
+      "id": "test_n17_exec_ready_r1::r01_manifest_read_error_account_absent_never_absent_confirmed",
+      "status": "PASS",
+      "detail": "counterexample reproduced (manifest error + account absent => old ABSENT_CONFIRMED); fix: CREATION_STATE_UNVERIFIED => rc30 PROCESS_OBSERVATION_UNVERIFIED, protections kept",
+      "duration_s": 10.61
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r01_creation_state_not_created_confirmed_and_uid_unrecorded",
+      "status": "PASS",
+      "detail": "NOT_CREATED_CONFIRMED + absent account => ABSENT_CONFIRMED allowed (basis recorded); CREATED_CONFIRMED without uid + absent account => UNVERIFIED rc30 (never absence)",
+      "duration_s": 26.86
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r01_wait_observation_error_is_sticky",
+      "status": "PASS",
+      "detail": "wait-loop observation error (pgrep #2 rc3) is recorded sticky: later normal observation cannot erase it => rc30, protections kept",
+      "duration_s": 10.54
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r02_auth_mirror_link_and_present_fail_not_pass",
+      "status": "PASS",
+      "detail": "dangling symlink (old [[ -e ]] inverted => PASS) now FAIL; regular mirror file FAIL",
+      "duration_s": 45.61
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r02_auth_mirror_observation_error_is_probe_error",
+      "status": "PASS",
+      "detail": "unreadable /etc/iaas parent => mirror check PROBE_ERROR (ERROR:access_denied), never PASS 'absent'",
+      "duration_s": 11.34
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r03_non_dart_raw_fail_preserved_and_scoped_technical_pass",
+      "status": "PASS",
+      "detail": "non-DART 24P/2F raw FAIL preserved; scoped technical PASS_REAL_EGRESS_SCOPE_ONLY with TLS/redirect/dns/policy/deny evidence bound to execution context (production_boundary_accepted=false)",
+      "duration_s": 40.12
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r03_controls_or_designation_missing_refuses_scoped_pass",
+      "status": "PASS",
+      "detail": "missing TLS control / extra non-env failure / undesignated environment each refuse PASS_REAL_EGRESS_SCOPE_ONLY (NOT_VERIFIED)",
+      "duration_s": 120.55
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r03_forged_scoped_pass_rejected_by_binder",
+      "status": "PASS",
+      "detail": "scoped PASS claimed without TLS/redirect/policy evidence (24P/2F) => binder rc5 EVIDENCE_SCOPED_TECHNICAL_PASS_REJECTED, ledger untouched",
+      "duration_s": 0.07
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r04_production_profile_fixed_absolute_paths",
+      "status": "PASS",
+      "detail": "production profile paths fixed absolute (/var/lib/iaas-evidence, /srv/iaas/intake, /var/lib/iaas-decisions/consumed, /usr/local/lib/iaas/expected-ids.manifest.json, /etc/machine-id, fixed output dir, fixed collector command)",
+      "duration_s": 0.01
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r04_production_refuses_test_overrides_and_non_root",
+      "status": "PASS",
+      "detail": "production refuses env/path/collector overrides (rc2 PROFILE_OVERRIDE_FORBIDDEN), non-root (rc2 PRODUCTION_REQUIRES_ROOT); offline-test needs explicit test mode",
+      "duration_s": 0.36
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r05_report_context_binds_decision_execution_host_and_time",
+      "status": "PASS",
+      "detail": "report execution context binds decision/execution/host/commit/manifest/window: other-exec, other-decision, other-host, other-commit, other-manifest, early/late probe all rc4 BINDING_MISMATCH; valid report APPEND_NOT_ATTEMPTED",
+      "duration_s": 0.53
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r05_raw_results_mismatch_rejected",
+      "status": "PASS",
+      "detail": "raw results re-hash + check-by-check comparison: sha mismatch and checks mismatch each rc5, valid --raw-results accepted",
+      "duration_s": 0.24
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r05_duplicate_execution_and_destination_policy_binding",
+      "status": "PASS",
+      "detail": "duplicate execution submission refused EVIDENCE_EXECUTION_CONTEXT_DUPLICATE (no second record); destination-policy and decision-file sha mismatches rc4",
+      "duration_s": 0.79
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r06_output_preservation_refuses_overwrite",
+      "status": "PASS",
+      "detail": "existing result/extract and intake envelope are never overwritten (O_EXCL|O_NOFOLLOW): rc3 EVIDENCE_OUTPUT_EXISTS / ENVELOPE_OUTPUT_EXISTS, original bytes preserved",
+      "duration_s": 0.22
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r06_append_confirmed_then_verify_failure_not_reappended",
+      "status": "PASS",
+      "detail": "append succeeded then verify failed: rc7 but append_state=APPEND_CONFIRMED, auto_reappend_allowed=false, no automatic re-append (ledger count stays 1)",
+      "duration_s": 0.67
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r06_append_outcome_recovery_and_uncertainty",
+      "status": "PASS",
+      "detail": "lost append response recovered from ledger (APPEND_CONFIRMED, seq1); unverifiable ledger => APPEND_OUTCOME_UNCERTAIN rc7, no auto re-append",
+      "duration_s": 0.66
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r07_field_egress_decision_scope_validation",
+      "status": "PASS",
+      "detail": "FIELD_EGRESS_APPROVAL scope validated (destinations/protocols/ports/policy sha/script sha/zeros); type separation, mixed allowed_actions, missing scope, non-zero model request, destination-vs-execution host separation all rc11",
+      "duration_s": 1.34
+    },
+    {
+      "id": "test_n17_exec_ready_r1::r07_field_egress_consumption_writes_context_and_no_reuse",
+      "status": "PASS",
+      "detail": "FIELD_EGRESS_APPROVAL consumption records verified_action=field-egress-probe and publishes fixed egress-approval-context.json (scope+policy sha+consumption sha); reuse refused HK_DECISION_ALREADY_CONSUMED rc14; exec-approval cannot write egress context",
+      "duration_s": 1.09
+    }
+  ]
+}

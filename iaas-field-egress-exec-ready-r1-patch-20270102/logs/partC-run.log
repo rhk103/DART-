@@ -1,0 +1,38 @@
+[PASS ] 190 test_n17_exec_ready_r1::r01_manifest_read_error_account_absent_never_absent_confirmed (10.61s)
+        counterexample reproduced (manifest error + account absent => old ABSENT_CONFIRMED); fix: CREATION_STATE_UNVERIFIED => rc30 PROCESS_OBSERVATION_UNVERIFIED, protections kept
+[PASS ] 191 test_n17_exec_ready_r1::r01_creation_state_not_created_confirmed_and_uid_unrecorded (26.86s)
+        NOT_CREATED_CONFIRMED + absent account => ABSENT_CONFIRMED allowed (basis recorded); CREATED_CONFIRMED without uid + absent account => UNVERIFIED rc30 (never absence)
+[PASS ] 192 test_n17_exec_ready_r1::r01_wait_observation_error_is_sticky (10.54s)
+        wait-loop observation error (pgrep #2 rc3) is recorded sticky: later normal observation cannot erase it => rc30, protections kept
+[PASS ] 193 test_n17_exec_ready_r1::r02_auth_mirror_link_and_present_fail_not_pass (45.61s)
+        dangling symlink (old [[ -e ]] inverted => PASS) now FAIL; regular mirror file FAIL
+[PASS ] 194 test_n17_exec_ready_r1::r02_auth_mirror_observation_error_is_probe_error (11.34s)
+        unreadable /etc/iaas parent => mirror check PROBE_ERROR (ERROR:access_denied), never PASS 'absent'
+[PASS ] 195 test_n17_exec_ready_r1::r03_non_dart_raw_fail_preserved_and_scoped_technical_pass (40.12s)
+        non-DART 24P/2F raw FAIL preserved; scoped technical PASS_REAL_EGRESS_SCOPE_ONLY with TLS/redirect/dns/policy/deny evidence bound to execution context (production_boundary_accepted=false)
+[PASS ] 196 test_n17_exec_ready_r1::r03_controls_or_designation_missing_refuses_scoped_pass (120.55s)
+        missing TLS control / extra non-env failure / undesignated environment each refuse PASS_REAL_EGRESS_SCOPE_ONLY (NOT_VERIFIED)
+[PASS ] 197 test_n17_exec_ready_r1::r03_forged_scoped_pass_rejected_by_binder (0.07s)
+        scoped PASS claimed without TLS/redirect/policy evidence (24P/2F) => binder rc5 EVIDENCE_SCOPED_TECHNICAL_PASS_REJECTED, ledger untouched
+[PASS ] 198 test_n17_exec_ready_r1::r04_production_profile_fixed_absolute_paths (0.01s)
+        production profile paths fixed absolute (/var/lib/iaas-evidence, /srv/iaas/intake, /var/lib/iaas-decisions/consumed, /usr/local/lib/iaas/expected-ids.manifest.json, /etc/machine-id, fixed output dir, fixed collector command)
+[PASS ] 199 test_n17_exec_ready_r1::r04_production_refuses_test_overrides_and_non_root (0.36s)
+        production refuses env/path/collector overrides (rc2 PROFILE_OVERRIDE_FORBIDDEN), non-root (rc2 PRODUCTION_REQUIRES_ROOT); offline-test needs explicit test mode
+[PASS ] 200 test_n17_exec_ready_r1::r05_report_context_binds_decision_execution_host_and_time (0.53s)
+        report execution context binds decision/execution/host/commit/manifest/window: other-exec, other-decision, other-host, other-commit, other-manifest, early/late probe all rc4 BINDING_MISMATCH; valid report APPEND_NOT_ATTEMPTED
+[PASS ] 201 test_n17_exec_ready_r1::r05_raw_results_mismatch_rejected (0.24s)
+        raw results re-hash + check-by-check comparison: sha mismatch and checks mismatch each rc5, valid --raw-results accepted
+[PASS ] 202 test_n17_exec_ready_r1::r05_duplicate_execution_and_destination_policy_binding (0.79s)
+        duplicate execution submission refused EVIDENCE_EXECUTION_CONTEXT_DUPLICATE (no second record); destination-policy and decision-file sha mismatches rc4
+[PASS ] 203 test_n17_exec_ready_r1::r06_output_preservation_refuses_overwrite (0.22s)
+        existing result/extract and intake envelope are never overwritten (O_EXCL|O_NOFOLLOW): rc3 EVIDENCE_OUTPUT_EXISTS / ENVELOPE_OUTPUT_EXISTS, original bytes preserved
+[PASS ] 204 test_n17_exec_ready_r1::r06_append_confirmed_then_verify_failure_not_reappended (0.67s)
+        append succeeded then verify failed: rc7 but append_state=APPEND_CONFIRMED, auto_reappend_allowed=false, no automatic re-append (ledger count stays 1)
+[PASS ] 205 test_n17_exec_ready_r1::r06_append_outcome_recovery_and_uncertainty (0.66s)
+        lost append response recovered from ledger (APPEND_CONFIRMED, seq1); unverifiable ledger => APPEND_OUTCOME_UNCERTAIN rc7, no auto re-append
+[PASS ] 206 test_n17_exec_ready_r1::r07_field_egress_decision_scope_validation (1.34s)
+        FIELD_EGRESS_APPROVAL scope validated (destinations/protocols/ports/policy sha/script sha/zeros); type separation, mixed allowed_actions, missing scope, non-zero model request, destination-vs-execution host separation all rc11
+[PASS ] 207 test_n17_exec_ready_r1::r07_field_egress_consumption_writes_context_and_no_reuse (1.09s)
+        FIELD_EGRESS_APPROVAL consumption records verified_action=field-egress-probe and publishes fixed egress-approval-context.json (scope+policy sha+consumption sha); reuse refused HK_DECISION_ALREADY_CONSUMED rc14; exec-approval cannot write egress context
+
+# total=18 PASS=18 FAIL=0 ERROR=0 SKIP=0 (142.5s)
