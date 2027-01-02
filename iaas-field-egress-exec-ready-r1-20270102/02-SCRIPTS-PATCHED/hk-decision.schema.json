@@ -1,0 +1,343 @@
+{
+  "$schema": "iaas.hk_decision.schema.4",
+  "title": "iaas.hk_decision.1",
+  "description": "HK-signed decision record envelope (R1-PATCH-01). The detached OpenSSH SSHSIG signature (ssh-keygen -Y sign -n iaas-decision) covers the exact file bytes; record_sha256 is sha256 of those bytes. EXECUTION_APPROVAL binds to the exact apply target (commit, MEASURED artifact manifest sha256, MEASURED host identity, option), to approved_hosts (must contain target_host), to allowed/forbidden actions and to a COMPLETE, non-null, typed build-stage execution_limits object: max_elapsed_seconds (1..86400), max_output_volume_bytes, max_temp_storage_bytes, min_free_disk_bytes (>= 2147483648), max_model_service_requests=0, max_paid_usage_microusd=0, max_real_credential_accesses=0, max_production_db_operations=0. Missing/null/wrong-typed/out-of-range/non-zero forbidden limits are rejected by verify-hk-decision.sh. decision_type is verified against the expected type and the four types are strictly separated. revocation_state and consumption_state are DERIVED from the revocation ledger and the root-only one-shot consumption ledger - never self-declared in the signed record. GF-R07 (v14.48 §9.3): decision_type FIELD_EGRESS_APPROVAL is a separate signed scope for the unauthenticated FIELD-EGRESS probe (allowed_action=field-egress-probe). It carries decision_scope.field_egress_scope (execution_host, allowed_action, approved_egress_destinations, approved_protocols, approved_ports, approved_probe_policy_sha256, approved_probe_script_sha256, max_connection_attempts, max_transfer_bytes, max_elapsed_seconds, dns_resolution_scope, credential_accesses=0, model_requests=0, paid_usage_microusd=0, rollback_and_preservation_scope). approved_hosts remains the EXECUTION TARGET host list (must contain target_host) and is never the external egress destination list; egress destinations live only in field_egress_scope. FIELD_EGRESS_APPROVAL cannot satisfy EXECUTION_APPROVAL and vice versa; build-stage limits stay at model requests 0 / real credentials 0.",
+  "type": "object",
+  "required": [
+    "schema",
+    "decision_id",
+    "decision_type",
+    "action",
+    "case_id",
+    "authority",
+    "issued_by_non_hk",
+    "issued_at",
+    "valid_from",
+    "valid_until",
+    "revoked",
+    "single_use",
+    "decision_scope",
+    "target",
+    "evidence_refs"
+  ],
+  "properties": {
+    "schema": {
+      "const": "iaas.hk_decision.1"
+    },
+    "decision_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "e.g. HK-DEC-20270102-0001"
+    },
+    "decision_type": {
+      "enum": [
+        "EXECUTION_APPROVAL",
+        "POLICY_WAIVER",
+        "ACCEPTANCE",
+        "RESTORATION",
+        "FIELD_EGRESS_APPROVAL"
+      ]
+    },
+    "action": {
+      "enum": [
+        "ISSUE",
+        "REVOKE"
+      ]
+    },
+    "revokes": {
+      "type": "string",
+      "description": "decision_id targeted when action=REVOKE"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^IAAS-[A-Za-z0-9][A-Za-z0-9._-]{0,58}$"
+    },
+    "authority": {
+      "const": "HK"
+    },
+    "issued_by_non_hk": {
+      "const": false
+    },
+    "issued_at": {
+      "type": "string",
+      "description": "ISO-8601 with timezone"
+    },
+    "valid_from": {
+      "type": "string",
+      "description": "ISO-8601 with timezone"
+    },
+    "valid_until": {
+      "type": "string",
+      "description": "ISO-8601 with timezone, > valid_from"
+    },
+    "revoked": {
+      "const": false,
+      "description": "true only inside a REVOKE record"
+    },
+    "single_use": {
+      "const": true,
+      "description": "decision is consumed atomically once by the applier; replay is rejected"
+    },
+    "consumed": {
+      "type": "boolean",
+      "description": "optional; only false may appear (consumption is derived from the consumption ledger, never self-declared)"
+    },
+    "decision_scope": {
+      "type": "object",
+      "required": [
+        "option",
+        "approved_hosts",
+        "allowed_actions",
+        "forbidden_actions",
+        "execution_limits"
+      ],
+      "properties": {
+        "option": {
+          "const": "option-b"
+        },
+        "approved_hosts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "EXECUTION TARGET host list: must contain target_host (MEASURED host identity). For FIELD_EGRESS_APPROVAL this is still only the execution host; external egress destinations are NOT placed here (see field_egress_scope.approved_egress_destinations)."
+        },
+        "allowed_actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "must include the action the applier verifies (e.g. apply-option-b)"
+        },
+        "forbidden_actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "e.g. db_access, live_model_call, paid_credits, credential_copy"
+        },
+        "execution_limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "max_elapsed_seconds",
+            "max_output_volume_bytes",
+            "max_temp_storage_bytes",
+            "min_free_disk_bytes",
+            "max_model_service_requests",
+            "max_paid_usage_microusd",
+            "max_real_credential_accesses",
+            "max_production_db_operations"
+          ],
+          "properties": {
+            "max_elapsed_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400
+            },
+            "max_output_volume_bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_temp_storage_bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "min_free_disk_bytes": {
+              "type": "integer",
+              "minimum": 2147483648
+            },
+            "max_model_service_requests": {
+              "const": 0
+            },
+            "max_paid_usage_microusd": {
+              "const": 0
+            },
+            "max_real_credential_accesses": {
+              "const": 0
+            },
+            "max_production_db_operations": {
+              "const": 0
+            }
+          },
+          "description": "build-stage limits; null/unset/wrong type is rejected at verification time (no deferred limits can reach execution)"
+        },
+        "field_egress_scope": {
+          "type": "object",
+          "description": "Required when decision_type=FIELD_EGRESS_APPROVAL (GF-R07). Strictly validated by verify-hk-decision.sh; unknown keys are rejected. This is the signed external-egress authorization scope, separate from the APPLY approval.",
+          "additionalProperties": false,
+          "required": [
+            "execution_host",
+            "allowed_action",
+            "approved_egress_destinations",
+            "approved_protocols",
+            "approved_ports",
+            "approved_probe_policy_sha256",
+            "approved_probe_script_sha256",
+            "max_connection_attempts",
+            "max_transfer_bytes",
+            "max_elapsed_seconds",
+            "dns_resolution_scope",
+            "credential_accesses",
+            "model_requests",
+            "paid_usage_microusd",
+            "rollback_and_preservation_scope"
+          ],
+          "properties": {
+            "execution_host": {
+              "type": "string",
+              "description": "MEASURED host identity (iaas-host-v1-<sha256(/etc/machine-id)[:32]>); must equal target.target_host and be a member of approved_hosts"
+            },
+            "allowed_action": {
+              "const": "field-egress-probe",
+              "description": "the only action this decision authorizes; apply-option-b is never granted here"
+            },
+            "approved_egress_destinations": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "host",
+                  "protocol",
+                  "port"
+                ],
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$",
+                    "description": "lower-case FQDN; the approved destination (e.g. chatgpt.com)"
+                  },
+                  "protocol": {
+                    "const": "tcp"
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535,
+                    "description": "e.g. 443"
+                  }
+                }
+              }
+            },
+            "approved_protocols": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "const": "tcp"
+              }
+            },
+            "approved_ports": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              }
+            },
+            "approved_probe_policy_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "approved_probe_script_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "max_connection_attempts": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "max_transfer_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16777216
+            },
+            "max_elapsed_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400
+            },
+            "dns_resolution_scope": {
+              "enum": [
+                "NONE",
+                "PINNED_HOSTS_ONLY",
+                "APPROVED_DESTINATIONS_ONLY"
+              ]
+            },
+            "credential_accesses": {
+              "const": 0
+            },
+            "model_requests": {
+              "const": 0
+            },
+            "paid_usage_microusd": {
+              "const": 0
+            },
+            "rollback_and_preservation_scope": {
+              "type": "string",
+              "minLength": 1,
+              "description": "e.g. EXISTING_ROLLBACK_AND_EVIDENCE_PRESERVATION_CONTRACT_UNCHANGED"
+            }
+          }
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "required": [
+        "package",
+        "option",
+        "target_commit",
+        "target_manifest_sha256",
+        "target_host"
+      ],
+      "properties": {
+        "package": {
+          "type": "string",
+          "minLength": 1
+        },
+        "option": {
+          "const": "option-b"
+        },
+        "target_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "target_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "target_host": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{3,127}$",
+          "description": "MEASURED host identity: iaas-host-v1-<sha256(/etc/machine-id)[:32]>. The installer refuses unless --expected-host equals the measured value."
+        }
+      }
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "authority_proof": {
+      "type": "object",
+      "description": "Required when decision_type=ACCEPTANCE. iaas.hk_authority_proof.1: schema, authority=HK, issued_by_non_hk=false, decision=ACCEPT, proof_valid=true, revoked=false, decision_id, case_id, record_sha256 (64 hex), evidence_head_sha256 (64 hex), valid_from, valid_until"
+    },
+    "signature": {
+      "type": "object",
+      "description": "Detached signature lives in a separate .sig file; never embed a private key"
+    }
+  },
+  "derived_state_not_in_record": {
+    "revocation_state": "NOT_REVOKED | REVOKED - computed by verify-hk-decision.sh from the mandatory revocation ledger",
+    "consumption_state": "UNCONSUMED | CONSUMED - computed from the atomic one-shot consumption ledger"
+  }
+}
