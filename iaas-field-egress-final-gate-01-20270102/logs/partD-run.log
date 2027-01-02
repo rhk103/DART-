@@ -1,0 +1,23 @@
+# IAAS-FIELD-EGRESS-FINAL-GATE-01 offline test run (207 preserved exec-ready-r1 + R1-PATCH 8 + FINAL-GATE-01 new)
+# started_utc: 2027-01-02T12:27:33Z (duration 67.6s)
+# each test ran in its own temporary root; all temp roots and ephemeral keys deleted at end
+
+[PASS ] 1   test_n18_exec_ready_r1_patch::b01_case_id_split_refused_and_unsigned_templates_schema_valid (1.90s)
+        templates pass schema v4; governed case IAAS-FIELD-ENV-BOUNDARY-01 unified (package/work id IAAS-FIELD-EGRESS-FINAL-GATE-01 separate); old card case refused by binder rc3 and by verify rc4 before any probe
+[PASS ] 2   test_n18_exec_ready_r1_patch::b02_dns_observation_counterexample_and_evidence_tamper_refused (33.84s)
+        DNS resolved counterexample => observation-derived evidence DNS_RESOLVED / NOT_VERIFIED (no fixed success values); policy/pin tampering recomputed to NOT_VERIFIED
+[PASS ] 3   test_n18_exec_ready_r1_patch::b03_connection_attempt_limit_refuses_before_connect (30.83s)
+        max_connection_attempts=1: one approved attempt used, the second refused before sandbox launch (0 counted probe calls), LIMIT_EXCEEDED, raw overall FAIL, state PROBE_ABORTED_LIMIT_EXCEEDED
+[PASS ] 4   test_n18_exec_ready_r1_patch::b03_transfer_and_elapsed_limit_counterexamples (67.58s)
+        transfer (300000 > 262144) and elapsed (999 > 600) exceedances each abort evidence to LIMIT_EXCEEDED + NOT_VERIFIED; policy fixes GET/=1 and retry=0
+[PASS ] 5   test_n18_exec_ready_r1_patch::b03_real_counted_probe_enforces_limits_and_peer_pin (4.34s)
+        counted probe enforces real limits: TLS+single GET over one connection pass; 302 observed not followed; huge body aborts TRANSFER_LIMIT_EXCEEDED; stall cut at 1s ELAPSED_LIMIT_EXCEEDED; unpinned peer refused; out-of-policy destination refused
+[PASS ] 6   test_n18_exec_ready_r1_patch::b04_single_start_claim_parallel_expired_and_mismatch_refused (9.97s)
+        4-way parallel probe-claim: exactly one PROBE_STARTED winner, losers EVIDENCE_PROBE_ALREADY_STARTED; unfinished start preserved and blocks retry; expired window refused (verify rc15 + collector rc9) before any connection; script/policy sha mismatch rc15/rc4; missing consumption refused
+[PASS ] 7   test_n18_exec_ready_r1_patch::b05_append_invocation_commit_durability_and_duplicate_report (1.12s)
+        invoked-but-not-committed => APPEND_NOT_COMMITTED_AFTER_INVOCATION/NOT_COMMITTED; sync failure with observed record => CONFIRMED + durability_verified=false + original error preserved; partial ledger => UNKNOWN; same field-egress execution with a different report refused EVIDENCE_EXECUTION_CONTEXT_DUPLICATE (ledger stays 1)
+[PASS ] 8   test_n18_exec_ready_r1_patch::card_driven_offline_e2e_rehearsal (43.91s)
+        card-driven offline E2E PASS: template A->sign->apply(consume)->default block confirmed->template B->sign/consume->egress ctx->prepare(approved scope only)->claim->single counted probe->26 checks 24P/2F raw FAIL preserved->scoped PASS->report case=IAAS-FIELD-ENV-BOUNDARY-01 work=IAAS-FIELD-EGRESS-FINAL-GATE-01->binder(state/report sha crosscheck)->append seq1->verify/head->readback->restore default-deny+evidence->second start refused rc15 with no connection and default-deny kept
+
+# total=8 PASS=8 FAIL=0 ERROR=0 SKIP=0
+# result: ALL_PASS

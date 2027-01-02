@@ -1,0 +1,384 @@
+{
+  "schema": "iaas.field_egress_exec_ready_r1_test_results.1",
+  "work_id": "IAAS-FIELD-EGRESS-FINAL-GATE-01",
+  "case_id": "IAAS-FIELD-ENV-BOUNDARY-01",
+  "executed_at_utc": "2027-01-02T12:22:15Z",
+  "duration_s": 101.55,
+  "total": 55,
+  "counts": {
+    "PASS": 55,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0
+  },
+  "modules": [
+    "test_n01_result_integrity",
+    "test_n02_authority",
+    "test_n03_isolation",
+    "test_n04_permissions_contract",
+    "test_n05_apply_rollback",
+    "test_n06_evidence",
+    "test_n07_patch01",
+    "test_n08_integrated",
+    "test_n09_apply_prep01_eb_p01",
+    "test_n10_apply_prep01_eb_p02",
+    "test_n11_apply_prep01_eb_p03",
+    "test_n12_os_val_prep_ap_s",
+    "test_n13_osval_r1r5_f1_f3",
+    "test_n14_osval_r6r9_safety",
+    "test_n15_field_egress_safety",
+    "test_n16_governed_ledger_binding",
+    "test_n17_exec_ready_r1",
+    "test_n18_exec_ready_r1_patch",
+    "test_n19_final_gate_01"
+  ],
+  "environment": {
+    "kind": "OFFLINE_SYNTHETIC_HARNESS",
+    "real_vm": false,
+    "real_nft": false,
+    "real_bwrap": false,
+    "real_ssh_keygen": false,
+    "ed25519_crypto": "real (python cryptography Ed25519 + SSHSIG format test double)",
+    "ephemeral_keys_deleted_at_end": true,
+    "test_root_deleted_at_end": true,
+    "test_doubles": [
+      "tests/tools/fakesys.py GF-R hooks (TEST_FAKE_SUDO_FAIL_MANIFEST_PROBE_ONCE, TEST_FAKE_PGREP_FAIL_ON_CALL, TEST_FAKE_SYSTEMCTL_FAIL, TEST_FAKE_GETENT_PASSWD_NOTFOUND)",
+      "tests/tools/fake-bwrap.py counted field-egress probe scenarios (TEST_BWRAP_EGRESS_PROBE: verified/redirect_302/redirect_followed/san_mismatch/verify_bypass/peer_not_pinned/transfer_limit/elapsed_limit/tls_failed; legacy TEST_BWRAP_TLS mapping)",
+      "tests/tools/fakesys.py (id/getent/stat/sudo/install/chown/chmod/nft/useradd/pgrep/pkill/visudo/systemctl/ss/df/cp/sync; sudo emulates root DAC override for unreadable paths incl. ancestor traverse; fault hooks: TEST_FAKE_SUDO_DENY_MATCH, TEST_FAKE_ARM_ON_CMD, TEST_FAKE_INSTALL_PROTECT_MATCH)",
+      "tests/tools/fake-bwrap.py (bwrap argv capture + probe scenarios + nft drop-counter increment)",
+      "tests/tools/ssh-keygen -> tests/tools/ed25519_sshsig.py (ssh-keygen -Y verify test double)"
+    ]
+  },
+  "results": [
+    {
+      "id": "test_n05_apply_rollback::apply_success_creates_manifest_and_state",
+      "status": "PASS",
+      "detail": "apply ok: prestate manifest+report APPLIED, measured target/host bound, consumption re-read, nft+sudoers present, auth mirror & CLI absent",
+      "duration_s": 5.91
+    },
+    {
+      "id": "test_n05_apply_rollback::apply_collision_refuses_without_reuse",
+      "status": "PASS",
+      "detail": "existing user/group/paths/nft collision => rc21, no reuse, no consumption, state untouched",
+      "duration_s": 2.17
+    },
+    {
+      "id": "test_n05_apply_rollback::apply_collision_each_kind_refused",
+      "status": "PASS",
+      "detail": "collision on path / sudoers file / nft table each refused rc21 before any change",
+      "duration_s": 3.4
+    },
+    {
+      "id": "test_n05_apply_rollback::disk_guard_requires_two_gib_after_worst_case",
+      "status": "PASS",
+      "detail": "disk < 2 GiB free after worst case => rc22 E_DISK, zero changes (dry-run also refuses)",
+      "duration_s": 2.07
+    },
+    {
+      "id": "test_n05_apply_rollback::sudoers_validation_failure_rolls_back_to_verified",
+      "status": "PASS",
+      "detail": "visudo failure => apply rc24, automatic rollback ROLLBACK_VERIFIED, partial resources removed, evidence kept",
+      "duration_s": 15.97
+    },
+    {
+      "id": "test_n05_apply_rollback::network_policy_failure_rolls_back_to_verified",
+      "status": "PASS",
+      "detail": "nft init failure => apply rc24, rollback ROLLBACK_VERIFIED, no partial table, resources removed",
+      "duration_s": 9.67
+    },
+    {
+      "id": "test_n05_apply_rollback::mid_install_failure_rolls_back_to_verified",
+      "status": "PASS",
+      "detail": "mid-install failure => apply rc24, rollback ROLLBACK_VERIFIED, earlier helper files removed",
+      "duration_s": 8.59
+    },
+    {
+      "id": "test_n05_apply_rollback::rollback_stop_before_unprotect_keeps_protections",
+      "status": "PASS",
+      "detail": "stuck process => rc30 preserved protections+marker; retry with pre-existing marker => MARKER_COLLISION rc30 (content untouched); after operator removes marker rollback VERIFIED",
+      "duration_s": 14.64
+    },
+    {
+      "id": "test_n05_apply_rollback::rollback_ordering_and_archive",
+      "status": "PASS",
+      "detail": "rollback VERIFIED: order block->terminate->evidence->privilege->network->resources; artifacts archived; ledger root:root; parents unchanged",
+      "duration_s": 11.61
+    },
+    {
+      "id": "test_n05_apply_rollback::rollback_partial_status_on_noncritical_leftover",
+      "status": "PASS",
+      "detail": "non-critical leftover dir => ROLLBACK_PARTIAL rc31 (network policy still removed)",
+      "duration_s": 10.85
+    },
+    {
+      "id": "test_n05_apply_rollback::rollback_requires_manifest_and_dry_run_is_readonly",
+      "status": "PASS",
+      "detail": "rollback without manifest refused rc5; dry-run changes nothing",
+      "duration_s": 6.13
+    },
+    {
+      "id": "test_n05_apply_rollback::apply_rollback_restores_prestate_for_reapply_but_consumed_blocks",
+      "status": "PASS",
+      "detail": "after rollback the decision consumption record remains (no automatic reuse); reapply blocked",
+      "duration_s": 11.0
+    },
+    {
+      "id": "test_n06_evidence::valid_append_head_binding_and_readback",
+      "status": "PASS",
+      "detail": "append binds prev head (genesis then sha1), readback verified, ledger 0640, head/verify consistent",
+      "duration_s": 0.35
+    },
+    {
+      "id": "test_n06_evidence::raw_event_without_envelope_rejected",
+      "status": "PASS",
+      "detail": "raw report (no envelope) and wrong envelope schema rejected",
+      "duration_s": 0.23
+    },
+    {
+      "id": "test_n06_evidence::invalid_event_format_rejected",
+      "status": "PASS",
+      "detail": "malformed events (json/object/event/id/case/exec/approval/kind) each rejected with reason codes",
+      "duration_s": 1.1
+    },
+    {
+      "id": "test_n06_evidence::hash_and_head_binding_mismatch_rejected",
+      "status": "PASS",
+      "detail": "raw/aggregate hash mismatch, tampered payload, stale ledger head each rejected (nothing written)",
+      "duration_s": 0.41
+    },
+    {
+      "id": "test_n06_evidence::submission_path_restrictions",
+      "status": "PASS",
+      "detail": "outside path, traversal, symlink, world-readable, oversized, directory all refused",
+      "duration_s": 0.46
+    },
+    {
+      "id": "test_n06_evidence::chain_corruption_blocks_append_and_verify",
+      "status": "PASS",
+      "detail": "tampered ledger => verify/head rc1, append on broken chain rc6 with no record written",
+      "duration_s": 0.33
+    },
+    {
+      "id": "test_n06_evidence::partial_write_rolled_back",
+      "status": "PASS",
+      "detail": "short write => rc7 EVIDENCE_PARTIAL_WRITE, ftruncate rollback keeps chain valid, later append ok",
+      "duration_s": 0.42
+    },
+    {
+      "id": "test_n06_evidence::duplicate_and_conflict_detection",
+      "status": "PASS",
+      "detail": "exact retry => EVIDENCE_DUPLICATE_EVENT; same id different content => EVIDENCE_EVENT_ID_CONFLICT",
+      "duration_s": 0.39
+    },
+    {
+      "id": "test_n06_evidence::submitter_vs_collector_observation_separated",
+      "status": "PASS",
+      "detail": "submitter assertion and collector observation stored as distinct kinds; no independent PASS promotion",
+      "duration_s": 0.38
+    },
+    {
+      "id": "test_n06_evidence::observe_outside_intake_refused",
+      "status": "PASS",
+      "detail": "collector observe refuses paths outside the approved intake dir",
+      "duration_s": 0.08
+    },
+    {
+      "id": "test_n06_evidence::root_required_without_test_mode",
+      "status": "PASS",
+      "detail": "non-root append outside test mode => ROOT_REQUIRED rc3",
+      "duration_s": 0.08
+    },
+    {
+      "id": "test_n06_evidence::head_after_tamper_and_readback_mismatch",
+      "status": "PASS",
+      "detail": "truncated final newline detected as EVIDENCE_TRAILING_PARTIAL_LINE",
+      "duration_s": 0.18
+    },
+    {
+      "id": "test_n06_evidence::write_exception_enospc_rolled_back",
+      "status": "PASS",
+      "detail": "os.write ENOSPC exception => rc7 EVIDENCE_WRITE_NO_SPACE, rolled back, chain valid, next append ok",
+      "duration_s": 0.41
+    },
+    {
+      "id": "test_n06_evidence::fsync_and_dirsync_failures_rolled_back",
+      "status": "PASS",
+      "detail": "fsync failure => EVIDENCE_SYNC_FAILED; directory sync failure => EVIDENCE_DIR_SYNC_FAILED; both rolled back, next append ok",
+      "duration_s": 0.63
+    },
+    {
+      "id": "test_n06_evidence::recovery_failure_leaves_uncertain_and_blocks_retry",
+      "status": "PASS",
+      "detail": "write exception + recovery failure => EVIDENCE_STATE_UNCERTAIN; retry refused fail-closed (no duplicate)",
+      "duration_s": 0.4
+    },
+    {
+      "id": "test_n06_evidence::aggregate_semantic_mismatch_rejected",
+      "status": "PASS",
+      "detail": "aggregate inconsistent with independently recomputed checks (valid hash) rejected; raw count mismatch rejected",
+      "duration_s": 0.42
+    },
+    {
+      "id": "test_n06_evidence::consumption_binding_tamper_detected",
+      "status": "PASS",
+      "detail": "forged approval_ref refused; decision_sha/exec/commit/manifest/case mismatch refused; later consumption-ledger tamper detected on verify",
+      "duration_s": 0.84
+    },
+    {
+      "id": "test_n07_patch01::prefix_r1_01_opc_consume_and_rollback_manifest_contract",
+      "status": "PASS",
+      "detail": "R1 counterexample reproduced: opc-consume on root:root 0700 ledger refused AND opc cannot -r root:root 0600 prestate manifest",
+      "duration_s": 0.0
+    },
+    {
+      "id": "test_n07_patch01::prefix_r1_02_signed_string_only_and_null_limits",
+      "status": "PASS",
+      "detail": "R1 counterexample reproduced: signed string == caller string accepted without measuring artifacts; null/string limit accepted",
+      "duration_s": 0.0
+    },
+    {
+      "id": "test_n07_patch01::prefix_r1_03_archive_failure_deletes_originals",
+      "status": "PASS",
+      "detail": "R1 counterexample reproduced: failed archive copy ignored, original rm -rf'd, archive empty => evidence lost",
+      "duration_s": 0.0
+    },
+    {
+      "id": "test_n07_patch01::prefix_r1_04_timeout_counted_as_policy_pass",
+      "status": "PASS",
+      "detail": "R1 counterexample reproduced: timeout alone accepted as policy denial; fabricated approval_ref accepted by shape only",
+      "duration_s": 0.0
+    },
+    {
+      "id": "test_n07_patch01::consume_requires_root_and_root_owned_ledger",
+      "status": "PASS",
+      "detail": "non-root consume refused; non-root-owned / unsafe-perm ledger refused; root:root 0700 + uid 0 consume ok with bound record",
+      "duration_s": 1.02
+    },
+    {
+      "id": "test_n07_patch01::apply_consumes_via_sudo_and_reads_back",
+      "status": "PASS",
+      "detail": "apply consumed as root via sudo, re-read the root-only consumption record, sha bound in report+manifest",
+      "duration_s": 5.63
+    },
+    {
+      "id": "test_n07_patch01::apply_readback_mismatch_fails_closed",
+      "status": "PASS",
+      "detail": "tampered consumption record after consume => readback mismatch rc23 E_HK_CONSUME, zero resources",
+      "duration_s": 2.14
+    },
+    {
+      "id": "test_n07_patch01::rollback_reads_root_only_manifest_via_sudo",
+      "status": "PASS",
+      "detail": "root:root 0600 prestate manifest unreadable by opc; rollback dry-run+execute read it via sudo and VERIFIED",
+      "duration_s": 10.59
+    },
+    {
+      "id": "test_n07_patch01::consumption_ledger_path_fixed_and_profile_separated",
+      "status": "PASS",
+      "detail": "consume ledger path fixed (env/arg override refused); production profile refuses --hk-now/--scripts-dir/--verifier/prefix/ssh-keygen override",
+      "duration_s": 0.3
+    },
+    {
+      "id": "test_n07_patch01::measured_artifact_tamper_rejected_before_consume",
+      "status": "PASS",
+      "detail": "modified artifact rc28 (zero changes, no consumption); missing artifact rc5; wrong expected sha rc28; intact dry-run ok",
+      "duration_s": 1.66
+    },
+    {
+      "id": "test_n07_patch01::measured_host_identity_rejected",
+      "status": "PASS",
+      "detail": "signed-host mismatch rc20; caller/measured host mismatch rc20; changed /etc/machine-id rc20 (no changes)",
+      "duration_s": 1.17
+    },
+    {
+      "id": "test_n07_patch01::execution_limits_rejected_by_verifier",
+      "status": "PASS",
+      "detail": "11 invalid/null/typed/nonzero/out-of-range/unknown limit variants rejected rc11; missing key rejected",
+      "duration_s": 1.88
+    },
+    {
+      "id": "test_n07_patch01::approved_hosts_must_contain_target_host",
+      "status": "PASS",
+      "detail": "signed approved_hosts not containing target_host => rc11 HK_TARGET_HOST_NOT_APPROVED",
+      "duration_s": 0.14
+    },
+    {
+      "id": "test_n07_patch01::execution_limits_enforced_elapsed",
+      "status": "PASS",
+      "detail": "max_elapsed_seconds exceeded mid-apply (blocked 30s nft step > limit 10s) => watchdog interrupts step, rollback rc24 VERIFIED in 16.5s, resources removed",
+      "duration_s": 16.52
+    },
+    {
+      "id": "test_n07_patch01::execution_limits_enforced_output_and_temp",
+      "status": "PASS",
+      "detail": "output-volume limit rc27 (no consume); temp-storage preflight rc27; declared min_free_disk raises disk guard rc22",
+      "duration_s": 3.61
+    },
+    {
+      "id": "test_n07_patch01::archive_copy_failure_preserves_originals",
+      "status": "PASS",
+      "detail": "archive copy failure => rc33 ROLLBACK_FAILED ARCHIVE_PRESERVATION_FAILED; originals intact; protections kept",
+      "duration_s": 7.0
+    },
+    {
+      "id": "test_n07_patch01::archive_partial_and_checksum_mismatch_preserve_originals",
+      "status": "PASS",
+      "detail": "partial copy and post-copy checksum mismatch both rc33; originals preserved, deletion never starts",
+      "duration_s": 14.69
+    },
+    {
+      "id": "test_n07_patch01::archive_sync_chown_disk_failures_preserve_originals",
+      "status": "PASS",
+      "detail": "sync failure / archive chown failure / disk guard failure each rc33 with originals preserved",
+      "duration_s": 21.7
+    },
+    {
+      "id": "test_n07_patch01::manifest_binding_and_resource_identity_enforced",
+      "status": "PASS",
+      "detail": "out-of-range manifest / host-mismatched manifest refused rc5; identity-changed created dir preserved (rc32)",
+      "duration_s": 11.39
+    },
+    {
+      "id": "test_n07_patch01::unexpected_content_and_purge_and_report_failures",
+      "status": "PASS",
+      "detail": "unexpected content preserved rc32; --purge-evidence refused rc2; apply-report install failure => rollback rc24 VERIFIED",
+      "duration_s": 26.93
+    },
+    {
+      "id": "test_n07_patch01::dart_unaffected_gate_denies_success",
+      "status": "PASS",
+      "detail": "DART unaffected gate failure (unit down / postgres missing) => rc28, APPLY_STATE=APPLIED but DART_UNAFFECTED_VERIFIED=false, no overall success",
+      "duration_s": 11.22
+    },
+    {
+      "id": "test_n08_integrated::timeout_without_policy_drop_evidence_is_incomplete",
+      "status": "PASS",
+      "detail": "timeout without policy drop-counter evidence => INCOMPLETE (not PASS); with counter delta >=1 => PASS",
+      "duration_s": 33.78
+    },
+    {
+      "id": "test_n08_integrated::policy_observation_unavailable_is_incomplete",
+      "status": "PASS",
+      "detail": "nft policy absent => policy observation FAIL; client probe refused fail-closed (runner rc13, PROBE_ERROR); overall not PASS",
+      "duration_s": 8.45
+    },
+    {
+      "id": "test_n08_integrated::dns_resolv_conf_present_is_incomplete",
+      "status": "PASS",
+      "detail": "DNS failure with resolv.conf present in sandbox => INCOMPLETE (ambiguous), never PASS",
+      "duration_s": 16.98
+    },
+    {
+      "id": "test_n08_integrated::synthetic_auth_separated_and_tool_blind",
+      "status": "PASS",
+      "detail": "synthetic credential lives outside shared /input (client-only); tool zone cannot observe marker; leak => FAIL; fixture removed at exit",
+      "duration_s": 34.2
+    },
+    {
+      "id": "test_n08_integrated::e2e_chain_rejects_inconsistent_references",
+      "status": "PASS",
+      "detail": "valid artifact-derived envelope accepted; 9 inconsistent references (other exec, no consumption, sha, target, semantic agg, promotion, timing) rejected; ledger stays 1",
+      "duration_s": 24.76
+    }
+  ]
+}

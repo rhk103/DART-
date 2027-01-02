@@ -1,0 +1,41 @@
+# IAAS-FIELD-ENV-BOUNDARY-01-APPLY-PREP-01 (EB-P02) — sudoers fragment
+# Installed to /etc/sudoers.d/90-iaas-collector (root:root 0440) only by
+# apply-option-b.sh --execute after HK approval, and validated with
+#   visudo -c -f /etc/sudoers.d/90-iaas-collector
+# The root-only approval consumption ledger (/var/lib/iaas-decisions/consumed,
+# root:root 0700) is never widened. The restricted collector is the single
+# trusted component that reads it; the unprivileged audit user may run ONLY
+# these root helpers:
+#   - refresh the root-owned egress allowlist sets from the root-owned config
+#     (structure/content verified; fail-closed)
+#   - verify (read-only) the applied egress table structure + set contents
+#     (used before a client run and by the in-run policy monitor)
+#   - status (read-only diagnostic): prints the applied table text + allowlist
+#     host count; used only as an observation image for policy maintenance
+#     evidence (never as a gate by itself; R1-PATCH v14.49 R1-B02)
+#   - prepare (FINAL-GATE-01 PATCH-G01): destination preparation AFTER the
+#     consumed FIELD_EGRESS_APPROVAL decision B; no arguments, fixed root-only
+#     egress approval context/consumption paths, approved hosts only;
+#     fail-closed (default block state preserved on any failure)
+#   - restore (FINAL-GATE-01 PATCH-G01): post-run restoration to default-deny
+#     (empties allowlist config + flushes both approved sets, verifies the
+#     table structure with empty sets, writes fsynced restore evidence); no
+#     arguments; only reduces the allowance
+#   - append one chained evidence record from the restricted intake dir
+#   - verify the evidence chain + re-check every stored event against the
+#     root-only consumption ledger (prints only ok/reason/count/head/hashes)
+#   - read the ledger head / count for an IAAS-* case (minimal summary only)
+#   - R1-PATCH (v14.49 R1-B04): claim the single probe execution start and
+#     close it (probe-claim / probe-finish) and read its protected state
+#     (probe-state) in the root-only probe-executions state store; the
+#     collector validates the claim against the root-only consumption record
+#     and the fixed egress approval context. FINAL-GATE-01 (PATCH-G02): the
+#     claim/finish input file must be a regular non-symlink 0600 file inside
+#     the approved restricted intake directory (fixed path; arbitrary paths,
+#     symlinks and world-accessible files are refused); probe-state returns
+#     only the minimal status fields (state/outcome/times/durability/recovery).
+# The wildcard arguments are restricted to IAAS-* case ids; the collector
+# validates CASE_RE and never returns raw consumption-ledger contents.
+# opc's existing sudoers rule is NOT modified by this package.
+Defaults:iaas-audit !requiretty
+iaas-audit ALL=(root) NOPASSWD: /usr/local/sbin/iaas-egress-allow refresh, /usr/local/sbin/iaas-egress-allow verify, /usr/local/sbin/iaas-egress-allow status, /usr/local/sbin/iaas-egress-allow prepare, /usr/local/sbin/iaas-egress-allow restore, /usr/local/sbin/iaas-collector append *, /usr/local/sbin/iaas-collector verify IAAS-*, /usr/local/sbin/iaas-collector head IAAS-*, /usr/local/sbin/iaas-collector probe-claim IAAS-*, /usr/local/sbin/iaas-collector probe-finish IAAS-*, /usr/local/sbin/iaas-collector probe-state IAAS-*

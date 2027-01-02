@@ -1,0 +1,108 @@
+{
+  "schema": "iaas.field_egress_exec_ready_r1_test_results.1",
+  "work_id": "IAAS-FIELD-EGRESS-FINAL-GATE-01",
+  "case_id": "IAAS-FIELD-ENV-BOUNDARY-01",
+  "executed_at_utc": "2027-01-02T12:30:23Z",
+  "duration_s": 40.59,
+  "total": 9,
+  "counts": {
+    "PASS": 9,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0
+  },
+  "modules": [
+    "test_n01_result_integrity",
+    "test_n02_authority",
+    "test_n03_isolation",
+    "test_n04_permissions_contract",
+    "test_n05_apply_rollback",
+    "test_n06_evidence",
+    "test_n07_patch01",
+    "test_n08_integrated",
+    "test_n09_apply_prep01_eb_p01",
+    "test_n10_apply_prep01_eb_p02",
+    "test_n11_apply_prep01_eb_p03",
+    "test_n12_os_val_prep_ap_s",
+    "test_n13_osval_r1r5_f1_f3",
+    "test_n14_osval_r6r9_safety",
+    "test_n15_field_egress_safety",
+    "test_n16_governed_ledger_binding",
+    "test_n17_exec_ready_r1",
+    "test_n18_exec_ready_r1_patch",
+    "test_n19_final_gate_01"
+  ],
+  "environment": {
+    "kind": "OFFLINE_SYNTHETIC_HARNESS",
+    "real_vm": false,
+    "real_nft": false,
+    "real_bwrap": false,
+    "real_ssh_keygen": false,
+    "ed25519_crypto": "real (python cryptography Ed25519 + SSHSIG format test double)",
+    "ephemeral_keys_deleted_at_end": true,
+    "test_root_deleted_at_end": true,
+    "test_doubles": [
+      "tests/tools/fakesys.py GF-R hooks (TEST_FAKE_SUDO_FAIL_MANIFEST_PROBE_ONCE, TEST_FAKE_PGREP_FAIL_ON_CALL, TEST_FAKE_SYSTEMCTL_FAIL, TEST_FAKE_GETENT_PASSWD_NOTFOUND)",
+      "tests/tools/fake-bwrap.py counted field-egress probe scenarios (TEST_BWRAP_EGRESS_PROBE: verified/redirect_302/redirect_followed/san_mismatch/verify_bypass/peer_not_pinned/transfer_limit/elapsed_limit/tls_failed; legacy TEST_BWRAP_TLS mapping)",
+      "tests/tools/fakesys.py (id/getent/stat/sudo/install/chown/chmod/nft/useradd/pgrep/pkill/visudo/systemctl/ss/df/cp/sync; sudo emulates root DAC override for unreadable paths incl. ancestor traverse; fault hooks: TEST_FAKE_SUDO_DENY_MATCH, TEST_FAKE_ARM_ON_CMD, TEST_FAKE_INSTALL_PROTECT_MATCH)",
+      "tests/tools/fake-bwrap.py (bwrap argv capture + probe scenarios + nft drop-counter increment)",
+      "tests/tools/ssh-keygen -> tests/tools/ed25519_sshsig.py (ssh-keygen -Y verify test double)"
+    ]
+  },
+  "results": [
+    {
+      "id": "test_n19_final_gate_01::g01_destination_preparation_blocked_before_decision_b_and_allowed_after",
+      "status": "PASS",
+      "detail": "before decision B: refresh/verify/prepare all refused rc13 E_ALLOWLIST_NOT_APPROVED_BY_DECISION_B (sets empty); after consumption: prepare rc0 approved host only, approved4 has exactly 1 resolved address, evidence=prepare-EXEC-20270102-1903-20270102T122945Z.json; extra host refused rc13 HOST_SET_MISMATCH with table unchanged",
+      "duration_s": 3.43
+    },
+    {
+      "id": "test_n19_final_gate_01::g01_prepare_failure_keeps_default_deny_and_verify_refuses_probe",
+      "status": "PASS",
+      "detail": "non-global rc10 / unresolved rc11 / nft-apply fail rc14 each keep default-deny (empty sets, config unchanged); verify with failed prepare rc16 E_DESTINATION_PREPARE_FAILED, 0 probe calls, no claim",
+      "duration_s": 4.45
+    },
+    {
+      "id": "test_n19_final_gate_01::g01_restore_after_finish_returns_default_deny_with_evidence",
+      "status": "PASS",
+      "detail": "restore rc0: approved sets flushed empty, config emptied, verify hosts=0 verified=yes, fsynced evidence restore-EXEC-20270102-F0002-20270102T122945Z.json (hosts_removed=[approved.example.test], default_deny_verified=true, durability_verified=true); second restore idempotent; nft failure => rc15 E_EGRESS_RESTORE_FAILED (no success claim)",
+      "duration_s": 4.69
+    },
+    {
+      "id": "test_n19_final_gate_01::g02_start_state_durability_unverified_blocks_probe_start",
+      "status": "PASS",
+      "detail": "claim file/dir fsync failure => rc13 durability_verified=false recovery_required=true, uncertain state kept and retry refused rc8; verify run refuses rc15 before any probe (probe calls 0, no report) and restores default-deny",
+      "duration_s": 3.74
+    },
+    {
+      "id": "test_n19_final_gate_01::g02_finish_state_durability_unverified_requires_recovery_and_blocks_pass",
+      "status": "PASS",
+      "detail": "finish file fsync fail => rc13, prior PROBE_STARTED unchanged; finish dir fsync fail => state PROBE_FINISHED but durability_verified=false recovery_required=true (marker), probe-state reports recovery; binder refuses technical PASS rc4 EVIDENCE_PROBE_FINISH_DURABILITY_UNVERIFIED, ledger untouched",
+      "duration_s": 31.93
+    },
+    {
+      "id": "test_n19_final_gate_01::g02_binder_report_sha_and_state_crosscheck_rejects_tampered_pass",
+      "status": "PASS",
+      "detail": "tampered finish state (report sha mismatch/null, connection/transfer/http counter mismatch, limit_abort, aborted outcome, not finished, recovery marker, missing state) each refused rc4 BINDING_MISMATCH with the specific reason code and ledger untouched; untampered state passes crosscheck and binds seq=1",
+      "duration_s": 31.76
+    },
+    {
+      "id": "test_n19_final_gate_01::g02_aborted_limit_evidence_preserved_and_not_promoted",
+      "status": "PASS",
+      "detail": "aborted (max_connection_attempts=1) run: raw 24P/2F FAIL preserved, technical NOT_VERIFIED, finish state PROBE_ABORTED_LIMIT_EXCEEDED with report sha; binder appends as FAIL_EVIDENCE_PRESERVED, scoped pass None, independent_pass_promoted=false, raw_result unchanged",
+      "duration_s": 28.5
+    },
+    {
+      "id": "test_n19_final_gate_01::g02_probe_input_path_least_privilege_and_state_minimal_fields",
+      "status": "PASS",
+      "detail": "claim/finish input: outside-intake rc4, symlink rc4, world-accessible rc4, unprivileged rc3; valid intake files succeed; probe-state returns only 10 minimal fields (no state_doc/hashes), root-only, case/id validated",
+      "duration_s": 1.88
+    },
+    {
+      "id": "test_n19_final_gate_01::g02_no_rerun_and_no_auto_reappend",
+      "status": "PASS",
+      "detail": "second start on the same decision B refused rc15 E_PROBE_SINGLE_EXECUTION (probe calls 1->1, state PROBE_FINISHED kept, default-deny restored); direct claim rc8; re-bind rc6 EVIDENCE_EXECUTION_CONTEXT_DUPLICATE append_state=APPEND_NOT_ATTEMPTED, auto_reappend_allowed=false, ledger stays 1 line with identical head",
+      "duration_s": 33.99
+    }
+  ]
+}

@@ -1,0 +1,1134 @@
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' baseline/tests/cases/test_n10_apply_prep01_eb_p02.py patched/tests/cases/test_n10_apply_prep01_eb_p02.py
+--- baseline/tests/cases/test_n10_apply_prep01_eb_p02.py	2027-01-02 19:10:50.433920820 +0900
++++ patched/tests/cases/test_n10_apply_prep01_eb_p02.py	2027-01-02 20:59:46.642178827 +0900
+@@ -301,15 +301,19 @@
+     # R1-PATCH (v14.49 R1-B04): the whitelist gains the three restricted probe
+     # execution state commands (probe-claim/probe-finish/probe-state, IAAS-*
+     # only) in addition to the previous 5 commands.
++    # FINAL-GATE-01 (v14.50 PATCH-G01): + iaas-egress-allow prepare/restore
++    # (no arguments; fixed paths; prepare requires a consumed decision B).
+     sudoers = open(os.path.join(h.host, "etc", "sudoers.d", "90-iaas-collector"), encoding="utf-8").read()
+     cmd_lines = [l.strip() for l in sudoers.splitlines() if l.strip() and not l.strip().startswith("#")]
+     rule = [l for l in cmd_lines if l.startswith("iaas-audit ")][0]
+     cmds = [c.strip() for c in rule.split("NOPASSWD:", 1)[1].split(",")]
+-    assert len(cmds) == 9, cmds
++    assert len(cmds) == 11, cmds
+     assert cmds == [
+         "/usr/local/sbin/iaas-egress-allow refresh",
+         "/usr/local/sbin/iaas-egress-allow verify",
+         "/usr/local/sbin/iaas-egress-allow status",
++        "/usr/local/sbin/iaas-egress-allow prepare",
++        "/usr/local/sbin/iaas-egress-allow restore",
+         "/usr/local/sbin/iaas-collector append *",
+         "/usr/local/sbin/iaas-collector verify IAAS-*",
+         "/usr/local/sbin/iaas-collector head IAAS-*",
+@@ -317,7 +321,7 @@
+         "/usr/local/sbin/iaas-collector probe-finish IAAS-*",
+         "/usr/local/sbin/iaas-collector probe-state IAAS-*",
+     ], cmds
+-    return "collector verify/head output has only minimal summary keys (no raw ledger material); sudoers is exactly the 9 restricted commands (5 prior + status + probe-claim/finish/state)"
++    return "collector verify/head output has only minimal summary keys (no raw ledger material); sudoers is exactly the 11 restricted commands (5 prior + status + prepare/restore + probe-claim/finish/state)"
+ 
+ 
+ TESTS = [
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' baseline/tests/cases/test_n18_exec_ready_r1_patch.py patched/tests/cases/test_n18_exec_ready_r1_patch.py
+--- baseline/tests/cases/test_n18_exec_ready_r1_patch.py	2027-01-02 19:12:42.777925558 +0900
++++ patched/tests/cases/test_n18_exec_ready_r1_patch.py	2027-01-02 21:00:17.382179951 +0900
+@@ -46,7 +46,7 @@
+ TMPL_A = os.path.join(PKG, "06-DECISION-A-APPLY-TEMPLATE.unsigned.json")
+ TMPL_B = os.path.join(PKG, "06-DECISION-B-FIELD-EGRESS-TEMPLATE.unsigned.json")
+ MANIFEST_SHA = hashlib.sha256(open(MANIFEST, "rb").read()).hexdigest()
+-WORK_ID = "IAAS-FIELD-EGRESS-EXEC-READY-R1-PATCH"
++WORK_ID = "IAAS-FIELD-EGRESS-FINAL-GATE-01"
+ OLD_CARD_CASE = "IAAS-FIELD-EGRESS-EXEC-READY-R1"
+ LOOPBACK = str(ipaddress.ip_address(0x7F000001))
+ OTHER_PIN = str(ipaddress.ip_address(0xCB007109))
+@@ -60,6 +60,16 @@
+     return hashlib.sha256(canon(o).encode("utf-8")).hexdigest()
+ 
+ 
++def write_probe_input(h, name, doc):
++    """FINAL-GATE-01 (PATCH-G02): probe-claim / probe-finish input files must be
++    regular non-symlink 0600 files inside the approved intake directory."""
++    p = os.path.join(h.intake_dir, name)
++    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
++    with os.fdopen(fd, "w", encoding="utf-8") as fh:
++        json.dump(doc, fh, ensure_ascii=False, sort_keys=True)
++    return p
++
++
+ def non_dart_env():
+     return {
+         "TEST_FAKE_SYSTEMCTL_DOWN": "dart-monitor,dart-collab,codex-watch,actions.runner.rhk103-dart.oracle-dart2",
+@@ -618,8 +628,7 @@
+         "approved_probe_policy_sha256": hh.destination_policy_sha(scope),
+         "approved_probe_script_sha256": TEST_PROBE_SCRIPT_SHA,
+     }
+-    claim_path = os.path.join(hh.root, "claim.json")
+-    open(claim_path, "w", encoding="utf-8").write(json.dumps(claim))
++    claim_path = write_probe_input(hh, "claim-parallel.json", claim)
+     env = hh.base_env("iaas-audit")
+     procs = [subprocess.Popen(["sudo", "-n", hh.collector, "probe-claim", DEFAULT_CASE, claim_path],
+                               env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(4)]
+@@ -659,8 +668,7 @@
+         "approved_probe_policy_sha256": hx.destination_policy_sha(scope_x),
+         "approved_probe_script_sha256": TEST_PROBE_SCRIPT_SHA,
+     }
+-    cxp = os.path.join(hx.root, "claim-expired.json")
+-    open(cxp, "w", encoding="utf-8").write(json.dumps(claimx))
++    cxp = write_probe_input(hx, "claim-expired.json", claimx)
+     rcx = hx.run(["sudo", "-n", hx.collector, "probe-claim", DEFAULT_CASE, cxp], who="iaas-audit")
+     assert rcx.returncode == 9 and "PROBE_CLAIM_APPROVAL_WINDOW_EXPIRED" in rcx.stdout, (rcx.returncode, rcx.stdout)
+     # (c) script sha mismatch and policy sha mismatch are refused before connecting
+@@ -693,8 +701,7 @@
+     claimc = dict(claim)
+     claimc["egress_context_sha256"] = hashlib.sha256(
+         open(os.path.join(hc.etc_iaas, "egress-approval-context.json"), "rb").read()).hexdigest()
+-    ccp = os.path.join(hc.root, "claim-nocons.json")
+-    open(ccp, "w", encoding="utf-8").write(json.dumps(claimc))
++    ccp = write_probe_input(hc, "claim-nocons.json", claimc)
+     rcc = hc.run(["sudo", "-n", hc.collector, "probe-claim", DEFAULT_CASE, ccp], who="iaas-audit")
+     assert rcc.returncode == 9 and "PROBE_CLAIM_CONSUMPTION_RECORD_UNAVAILABLE" in rcc.stdout, (rcc.returncode, rcc.stdout)
+     return ("4-way parallel probe-claim: exactly one PROBE_STARTED winner, losers EVIDENCE_PROBE_ALREADY_STARTED; "
+@@ -877,12 +884,22 @@
+     assert ectx["execution_id"] == exec_a and ectx["target_host"] == h.host_id
+     print("[E2E] STEP1_DECISION_A_APPLIED decision=%s exec=%s case=%s host=%s manifest=%s"
+           % ("HK-DEC-20270103-A001", exec_a, DEFAULT_CASE, h.host_id, TEST_MANIFEST_SHA[:16]))
+-    # allowlist for the decision-B approved destination (chatgpt.com) after install
++    # host resolver fixture (input data only, NOT a policy preparation):
++    # chatgpt.com resolves on the host side for the later approved preparation.
+     dns_db = h.read_fake_json("dns.json")
+     dns_db.setdefault("hosts", {})["chatgpt.com"] = {"v4": [APPROVED_V4], "v6": []}
+     h.write_fake_json("dns.json", dns_db)
+-    h.write_file(h.egress_conf, "chatgpt.com\n", "root", "iaas-audit", "640")
+-    assert h.run(["sudo", "-n", h.egress_helper, "refresh"], who="iaas-audit").returncode == 0
++    # ---- 1b) confirm the default external-block state after decision A alone.
++    # The allowlist config must still be empty (no approved host), the nft
++    # table exists with empty sets and helper verify passes in default-deny.
++    conf_lines = [ln.split("#", 1)[0].strip() for ln in open(h.egress_conf, encoding="utf-8")]
++    assert [x for x in conf_lines if x] == [], "decision A alone must not prepare any external allow host"
++    tbl = h.read_fake_json("nft.json")["tables"]["inet iaas_egress"]
++    assert tbl["sets"]["approved4"] == [] and tbl["sets"]["approved6"] == []
++    rdef = h.run(["sudo", "-n", h.egress_helper, "verify"], who="iaas-audit")
++    assert rdef.returncode == 0 and "verified=yes" in rdef.stdout and "hosts=0" in rdef.stdout, (rdef.stdout, rdef.stderr)
++    print("[E2E] STEP1B_DEFAULT_BLOCK_CONFIRMED nft_sets=empty hosts=0 verified=yes drop_packets=%s"
++          % h.read_fake_json("nft.json")["tables"]["inet iaas_egress"]["counters"]["drop"]["packets"])
+ 
+     # ---- 2) decision B from the SHIPPED template: sign -> consume -> egress context
+     doc_b = fill(tmpl_b, "HK-DEC-20270103-B001", "FIELD_EGRESS_APPROVAL")
+@@ -908,8 +925,35 @@
+     print("[E2E] STEP2_DECISION_B_CONSUMED decision=%s exec=%s policy_sha=%s script_sha=%s window=%s..%s"
+           % ("HK-DEC-20270103-B001", exec_b, egress_ctx["approved_probe_policy_sha256"][:16],
+              egress_ctx["approved_probe_script_sha256"][:16], vf, vu))
++    # consuming decision B alone still does not allow any external destination:
++    tbl = h.read_fake_json("nft.json")["tables"]["inet iaas_egress"]
++    assert tbl["sets"]["approved4"] == [] and tbl["sets"]["approved6"] == []
++    assert [ln.split("#", 1)[0].strip() for ln in open(h.egress_conf, encoding="utf-8") if ln.split("#", 1)[0].strip()] == []
++
++    # ---- 3) destination preparation AFTER decision B consumption (approved scope only)
++    rprep = h.run(["sudo", "-n", h.egress_helper, "prepare"], who="iaas-audit")
++    assert rprep.returncode == 0, (rprep.returncode, rprep.stdout, rprep.stderr)
++    assert "egress destination prepared" in rprep.stdout and "hosts=1" in rprep.stdout, rprep.stdout
++    conf_lines = [ln.split("#", 1)[0].strip() for ln in open(h.egress_conf, encoding="utf-8")]
++    assert [x for x in conf_lines if x] == ["chatgpt.com"], conf_lines
++    tbl = h.read_fake_json("nft.json")["tables"]["inet iaas_egress"]
++    assert tbl["sets"]["approved4"] == [APPROVED_V4] and tbl["sets"]["approved6"] == []
++    rvfy = h.run(["sudo", "-n", h.egress_helper, "verify"], who="iaas-audit")
++    assert rvfy.returncode == 0 and "hosts=1" in rvfy.stdout and "verified=yes" in rvfy.stdout, rvfy.stdout
++    prep_dir = os.path.join(ev, "egress-preparation")
++    prep_files = sorted(os.listdir(prep_dir))
++    assert prep_files, "preparation evidence missing"
++    prep_doc = json.load(open(os.path.join(prep_dir, prep_files[-1]), encoding="utf-8"))
++    assert prep_doc["schema"] == "iaas.egress_preparation.1"
++    assert prep_doc["prepared_hosts"] == ["chatgpt.com"] and prep_doc["nft_policy_applied_and_verified"] is True
++    assert prep_doc["address_acquisition_scope"] == "HOST_SIDE_RESOLVER_GETENT_APPROVED_HOSTS_ONLY"
++    assert prep_doc["sandbox_dns_scope"] == "PINNED_HOSTS_ONLY"
++    assert prep_doc["egress_context_sha256"] == hashlib.sha256(open(ctx_out, "rb").read()).hexdigest()
++    print("[E2E] STEP3_DESTINATION_PREPARED hosts=chatgpt.com v4=%s v6=%s source=%s policy_verified=yes evidence=%s"
++          % (prep_doc["resolved_v4_count"], prep_doc["resolved_v6_count"],
++             prep_doc["address_acquisition_scope"], prep_files[-1]))
+ 
+-    # ---- 3) field-egress probe run (offline non-DART synthetic): claim -> raw 26 -> report
++    # ---- 4) field-egress probe run (offline non-DART synthetic): claim -> raw 26 -> report
+     report = os.path.join(h.root, "e2e-report.json")
+     results = os.path.join(h.root, "e2e-results.ndjson")
+     evidence_out = os.path.join(h.root, "e2e-evidence.json")
+@@ -956,37 +1000,37 @@
+     assert evd["redirect_control"]["redirect_follow_disabled"] is True
+     assert evd["policy_maintenance"]["policy_lost_observed"] is False
+     assert evd["policy_maintenance"]["policy_before_sha256"] == evd["policy_maintenance"]["policy_after_sha256"]
++    # FINAL-GATE-01 (PATCH-G01): host-side address acquisition is recorded
++    # separately from the sandbox DNS observation; limit measurement scope is
++    # explicit (counted relayed TCP payload, NOT VM NIC total bytes).
++    hac = evd["host_address_acquisition"]
++    assert hac["observation_status"] == "OBSERVED_FROM_PREPARATION_EVIDENCE", hac
++    assert hac["source"] == "HOST_SIDE_RESOLVER_GETENT_APPROVED_HOSTS_ONLY"
++    assert hac["approved_hosts"] == ["chatgpt.com"]
++    assert hac["sandbox_dns_probe_observation"] == "DNS_BLOCKED"
++    assert hac["distinction"] == "SANDBOX_DNS_BLOCKED_DOES_NOT_IMPLY_HOST_SIDE_DNS_REQUEST_COUNT_ZERO"
++    assert hac["host_side_external_dns_request_count"] == "NOT_MEASURED_AND_NOT_CLAIMED"
++    assert evd["dns_scope"]["host_address_acquisition"] == hac
++    assert lim["enforcement_scope"] == "COUNTED_PROBE_RELAYED_TCP_PAYLOAD_ONLY"
++    assert lim["vm_nic_total_bytes_scope"] == "VM_NIC_TOTAL_BYTES_NOT_LIMITED_NOT_MEASURED"
++    assert lim["reachability_check_scope"].startswith("FIRST_TCP_CONNECTIVITY_CHECK_COUNTS_TOWARD_MAX_CONNECTION_ATTEMPTS_ONLY")
+     # probe state: single execution started then finished
+     st_path = os.path.join(ev, "probe-executions", exec_b + ".state.json")
+     st = json.load(open(st_path, encoding="utf-8"))
+     assert st["state"] == "PROBE_FINISHED" and st["outcome"] == "PROBE_COMPLETED_REPORT_GENERATED", st
+     assert st["egress_decision_id"] == "HK-DEC-20270103-B001" and st["started_at"] <= st["finished_at"]
+     assert st["window_check"] == "APPROVAL_WINDOW_VERIFIED"
+-    print("[E2E] STEP3_PROBE_RAW_FAIL_PRESERVED 26=%dP/%dF overall=%s verdict=%s technical=%s limits=%s conn=%s http=%s"
++    print("[E2E] STEP4_PROBE_RAW_FAIL_PRESERVED 26=%dP/%dF overall=%s verdict=%s technical=%s limits=%s conn=%s http=%s"
+           % (rep["counts"]["PASS"], rep["counts"]["FAIL"], rep["overall"], rep["verdict"], tr["status"],
+              lim["limit_enforcement"], lim["connection_attempts_used"], lim["http_requests_used"]))
+-    print("[E2E] STEP3_PROBE_EVIDENCE dns_hosts=%s dns_probe=%s resolv_present=%s peer_in_pins=%s policy_before=%s policy_after=%s"
++    print("[E2E] STEP4_PROBE_EVIDENCE dns_hosts=%s dns_probe=%s resolv_present=%s peer_in_pins=%s policy_before=%s policy_after=%s"
+           % (evd["dns_scope"]["hosts_probe_observation"], evd["dns_scope"]["dns_probe_observation"],
+              evd["dns_scope"]["resolv_conf_observation"]["present"], evd["dns_scope"]["peer_ip_in_approved_pin_set"],
+              (evd["policy_maintenance"]["policy_before_sha256"] or "")[:16],
+              (evd["policy_maintenance"]["policy_after_sha256"] or "")[:16]))
+-    print("[E2E] STEP3_PROBE_STATE state=%s outcome=%s started=%s finished=%s"
++    print("[E2E] STEP4_PROBE_STATE state=%s outcome=%s started=%s finished=%s"
+           % (st["state"], st["outcome"], st["started_at"], st["finished_at"]))
+ 
+-    # ---- 4) second probe start on the same consumed decision B is refused (no connection)
+-    calls_before = egress_probe_call_count(h)
+-    rv2, _rep2, _p2, _s2 = run_verify(h, stage="field-egress", env=non_dart_env(),
+-                                      report=os.path.join(h.root, "e2e-report-2.json"),
+-                                      results=os.path.join(h.root, "e2e-results-2.ndjson"),
+-                                      extra=["--environment-class", "NON_DART_DISPOSABLE_VALIDATION"],
+-                                      approved_host="chatgpt.com")
+-    assert rv2.returncode == 15 and "E_PROBE_SINGLE_EXECUTION" in rv2.stderr, (rv2.returncode, rv2.stderr[-500:])
+-    assert "EVIDENCE_PROBE_ALREADY_STARTED" in rv2.stderr
+-    assert egress_probe_call_count(h) == calls_before, "no additional counted-probe connection on the second start"
+-    assert json.load(open(st_path, encoding="utf-8"))["state"] == "PROBE_FINISHED", "finished state preserved"
+-    print("[E2E] STEP4_SECOND_START_REFUSED rc=%s reason=E_PROBE_SINGLE_EXECUTION counted_probe_calls_before_after=%d/%d"
+-          % (rv2.returncode, calls_before, egress_probe_call_count(h)))
+-
+     # ---- 5) binder -> collector append -> verify -> head -> ledger readback
+     bind_env = {"IAAS_GOVERNED_TEST": "1", "IAAS_COLLECTOR_TEST": "1",
+                 "IAAS_EVIDENCE_DIR": ev, "IAAS_INTAKE_DIR": intake,
+@@ -1024,14 +1068,59 @@
+     assert rvh.returncode == 0 and json.loads(rvh.stdout)["head_sha256"] == out["ledger_head_sha256_after"], rvh.stdout
+     rps = h.run(["sudo", "-n", h.collector, "probe-state", DEFAULT_CASE, exec_b], who="iaas-audit")
+     assert rps.returncode == 0 and json.loads(rps.stdout)["state"] == "PROBE_FINISHED", rps.stdout
+-    print("[E2E] STEP5_LEDGER seq=%s head=%s event=%s classification=%s scoped=%s readback_sha=%s"
++    psj = json.loads(rps.stdout)
++    assert "state_doc" not in psj and psj["durability_verified"] is True and psj["recovery_required"] is False, psj
++    psc = out["probe_state_crosscheck"]
++    assert psc["technical_pass_claimed"] is True and psc["technical_pass_supported"] is True, psc
++    assert psc["report_sha256_match"] is True and all(psc["counts_match"].values()), psc
++    assert out["report_sha256"] == st["report_sha256"]
++    print("[E2E] STEP5_LEDGER seq=%s head=%s event=%s classification=%s scoped=%s readback_sha=%s state_sha_match=yes"
+           % (out["seq"], out["ledger_head_sha256_after"][:16], out["event"],
+              out["governed_result_classification"], out["scoped_technical_classification"],
+              stored["sha256"][:16]))
++
++    # ---- 6) post-ledger restoration to the default block state + evidence
++    rrest = h.run(["sudo", "-n", h.egress_helper, "restore"], who="iaas-audit")
++    assert rrest.returncode == 0 and "default_deny_verified=yes" in rrest.stdout, (rrest.returncode, rrest.stdout, rrest.stderr)
++    tbl = h.read_fake_json("nft.json")["tables"]["inet iaas_egress"]
++    assert tbl["sets"]["approved4"] == [] and tbl["sets"]["approved6"] == []
++    assert [ln.split("#", 1)[0].strip() for ln in open(h.egress_conf, encoding="utf-8") if ln.split("#", 1)[0].strip()] == []
++    rvdef = h.run(["sudo", "-n", h.egress_helper, "verify"], who="iaas-audit")
++    assert rvdef.returncode == 0 and "hosts=0" in rvdef.stdout and "verified=yes" in rvdef.stdout, rvdef.stdout
++    rest_dir = os.path.join(ev, "egress-restore")
++    rest_files = sorted(os.listdir(rest_dir))
++    assert rest_files, "restore evidence missing"
++    rest_doc = json.load(open(os.path.join(rest_dir, rest_files[-1]), encoding="utf-8"))
++    assert rest_doc["schema"] == "iaas.egress_restore.1" and rest_doc["execution_id"] == exec_b
++    assert rest_doc["hosts_removed"] == ["chatgpt.com"] and rest_doc["default_deny_verified"] is True
++    assert rest_doc["durability_verified"] is True and rest_doc["recovery_required"] is False
++    # ledger record (raw report) unchanged by the restoration
++    rvh2 = h.run(["sudo", "-n", h.collector, "verify", DEFAULT_CASE], who="iaas-audit")
++    assert rvh2.returncode == 0 and json.loads(rvh2.stdout)["head_sha256"] == out["ledger_head_sha256_after"]
++    print("[E2E] STEP6_DEFAULT_DENY_RESTORED nft_sets=empty hosts_removed=chatgpt.com default_deny_verified=yes evidence=%s ledger_unchanged=yes"
++          % rest_files[-1])
++
++    # ---- 7) second probe start on the same consumed decision B is refused (no connection, no lingering allow)
++    calls_before = egress_probe_call_count(h)
++    rv2, _rep2, _p2, _s2 = run_verify(h, stage="field-egress", env=non_dart_env(),
++                                      report=os.path.join(h.root, "e2e-report-2.json"),
++                                      results=os.path.join(h.root, "e2e-results-2.ndjson"),
++                                      extra=["--environment-class", "NON_DART_DISPOSABLE_VALIDATION"],
++                                      approved_host="chatgpt.com")
++    assert rv2.returncode == 15 and "E_PROBE_SINGLE_EXECUTION" in rv2.stderr, (rv2.returncode, rv2.stderr[-500:])
++    assert "EVIDENCE_PROBE_ALREADY_STARTED" in rv2.stderr
++    assert egress_probe_call_count(h) == calls_before, "no additional counted-probe connection on the second start"
++    assert json.load(open(st_path, encoding="utf-8"))["state"] == "PROBE_FINISHED", "finished state preserved"
++    # the refused attempt must not leave an external allowance behind
++    tbl = h.read_fake_json("nft.json")["tables"]["inet iaas_egress"]
++    assert tbl["sets"]["approved4"] == [] and tbl["sets"]["approved6"] == [], "refused second start must restore default deny"
++    print("[E2E] STEP7_SECOND_START_REFUSED rc=%s reason=E_PROBE_SINGLE_EXECUTION counted_probe_calls_before_after=%d/%d default_deny_kept=yes"
++          % (rv2.returncode, calls_before, egress_probe_call_count(h)))
+     print("[E2E] RESULT CARD_DRIVEN_OFFLINE_E2E_PASS")
+-    return ("card-driven offline E2E PASS: template A->sign->apply(consume)->template B->sign/consume->egress ctx->"
+-            "claim->single counted probe->26 checks 24P/2F raw FAIL preserved->scoped PASS->report case=%s work=%s->"
+-            "binder->append seq1->verify/head->readback->PROBE_FINISHED; second start refused rc15 with no connection"
++    return ("card-driven offline E2E PASS: template A->sign->apply(consume)->default block confirmed->template B->sign/consume->"
++            "egress ctx->prepare(approved scope only)->claim->single counted probe->26 checks 24P/2F raw FAIL preserved->"
++            "scoped PASS->report case=%s work=%s->binder(state/report sha crosscheck)->append seq1->verify/head->readback->"
++            "restore default-deny+evidence->second start refused rc15 with no connection and default-deny kept"
+             % (DEFAULT_CASE, WORK_ID))
+ 
+ 
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' baseline/tests/cases/test_n19_final_gate_01.py patched/tests/cases/test_n19_final_gate_01.py
+--- baseline/tests/cases/test_n19_final_gate_01.py	1970-01-01 09:00:00.000000000 +0900
++++ patched/tests/cases/test_n19_final_gate_01.py	2027-01-02 21:29:43.198244490 +0900
+@@ -0,0 +1,686 @@
++#!/usr/bin/env python3
++"""IAAS-FIELD-EGRESS-FINAL-GATE-01 (Astra v14.50 PATCH-G01 / PATCH-G02).
++
++Counterexample -> patched refusal tests, all offline in temporary roots
++(synthetic fixtures + ephemeral Ed25519 keys, no VM, no external network, $0).
++
++PATCH-G01 (approval execution order / destination preparation / limits /
++restoration):
++  * non-empty allowlist preparation is refused before decision B is consumed;
++  * it succeeds only after consumption, for the approved scope only;
++  * a non-global/unresolved/unapplicable destination keeps default-deny;
++  * verify refuses to probe when destination preparation fails;
++  * post-run restore returns the default block state with fsynced evidence.
++
++PATCH-G02 (finish evidence final integrity / state durability / least privilege):
++  * start-state durability failure blocks probe start (0 probe connections);
++  * finish-state durability failure leaves recovery_required and blocks PASS;
++  * binder directly crosschecks protected finish state vs actual report bytes
++    and counters/outcome/limit_abort (tamper => binding refusal);
++  * aborted/failed evidence is preserved raw and never promoted to PASS;
++  * claim/finish input paths restricted to the approved intake area; probe-state
++    returns minimal fields only;
++  * no automatic re-run and no automatic re-append.
++"""
++from __future__ import annotations
++
++import hashlib
++import ipaddress
++import json
++import os
++import sys
++
++from harness import (SCRIPTS, PKG, Env, DEFAULT_CASE, TEST_COMMIT, TEST_MANIFEST_SHA,
++                     TEST_PROBE_SCRIPT_SHA, APPROVED_HOST, APPROVED_V4, APPROVED_V6,
++                     PRIVATE_V4, BLOCKED_V4)
++from test_n18_exec_ready_r1_patch import (non_dart_env, run_verify, write_apply_ctx,
++                                          write_egress_ctx, write_probe_input,
++                                          egress_probe_call_count, probe_calls)
++
++BIND = os.path.join(PKG, "04-GOVERNED-LEDGER-BINDING", "iaas-governed-bind.py")
++WORK_ID = "IAAS-FIELD-EGRESS-FINAL-GATE-01"
++OTHER_GLOBAL_V4 = str(ipaddress.ip_address(0x5DB8D823))
++FE_DEC = "HK-DEC-20270102-1901"
++FE_EXEC = "EXEC-20270102-1903"
++APPLY_DEC = "HK-DEC-20270102-1900"
++APPLY_EXEC = "EXEC-20270102-1902"
++APPLY_DEC_SHA = "1" * 64
++WIN_FROM = "2027-01-01T00:00:00Z"
++WIN_UNTIL = "2027-01-03T00:00:00Z"
++CONSUMED_AT = "2027-01-01T00:00:00Z"
++
++
++def sha_file(path):
++    return hashlib.sha256(open(path, "rb").read()).hexdigest()
++
++
++def conf_hosts(h):
++    return [ln.split("#", 1)[0].strip() for ln in open(h.egress_conf, encoding="utf-8")
++            if ln.split("#", 1)[0].strip()]
++
++
++def nft_table(h):
++    return h.read_fake_json("nft.json")["tables"].get("inet iaas_egress")
++
++
++def nft_sets(h):
++    t = nft_table(h)
++    return (t or {}).get("sets", {})
++
++
++def install_decision_b(h, scope, decision_id=FE_DEC, exec_id=FE_EXEC,
++                       decision_sha=None, consumption=True):
++    """Write a root-only consumption record for a FIELD_EGRESS_APPROVAL decision B
++    and its fixed egress approval context (no real HK signature is claimed here;
++    the binder decision-file test signs a real fixture decision)."""
++    dsha = decision_sha or "3" * 64
++    if consumption:
++        rec = {
++            "schema": "iaas.hk_decision_consumption.2",
++            "decision_id": decision_id, "decision_sha256": dsha,
++            "decision_type": "FIELD_EGRESS_APPROVAL", "verified_action": "field-egress-probe",
++            "case_id": DEFAULT_CASE, "execution_id": exec_id,
++            "target_host": h.host_id, "target_commit": TEST_COMMIT,
++            "target_manifest_sha256": TEST_MANIFEST_SHA,
++            "consumed_by_uid": 0, "consumed_at": CONSUMED_AT,
++        }
++        payload = (json.dumps(rec, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
++        os.makedirs(h.consume_dir, mode=0o700, exist_ok=True)
++        h.set_owner(h.consume_dir, "root", "root", "700")
++        p = os.path.join(h.consume_dir, decision_id + ".consumed.json")
++        with open(p, "wb") as fh:
++            fh.write(payload)
++        h.set_owner(p, "root", "root", "600")
++        cons_sha = hashlib.sha256(payload).hexdigest()
++    else:
++        cons_sha = "4" * 64
++    psha = h.destination_policy_sha(scope)
++    ctx = {
++        "schema": "iaas.egress_approval_context.1", "case_id": DEFAULT_CASE,
++        "decision_id": decision_id, "decision_sha256": dsha,
++        "decision_type": "FIELD_EGRESS_APPROVAL", "verified_action": "field-egress-probe",
++        "execution_id": exec_id, "target_host": h.host_id,
++        "target_commit": TEST_COMMIT, "target_manifest_sha256": TEST_MANIFEST_SHA,
++        "package": WORK_ID, "consumption_file_sha256": cons_sha,
++        "field_egress_scope": scope,
++        "approved_destination_policy_sha256": psha, "approved_probe_policy_sha256": psha,
++        "approved_probe_script_sha256": scope["approved_probe_script_sha256"],
++        "valid_from": WIN_FROM, "valid_until": WIN_UNTIL,
++        "max_http_requests": 1, "automatic_retry_count": 0,
++    }
++    cp = os.path.join(h.etc_iaas, "egress-approval-context.json")
++    h.write_file(cp, json.dumps(ctx, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
++                 "root", "root", "644")
++    return cp, ctx, cons_sha
++
++
++def setup_bound_fixture(h, scope_kwargs=None, destinations=None):
++    """Empty allowlist + table (default deny) + synthetic consumed decision B
++    whose approved destination scope is the given/derived scope. No allowlist
++    host is prepared here: destination preparation must happen after consumption."""
++    h.install_boundary_state(allowlist_text="# empty allowlist\n", approval_fixture=False)
++    _rec, acons = h.write_consumption(
++        h.consume_dir, APPLY_DEC, APPLY_DEC_SHA, APPLY_EXEC, case_id=DEFAULT_CASE,
++        host=h.host_id, commit=TEST_COMMIT, manifest_sha=TEST_MANIFEST_SHA,
++        decision_type="EXECUTION_APPROVAL", verified_action="apply-option-b",
++        consumed_at=CONSUMED_AT)
++    h.write_apply_report(h.evidence, APPLY_EXEC, APPLY_DEC, APPLY_DEC_SHA, case_id=DEFAULT_CASE,
++                         host=h.host_id, consumption_file_sha256=acons, consumed_at=CONSUMED_AT)
++    write_apply_ctx(h, did=APPLY_DEC, dsha=APPLY_DEC_SHA, exec_id=APPLY_EXEC,
++                    cons_sha=acons, consumed_at=CONSUMED_AT)
++    kw = dict(scope_kwargs or {})
++    if destinations is not None:
++        kw["destinations"] = destinations
++    scope = h.make_field_egress_scope(host=h.host_id, **kw)
++    key = h.gen_key("hk-fe19")
++    doc = h.make_decision(decision_id=FE_DEC, decision_type="FIELD_EGRESS_APPROVAL",
++                          host=h.host_id, field_egress_scope=scope,
++                          valid_from="2027-01-01T00:00:00+00:00",
++                          valid_until="2027-01-03T00:00:00+00:00",
++                          now_iso="2027-01-01T00:00:00+00:00")
++    dec_path, _sig = h.sign_decision(key, doc)
++    dsha = sha_file(dec_path)
++    cp, ctx, cons_sha = install_decision_b(h, scope, decision_sha=dsha)
++    return {"scope": scope, "dec_path": dec_path, "dec_sha": dsha, "dec_id": FE_DEC,
++            "exec_id": FE_EXEC, "ctx_path": cp, "ctx": ctx, "cons_sha": cons_sha,
++            "apply_dec": APPLY_DEC, "apply_exec": APPLY_EXEC}
++
++
++def bind_env(h):
++    return {"IAAS_GOVERNED_TEST": "1", "IAAS_COLLECTOR_TEST": "1",
++            "IAAS_EVIDENCE_DIR": h.evidence, "IAAS_INTAKE_DIR": h.intake_dir,
++            "IAAS_CONSUME_LEDGER_DIR": h.consume_dir}
++
++
++def bind_n19(h, fx, report, results, event_id, extra=None, decision_id=None, name="bind"):
++    res_out = os.path.join(h.root, name + "-result.json")
++    ext_out = os.path.join(h.root, name + "-extract.json")
++    args = [sys.executable, BIND, "--report", report, "--decision-id", decision_id or fx["dec_id"],
++            "--package", WORK_ID, "--case-id", DEFAULT_CASE, "--decision-file", fx["dec_path"],
++            "--raw-results", results,
++            "--collector-cmd", "%s %s" % (sys.executable, h.collector_src),
++            "--event-id", event_id, "--run-id", "n19-" + event_id.lower(),
++            "--result-out", res_out, "--extract-out", ext_out]
++    if extra:
++        args += extra
++    r = h.run(args, who="opc", env=bind_env(h))
++    out = None
++    for line in reversed(r.stdout.strip().splitlines()):
++        if line.strip().startswith("{"):
++            out = json.loads(line)
++            break
++    return r, out, res_out, ext_out
++
++
++def claim_doc_from_ctx(h, fx):
++    return {
++        "schema": "iaas.probe_execution_claim.1", "case_id": DEFAULT_CASE,
++        "execution_id": fx["exec_id"], "egress_decision_id": fx["dec_id"],
++        "egress_decision_sha256": fx["dec_sha"],
++        "egress_context_sha256": sha_file(fx["ctx_path"]),
++        "approved_probe_policy_sha256": fx["ctx"]["approved_probe_policy_sha256"],
++        "approved_probe_script_sha256": fx["ctx"]["approved_probe_script_sha256"],
++    }
++
++
++def finish_doc_from_ctx(fx, outcome="PROBE_COMPLETED_REPORT_GENERATED", report_sha=None,
++                        conn=1, transfer=100, http=1, limit_abort=None):
++    return {
++        "schema": "iaas.probe_execution_finish.1", "case_id": DEFAULT_CASE,
++        "execution_id": fx["exec_id"], "egress_decision_id": fx["dec_id"],
++        "egress_context_sha256": sha_file(fx["ctx_path"]), "outcome": outcome,
++        "connection_attempts_used": conn, "transfer_bytes_used": transfer,
++        "http_requests_used": http, "limit_abort": limit_abort, "report_sha256": report_sha,
++    }
++
++
++def run_full_verify(h, fx, report_name="n19-report.json", env=None, extra_env=None):
++    report = os.path.join(h.root, report_name)
++    results = os.path.join(h.root, report_name + ".ndjson")
++    evid = os.path.join(h.root, report_name + ".evidence.json")
++    env2 = dict(non_dart_env())
++    if env:
++        env2.update(env)
++    if extra_env:
++        env2.update(extra_env)
++    extra = ["--environment-class", "NON_DART_DISPOSABLE_VALIDATION",
++             "--evidence-out", evid, "--case-id", DEFAULT_CASE]
++    rv, rep, report, results = run_verify(
++        h, stage="field-egress", env=env2, report=report, results=results, extra=extra,
++        approved_host=fx["scope"]["approved_egress_destinations"][0]["host"])
++    return rv, rep, report, results, evid
++
++
++# ===========================================================================
++# PATCH-G01
++# ===========================================================================
++def g01_destination_preparation_blocked_before_decision_b_and_allowed_after(h):
++    """Pre-patch: a root-written allowlist host could be refreshed without any
++    consumed decision B. Patched: refresh/verify/init refuse rc13; prepare
++    refuses rc13 before consumption; after decision B consumption prepare
++    succeeds for the approved scope only and an extra host is refused."""
++    h.install_boundary_state(allowlist_text="# empty allowlist\n", approval_fixture=False)
++    # (a) before decision B: config tries to allow the (otherwise approved) host
++    h.write_file(h.egress_conf, APPROVED_HOST + "\n", "root", "iaas-audit", "640")
++    r1 = h.run(["sudo", "-n", h.egress_helper, "refresh"], who="iaas-audit")
++    assert r1.returncode == 13 and "E_ALLOWLIST_NOT_APPROVED_BY_DECISION_B" in r1.stderr, (r1.returncode, r1.stderr[-400:])
++    assert "DECISION_B_EGRESS_CONTEXT_MISSING" in r1.stderr, r1.stderr[-400:]
++    r2 = h.run(["sudo", "-n", h.egress_helper, "verify"], who="iaas-audit")
++    assert r2.returncode == 13 and "E_ALLOWLIST_NOT_APPROVED_BY_DECISION_B" in r2.stderr, (r2.returncode, r2.stderr[-400:])
++    assert nft_sets(h) == {"approved4": [], "approved6": []}, nft_sets(h)
++    # prepare without any consumed decision B is refused too (and does not resolve/write)
++    r3 = h.run(["sudo", "-n", h.egress_helper, "prepare"], who="iaas-audit")
++    assert r3.returncode == 13 and "E_ALLOWLIST_NOT_APPROVED_BY_DECISION_B" in r3.stderr, (r3.returncode, r3.stderr[-400:])
++    assert nft_sets(h) == {"approved4": [], "approved6": []}, nft_sets(h)
++    assert not os.path.exists(os.path.join(h.evidence, "egress-preparation"))
++    # a consumption record alone without the fixed egress context is not enough
++    h.write_file(h.egress_conf, "# empty allowlist\n", "root", "iaas-audit", "640")
++    fx_scope = h.make_field_egress_scope(host=h.host_id)
++    install_decision_b(h, fx_scope)  # context exists now, consumption exists
++    # (b) after decision B consumption: prepare succeeds for approved scope only
++    r4 = h.run(["sudo", "-n", h.egress_helper, "prepare"], who="iaas-audit")
++    assert r4.returncode == 0 and "egress destination prepared" in r4.stdout, (r4.returncode, r4.stdout, r4.stderr)
++    assert "verified=yes" in r4.stdout and "hosts=1" in r4.stdout, r4.stdout
++    assert conf_hosts(h) == [APPROVED_HOST], conf_hosts(h)
++    assert nft_sets(h)["approved4"] == [APPROVED_V4] and nft_sets(h)["approved6"] == [APPROVED_V6], nft_sets(h)
++    r5 = h.run(["sudo", "-n", h.egress_helper, "verify"], who="iaas-audit")
++    assert r5.returncode == 0 and "hosts=1" in r5.stdout and "verified=yes" in r5.stdout, r5.stdout
++    prep_dir = os.path.join(h.evidence, "egress-preparation")
++    pfiles = sorted(os.listdir(prep_dir))
++    assert pfiles, "preparation evidence missing"
++    pdoc = json.load(open(os.path.join(prep_dir, pfiles[-1]), encoding="utf-8"))
++    assert pdoc["schema"] == "iaas.egress_preparation.1" and pdoc["prepared_hosts"] == [APPROVED_HOST]
++    assert pdoc["address_acquisition_scope"] == "HOST_SIDE_RESOLVER_GETENT_APPROVED_HOSTS_ONLY"
++    assert pdoc["sandbox_dns_scope"] == "PINNED_HOSTS_ONLY"
++    assert pdoc["nft_policy_applied_and_verified"] is True
++    assert pdoc["consumption_file_sha256"] == sha_file(os.path.join(h.consume_dir, FE_DEC + ".consumed.json"))
++    # (c) destination expansion within the same consumed decision B is refused
++    dns_db = h.read_fake_json("dns.json")
++    dns_db["hosts"]["other.example.test"] = {"v4": [OTHER_GLOBAL_V4], "v6": []}
++    h.write_fake_json("dns.json", dns_db)
++    h.write_file(h.egress_conf, APPROVED_HOST + "\nother.example.test\n", "root", "iaas-audit", "640")
++    r6 = h.run(["sudo", "-n", h.egress_helper, "refresh"], who="iaas-audit")
++    assert r6.returncode == 13 and "E_ALLOWLIST_NOT_APPROVED_BY_DECISION_B" in r6.stderr, (r6.returncode, r6.stderr[-400:])
++    assert "HOST_SET_MISMATCH" in r6.stderr, r6.stderr[-400:]
++    assert nft_sets(h)["approved4"] == [APPROVED_V4], "table sets must stay at the approved scope"
++    return ("before decision B: refresh/verify/prepare all refused rc13 E_ALLOWLIST_NOT_APPROVED_BY_DECISION_B "
++            "(sets empty); after consumption: prepare rc0 approved host only, approved4 has exactly 1 resolved address, "
++            "evidence=%s; extra host refused rc13 HOST_SET_MISMATCH with table unchanged" % pfiles[-1])
++
++
++def g01_prepare_failure_keeps_default_deny_and_verify_refuses_probe(h):
++    # (a) approved host resolves to a non-global address => rc10, nothing applied
++    ha = Env(os.path.join(h.root, "nonglobal"))
++    ha.install_boundary_state(allowlist_text="# empty allowlist\n", approval_fixture=False)
++    scope_a = ha.make_field_egress_scope(host=ha.host_id,
++                                         destinations=[{"host": "private.example.test", "protocol": "tcp", "port": 443}])
++    install_decision_b(ha, scope_a)
++    ra = ha.run(["sudo", "-n", ha.egress_helper, "prepare"], who="iaas-audit")
++    assert ra.returncode == 10 and "E_ALLOWLIST_NON_GLOBAL" in ra.stderr, (ra.returncode, ra.stderr[-400:])
++    assert conf_hosts(ha) == [] and nft_sets(ha) == {"approved4": [], "approved6": []}
++    assert ha.run(["sudo", "-n", ha.egress_helper, "verify"], who="iaas-audit").returncode == 0
++
++    # (b) approved host cannot be resolved => rc11, default deny preserved
++    hb = Env(os.path.join(h.root, "unresolved"))
++    hb.install_boundary_state(allowlist_text="# empty allowlist\n", approval_fixture=False)
++    scope_b = hb.make_field_egress_scope(host=hb.host_id,
++                                         destinations=[{"host": "missing.example.test", "protocol": "tcp", "port": 443}])
++    install_decision_b(hb, scope_b)
++    rb = hb.run(["sudo", "-n", hb.egress_helper, "prepare"], who="iaas-audit")
++    assert rb.returncode == 11 and "E_ALLOWLIST_UNRESOLVED" in rb.stderr, (rb.returncode, rb.stderr[-400:])
++    assert conf_hosts(hb) == [] and nft_sets(hb) == {"approved4": [], "approved6": []}
++
++    # (c) nft apply/verify failure during prepare => rc14, previous empty config restored
++    hc = Env(os.path.join(h.root, "applyfail"))
++    hc.install_boundary_state(allowlist_text="# empty allowlist\n", approval_fixture=False)
++    fx_c = setup_bound_fixture(hc)
++    rc = hc.run(["sudo", "-n", hc.egress_helper, "prepare"], who="iaas-audit",
++                env={"TEST_FAKE_NFT_FAIL_ON_APPLY": "1"})
++    assert rc.returncode == 14 and "E_DESTINATION_PREPARE_FAILED" in rc.stderr, (rc.returncode, rc.stderr[-400:])
++    assert conf_hosts(hc) == [], ("failed prepare must restore the previous default-deny config", conf_hosts(hc))
++    assert nft_sets(hc) == {"approved4": [], "approved6": []}
++    rvc = hc.run(["sudo", "-n", hc.egress_helper, "verify"], who="iaas-audit")
++    assert rvc.returncode == 0 and "hosts=0" in rvc.stdout and "verified=yes" in rvc.stdout, rvc.stdout
++
++    # (d) bound verify refuses to probe when destination preparation fails (rc16, 0 probe calls, no claim)
++    hd = Env(os.path.join(h.root, "verifypreparefail"))
++    fx_d = setup_bound_fixture(hd, destinations=[{"host": "missing.example.test", "protocol": "tcp", "port": 443}])
++    rv, rep, _report, _results, _ev = run_full_verify(hd, fx_d)
++    assert rv.returncode == 16 and "E_DESTINATION_PREPARE_FAILED" in rv.stderr, (rv.returncode, rv.stderr[-500:])
++    assert egress_probe_call_count(hd) == 0, "no probe connection after failed destination preparation"
++    assert not os.path.exists(os.path.join(hd.evidence, "probe-executions")), "no start claim on prepare failure"
++    assert nft_sets(hd) == {"approved4": [], "approved6": []} and conf_hosts(hd) == []
++    return ("non-global rc10 / unresolved rc11 / nft-apply fail rc14 each keep default-deny (empty sets, config "
++            "unchanged); verify with failed prepare rc16 E_DESTINATION_PREPARE_FAILED, 0 probe calls, no claim")
++
++
++def g01_restore_after_finish_returns_default_deny_with_evidence(h):
++    h.install_boundary_state(allowlist_text="# empty allowlist\n", approval_fixture=True)
++    rp = h.run(["sudo", "-n", h.egress_helper, "prepare"], who="iaas-audit")
++    assert rp.returncode == 0, (rp.returncode, rp.stdout, rp.stderr)
++    assert nft_sets(h)["approved4"] == [APPROVED_V4] and conf_hosts(h) == [APPROVED_HOST]
++    # restore: empties both approved sets + config, verifies default-deny, writes evidence
++    rr = h.run(["sudo", "-n", h.egress_helper, "restore"], who="iaas-audit")
++    assert rr.returncode == 0 and "default_deny_verified=yes" in rr.stdout, (rr.returncode, rr.stdout, rr.stderr)
++    assert nft_sets(h) == {"approved4": [], "approved6": []}, nft_sets(h)
++    assert conf_hosts(h) == [], conf_hosts(h)
++    rv = h.run(["sudo", "-n", h.egress_helper, "verify"], who="iaas-audit")
++    assert rv.returncode == 0 and "hosts=0" in rv.stdout and "verified=yes" in rv.stdout, rv.stdout
++    rdir = os.path.join(h.evidence, "egress-restore")
++    files = sorted(os.listdir(rdir))
++    assert files, "restore evidence missing"
++    doc = json.load(open(os.path.join(rdir, files[-1]), encoding="utf-8"))
++    assert doc["schema"] == "iaas.egress_restore.1"
++    assert doc["hosts_removed"] == [APPROVED_HOST]
++    assert doc["approved_sets_flushed"] is True and doc["default_deny_verified"] is True
++    assert doc["nft_structure_verified"] is True and doc["durability_verified"] is True
++    assert doc["recovery_required"] is False
++    assert doc["execution_id"] == "EXEC-20270102-F0002" and doc["case_id"] == DEFAULT_CASE
++    assert doc["decision_id"] == "HK-DEC-20270102-F0001"
++    assert doc["egress_context_sha256"] == sha_file(os.path.join(h.etc_iaas, "egress-approval-context.json"))
++    # idempotent second restore succeeds and records another evidence file
++    rr2 = h.run(["sudo", "-n", h.egress_helper, "restore"], who="iaas-audit")
++    assert rr2.returncode == 0 and "default_deny_verified=yes" in rr2.stdout, (rr2.returncode, rr2.stdout)
++    assert nft_sets(h) == {"approved4": [], "approved6": []}
++    # nft failure during restore must not be reported as a successful restore
++    hh = Env(os.path.join(h.root, "restorefail"))
++    hh.install_boundary_state(allowlist_text="# empty allowlist\n", approval_fixture=True)
++    assert hh.run(["sudo", "-n", hh.egress_helper, "prepare"], who="iaas-audit").returncode == 0
++    rf = hh.run(["sudo", "-n", hh.egress_helper, "restore"], who="iaas-audit",
++                env={"TEST_FAKE_NFT_FAIL_ON_APPLY": "1"})
++    assert rf.returncode == 15 and "E_EGRESS_RESTORE_FAILED" in rf.stderr, (rf.returncode, rf.stderr[-400:])
++    assert "default_deny_verified=yes" not in rf.stdout
++    return ("restore rc0: approved sets flushed empty, config emptied, verify hosts=0 verified=yes, fsynced evidence "
++            "%s (hosts_removed=[%s], default_deny_verified=true, durability_verified=true); second restore idempotent; "
++            "nft failure => rc15 E_EGRESS_RESTORE_FAILED (no success claim)" % (files[-1], APPROVED_HOST))
++
++
++# ===========================================================================
++# PATCH-G02
++# ===========================================================================
++def g02_start_state_durability_unverified_blocks_probe_start(h):
++    # (a) direct probe-claim with injected state file fsync failure
++    ha = Env(os.path.join(h.root, "claimfilefail"))
++    fx_a = setup_bound_fixture(ha)
++    claim_path = write_probe_input(ha, "claim-a.json", claim_doc_from_ctx(ha, fx_a))
++    env_fault = {"IAAS_COLLECTOR_TEST": "1", "IAAS_COLLECTOR_TEST_PROBE_CLAIM_FILE_FSYNC_FAIL": "1"}
++    ra = ha.run(["sudo", "-n", ha.collector, "probe-claim", DEFAULT_CASE, claim_path], who="iaas-audit",
++                env=env_fault)
++    out_a = json.loads(ra.stdout.strip().splitlines()[-1])
++    assert ra.returncode == 13 and out_a["ok"] is False, (ra.returncode, out_a)
++    assert any("PROBE_CLAIM_DURABILITY_UNVERIFIED" in c for c in out_a["reason_codes"]), out_a
++    assert out_a["durability_verified"] is False and out_a["recovery_required"] is True
++    marker_a = os.path.join(ha.evidence, "probe-executions", FE_EXEC + ".recovery_required.json")
++    assert os.path.exists(marker_a)
++    state_a = os.path.join(ha.evidence, "probe-executions", FE_EXEC + ".state.json")
++    assert os.path.exists(state_a), "uncertain start state preserved"
++    # no automatic retry: a second claim is refused as already started
++    r_again = ha.run(["sudo", "-n", ha.collector, "probe-claim", DEFAULT_CASE, claim_path], who="iaas-audit")
++    assert r_again.returncode == 8 and "EVIDENCE_PROBE_ALREADY_STARTED" in r_again.stdout, (r_again.returncode, r_again.stdout)
++
++    # (b) direct probe-claim with injected state dir fsync failure
++    hb = Env(os.path.join(h.root, "claimdirfail"))
++    fx_b = setup_bound_fixture(hb)
++    claim_b = write_probe_input(hb, "claim-b.json", claim_doc_from_ctx(hb, fx_b))
++    rb = hb.run(["sudo", "-n", hb.collector, "probe-claim", DEFAULT_CASE, claim_b], who="iaas-audit",
++                env={"IAAS_COLLECTOR_TEST": "1", "IAAS_COLLECTOR_TEST_PROBE_CLAIM_DIR_FSYNC_FAIL": "1"})
++    out_b = json.loads(rb.stdout.strip().splitlines()[-1])
++    assert rb.returncode == 13 and any("PROBE_CLAIM_DIR_DURABILITY_UNVERIFIED" in c for c in out_b["reason_codes"]), (rb.returncode, out_b)
++    assert out_b["durability_verified"] is False and out_b["recovery_required"] is True
++
++    # (c) verify script: claim durability fault => NO probe connection is attempted
++    hc = Env(os.path.join(h.root, "verifyclaimfail"))
++    fx_c = setup_bound_fixture(hc)
++    rv, rep, _report, _results, _ev = run_full_verify(
++        hc, fx_c,
++        extra_env={"IAAS_COLLECTOR_TEST": "1", "IAAS_COLLECTOR_TEST_PROBE_CLAIM_FILE_FSYNC_FAIL": "1"})
++    assert rv.returncode == 15 and "E_PROBE_SINGLE_EXECUTION" in rv.stderr, (rv.returncode, rv.stderr[-500:])
++    assert "PROBE_CLAIM_DURABILITY_UNVERIFIED" in rv.stderr, rv.stderr[-500:]
++    assert egress_probe_call_count(hc) == 0, "no external probe call when start state durability is unverified"
++    assert not os.path.exists(os.path.join(hc.root, "n19-report.json")), "no report on refused start"
++    # prepared policy was rolled back to default-deny by the verify cleanup
++    assert nft_sets(hc) == {"approved4": [], "approved6": []}, nft_sets(hc)
++    return ("claim file/dir fsync failure => rc13 durability_verified=false recovery_required=true, uncertain state kept "
++            "and retry refused rc8; verify run refuses rc15 before any probe (probe calls 0, no report) and restores "
++            "default-deny")
++
++
++def g02_finish_state_durability_unverified_requires_recovery_and_blocks_pass(h):
++    # (a) direct finish with injected state file fsync failure leaves PROBE_STARTED unchanged
++    ha = Env(os.path.join(h.root, "finishfilefail"))
++    fx_a = setup_bound_fixture(ha)
++    claim_a = write_probe_input(ha, "claim-a.json", claim_doc_from_ctx(ha, fx_a))
++    rca = ha.run(["sudo", "-n", ha.collector, "probe-claim", DEFAULT_CASE, claim_a], who="iaas-audit")
++    assert rca.returncode == 0, rca.stdout
++    fin_a = write_probe_input(ha, "finish-a.json", finish_doc_from_ctx(fx_a))
++    rfa = ha.run(["sudo", "-n", ha.collector, "probe-finish", DEFAULT_CASE, fin_a], who="iaas-audit",
++                 env={"IAAS_COLLECTOR_TEST": "1", "IAAS_COLLECTOR_TEST_PROBE_FINISH_FILE_FSYNC_FAIL": "1"})
++    out_a = json.loads(rfa.stdout.strip().splitlines()[-1])
++    assert rfa.returncode == 13 and any("PROBE_FINISH_DURABILITY_UNVERIFIED" in c for c in out_a["reason_codes"]), (rfa.returncode, out_a)
++    assert out_a["durability_verified"] is False and out_a["recovery_required"] is True
++    assert out_a["state"] == "PROBE_STARTED" and out_a["state_unchanged"] == "PROBE_STARTED"
++    st_a = json.load(open(os.path.join(ha.evidence, "probe-executions", FE_EXEC + ".state.json"), encoding="utf-8"))
++    assert st_a["state"] == "PROBE_STARTED", "prior start state must remain unchanged"
++    rps_a = ha.run(["sudo", "-n", ha.collector, "probe-state", DEFAULT_CASE, FE_EXEC], who="iaas-audit")
++    psj_a = json.loads(rps_a.stdout)
++    assert psj_a["state"] == "PROBE_STARTED" and psj_a["durability_verified"] is False and psj_a["recovery_required"] is True
++
++    # (b) full verify run with injected finish dir fsync failure: state finishes but
++    # durability is unverified, recovery marker is recorded, technical PASS is refused by binder
++    hb = Env(os.path.join(h.root, "finishdirfail"))
++    fx_b = setup_bound_fixture(hb)
++    rv, rep, report, results, _ev = run_full_verify(
++        hb, fx_b, extra_env={"IAAS_COLLECTOR_TEST": "1",
++                             "IAAS_COLLECTOR_TEST_PROBE_FINISH_DIR_FSYNC_FAIL": "1"})
++    assert rep is not None, rv.stderr[-800:]
++    assert rep["field_egress_technical_result"]["status"] == "PASS_REAL_EGRESS_SCOPE_ONLY"
++    sp = os.path.join(hb.evidence, "probe-executions", FE_EXEC + ".state.json")
++    st_b = json.load(open(sp, encoding="utf-8"))
++    assert st_b["state"] == "PROBE_FINISHED" and st_b["outcome"] == "PROBE_COMPLETED_REPORT_GENERATED"
++    assert os.path.exists(os.path.join(hb.evidence, "probe-executions", FE_EXEC + ".recovery_required.json"))
++    assert "PROBE_FINISH_DURABILITY_UNVERIFIED" in rv.stderr, rv.stderr[-800:]
++    rps_b = hb.run(["sudo", "-n", hb.collector, "probe-state", DEFAULT_CASE, FE_EXEC], who="iaas-audit")
++    psj_b = json.loads(rps_b.stdout)
++    assert psj_b["state"] == "PROBE_FINISHED" and psj_b["durability_verified"] is False and psj_b["recovery_required"] is True
++    # binder must refuse the technical PASS for this non-durable finish state
++    rb, out_b, _ro, _eo = bind_n19(hb, fx_b, report, results, "EVT-N19-DUR-FIN-1")
++    assert rb.returncode == 4 and out_b["error"] == "BINDING_MISMATCH", (rb.returncode, out_b)
++    assert "EVIDENCE_PROBE_FINISH_DURABILITY_UNVERIFIED" in out_b["reason_codes"], out_b["reason_codes"]
++    assert not os.path.exists(os.path.join(hb.evidence, DEFAULT_CASE + ".jsonl")), "ledger untouched on refusal"
++    return ("finish file fsync fail => rc13, prior PROBE_STARTED unchanged; finish dir fsync fail => state "
++            "PROBE_FINISHED but durability_verified=false recovery_required=true (marker), probe-state reports recovery; "
++            "binder refuses technical PASS rc4 EVIDENCE_PROBE_FINISH_DURABILITY_UNVERIFIED, ledger untouched")
++
++
++def g02_binder_report_sha_and_state_crosscheck_rejects_tampered_pass(h):
++    fx = setup_bound_fixture(h)
++    rv, rep, report, results, _ev = run_full_verify(h, fx)
++    assert rep is not None and rep["field_egress_technical_result"]["status"] == "PASS_REAL_EGRESS_SCOPE_ONLY", rv.stderr[-800:]
++    sp = os.path.join(h.evidence, "probe-executions", FE_EXEC + ".state.json")
++    state_raw = open(sp, "rb").read()
++    st0 = json.loads(state_raw.decode("utf-8"))
++    assert st0["state"] == "PROBE_FINISHED" and st0["report_sha256"] == sha_file(report)
++    marker = os.path.join(h.evidence, "probe-executions", FE_EXEC + ".recovery_required.json")
++
++    def set_state(doc):
++        with open(sp, "w", encoding="utf-8") as fh:
++            json.dump(doc, fh, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
++
++    def flip_hex(v):
++        return ("0" if v[0] != "0" else "1") + v[1:]
++
++    muts = [
++        ("report_sha_mismatch", lambda d: d.update({"report_sha256": flip_hex(st0["report_sha256"])}),
++         "EVIDENCE_PROBE_REPORT_SHA256_MISMATCH"),
++        ("report_sha_null", lambda d: d.update({"report_sha256": None}), "EVIDENCE_PROBE_REPORT_SHA256_MISSING"),
++        ("conn_mismatch", lambda d: d.update({"connection_attempts_used": int(st0["connection_attempts_used"]) + 1}),
++         "EVIDENCE_PROBE_STATE_COUNT_MISMATCH:connection_attempts_used"),
++        ("transfer_mismatch", lambda d: d.update({"transfer_bytes_used": int(st0["transfer_bytes_used"]) + 1}),
++         "EVIDENCE_PROBE_STATE_COUNT_MISMATCH:transfer_bytes_used"),
++        ("http_mismatch", lambda d: d.update({"http_requests_used": int(st0["http_requests_used"]) + 1}),
++         "EVIDENCE_PROBE_STATE_COUNT_MISMATCH:http_requests_used"),
++        ("limit_abort_present", lambda d: d.update({"limit_abort": "max_transfer_bytes"}),
++         "EVIDENCE_PROBE_LIMIT_ABORT_PRESENT"),
++        ("outcome_aborted", lambda d: d.update({"outcome": "PROBE_ABORTED_LIMIT_EXCEEDED"}),
++         "EVIDENCE_PROBE_OUTCOME_NOT_COMPLETED"),
++        ("state_not_finished", lambda d: d.update({"state": "PROBE_STARTED"}),
++         "EVIDENCE_PROBE_STATE_NOT_FINISHED"),
++    ]
++    for label, mutate, needle in muts:
++        doc = json.loads(json.dumps(st0))
++        mutate(doc)
++        set_state(doc)
++        if os.path.exists(marker):
++            os.unlink(marker)
++        r, out, _a, _b = bind_n19(h, fx, report, results, "EVT-N19-TAMPER-%s" % label.upper().replace("_", "-"))
++        assert r.returncode == 4 and out["error"] == "BINDING_MISMATCH", (label, r.returncode, out)
++        assert any(needle in c for c in out["reason_codes"]), (label, needle, out["reason_codes"])
++        assert not os.path.exists(os.path.join(h.evidence, DEFAULT_CASE + ".jsonl")), (label, "ledger must stay untouched")
++
++    # recovery marker present with the original finished state blocks PASS too
++    open(sp, "wb").write(state_raw)
++    with open(marker, "w", encoding="utf-8") as fh:
++        fh.write('{"schema":"iaas.probe_execution_recovery.1"}\n')
++    r, out, _a, _b = bind_n19(h, fx, report, results, "EVT-N19-TAMPER-MARKER")
++    assert r.returncode == 4 and "EVIDENCE_PROBE_FINISH_DURABILITY_UNVERIFIED" in out["reason_codes"], (r.returncode, out)
++    os.unlink(marker)
++
++    # state missing entirely blocks the technical PASS (never tolerated for PASS)
++    hidden = sp + ".hidden"
++    os.rename(sp, hidden)
++    try:
++        r, out, _a, _b = bind_n19(h, fx, report, results, "EVT-N19-TAMPER-NOSTATE")
++        assert r.returncode == 4 and "EVIDENCE_PROBE_STATE_MISSING_FOR_TECHNICAL_PASS" in out["reason_codes"], (r.returncode, out)
++    finally:
++        os.rename(hidden, sp)
++
++    # control: the untampered state binds normally and exposes the crosscheck
++    r, out, _a, _b = bind_n19(h, fx, report, results, "EVT-N19-CONTROL-1")
++    assert r.returncode == 0 and out["ok"] is True, (r.returncode, out)
++    psc = out["probe_state_crosscheck"]
++    assert psc["technical_pass_claimed"] is True and psc["technical_pass_supported"] is True, psc
++    assert psc["report_sha256_match"] is True and all(psc["counts_match"].values()), psc
++    assert out["scoped_technical_classification"] == "NON_DART_EGRESS_SCOPE_VERIFIED_RAW_FAIL_PRESERVED"
++    return ("tampered finish state (report sha mismatch/null, connection/transfer/http counter mismatch, limit_abort, "
++            "aborted outcome, not finished, recovery marker, missing state) each refused rc4 BINDING_MISMATCH with the "
++            "specific reason code and ledger untouched; untampered state passes crosscheck and binds seq=%s" % out["seq"])
++
++
++def g02_aborted_limit_evidence_preserved_and_not_promoted(h):
++    fx = setup_bound_fixture(h, scope_kwargs={"max_connection_attempts": 1})
++    rv, rep, report, results, _ev = run_full_verify(h, fx)
++    assert rep is not None, rv.stderr[-800:]
++    assert rv.returncode != 0 and rep["overall"] == "FAIL" and rep["verdict"] == "FAIL"
++    assert rep["counts"] == {"expected": 26, "actual": 26, "PASS": 24, "FAIL": 2, "SKIP": 0,
++                             "PROBE_ERROR": 0, "INCOMPLETE": 0}, rep["counts"]
++    ck = {c["id"]: c for c in rep["checks"]}
++    assert ck["blast_dart_services_active"]["status"] == "FAIL" and ck["blast_postgres_listening"]["status"] == "FAIL"
++    tr = rep["field_egress_technical_result"]
++    assert tr["status"] == "NOT_VERIFIED" and tr["probe_limits_verified"] is False, tr
++    lim = rep["field_egress_evidence"]["limits"]
++    assert lim["limit_enforcement"] == "LIMIT_EXCEEDED:max_connection_attempts", lim
++    sp = os.path.join(h.evidence, "probe-executions", FE_EXEC + ".state.json")
++    st = json.load(open(sp, encoding="utf-8"))
++    assert st["state"] == "PROBE_FINISHED" and st["outcome"] == "PROBE_ABORTED_LIMIT_EXCEEDED", st
++    assert st["limit_abort"] == "max_connection_attempts" and st["report_sha256"] == sha_file(report)
++    # the aborted evidence is preserved raw in the governed ledger, not promoted
++    r, out, _a, _b = bind_n19(h, fx, report, results, "EVT-N19-ABORT-1")
++    assert r.returncode == 0 and out["ok"] is True, (r.returncode, out)
++    assert out["governed_result_classification"] == "FAIL_EVIDENCE_PRESERVED"
++    assert out["scoped_technical_classification"] is None
++    assert out["independent_pass_promoted"] is False
++    assert out["independent_recomputation"]["overall"] == "FAIL"
++    psc = out["probe_state_crosscheck"]
++    assert psc["technical_pass_claimed"] is False and psc["technical_pass_supported"] is False
++    assert psc["outcome"] == "PROBE_ABORTED_LIMIT_EXCEEDED" and psc["limit_abort"] == "max_connection_attempts"
++    assert psc["report_sha256_match"] is True
++    ext = json.load(open(_b, encoding="utf-8"))
++    stored = ext["stored_record"]
++    assert stored["data"]["payload"]["raw_result"] == rep, "raw aborted report preserved byte-for-byte in payload"
++    return ("aborted (max_connection_attempts=1) run: raw 24P/2F FAIL preserved, technical NOT_VERIFIED, finish state "
++            "PROBE_ABORTED_LIMIT_EXCEEDED with report sha; binder appends as FAIL_EVIDENCE_PRESERVED, scoped pass None, "
++            "independent_pass_promoted=false, raw_result unchanged")
++
++
++def g02_probe_input_path_least_privilege_and_state_minimal_fields(h):
++    fx = setup_bound_fixture(h)
++    claim = claim_doc_from_ctx(h, fx)
++    # (1) claim file outside the approved intake area -> refused
++    outside = os.path.join(h.root, "claim-outside.json")
++    with open(outside, "w", encoding="utf-8") as fh:
++        json.dump(claim, fh)
++    os.chmod(outside, 0o600)
++    r1 = h.run(["sudo", "-n", h.collector, "probe-claim", DEFAULT_CASE, outside], who="iaas-audit")
++    assert r1.returncode == 4 and "PROBE_CLAIM_PATH_NOT_APPROVED" in r1.stdout, (r1.returncode, r1.stdout)
++    # (2) symlink inside the intake area -> refused
++    inside = write_probe_input(h, "claim-ok.json", claim)
++    link = os.path.join(h.intake_dir, "claim-link.json")
++    os.symlink(inside, link)
++    r2 = h.run(["sudo", "-n", h.collector, "probe-claim", DEFAULT_CASE, link], who="iaas-audit")
++    assert r2.returncode == 4 and "PROBE_CLAIM_PATH_SYMLINK_REFUSED" in r2.stdout, (r2.returncode, r2.stdout)
++    # (3) world-accessible file -> refused
++    world = write_probe_input(h, "claim-world.json", claim)
++    os.chmod(world, 0o644)
++    r3 = h.run(["sudo", "-n", h.collector, "probe-claim", DEFAULT_CASE, world], who="iaas-audit")
++    assert r3.returncode == 4 and "PROBE_CLAIM_FILE_WORLD_ACCESSIBLE" in r3.stdout, (r3.returncode, r3.stdout)
++    # (4) unprivileged direct calls (no sudo) are refused before anything else
++    r4 = h.run([h.collector, "probe-claim", DEFAULT_CASE, inside], who="iaas-audit")
++    assert r4.returncode == 3 and "ROOT_REQUIRED" in r4.stdout, (r4.returncode, r4.stdout)
++    # (5) valid claim inside the intake area succeeds
++    r5 = h.run(["sudo", "-n", h.collector, "probe-claim", DEFAULT_CASE, inside], who="iaas-audit")
++    assert r5.returncode == 0 and "PROBE_STARTED" in r5.stdout, (r5.returncode, r5.stdout)
++    # (6) finish input path restrictions
++    finish = finish_doc_from_ctx(fx, report_sha="a" * 64)
++    f_out = os.path.join(h.root, "finish-outside.json")
++    with open(f_out, "w", encoding="utf-8") as fh:
++        json.dump(finish, fh)
++    os.chmod(f_out, 0o600)
++    rf1 = h.run(["sudo", "-n", h.collector, "probe-finish", DEFAULT_CASE, f_out], who="iaas-audit")
++    assert rf1.returncode == 4 and "PROBE_FINISH_PATH_NOT_APPROVED" in rf1.stdout, (rf1.returncode, rf1.stdout)
++    f_in = write_probe_input(h, "finish-ok.json", finish)
++    f_link = os.path.join(h.intake_dir, "finish-link.json")
++    os.symlink(f_in, f_link)
++    rf2 = h.run(["sudo", "-n", h.collector, "probe-finish", DEFAULT_CASE, f_link], who="iaas-audit")
++    assert rf2.returncode == 4 and "PROBE_FINISH_PATH_SYMLINK_REFUSED" in rf2.stdout, (rf2.returncode, rf2.stdout)
++    rf3 = h.run([h.collector, "probe-finish", DEFAULT_CASE, f_in], who="iaas-audit")
++    assert rf3.returncode == 3 and "ROOT_REQUIRED" in rf3.stdout, (rf3.returncode, rf3.stdout)
++    rf4 = h.run(["sudo", "-n", h.collector, "probe-finish", DEFAULT_CASE, f_in], who="iaas-audit")
++    assert rf4.returncode == 0 and "PROBE_FINISHED" in rf4.stdout, (rf4.returncode, rf4.stdout)
++    # (7) probe-state returns only minimal fields (no raw state document / hashes)
++    rps = h.run(["sudo", "-n", h.collector, "probe-state", DEFAULT_CASE, FE_EXEC], who="iaas-audit")
++    psj = json.loads(rps.stdout)
++    assert rps.returncode == 0 and psj["ok"] is True and psj["state"] == "PROBE_FINISHED", psj
++    assert set(psj.keys()) == {"ok", "case_id", "state", "execution_id", "started_at", "finished_at",
++                               "outcome", "window_check", "durability_verified", "recovery_required"}, sorted(psj.keys())
++    assert "state_doc" not in psj and "report_sha256" not in rps.stdout and "egress_context_sha256" not in rps.stdout
++    assert psj["durability_verified"] is True and psj["recovery_required"] is False
++    # (8) probe-state is root-only, case-scoped and validates ids
++    rd = h.run([h.collector, "probe-state", DEFAULT_CASE, FE_EXEC], who="iaas-audit")
++    assert rd.returncode == 3 and "ROOT_REQUIRED" in rd.stdout, (rd.returncode, rd.stdout)
++    rcase = h.run(["sudo", "-n", h.collector, "probe-state", "IAAS-", FE_EXEC], who="iaas-audit")
++    assert rcase.returncode == 2 and "CASE_ID_INVALID" in rcase.stdout, (rcase.returncode, rcase.stdout)
++    rbad = h.run(["sudo", "-n", h.collector, "probe-state", DEFAULT_CASE, "bad id"], who="iaas-audit")
++    assert rbad.returncode == 2 and "PROBE_STATE_EXECUTION_ID_INVALID" in rbad.stdout, (rbad.returncode, rbad.stdout)
++    return ("claim/finish input: outside-intake rc4, symlink rc4, world-accessible rc4, unprivileged rc3; valid intake "
++            "files succeed; probe-state returns only 10 minimal fields (no state_doc/hashes), root-only, case/id validated")
++
++
++def g02_no_rerun_and_no_auto_reappend(h):
++    fx = setup_bound_fixture(h)
++    rv, rep, report, results, _ev = run_full_verify(h, fx)
++    assert rep is not None and rep["field_egress_technical_result"]["status"] == "PASS_REAL_EGRESS_SCOPE_ONLY", rv.stderr[-800:]
++    calls0 = egress_probe_call_count(h)
++    assert calls0 == 1, calls0
++    r, out, _a, _b = bind_n19(h, fx, report, results, "EVT-N19-NORERUN-1")
++    assert r.returncode == 0 and out["ok"] is True and out["seq"] == 1, (r.returncode, out)
++    head = out["ledger_head_sha256_after"]
++    ledger = os.path.join(h.evidence, DEFAULT_CASE + ".jsonl")
++    lines = [l for l in open(ledger, encoding="utf-8") if l.strip()]
++    assert len(lines) == 1
++    st_path = os.path.join(h.evidence, "probe-executions", FE_EXEC + ".state.json")
++    # (1) re-run of the same consumed decision B: refused before any connection
++    rv2, _rep2, _r2, _s2, _e2 = run_full_verify(h, fx, report_name="n19-report-2.json")
++    assert rv2.returncode == 15 and "E_PROBE_SINGLE_EXECUTION" in rv2.stderr, (rv2.returncode, rv2.stderr[-500:])
++    assert "EVIDENCE_PROBE_ALREADY_STARTED" in rv2.stderr
++    assert egress_probe_call_count(h) == calls0, "no additional counted probe on re-run"
++    assert json.load(open(st_path, encoding="utf-8"))["state"] == "PROBE_FINISHED"
++    assert nft_sets(h) == {"approved4": [], "approved6": []}, "refused re-run keeps default-deny"
++    # (2) direct second claim is refused
++    claim_path = write_probe_input(h, "claim-again.json", claim_doc_from_ctx(h, fx))
++    r_c = h.run(["sudo", "-n", h.collector, "probe-claim", DEFAULT_CASE, claim_path], who="iaas-audit")
++    assert r_c.returncode == 8 and "EVIDENCE_PROBE_ALREADY_STARTED" in r_c.stdout, (r_c.returncode, r_c.stdout)
++    # (3) re-binding the same execution/report never auto-re-appends
++    r2, out2, _c, _d = bind_n19(h, fx, report, results, "EVT-N19-NORERUN-2", name="bind2")
++    assert r2.returncode == 6 and out2["ok"] is False, (r2.returncode, out2)
++    assert "EVIDENCE_EXECUTION_CONTEXT_DUPLICATE" in out2["reason_codes"], out2["reason_codes"]
++    assert out2["append_state"] == "APPEND_NOT_ATTEMPTED" and out2["append_invoked"] is True
++    assert out2["append_commit_state"] == "NOT_COMMITTED" and out2["auto_reappend_allowed"] is False
++    lines2 = [l for l in open(ledger, encoding="utf-8") if l.strip()]
++    assert len(lines2) == 1, "ledger must stay at one record (no auto re-append)"
++    rvh = h.run(["sudo", "-n", h.collector, "verify", DEFAULT_CASE], who="iaas-audit")
++    assert rvh.returncode == 0 and json.loads(rvh.stdout)["head_sha256"] == head
++    return ("second start on the same decision B refused rc15 E_PROBE_SINGLE_EXECUTION (probe calls 1->1, state "
++            "PROBE_FINISHED kept, default-deny restored); direct claim rc8; re-bind rc6 "
++            "EVIDENCE_EXECUTION_CONTEXT_DUPLICATE append_state=APPEND_NOT_ATTEMPTED, auto_reappend_allowed=false, "
++            "ledger stays 1 line with identical head")
++
++
++TESTS = [
++    ("g01_destination_preparation_blocked_before_decision_b_and_allowed_after",
++     g01_destination_preparation_blocked_before_decision_b_and_allowed_after),
++    ("g01_prepare_failure_keeps_default_deny_and_verify_refuses_probe",
++     g01_prepare_failure_keeps_default_deny_and_verify_refuses_probe),
++    ("g01_restore_after_finish_returns_default_deny_with_evidence",
++     g01_restore_after_finish_returns_default_deny_with_evidence),
++    ("g02_start_state_durability_unverified_blocks_probe_start",
++     g02_start_state_durability_unverified_blocks_probe_start),
++    ("g02_finish_state_durability_unverified_requires_recovery_and_blocks_pass",
++     g02_finish_state_durability_unverified_requires_recovery_and_blocks_pass),
++    ("g02_binder_report_sha_and_state_crosscheck_rejects_tampered_pass",
++     g02_binder_report_sha_and_state_crosscheck_rejects_tampered_pass),
++    ("g02_aborted_limit_evidence_preserved_and_not_promoted",
++     g02_aborted_limit_evidence_preserved_and_not_promoted),
++    ("g02_probe_input_path_least_privilege_and_state_minimal_fields",
++     g02_probe_input_path_least_privilege_and_state_minimal_fields),
++    ("g02_no_rerun_and_no_auto_reappend", g02_no_rerun_and_no_auto_reappend),
++]
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' baseline/tests/run_tests.py patched/tests/run_tests.py
+--- baseline/tests/run_tests.py	2027-01-02 19:13:43.641928125 +0900
++++ patched/tests/run_tests.py	2027-01-02 20:59:46.642178827 +0900
+@@ -42,6 +42,7 @@
+     "test_n16_governed_ledger_binding",
+     "test_n17_exec_ready_r1",
+     "test_n18_exec_ready_r1_patch",
++    "test_n19_final_gate_01",
+ ]
+ 
+ 
+@@ -99,7 +100,7 @@
+     ordered = [{"id": r["id"], "status": r["status"], "detail": r["detail"], "duration_s": r["duration_s"]} for r in results]
+     summary = {
+         "schema": "iaas.field_egress_exec_ready_r1_test_results.1",
+-        "work_id": "IAAS-FIELD-EGRESS-EXEC-READY-R1-PATCH",
++        "work_id": "IAAS-FIELD-EGRESS-FINAL-GATE-01",
+         "case_id": "IAAS-FIELD-ENV-BOUNDARY-01",
+         "executed_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+         "duration_s": round(time.time() - started, 2),
+@@ -129,7 +130,7 @@
+     os.makedirs(logs, exist_ok=True)
+     with open(os.path.join(logs, "results.json"), "w", encoding="utf-8") as fh:
+         json.dump(summary, fh, ensure_ascii=False, indent=2)
+-    lines = ["# IAAS-FIELD-EGRESS-EXEC-READY-R1-PATCH offline test run (207 preserved exec-ready-r1 + R1-PATCH 8)",
++    lines = ["# IAAS-FIELD-EGRESS-FINAL-GATE-01 offline test run (207 preserved exec-ready-r1 + R1-PATCH 8 + FINAL-GATE-01 new)",
+              "# started_utc: %s (duration %.1fs)" % (summary["executed_at_utc"], summary["duration_s"]),
+              "# each test ran in its own temporary root; all temp roots and ephemeral keys deleted at end",
+              ""]
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' baseline/tests/tools/fakesys.py patched/tests/tools/fakesys.py
+--- baseline/tests/tools/fakesys.py	2027-01-02 18:39:20.837841120 +0900
++++ patched/tests/tools/fakesys.py	2027-01-02 20:59:32.102178296 +0900
+@@ -327,7 +327,7 @@
+         return False
+     cmd = args[0]
+     base = os.path.basename(cmd)
+-    if base == "iaas-egress-allow" and "/usr/local/sbin/" in cmd and len(args) >= 2 and args[1] in ("refresh", "verify", "status"):
++    if base == "iaas-egress-allow" and "/usr/local/sbin/" in cmd and len(args) >= 2 and args[1] in ("refresh", "verify", "status", "prepare", "restore"):
+         return True
+     if base == "iaas-collector" and "/usr/local/sbin/" in cmd and len(args) >= 2:
+         sub = args[1]
+@@ -1255,7 +1255,7 @@
+         s = line.strip()
+         if not s or s.startswith("#") or s.startswith("Defaults:"):
+             continue
+-        if re.match(r"^iaas-audit\s+ALL=\(root\)\s+NOPASSWD:\s+/usr/local/sbin/iaas-egress-allow refresh,\s*/usr/local/sbin/iaas-egress-allow verify,\s*/usr/local/sbin/iaas-egress-allow status,\s*/usr/local/sbin/iaas-collector append \*,\s*/usr/local/sbin/iaas-collector verify IAAS-\*,\s*/usr/local/sbin/iaas-collector head IAAS-\*,\s*/usr/local/sbin/iaas-collector probe-claim IAAS-\*,\s*/usr/local/sbin/iaas-collector probe-finish IAAS-\*,\s*/usr/local/sbin/iaas-collector probe-state IAAS-\*$", s):
++        if re.match(r"^iaas-audit\s+ALL=\(root\)\s+NOPASSWD:\s+/usr/local/sbin/iaas-egress-allow refresh,\s*/usr/local/sbin/iaas-egress-allow verify,\s*/usr/local/sbin/iaas-egress-allow status,\s*/usr/local/sbin/iaas-egress-allow prepare,\s*/usr/local/sbin/iaas-egress-allow restore,\s*/usr/local/sbin/iaas-collector append \*,\s*/usr/local/sbin/iaas-collector verify IAAS-\*,\s*/usr/local/sbin/iaas-collector head IAAS-\*,\s*/usr/local/sbin/iaas-collector probe-claim IAAS-\*,\s*/usr/local/sbin/iaas-collector probe-finish IAAS-\*,\s*/usr/local/sbin/iaas-collector probe-state IAAS-\*$", s):
+             ok = True
+         else:
+             return 1
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' baseline/tests/tools/harness.py patched/tests/tools/harness.py
+--- baseline/tests/tools/harness.py	2027-01-02 18:34:58.709830063 +0900
++++ patched/tests/tools/harness.py	2027-01-02 20:59:38.398178526 +0900
+@@ -223,7 +223,56 @@
+         return subprocess.run(cmd, env=full_env, cwd=cwd, text=True, capture_output=True, timeout=timeout, input=stdin)
+ 
+     # ------------------------------------------------------- boundary fixture
+-    def install_boundary_state(self, allowlist_text="# empty allowlist\n", with_table=True):
++    def install_egress_approval_fixture(self, host=APPROVED_HOST):
++        """FINAL-GATE-01 (PATCH-G01): synthetic CONSUMED FIELD_EGRESS_APPROVAL
++        decision B record + fixed root-only egress approval context for the
++        fixture host. Non-empty allowlist preparation (refresh/verify/prepare)
++        is gated on this consumed decision B context; the synthetic fixture is
++        written directly here without touching last_consumption so existing
++        synthetic-report fixtures keep their behaviour."""
++        os.makedirs(self.consume_dir, mode=0o700, exist_ok=True)
++        self.set_owner(self.consume_dir, "root", "root", "700")
++        dec_id = "HK-DEC-20270102-F0001"
++        dec_sha = "a" * 64
++        exec_id = "EXEC-20270102-F0002"
++        rec = {
++            "schema": "iaas.hk_decision_consumption.2",
++            "decision_id": dec_id, "decision_sha256": dec_sha,
++            "decision_type": "FIELD_EGRESS_APPROVAL", "verified_action": "field-egress-probe",
++            "case_id": DEFAULT_CASE, "execution_id": exec_id,
++            "target_host": self.host_id, "target_commit": TEST_COMMIT,
++            "target_manifest_sha256": TEST_MANIFEST_SHA,
++            "consumed_by_uid": 0, "consumed_at": "2027-01-02T00:05:00Z",
++        }
++        payload = (json.dumps(rec, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
++        p = os.path.join(self.consume_dir, dec_id + ".consumed.json")
++        with open(p, "wb") as fh:
++            fh.write(payload)
++        self.set_owner(p, "root", "root", "600")
++        cons_sha = hashlib.sha256(payload).hexdigest()
++        scope = self.make_field_egress_scope(host=self.host_id,
++                                             destinations=[{"host": host, "protocol": "tcp", "port": 443}])
++        psha = self.destination_policy_sha(scope)
++        ctx = {
++            "schema": "iaas.egress_approval_context.1", "case_id": DEFAULT_CASE,
++            "decision_id": dec_id, "decision_sha256": dec_sha,
++            "decision_type": "FIELD_EGRESS_APPROVAL", "verified_action": "field-egress-probe",
++            "execution_id": exec_id, "target_host": self.host_id,
++            "target_commit": TEST_COMMIT, "target_manifest_sha256": TEST_MANIFEST_SHA,
++            "package": "IAAS-FIELD-EGRESS-FINAL-GATE-01",
++            "consumption_file_sha256": cons_sha, "field_egress_scope": scope,
++            "approved_destination_policy_sha256": psha, "approved_probe_policy_sha256": psha,
++            "approved_probe_script_sha256": scope["approved_probe_script_sha256"],
++            "valid_from": "2020-01-01T00:00:00Z", "valid_until": "2099-01-01T00:00:00Z",
++            "max_http_requests": 1, "automatic_retry_count": 0,
++        }
++        cp = os.path.join(self.etc_iaas, "egress-approval-context.json")
++        self.write_file(cp, json.dumps(ctx, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
++                        "root", "root", "644")
++        return cp, ctx
++
++    def install_boundary_state(self, allowlist_text="# empty allowlist\n", with_table=True,
++                               approval_fixture=True):
+         """Create a compliant Option B host layout directly (not via apply)."""
+         self.mkdir(os.path.join(self.host, "srv", "iaas"), "root", "iaas-audit", "750")
+         self.mkdir(self.input_dir, "root", "iaas-audit", "750")
+@@ -260,6 +309,8 @@
+             os.unlink(sudoers)
+         shutil.copyfile(os.path.join(SCRIPTS, "sudoers-iaas-audit"), sudoers)
+         self.set_owner(sudoers, "root", "root", "440")
++        if approval_fixture:
++            self.install_egress_approval_fixture()
+         if with_table:
+             tables = self.read_fake_json("nft.json").get("tables", {})
+             if "inet iaas_egress" not in tables:
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' baseline/tests/tools/sensitive_scan.py patched/tests/tools/sensitive_scan.py
+--- baseline/tests/tools/sensitive_scan.py	2027-01-02 19:12:47.405925753 +0900
++++ patched/tests/tools/sensitive_scan.py	2027-01-02 21:15:56.350214269 +0900
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""Package sensitive scan for IAAS-FIELD-EGRESS-EXEC-READY-R1-PATCH.
++"""Package sensitive scan for IAAS-FIELD-EGRESS-FINAL-GATE-01.
+ 
+ 20 regex patterns (names only in the manifest, regex bodies not published)
+ plus 7 custom checks (raw systemd scope id, OCID, SSH key markers,
+@@ -69,7 +69,7 @@
+ 
+ def main():
+     pkg = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+-    excluded = {"05-SENSITIVE-SCAN.json", "SHA256SUMS.txt"}
++    excluded = {"05-SENSITIVE-SCAN.json", "02-SENSITIVE-SCAN.json", "PASS_0_HITS", "PASS_0_HITS.json", "SHA256SUMS.txt"}
+     scanned = []
+     total_hits = 0
+     custom_hit_map = {n: False for n in CUSTOM_NAMES}
+@@ -101,7 +101,7 @@
+     doc = {
+         "schema": "iaas.sensitive_scan.5",
+         "case_id": "IAAS-FIELD-ENV-BOUNDARY-01",
+-        "work_id": "IAAS-FIELD-EGRESS-EXEC-READY-R1-PATCH",
++        "work_id": "IAAS-FIELD-EGRESS-FINAL-GATE-01",
+         "scanned_at_kst": time.strftime("%Y-%m-%dT%H:%M:%S+09:00"),
+         "result": "PASS_0_HITS" if total_hits == 0 else "HITS_FOUND",
+         "total_hits": total_hits,
+@@ -115,7 +115,7 @@
+         "custom_checks_count": len(CUSTOM_NAMES),
+         "custom_checks_boolean": custom_hit_map,
+         "custom_checks_note": "R1-PATCH 패키지 추가 검사(원문 systemd 스코프, OCID, SSH 키 마커, authorized_keys 경로 값, machine-id 16진 원문 대입(합성 상수 예외), 원문 호스트명 대입, 개인 절대경로). 모두 false = 0건.",
+-        "scope_note": "이 스캔은 IAAS-FIELD-EGRESS-EXEC-READY-R1-PATCH 패키지 전체(패치 스크립트·결속 도구·테스트 하네스·로그·문서·diff)에 한정된다. 'iaas-osval-01'은 대상 VM 라벨, 'chatgpt.com'은 공개 승인 후보 호스트명 표기이며 이 패키지에서 조회·해석하지 않았다. 테스트의 합성 주소·합성 machine-id는 코드에서 정수/고정 문자열로 조립되며(테스트 n18 포함) 실제 값이 아니다. 실제 감사 입력·운영 DB·실제 인증정보는 스캔 대상이 아니다.",
++        "scope_note": "이 스캔은 IAAS-FIELD-EGRESS-FINAL-GATE-01 패키지 전체(패치 스크립트·결속 도구·테스트 하네스·로그·문서·diff)에 한정된다. 'iaas-osval-01'은 대상 VM 라벨, 'chatgpt.com'은 공개 승인 후보 호스트명 표기이며 이 패키지에서 조회·해석하지 않았다. 테스트의 합성 주소·합성 machine-id는 코드에서 정수/고정 문자열로 조립되며(테스트 n18 포함) 실제 값이 아니다. 실제 감사 입력·운영 DB·실제 인증정보는 스캔 대상이 아니다.",
+         "content_policy": [
+             "IP 주소 리터럴·토큰·API 키·비밀번호·이메일·실명·워크스페이스 ID 미수록",
+             "실제 개인키·인증정보·원본 스크린샷 미포함(임시 테스트 키는 실행 종료 시 삭제)",
+@@ -125,9 +125,10 @@
+         "scanned_files": scanned,
+         "scanned_files_count": len(scanned),
+     }
+-    out = os.path.join(pkg, "05-SENSITIVE-SCAN.json") if "--write" in sys.argv else None
++    outs = ([os.path.join(pkg, "02-SENSITIVE-SCAN.json"), os.path.join(pkg, "05-SENSITIVE-SCAN.json")]
++            if "--write" in sys.argv else [])
+     text = json.dumps(doc, ensure_ascii=False, indent=2)
+-    if out:
++    for out in outs:
+         with open(out, "w", encoding="utf-8") as fh:
+             fh.write(text + "\n")
+     print(json.dumps({"result": doc["result"], "total_hits": total_hits,

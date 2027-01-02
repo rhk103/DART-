@@ -1,0 +1,102 @@
+{
+  "schema": "iaas.field_egress_exec_ready_r1_test_results.1",
+  "work_id": "IAAS-FIELD-EGRESS-FINAL-GATE-01",
+  "case_id": "IAAS-FIELD-ENV-BOUNDARY-01",
+  "executed_at_utc": "2027-01-02T12:27:33Z",
+  "duration_s": 67.61,
+  "total": 8,
+  "counts": {
+    "PASS": 8,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0
+  },
+  "modules": [
+    "test_n01_result_integrity",
+    "test_n02_authority",
+    "test_n03_isolation",
+    "test_n04_permissions_contract",
+    "test_n05_apply_rollback",
+    "test_n06_evidence",
+    "test_n07_patch01",
+    "test_n08_integrated",
+    "test_n09_apply_prep01_eb_p01",
+    "test_n10_apply_prep01_eb_p02",
+    "test_n11_apply_prep01_eb_p03",
+    "test_n12_os_val_prep_ap_s",
+    "test_n13_osval_r1r5_f1_f3",
+    "test_n14_osval_r6r9_safety",
+    "test_n15_field_egress_safety",
+    "test_n16_governed_ledger_binding",
+    "test_n17_exec_ready_r1",
+    "test_n18_exec_ready_r1_patch",
+    "test_n19_final_gate_01"
+  ],
+  "environment": {
+    "kind": "OFFLINE_SYNTHETIC_HARNESS",
+    "real_vm": false,
+    "real_nft": false,
+    "real_bwrap": false,
+    "real_ssh_keygen": false,
+    "ed25519_crypto": "real (python cryptography Ed25519 + SSHSIG format test double)",
+    "ephemeral_keys_deleted_at_end": true,
+    "test_root_deleted_at_end": true,
+    "test_doubles": [
+      "tests/tools/fakesys.py GF-R hooks (TEST_FAKE_SUDO_FAIL_MANIFEST_PROBE_ONCE, TEST_FAKE_PGREP_FAIL_ON_CALL, TEST_FAKE_SYSTEMCTL_FAIL, TEST_FAKE_GETENT_PASSWD_NOTFOUND)",
+      "tests/tools/fake-bwrap.py counted field-egress probe scenarios (TEST_BWRAP_EGRESS_PROBE: verified/redirect_302/redirect_followed/san_mismatch/verify_bypass/peer_not_pinned/transfer_limit/elapsed_limit/tls_failed; legacy TEST_BWRAP_TLS mapping)",
+      "tests/tools/fakesys.py (id/getent/stat/sudo/install/chown/chmod/nft/useradd/pgrep/pkill/visudo/systemctl/ss/df/cp/sync; sudo emulates root DAC override for unreadable paths incl. ancestor traverse; fault hooks: TEST_FAKE_SUDO_DENY_MATCH, TEST_FAKE_ARM_ON_CMD, TEST_FAKE_INSTALL_PROTECT_MATCH)",
+      "tests/tools/fake-bwrap.py (bwrap argv capture + probe scenarios + nft drop-counter increment)",
+      "tests/tools/ssh-keygen -> tests/tools/ed25519_sshsig.py (ssh-keygen -Y verify test double)"
+    ]
+  },
+  "results": [
+    {
+      "id": "test_n18_exec_ready_r1_patch::b01_case_id_split_refused_and_unsigned_templates_schema_valid",
+      "status": "PASS",
+      "detail": "templates pass schema v4; governed case IAAS-FIELD-ENV-BOUNDARY-01 unified (package/work id IAAS-FIELD-EGRESS-FINAL-GATE-01 separate); old card case refused by binder rc3 and by verify rc4 before any probe",
+      "duration_s": 1.9
+    },
+    {
+      "id": "test_n18_exec_ready_r1_patch::b02_dns_observation_counterexample_and_evidence_tamper_refused",
+      "status": "PASS",
+      "detail": "DNS resolved counterexample => observation-derived evidence DNS_RESOLVED / NOT_VERIFIED (no fixed success values); policy/pin tampering recomputed to NOT_VERIFIED",
+      "duration_s": 33.84
+    },
+    {
+      "id": "test_n18_exec_ready_r1_patch::b03_connection_attempt_limit_refuses_before_connect",
+      "status": "PASS",
+      "detail": "max_connection_attempts=1: one approved attempt used, the second refused before sandbox launch (0 counted probe calls), LIMIT_EXCEEDED, raw overall FAIL, state PROBE_ABORTED_LIMIT_EXCEEDED",
+      "duration_s": 30.83
+    },
+    {
+      "id": "test_n18_exec_ready_r1_patch::b03_transfer_and_elapsed_limit_counterexamples",
+      "status": "PASS",
+      "detail": "transfer (300000 > 262144) and elapsed (999 > 600) exceedances each abort evidence to LIMIT_EXCEEDED + NOT_VERIFIED; policy fixes GET/=1 and retry=0",
+      "duration_s": 67.58
+    },
+    {
+      "id": "test_n18_exec_ready_r1_patch::b03_real_counted_probe_enforces_limits_and_peer_pin",
+      "status": "PASS",
+      "detail": "counted probe enforces real limits: TLS+single GET over one connection pass; 302 observed not followed; huge body aborts TRANSFER_LIMIT_EXCEEDED; stall cut at 1s ELAPSED_LIMIT_EXCEEDED; unpinned peer refused; out-of-policy destination refused",
+      "duration_s": 4.34
+    },
+    {
+      "id": "test_n18_exec_ready_r1_patch::b04_single_start_claim_parallel_expired_and_mismatch_refused",
+      "status": "PASS",
+      "detail": "4-way parallel probe-claim: exactly one PROBE_STARTED winner, losers EVIDENCE_PROBE_ALREADY_STARTED; unfinished start preserved and blocks retry; expired window refused (verify rc15 + collector rc9) before any connection; script/policy sha mismatch rc15/rc4; missing consumption refused",
+      "duration_s": 9.97
+    },
+    {
+      "id": "test_n18_exec_ready_r1_patch::b05_append_invocation_commit_durability_and_duplicate_report",
+      "status": "PASS",
+      "detail": "invoked-but-not-committed => APPEND_NOT_COMMITTED_AFTER_INVOCATION/NOT_COMMITTED; sync failure with observed record => CONFIRMED + durability_verified=false + original error preserved; partial ledger => UNKNOWN; same field-egress execution with a different report refused EVIDENCE_EXECUTION_CONTEXT_DUPLICATE (ledger stays 1)",
+      "duration_s": 1.12
+    },
+    {
+      "id": "test_n18_exec_ready_r1_patch::card_driven_offline_e2e_rehearsal",
+      "status": "PASS",
+      "detail": "card-driven offline E2E PASS: template A->sign->apply(consume)->default block confirmed->template B->sign/consume->egress ctx->prepare(approved scope only)->claim->single counted probe->26 checks 24P/2F raw FAIL preserved->scoped PASS->report case=IAAS-FIELD-ENV-BOUNDARY-01 work=IAAS-FIELD-EGRESS-FINAL-GATE-01->binder(state/report sha crosscheck)->append seq1->verify/head->readback->restore default-deny+evidence->second start refused rc15 with no connection and default-deny kept",
+      "duration_s": 43.91
+    }
+  ]
+}

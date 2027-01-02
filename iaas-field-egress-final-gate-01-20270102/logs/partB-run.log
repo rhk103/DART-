@@ -1,0 +1,129 @@
+# IAAS-FIELD-EGRESS-FINAL-GATE-01 offline test run (207 preserved exec-ready-r1 + R1-PATCH 8 + FINAL-GATE-01 new)
+# started_utc: 2027-01-02T12:24:22Z (duration 123.8s)
+# each test ran in its own temporary root; all temp roots and ephemeral keys deleted at end
+
+[PASS ] 1   test_n09_apply_prep01_eb_p01::prefix_eb_p01_manifest_blind_no_mutation_and_zero_measurement (0.02s)
+        R1-PATCH-01 counterexample reproduced: unprivileged `[[ -f manifest ]]` in a 0700 prestate dir is false (=> 'no mutation performed') and output_bytes() yields 0 for the unreadable protected file
+[PASS ] 2   test_n09_apply_prep01_eb_p01::output_accounting_is_root_measured_and_self_inclusive (5.96s)
+        success: output_bytes_used == manifest+report bytes (self-inclusive), projected final == post-install measured == 19969
+[PASS ] 3   test_n09_apply_prep01_eb_p01::output_measurement_failure_before_mutation_refuses_success (1.63s)
+        measurement failure (sudo denied) before mutation => rc27 E_EVIDENCE_MEASUREMENT, never treated as 0 bytes, zero changes, no consumption
+[PASS ] 4   test_n09_apply_prep01_eb_p01::output_measurement_failure_after_mutation_triggers_rollback (5.18s)
+        measurement failure after mutation (armed at useradd) => rc24 rollback ROLLBACK_VERIFIED, failure_reason records measurement, resources removed, consumption preserved
+[PASS ] 5   test_n09_apply_prep01_eb_p01::final_output_limit_including_report_triggers_rollback (17.37s)
+        final evidence limit F-1 (includes the final apply report; F=20071) => rc24 rollback VERIFIED, max_output_volume_bytes projected_final, resources removed
+[PASS ] 6   test_n09_apply_prep01_eb_p01::protected_prestate_auto_rollback_when_opc_blind (11.22s)
+        root-only prestate (dir 000, invisible to opc) + visudo failure => auto-rollback reads manifest via sudo, ROLLBACK_VERIFIED, no false no-mutation claim
+[PASS ] 7   test_n09_apply_prep01_eb_p01::unverifiable_manifest_state_is_uncertain_not_no_mutation (5.84s)
+        manifest state unverifiable => rc29 MUTATION_STATE_UNCERTAIN/RECOVERY_REQUIRED/AUTOMATIC_RETRY_FORBIDDEN, consumption preserved, never reported as no-change
+[PASS ] 8   test_n09_apply_prep01_eb_p01::manifest_update_failure_after_mutation_is_uncertain (2.90s)
+        manifest update failure after useradd => rc29 MUTATION_STATE_UNCERTAIN (stale manifest lacks user, consumption preserved, no auto retry/rollback claim)
+[PASS ] 9   test_n09_apply_prep01_eb_p01::rollback_protected_paths_invisible_to_opc (12.08s)
+        protected trees (evidence 0700, sudoers.d) invisible to opc => rollback probes via sudo, removes sudoers/srv/etc, archives run artifact, ROLLBACK_VERIFIED
+[PASS ] 10  test_n09_apply_prep01_eb_p01::watchdog_enforces_wall_clock_on_blocked_step (16.62s)
+        blocked 30s nft step under max_elapsed_seconds=10 => watchdog terminates the step, rc24 rollback VERIFIED; whole-test wall-clock 16.6s (includes key generation/fixture + 10s deadline + termination grace + recovery; per-phase timestamps recorded in the rollback report timing block)
+[PASS ] 11  test_n10_apply_prep01_eb_p02::prefix_eb_p02_unprivileged_verify_ledger_conflict (0.00s)
+        R1-PATCH-01 counterexample reproduced: sudoers had no verify/head; unprivileged audit user cannot read root:root 0700 ledger; EACCES was reported as UNAVAILABLE
+[PASS ] 12  test_n10_apply_prep01_eb_p02::card_sudo_sequence_works_with_root_only_ledger (23.89s)
+        card sudo sequence append->verify->head works as iaas-audit; direct unprivileged verify/head refused ROOT_REQUIRED; non-IAAS wildcard denied
+[PASS ] 13  test_n10_apply_prep01_eb_p02::ledger_access_denied_distinct_and_unreadable_by_audit (23.70s)
+        root-only ledger denied to unprivileged audit user (raw read denied; direct verify/head ROOT_REQUIRED before any ledger read); ledger stays root:root 0700; sudo -n collector verify succeeds
+[PASS ] 14  test_n10_apply_prep01_eb_p02::ledger_access_denied_vs_missing_vs_unconsumed_distinct (0.59s)
+        collector distinguishes ACCESS_DENIED (dir/record) vs UNAVAILABLE (missing ledger) vs NOT_CONSUMED (missing record); nothing written
+[PASS ] 15  test_n10_apply_prep01_eb_p02::collector_output_minimal_and_no_raw_ledger_exposure (23.62s)
+        collector verify/head output has only minimal summary keys (no raw ledger material); sudoers is exactly the 11 restricted commands (5 prior + status + prepare/restore + probe-claim/finish/state)
+[PASS ] 16  test_n11_apply_prep01_eb_p03::prefix_eb_p03_self_host_compare_and_forged_pass (0.22s)
+        R1 counterexample reproduced: target_host self-compare never detects a foreign host; forged raw+agg PASS accepted by old semantic check. Post-fix collector rejects PASS_CLAIM_REJECTED and foreign host
+[PASS ] 17  test_n11_apply_prep01_eb_p03::host_binding_is_independent_three_way (0.96s)
+        host bound consumption==measured==envelope==apply-report; foreign/missing envelope host, tampered consumption/report host, tampered report exec, missing report, changed machine-id all rejected (ledger stays 1)
+[PASS ] 18  test_n11_apply_prep01_eb_p03::forged_pass_claims_rejected_by_independent_recompute (0.91s)
+        forged PASS claims (missing/empty/failed check, stage-verdict mismatch, arbitrary 20-ID expected set, 24-check field-egress, unknown status) all rejected; valid control accepted
+[PASS ] 19  test_n11_apply_prep01_eb_p03::valid_failure_evidence_preserved_not_promoted (0.49s)
+        consistent FAIL and INCOMPLETE results preserved (FAIL_EVIDENCE_PRESERVED / INCOMPLETE_EVIDENCE_PRESERVED), forged PASS from the same checks rejected, independent_pass_promoted stays false
+[PASS ] 20  test_n12_os_val_prep_ap_s::prefix_ap_s01_oswalk_and_ls_swallow_listing_errors (0.00s)
+        counterexample reproduced: os.walk() without onerror hides the unreadable dir ({}), old `ls -A 2>/dev/null || true` classifies it EMPTY, and rm -rf would delete the original
+[PASS ] 21  test_n12_os_val_prep_ap_s::archive_traversal_error_stops_before_deletion (7.12s)
+        traversal error (LIST_FAIL) in archive manifest => rc33, originals path-present but content PRESERVATION_UNVERIFIED, deletion never starts, protections kept
+[PASS ] 22  test_n12_os_val_prep_ap_s::archive_non_regular_entry_fails_closed_without_hang (7.16s)
+        FIFO in run tree => manifest fails closed (UNSUPPORTED_ENTRY_TYPE), rc33 in 1.3s without opening/blocking, entry preserved
+[PASS ] 23  test_n12_os_val_prep_ap_s::archive_copy_failure_reports_original_content_verified (7.54s)
+        archive copy failure after baseline => PRESERVATION_STATE=ORIGINAL_CONTENT_VERIFIED (path + content verified), originals intact, protections kept
+[PASS ] 24  test_n12_os_val_prep_ap_s::empty_unarchived_dirs_removed_with_rmdir_only (11.52s)
+        empty unarchived run/input removed with rmdir only (no recursive rm on run/input), rollback VERIFIED, evidence preserved
+[PASS ] 25  test_n12_os_val_prep_ap_s::unverified_archive_listing_failure_preserves_and_fails_closed (11.64s)
+        failed directory listing on unarchived input tree => preserved + directory_listing_verified=false (rc32 ROLLBACK_FAILED), late original intact
+[PASS ] 26  test_n12_os_val_prep_ap_s::rollback_watchdog_termination_unconfirmed_fails_closed (18.12s)
+        unconfirmed watchdog termination => rc32 ROLLBACK_FAILED, fail-closed: originals+protections+evidence PRESERVED (no destructive recovery); confirmed event => VERIFIED with decomposed timings
+[PASS ] 27  test_n12_os_val_prep_ap_s::watchdog_deadline_child_exit_proof (16.53s)
+        watchdog proof: limit=10s deadline=+10.00s triggered=+10.05s child_stopped=+10.11s rollback=+10.17s..+15.39s apply_wall=16.53s test_wall=16.53s; child pid 15174 state=ZOMBIE before 30s sleep
+[PASS ] 28  test_n13_osval_r1r5_f1_f3::f1_baseline_same_run_id_collision_reproduced (0.88s)
+        pre-fix run-id shape (no zone): tool run rc0 then client run rc5 E_RUNID "File exists" (F-1 counterexample reproduced)
+[PASS ] 29  test_n13_osval_r1r5_f1_f3::f1_fixed_run_ids_zone_scoped_no_collision_full_build_pass (17.27s)
+        exclusive mkdir: build stage 24/24 PASS, verdict OFFLINE_BOUNDARY_TEST_PASS, client_dart_paths_absent PASS; 12 distinct zone-scoped run dirs (neg-tool-* / neg-client-*)
+[PASS ] 30  test_n13_osval_r1r5_f1_f3::f2_baseline_sudo_env_reset_egress_helper_rc9_reproduced (0.21s)
+        env-stripped helper (no IAAS_ROOT_PREFIX view): rc 9 ALLOWLIST_CONFIG_MISSING reproduced; allowlist parse now precedes nft -f (nft-fail hook still rc 9) and 0 tables remain
+[PASS ] 31  test_n13_osval_r1r5_f1_f3::f2_offline_prefix_sudo_env_reset_fails_fast_before_consumption (0.22s)
+        stock sudo env_reset/secure_path emulated: apply fails fast rc 2 E_OFFLINE_SUDO_BOUNDARY before HK verify/consume (consumption ledger absent/empty, no identity/paths/table created)
+[PASS ] 32  test_n13_osval_r1r5_f1_f3::f2_production_profile_boundary_unchanged (0.01s)
+        production profile guard unchanged: non-empty prefix and --hk-now still E_PROFILE rc 2; E_OFFLINE_SUDO_BOUNDARY never fires in production; nothing consumed
+[PASS ] 33  test_n13_osval_r1r5_f1_f3::f3_baseline_old_order_leaves_table_on_parse_failure_reproduced (0.04s)
+        pre-fix init order (nft -f first, allowlist parse afterwards): rc 9 exits with table inet iaas_egress still present (F-3 counterexample reproduced)
+[PASS ] 34  test_n13_osval_r1r5_f1_f3::f3_fixed_init_allowlist_failures_leave_no_table (0.86s)
+        invalid allowlist (missing/malformed/non-global/unresolved) -> rc 9/9/10/11, nft -f never reached, 0 tables left: {"missing": {"rc": 9, "tables_left": 0}, "malformed": {"rc": 9, "tables_left": 0}, "nonglobal": {"rc": 10, "tables_left": 0}, "unresolved": {"rc": 11, "tables_left": 0}}
+[PASS ] 35  test_n13_osval_r1r5_f1_f3::f3_fixed_init_verify_failure_after_create_removes_table (2.03s)
+        post-create verify failure (tampered table) -> rc 8, table deleted (0 left); clean init -> verified=yes, table present, refresh+verify rc 0
+[PASS ] 36  test_n13_osval_r1r5_f1_f3::f3_fixed_init_nft_apply_failure_no_table (0.21s)
+        nft apply failure with a valid/empty allowlist -> rc 8 E_NFT_APPLY, no table left
+[PASS ] 37  test_n14_osval_r6r9_safety::f3_cleanup_success_confirms_absence_before_claim (0.45s)
+        post-create verify failure: ownership=THIS_INVOCATION, delete rc0, recheck ABSENT, cleanup_confirmed=true -> rc8 E_TABLE_VERIFY; record precedes the verdict
+[PASS ] 38  test_n14_osval_r6r9_safety::f3_cleanup_delete_failure_records_recovery_required (0.46s)
+        delete rc1 after post-create verify failure -> rc12 E_CLEANUP_RECOVERY_REQUIRED, record delete_rc=1 recheck=PRESENT residual=true recovery_required=true (table remains)
+[PASS ] 39  test_n14_osval_r6r9_safety::f3_cleanup_recheck_query_failure_records_recovery_required (0.47s)
+        delete rc0 but re-query fails (Invalid argument) -> rc12 RECOVERY_REQUIRED, recheck=QUERY_ERROR, residual=UNKNOWN, never claims removal
+[PASS ] 40  test_n14_osval_r6r9_safety::f3_cleanup_ownership_mismatch_preserves_unowned_table (0.37s)
+        cleanup fingerprint differs from the created object -> ownership=DIFFERENT_OBJECT, no delete attempted, preserved, rc12 RECOVERY_REQUIRED
+[PASS ] 41  test_n14_osval_r6r9_safety::f3_init_query_error_is_not_treated_as_absent (0.40s)
+        table-state query failure => init/verify/refresh rc8 E_TABLE_STATE_UNVERIFIED (never 'absent'), no table created
+[PASS ] 42  test_n14_osval_r6r9_safety::rollback_marker_preexisting_preserved_collision (6.55s)
+        pre-existing run-root marker => MARKER_COLLISION rc30, original content preserved, nothing removed/unprotected
+[PASS ] 43  test_n14_osval_r6r9_safety::input_same_name_file_treated_as_original (11.48s)
+        input/.ROLLBACK_IN_PROGRESS treated as an original (archived with content, not skipped as marker); run marker removed only after identity check
+[PASS ] 44  test_n14_osval_r6r9_safety::watchdog_flag_mismatch_is_failed_closed (6.80s)
+        all_terminated=true with target terminated=false => UNCONFIRMED (flag mismatch), rc32 fail-closed, protections/originals preserved
+[PASS ] 45  test_n14_osval_r6r9_safety::watchdog_empty_targets_is_failed_closed (6.90s)
+        triggered with empty targets => UNCONFIRMED (targets_empty_or_missing), rc32, no destructive recovery
+[PASS ] 46  test_n14_osval_r6r9_safety::watchdog_timestamp_order_mismatch_is_failed_closed (6.85s)
+        mutation_stopped before triggered => UNCONFIRMED (timestamp_order_mismatch), rc32 fail-closed
+[PASS ] 47  test_n14_osval_r6r9_safety::rollback_nft_query_failure_is_not_absence (10.80s)
+        nft query failure in rollback => nft_table_absent=false (state unqueryable, never absent) => rc32 ROLLBACK_FAILED
+[PASS ] 48  test_n15_field_egress_safety::marker_exclusive_create_race_is_collision (6.40s)
+        concurrent marker between probe and create => O_EXCL create refuses (rc17) => MARKER_COLLISION rc30, intruder entry preserved, protections kept
+[PASS ] 49  test_n15_field_egress_safety::marker_identity_checked_in_verified_archive_recursive_branch (11.34s)
+        verified-archive run-tree branch: replaced marker content => removal refused (PRESERVATION_UNVERIFIED, rc32), run tree preserved
+[PASS ] 50  test_n15_field_egress_safety::marker_created_is_exact_root_token_file (9.04s)
+        exclusive marker is root:root 0600 with exactly one token line; ownership check records O_EXCL creation
+[PASS ] 51  test_n15_field_egress_safety::process_lookup_error_is_never_zero (6.94s)
+        pgrep rc3 (lookup error) => UNVERIFIED:pgrep_rc=3 => rc30 PROCESS_OBSERVATION_UNVERIFIED; protections/originals untouched (never 0 processes)
+[PASS ] 52  test_n15_field_egress_safety::account_lookup_error_without_manifest_uid_is_never_zero (7.06s)
+        manifest without uid + getent rc1 => UID unidentified (UNVERIFIED:uid_unidentified) => rc30 fail-closed, protections kept
+[PASS ] 53  test_n15_field_egress_safety::process_observation_uses_captured_uid_after_userdel (11.44s)
+        healthy rollback: captured uid (manifest) reused for pre/post process checks after userdel => ABSENT_CONFIRMED, ROLLBACK_VERIFIED
+[PASS ] 54  test_n15_field_egress_safety::watchdog_observation_contract_mismatch_fails_closed (20.95s)
+        watchdog completeness mismatch (observation_complete=false / observation_errors=2 / targets_observed=3 vs 1) => UNCONFIRMED rc32 fail-closed; installer+rollback validators share the contract
+[PASS ] 55  test_n15_field_egress_safety::host_access_observation_error_not_promoted_to_blocked (17.51s)
+        stat observation error on prestate path => host_audit_denied_prestate=PROBE_ERROR (not PASS), overall INCOMPLETE
+[PASS ] 56  test_n15_field_egress_safety::host_access_observation_error_sudoers_and_auth (35.11s)
+        stat observation error on sudoers.d/.codex => host_audit_denied_sudoers / host_original_auth_unreadable = PROBE_ERROR (never PASS)
+[PASS ] 57  test_n16_governed_ledger_binding::governed_pass_result_appends_verifies_and_extracts (0.38s)
+        field-egress 26-check PASS report -> independent recompute PASS -> append(seq1) -> verify ok -> head 380597edc75b..; extract stored record == submitted envelope
+[PASS ] 58  test_n16_governed_ledger_binding::consistent_fail_result_is_preserved_not_promoted (0.33s)
+        consistent FAIL (22P/2F) report -> accepted as FAIL_EVIDENCE_PRESERVED, ledger preserved, never promoted
+[PASS ] 59  test_n16_governed_ledger_binding::forged_pass_and_missing_check_rejected_before_append (0.09s)
+        missing-check PASS claim and forged PASS-over-FAIL are both refused (rc5, PASS_CLAIM_REJECTED), ledger/intake untouched
+[PASS ] 60  test_n16_governed_ledger_binding::foreign_host_or_other_execution_reference_rejected (0.09s)
+        foreign-host consumption record and apply report of another decision are refused rc4 BINDING_MISMATCH before append
+[PASS ] 61  test_n16_governed_ledger_binding::two_governed_events_chain_on_the_ledger_head (0.78s)
+        seq1 (build FAIL preserved) -> seq2 (field-egress PASS) chained on head; --no-append build reads current head without writing
+
+# total=61 PASS=61 FAIL=0 ERROR=0 SKIP=0
+# result: ALL_PASS

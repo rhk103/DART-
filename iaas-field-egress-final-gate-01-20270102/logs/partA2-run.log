@@ -1,0 +1,117 @@
+# IAAS-FIELD-EGRESS-FINAL-GATE-01 offline test run (207 preserved exec-ready-r1 + R1-PATCH 8 + FINAL-GATE-01 new)
+# started_utc: 2027-01-02T12:22:15Z (duration 101.5s)
+# each test ran in its own temporary root; all temp roots and ephemeral keys deleted at end
+
+[PASS ] 1   test_n05_apply_rollback::apply_success_creates_manifest_and_state (5.91s)
+        apply ok: prestate manifest+report APPLIED, measured target/host bound, consumption re-read, nft+sudoers present, auth mirror & CLI absent
+[PASS ] 2   test_n05_apply_rollback::apply_collision_refuses_without_reuse (2.17s)
+        existing user/group/paths/nft collision => rc21, no reuse, no consumption, state untouched
+[PASS ] 3   test_n05_apply_rollback::apply_collision_each_kind_refused (3.40s)
+        collision on path / sudoers file / nft table each refused rc21 before any change
+[PASS ] 4   test_n05_apply_rollback::disk_guard_requires_two_gib_after_worst_case (2.07s)
+        disk < 2 GiB free after worst case => rc22 E_DISK, zero changes (dry-run also refuses)
+[PASS ] 5   test_n05_apply_rollback::sudoers_validation_failure_rolls_back_to_verified (15.97s)
+        visudo failure => apply rc24, automatic rollback ROLLBACK_VERIFIED, partial resources removed, evidence kept
+[PASS ] 6   test_n05_apply_rollback::network_policy_failure_rolls_back_to_verified (9.67s)
+        nft init failure => apply rc24, rollback ROLLBACK_VERIFIED, no partial table, resources removed
+[PASS ] 7   test_n05_apply_rollback::mid_install_failure_rolls_back_to_verified (8.59s)
+        mid-install failure => apply rc24, rollback ROLLBACK_VERIFIED, earlier helper files removed
+[PASS ] 8   test_n05_apply_rollback::rollback_stop_before_unprotect_keeps_protections (14.64s)
+        stuck process => rc30 preserved protections+marker; retry with pre-existing marker => MARKER_COLLISION rc30 (content untouched); after operator removes marker rollback VERIFIED
+[PASS ] 9   test_n05_apply_rollback::rollback_ordering_and_archive (11.61s)
+        rollback VERIFIED: order block->terminate->evidence->privilege->network->resources; artifacts archived; ledger root:root; parents unchanged
+[PASS ] 10  test_n05_apply_rollback::rollback_partial_status_on_noncritical_leftover (10.85s)
+        non-critical leftover dir => ROLLBACK_PARTIAL rc31 (network policy still removed)
+[PASS ] 11  test_n05_apply_rollback::rollback_requires_manifest_and_dry_run_is_readonly (6.13s)
+        rollback without manifest refused rc5; dry-run changes nothing
+[PASS ] 12  test_n05_apply_rollback::apply_rollback_restores_prestate_for_reapply_but_consumed_blocks (11.00s)
+        after rollback the decision consumption record remains (no automatic reuse); reapply blocked
+[PASS ] 13  test_n06_evidence::valid_append_head_binding_and_readback (0.35s)
+        append binds prev head (genesis then sha1), readback verified, ledger 0640, head/verify consistent
+[PASS ] 14  test_n06_evidence::raw_event_without_envelope_rejected (0.23s)
+        raw report (no envelope) and wrong envelope schema rejected
+[PASS ] 15  test_n06_evidence::invalid_event_format_rejected (1.10s)
+        malformed events (json/object/event/id/case/exec/approval/kind) each rejected with reason codes
+[PASS ] 16  test_n06_evidence::hash_and_head_binding_mismatch_rejected (0.41s)
+        raw/aggregate hash mismatch, tampered payload, stale ledger head each rejected (nothing written)
+[PASS ] 17  test_n06_evidence::submission_path_restrictions (0.46s)
+        outside path, traversal, symlink, world-readable, oversized, directory all refused
+[PASS ] 18  test_n06_evidence::chain_corruption_blocks_append_and_verify (0.33s)
+        tampered ledger => verify/head rc1, append on broken chain rc6 with no record written
+[PASS ] 19  test_n06_evidence::partial_write_rolled_back (0.42s)
+        short write => rc7 EVIDENCE_PARTIAL_WRITE, ftruncate rollback keeps chain valid, later append ok
+[PASS ] 20  test_n06_evidence::duplicate_and_conflict_detection (0.39s)
+        exact retry => EVIDENCE_DUPLICATE_EVENT; same id different content => EVIDENCE_EVENT_ID_CONFLICT
+[PASS ] 21  test_n06_evidence::submitter_vs_collector_observation_separated (0.38s)
+        submitter assertion and collector observation stored as distinct kinds; no independent PASS promotion
+[PASS ] 22  test_n06_evidence::observe_outside_intake_refused (0.08s)
+        collector observe refuses paths outside the approved intake dir
+[PASS ] 23  test_n06_evidence::root_required_without_test_mode (0.08s)
+        non-root append outside test mode => ROOT_REQUIRED rc3
+[PASS ] 24  test_n06_evidence::head_after_tamper_and_readback_mismatch (0.18s)
+        truncated final newline detected as EVIDENCE_TRAILING_PARTIAL_LINE
+[PASS ] 25  test_n06_evidence::write_exception_enospc_rolled_back (0.41s)
+        os.write ENOSPC exception => rc7 EVIDENCE_WRITE_NO_SPACE, rolled back, chain valid, next append ok
+[PASS ] 26  test_n06_evidence::fsync_and_dirsync_failures_rolled_back (0.63s)
+        fsync failure => EVIDENCE_SYNC_FAILED; directory sync failure => EVIDENCE_DIR_SYNC_FAILED; both rolled back, next append ok
+[PASS ] 27  test_n06_evidence::recovery_failure_leaves_uncertain_and_blocks_retry (0.40s)
+        write exception + recovery failure => EVIDENCE_STATE_UNCERTAIN; retry refused fail-closed (no duplicate)
+[PASS ] 28  test_n06_evidence::aggregate_semantic_mismatch_rejected (0.42s)
+        aggregate inconsistent with independently recomputed checks (valid hash) rejected; raw count mismatch rejected
+[PASS ] 29  test_n06_evidence::consumption_binding_tamper_detected (0.84s)
+        forged approval_ref refused; decision_sha/exec/commit/manifest/case mismatch refused; later consumption-ledger tamper detected on verify
+[PASS ] 30  test_n07_patch01::prefix_r1_01_opc_consume_and_rollback_manifest_contract (0.00s)
+        R1 counterexample reproduced: opc-consume on root:root 0700 ledger refused AND opc cannot -r root:root 0600 prestate manifest
+[PASS ] 31  test_n07_patch01::prefix_r1_02_signed_string_only_and_null_limits (0.00s)
+        R1 counterexample reproduced: signed string == caller string accepted without measuring artifacts; null/string limit accepted
+[PASS ] 32  test_n07_patch01::prefix_r1_03_archive_failure_deletes_originals (0.00s)
+        R1 counterexample reproduced: failed archive copy ignored, original rm -rf'd, archive empty => evidence lost
+[PASS ] 33  test_n07_patch01::prefix_r1_04_timeout_counted_as_policy_pass (0.00s)
+        R1 counterexample reproduced: timeout alone accepted as policy denial; fabricated approval_ref accepted by shape only
+[PASS ] 34  test_n07_patch01::consume_requires_root_and_root_owned_ledger (1.02s)
+        non-root consume refused; non-root-owned / unsafe-perm ledger refused; root:root 0700 + uid 0 consume ok with bound record
+[PASS ] 35  test_n07_patch01::apply_consumes_via_sudo_and_reads_back (5.63s)
+        apply consumed as root via sudo, re-read the root-only consumption record, sha bound in report+manifest
+[PASS ] 36  test_n07_patch01::apply_readback_mismatch_fails_closed (2.14s)
+        tampered consumption record after consume => readback mismatch rc23 E_HK_CONSUME, zero resources
+[PASS ] 37  test_n07_patch01::rollback_reads_root_only_manifest_via_sudo (10.59s)
+        root:root 0600 prestate manifest unreadable by opc; rollback dry-run+execute read it via sudo and VERIFIED
+[PASS ] 38  test_n07_patch01::consumption_ledger_path_fixed_and_profile_separated (0.30s)
+        consume ledger path fixed (env/arg override refused); production profile refuses --hk-now/--scripts-dir/--verifier/prefix/ssh-keygen override
+[PASS ] 39  test_n07_patch01::measured_artifact_tamper_rejected_before_consume (1.66s)
+        modified artifact rc28 (zero changes, no consumption); missing artifact rc5; wrong expected sha rc28; intact dry-run ok
+[PASS ] 40  test_n07_patch01::measured_host_identity_rejected (1.17s)
+        signed-host mismatch rc20; caller/measured host mismatch rc20; changed /etc/machine-id rc20 (no changes)
+[PASS ] 41  test_n07_patch01::execution_limits_rejected_by_verifier (1.88s)
+        11 invalid/null/typed/nonzero/out-of-range/unknown limit variants rejected rc11; missing key rejected
+[PASS ] 42  test_n07_patch01::approved_hosts_must_contain_target_host (0.14s)
+        signed approved_hosts not containing target_host => rc11 HK_TARGET_HOST_NOT_APPROVED
+[PASS ] 43  test_n07_patch01::execution_limits_enforced_elapsed (16.52s)
+        max_elapsed_seconds exceeded mid-apply (blocked 30s nft step > limit 10s) => watchdog interrupts step, rollback rc24 VERIFIED in 16.5s, resources removed
+[PASS ] 44  test_n07_patch01::execution_limits_enforced_output_and_temp (3.61s)
+        output-volume limit rc27 (no consume); temp-storage preflight rc27; declared min_free_disk raises disk guard rc22
+[PASS ] 45  test_n07_patch01::archive_copy_failure_preserves_originals (7.00s)
+        archive copy failure => rc33 ROLLBACK_FAILED ARCHIVE_PRESERVATION_FAILED; originals intact; protections kept
+[PASS ] 46  test_n07_patch01::archive_partial_and_checksum_mismatch_preserve_originals (14.69s)
+        partial copy and post-copy checksum mismatch both rc33; originals preserved, deletion never starts
+[PASS ] 47  test_n07_patch01::archive_sync_chown_disk_failures_preserve_originals (21.70s)
+        sync failure / archive chown failure / disk guard failure each rc33 with originals preserved
+[PASS ] 48  test_n07_patch01::manifest_binding_and_resource_identity_enforced (11.39s)
+        out-of-range manifest / host-mismatched manifest refused rc5; identity-changed created dir preserved (rc32)
+[PASS ] 49  test_n07_patch01::unexpected_content_and_purge_and_report_failures (26.93s)
+        unexpected content preserved rc32; --purge-evidence refused rc2; apply-report install failure => rollback rc24 VERIFIED
+[PASS ] 50  test_n07_patch01::dart_unaffected_gate_denies_success (11.22s)
+        DART unaffected gate failure (unit down / postgres missing) => rc28, APPLY_STATE=APPLIED but DART_UNAFFECTED_VERIFIED=false, no overall success
+[PASS ] 51  test_n08_integrated::timeout_without_policy_drop_evidence_is_incomplete (33.78s)
+        timeout without policy drop-counter evidence => INCOMPLETE (not PASS); with counter delta >=1 => PASS
+[PASS ] 52  test_n08_integrated::policy_observation_unavailable_is_incomplete (8.45s)
+        nft policy absent => policy observation FAIL; client probe refused fail-closed (runner rc13, PROBE_ERROR); overall not PASS
+[PASS ] 53  test_n08_integrated::dns_resolv_conf_present_is_incomplete (16.98s)
+        DNS failure with resolv.conf present in sandbox => INCOMPLETE (ambiguous), never PASS
+[PASS ] 54  test_n08_integrated::synthetic_auth_separated_and_tool_blind (34.20s)
+        synthetic credential lives outside shared /input (client-only); tool zone cannot observe marker; leak => FAIL; fixture removed at exit
+[PASS ] 55  test_n08_integrated::e2e_chain_rejects_inconsistent_references (24.76s)
+        valid artifact-derived envelope accepted; 9 inconsistent references (other exec, no consumption, sha, target, semantic agg, promotion, timing) rejected; ledger stays 1
+
+# total=55 PASS=55 FAIL=0 ERROR=0 SKIP=0
+# result: ALL_PASS

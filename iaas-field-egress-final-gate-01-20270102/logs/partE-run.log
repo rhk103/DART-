@@ -1,0 +1,25 @@
+# IAAS-FIELD-EGRESS-FINAL-GATE-01 offline test run (207 preserved exec-ready-r1 + R1-PATCH 8 + FINAL-GATE-01 new)
+# started_utc: 2027-01-02T12:30:23Z (duration 40.6s)
+# each test ran in its own temporary root; all temp roots and ephemeral keys deleted at end
+
+[PASS ] 1   test_n19_final_gate_01::g01_destination_preparation_blocked_before_decision_b_and_allowed_after (3.43s)
+        before decision B: refresh/verify/prepare all refused rc13 E_ALLOWLIST_NOT_APPROVED_BY_DECISION_B (sets empty); after consumption: prepare rc0 approved host only, approved4 has exactly 1 resolved address, evidence=prepare-EXEC-20270102-1903-20270102T122945Z.json; extra host refused rc13 HOST_SET_MISMATCH with table unchanged
+[PASS ] 2   test_n19_final_gate_01::g01_prepare_failure_keeps_default_deny_and_verify_refuses_probe (4.45s)
+        non-global rc10 / unresolved rc11 / nft-apply fail rc14 each keep default-deny (empty sets, config unchanged); verify with failed prepare rc16 E_DESTINATION_PREPARE_FAILED, 0 probe calls, no claim
+[PASS ] 3   test_n19_final_gate_01::g01_restore_after_finish_returns_default_deny_with_evidence (4.69s)
+        restore rc0: approved sets flushed empty, config emptied, verify hosts=0 verified=yes, fsynced evidence restore-EXEC-20270102-F0002-20270102T122945Z.json (hosts_removed=[approved.example.test], default_deny_verified=true, durability_verified=true); second restore idempotent; nft failure => rc15 E_EGRESS_RESTORE_FAILED (no success claim)
+[PASS ] 4   test_n19_final_gate_01::g02_start_state_durability_unverified_blocks_probe_start (3.74s)
+        claim file/dir fsync failure => rc13 durability_verified=false recovery_required=true, uncertain state kept and retry refused rc8; verify run refuses rc15 before any probe (probe calls 0, no report) and restores default-deny
+[PASS ] 5   test_n19_final_gate_01::g02_finish_state_durability_unverified_requires_recovery_and_blocks_pass (31.93s)
+        finish file fsync fail => rc13, prior PROBE_STARTED unchanged; finish dir fsync fail => state PROBE_FINISHED but durability_verified=false recovery_required=true (marker), probe-state reports recovery; binder refuses technical PASS rc4 EVIDENCE_PROBE_FINISH_DURABILITY_UNVERIFIED, ledger untouched
+[PASS ] 6   test_n19_final_gate_01::g02_binder_report_sha_and_state_crosscheck_rejects_tampered_pass (31.76s)
+        tampered finish state (report sha mismatch/null, connection/transfer/http counter mismatch, limit_abort, aborted outcome, not finished, recovery marker, missing state) each refused rc4 BINDING_MISMATCH with the specific reason code and ledger untouched; untampered state passes crosscheck and binds seq=1
+[PASS ] 7   test_n19_final_gate_01::g02_aborted_limit_evidence_preserved_and_not_promoted (28.50s)
+        aborted (max_connection_attempts=1) run: raw 24P/2F FAIL preserved, technical NOT_VERIFIED, finish state PROBE_ABORTED_LIMIT_EXCEEDED with report sha; binder appends as FAIL_EVIDENCE_PRESERVED, scoped pass None, independent_pass_promoted=false, raw_result unchanged
+[PASS ] 8   test_n19_final_gate_01::g02_probe_input_path_least_privilege_and_state_minimal_fields (1.88s)
+        claim/finish input: outside-intake rc4, symlink rc4, world-accessible rc4, unprivileged rc3; valid intake files succeed; probe-state returns only 10 minimal fields (no state_doc/hashes), root-only, case/id validated
+[PASS ] 9   test_n19_final_gate_01::g02_no_rerun_and_no_auto_reappend (33.99s)
+        second start on the same decision B refused rc15 E_PROBE_SINGLE_EXECUTION (probe calls 1->1, state PROBE_FINISHED kept, default-deny restored); direct claim rc8; re-bind rc6 EVIDENCE_EXECUTION_CONTEXT_DUPLICATE append_state=APPEND_NOT_ATTEMPTED, auto_reappend_allowed=false, ledger stays 1 line with identical head
+
+# total=9 PASS=9 FAIL=0 ERROR=0 SKIP=0
+# result: ALL_PASS
