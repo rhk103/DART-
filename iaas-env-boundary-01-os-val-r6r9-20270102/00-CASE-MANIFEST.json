@@ -1,0 +1,192 @@
+{
+  "schema": "iaas.case_manifest.8",
+  "case_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R6R9-01",
+  "work_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R6R9-01",
+  "parent_work_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R1R5-01",
+  "validation_unit": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VALIDATION-01",
+  "baseline_work_id": "IAAS-FIELD-ENV-BOUNDARY-01",
+  "package_name": "iaas-env-boundary-01-os-val-r6r9-20270102",
+  "created_at_kst": "2027-01-02T12:18:25+09:00",
+  "created_at_utc": "2027-01-02T03:18:25Z",
+  "character": "OS_VALIDATION_EVIDENCE_AND_LOCAL_PATCH_AFTER_REAL_LINUX",
+  "authoring_state": "REAL_LINUX_R6_R9_EXECUTED_PATCHED_INSTALL_VERIFIED",
+  "publication_state": "LOCAL_ONLY_PENDING_HK_PUSH_CONFIRMATION",
+  "publication_repo": "rhk103/DART- (audit-only; NOT the product repo rhk103/dart) — push HELD per instruction",
+  "iaas_only": true,
+  "d03_mixed": false,
+  "fv_mixed": false,
+  "approval_issued": false,
+  "approval_consumed_by_this_package": false,
+  "field_pilot_authorized": false,
+  "real_execution": "BLOCKED",
+  "actual_billing_microusd": null,
+  "additional_charge_ceiling_microusd": 0,
+  "standard_wording": "안전 경계 유지 + 비차단 분리 + 실가동 최단 경로",
+  "approval_reference": {
+    "basis": "HK #187012 option ①: F-3 삭제 실패 처리 보완 + iaas-osval-01 R6~R9 통합 실증",
+    "astra": "Handover v14.46 (commit b591bae0)",
+    "synthetic_vm_decision": {
+      "decision_id": "HK-DEC-20270102-8601",
+      "execution_id": "EXEC-OSVAL-R6R9-APPLY-0001",
+      "ephemeral_key_deleted": true
+    }
+  },
+  "effects": {
+    "production_dart2_contacts": 0,
+    "production_db_accesses": 0,
+    "external_ai_calls": 0,
+    "paid_services_microusd": 0,
+    "github_writes": 0,
+    "github_app_changes": 0,
+    "dnf_invocations": 0,
+    "vm_target": "iaas-osval-01 (disposable non-DART validation VM)",
+    "vm_state_after": "restored to pre-test baseline + approved bubblewrap 0.6.3-1.el9_8.1 kept"
+  },
+  "real_linux_validation": {
+    "G1_non_dart_recheck": "PASS (same host)",
+    "G3_manifest": "10/10 OK on VM",
+    "normal_apply": {
+      "rc": 28,
+      "rc_meaning": "E_UNAFFECTED_UNVERIFIED non-DART expected",
+      "apply_state": "APPLIED",
+      "evidence_complete": true,
+      "manifest_status": "APPLIED",
+      "boundary_accepted": false
+    },
+    "F2_revalidation": "PASS rc2 E_OFFLINE_SUDO_BOUNDARY, consumption 0",
+    "F1_revalidation": {
+      "build_checks": {
+        "expected": 24,
+        "actual": 24,
+        "PASS": 22,
+        "FAIL": 2
+      },
+      "failed_ids": [
+        "blast_dart_services_active",
+        "blast_postgres_listening"
+      ],
+      "failed_classification": "NOT_APPLICABLE non-DART",
+      "client_dart_paths_absent": "PASS"
+    },
+    "F3_real_kernel": "PASS (invalid allowlist rc9/9/11 -> 0 kernel tables; valid re-init rc0 verified=yes; collision rc8)",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS_TECHNICAL_PROBES",
+    "FIELD_EGRESS": "NOT_RUN (no HK-named destination)",
+    "rollback": "rc32 ROLLBACK_FAILED (blast_dart_services_active NOT_APPLICABLE + intake content preserved by design)",
+    "cleanup": "CLEANUP_VERIFIED (pre/post preflight identical; bubblewrap kept)",
+    "operational_dart_unaffected": "NOT_APPLICABLE"
+  },
+  "findings": [
+    {
+      "id": "F-3-cleanup-failure",
+      "status": "CLOSED_OFFLINE_AND_REAL_INIT_PATHS",
+      "summary": "ownership fingerprint + delete rc + strict 3-state re-query; rc12 E_CLEANUP_RECOVERY_REQUIRED on delete/query failure; no removal claim before ABSENT confirmed"
+    },
+    {
+      "id": "AP-S01-marker",
+      "status": "CLOSED_OFFLINE",
+      "summary": "pre-existing run-root marker => MARKER_COLLISION preserved; input same-name file archived as original; token+root identity before marker removal"
+    },
+    {
+      "id": "AP-S03-observation",
+      "status": "CLOSED_OFFLINE",
+      "summary": "/proc observation errors, empty targets, flag/timestamp mismatch => unconfirmed fail-closed; unconfirmed termination preserves originals/protections/evidence, no destructive recovery"
+    },
+    {
+      "id": "AP-S02-procedure",
+      "status": "DOCUMENTED",
+      "summary": "procedure 07 G1/G4/§11 error handling updated to v14.45 UNVERIFIED/ABORT/INCOMPLETE/CLEANUP_UNVERIFIED policy"
+    }
+  ],
+  "patch": {
+    "changed_files": [
+      "iaas-egress-allow.sh",
+      "rollback.sh",
+      "apply-option-b.sh"
+    ],
+    "unchanged_installed_files": 7,
+    "artifact_manifest_sha256": "566e4082ab86210f1383a72a3e85779b9f866e9011e7febd851de62be8cadccd",
+    "diff": "03-F3-R6R9-SCRIPTS.diff",
+    "tests_diff": "04-TESTS-DIFF.patch"
+  },
+  "test_summary": {
+    "total": 175,
+    "pass": 175,
+    "fail": 0,
+    "error": 0,
+    "skip": 0,
+    "duration_s": 233.39,
+    "preserved_prior": 164,
+    "new_tests": 11,
+    "modified_existing_expectations": [
+      "test_n05 rollback_stop_before_unprotect (retry with pre-existing marker => MARKER_COLLISION; operator removes preserved marker => VERIFIED)",
+      "test_n12 rollback_watchdog_termination_unconfirmed_fails_closed (unconfirmed => protections/originals/evidence preserved, no destructive recovery)"
+    ],
+    "environment": "OFFLINE_SYNTHETIC_HARNESS (real VM evidence separate)"
+  },
+  "syntax_checks": {
+    "log": "logs/syntax-check.log",
+    "bash_n_ok": 6,
+    "py_compile_ok": 21,
+    "json_ok": 2,
+    "artifact_manifest_10_of_10": "OK"
+  },
+  "sensitive_scan": {
+    "result_file": "05-SENSITIVE-SCAN.json",
+    "patterns": 20,
+    "custom_checks": 7,
+    "result": "PASS_0_HITS"
+  },
+  "redactions": [
+    "IPv4 literals -> placeholders/hex (0xC0000255 for TEST-NET-1 synthetic, <loopback-v4>, <any-v4>)",
+    "systemd-private-<32hex>- scope id -> systemd-private-<id-redacted>-",
+    "13-digit epoch-ms integers -> <epoch_ms_redacted> (ISO timestamps retained where present)",
+    "full host-id strings reduced to 24-char prefixes in this summary; sanitized evidence copies keep only hashed host id (not raw machine-id)"
+  ],
+  "not_run": [
+    "FIELD-EGRESS approved-destination check (NOT_RUN: no HK-named destination)",
+    "real-kernel delete-failure/re-query-failure injection into installed helper (offline only)",
+    "FIELD-PILOT",
+    "REAL_663",
+    "HK-D7",
+    "DG-3..6",
+    "D-03",
+    "FV",
+    "operational DART VM verification"
+  ],
+  "may_not_be_claimed": [
+    "operational DART unaffected PASS (NOT_APPLICABLE on non-DART VM)",
+    "FIELD-PILOT authorized",
+    "operational APPLY authorized",
+    "R1~R5 re-run (not repeated)",
+    "real-kernel F-3 delete failure injection executed",
+    "F-1 overall PASS (build overall remains FAIL due to 2 non-DART environment checks)"
+  ],
+  "key_file_hashes": {
+    "02-SCRIPTS-R6R9-PATCHED/ARTIFACT-MANIFEST.sha256": "566e4082ab86210f1383a72a3e85779b9f866e9011e7febd851de62be8cadccd",
+    "iaas-osval-01-r6r9-result-20270102.json": "4c01730b1c68382cb18d55be4da882dead6eefee2d9048626f8aca33e6058da6",
+    "01-AUDIT-REQUEST.md": "053b112844040f57c81f4313d7695618e381362dac4a27d4dfbf51d3d1aa28f5",
+    "03-F3-R6R9-SCRIPTS.diff": "07e5cb6c1f9a15e61dd4c38d3afd580b740607c8c8340f8a250aafe4377a8d22",
+    "04-TESTS-DIFF.patch": "7d96ef8a6bc29a5f8921d4817a7a381bbd03bcad2d03f4c4a818e5ec6d8ab768",
+    "07-REAL-LINUX-PERMISSION-TEST-PROCEDURE.md": "6c58f1b1de343de7de3131c61600dac6b943846999799ae355fe0ced2eeaa383",
+    "logs/results.json": "58c6b934d208bd180a44c895f1095c86155d21b91a25e27490249156149d8b7e",
+    "logs/test-run.log": "324fcb9bf2bdbeaba9bf95bb40d0a41717c2749e6d7d8b3d7fa2f35922cc0a86",
+    "logs/syntax-check.log": "767d42b2557f89a04308120c693098a1a8650aef65716b97726e12b03fbe0fd4"
+  },
+  "deliverables": [
+    "00-CASE-MANIFEST.json",
+    "01-AUDIT-REQUEST.md",
+    "02-SCRIPTS-R6R9-PATCHED/",
+    "03-F3-R6R9-SCRIPTS.diff",
+    "04-TESTS-DIFF.patch",
+    "05-SENSITIVE-SCAN.json",
+    "07-REAL-LINUX-PERMISSION-TEST-PROCEDURE.md",
+    "logs/",
+    "iaas-osval-01-r6r9-result-20270102.json",
+    "evidence/",
+    "tests/",
+    "SHA256SUMS.txt"
+  ]
+}

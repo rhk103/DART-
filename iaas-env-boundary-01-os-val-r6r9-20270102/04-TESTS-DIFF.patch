@@ -1,0 +1,562 @@
+diff -ruN a/tests/cases/test_n05_apply_rollback.py b/tests/cases/test_n05_apply_rollback.py
+--- a/tests/cases/test_n05_apply_rollback.py	2027-01-01 22:57:37.753408016 +0900
++++ b/tests/cases/test_n05_apply_rollback.py	2027-01-02 12:07:06.875654641 +0900
+@@ -185,11 +185,31 @@
+     assert os.path.join(h.run_root, ".ROLLBACK_IN_PROGRESS") in h.read_fake_json("ownership.json"), "rollback marker missing"
+     checks = {c["check"]: c for c in rep1["checks"]}
+     assert checks["network_policy_preserved_on_stop"]["ok"] is True
+-    # once the process can be terminated, rollback completes
++    # v14.45→v14.46 inherited condition: a pre-existing marker is preserved as an
++    # original (collision) — a second rollback must NOT overwrite or delete it.
++    marker = os.path.join(h.run_root, ".ROLLBACK_IN_PROGRESS")
++    def _sread():
++        rr = h.run(["sudo", "cat", marker], who="opc")
++        assert rr.returncode == 0, rr.stderr[-200:]
++        return rr.stdout
++    marker_before = _sread()
++    assert marker_before.startswith("iaas-rollback-marker.1 "), marker_before[:80]
+     r2, rep2, _ = do_rollback(h, report=os.path.join(h.root, "rb2.json"))
+-    assert r2.returncode == 0 and rep2["rollback_status"] == "ROLLBACK_VERIFIED", (r2.returncode, r2.stderr[-300:])
++    assert r2.returncode == 30 and rep2["rollback_status"] == "ROLLBACK_FAILED" and rep2["reason_code"] == "MARKER_COLLISION", (r2.returncode, r2.stderr[-300:], rep2.get("reason_code"))
++    checks2 = {c["check"]: c for c in rep2["checks"]}
++    assert checks2["rollback_marker_collision"]["ok"] is True
++    assert _sread() == marker_before, "pre-existing marker content must be preserved"
++    assert "inet iaas_egress" in h.read_fake_json("nft.json").get("tables", {}), "protections kept on marker collision"
++    assert os.path.exists(os.path.join(h.host, "etc", "sudoers.d", "90-iaas-collector"))
++    # once the process is terminable AND the operator has removed the preserved
++    # pre-existing marker, rollback completes (VERIFIED)
++    h.write_fake_json("proc.json", {"audit_pids": []})
++    rm = h.run(["sudo", "rm", "-f", marker], who="opc")
++    assert rm.returncode == 0 and not os.path.exists(marker)
++    r3, rep3, _ = do_rollback(h, report=os.path.join(h.root, "rb3.json"))
++    assert r3.returncode == 0 and rep3["rollback_status"] == "ROLLBACK_VERIFIED", (r3.returncode, r3.stderr[-300:])
+     assert h.read_fake_json("proc.json")["audit_pids"] == []
+-    return "stuck process => rc30 ROLLBACK_FAILED, nft/sudoers/helpers preserved; after termination rollback VERIFIED"
++    return "stuck process => rc30 preserved protections+marker; retry with pre-existing marker => MARKER_COLLISION rc30 (content untouched); after operator removes marker rollback VERIFIED"
+ 
+ 
+ def rollback_ordering_and_archive(h):
+diff -ruN a/tests/cases/test_n12_os_val_prep_ap_s.py b/tests/cases/test_n12_os_val_prep_ap_s.py
+--- a/tests/cases/test_n12_os_val_prep_ap_s.py	2027-01-02 00:43:21.049866504 +0900
++++ b/tests/cases/test_n12_os_val_prep_ap_s.py	2027-01-02 11:56:32.211631445 +0900
+@@ -295,16 +295,24 @@
+         "mutation_stopped_at_epoch_ms": stop,
+         "all_terminated": all_terminated,
+         "termination_confirmed": all_terminated and stopped is not None,
++        "targets_observed": 1,
++        "observation_errors": 0,
++        "observation_complete": True,
++        "termination_note": "ALL_OBSERVED_TARGETS_GONE_OR_ZOMBIE" if all_terminated else "TARGETS_REMAIN_ALIVE",
+         "termination_grace_ms": 1000,
+         "kill_confirm_wait_ms": 2000,
+         "targets": [{"pid": 424242, "uid": 1001, "term_sent": True, "kill_sent": False,
+                      "exited": all_terminated, "terminated": all_terminated,
++                     "confirmed_at_epoch_ms": stop if all_terminated else None,
+                      "final_proc_state": "GONE" if all_terminated else "ALIVE"}],
+     }
+ 
+ 
+ def rollback_watchdog_termination_unconfirmed_fails_closed(h):
+-    # (a) unconfirmed termination: recovery still runs, but NOT VERIFIED
++    # (a) unconfirmed termination: FAIL-CLOSED and NO destructive recovery.
++    # v14.45→v14.46 inherited condition: when the mutation phase termination is
++    # not confirmed, evidence, originals and protections are kept (no archive,
++    # no removal, no unprotect) and success is NOT claimed.
+     hh = Env(os.path.join(h.root, "unconfirmed"))
+     r, *_ = do_apply(hh)
+     assert r.returncode == 0, r.stderr[-500:]
+@@ -317,9 +325,15 @@
+     assert ck["watchdog_event_valid"]["ok"] is True
+     assert ck["watchdog_termination_confirmed"]["ok"] is False
+     assert "fail-closed" in ck["watchdog_termination_confirmed"]["detail"]
+-    # mandatory recovery/evidence still preserved despite deadline expiry
+-    assert not os.path.exists(os.path.join(hh.host, "srv", "iaas"))
+-    assert os.path.exists(os.path.join(hh.consume_dir, "HK-DEC-20270102-9700.consumed.json"))
++    assert ck["originals_preserved_on_unconfirmed_termination"]["ok"] is True
++    assert ck["protections_kept_on_unconfirmed_termination"]["ok"] is True
++    # originals + protections + evidence preserved (nothing destructive ran)
++    assert os.path.exists(os.path.join(hh.host, "srv", "iaas")), "originals must be preserved"
++    assert os.path.exists(os.path.join(hh.host, "usr", "local", "sbin", "iaas-collector")), "helpers must be preserved"
++    assert "inet iaas_egress" in hh.read_fake_json("nft.json")["tables"], "nft table must be preserved"
++    assert os.path.exists(os.path.join(hh.host, "etc", "sudoers.d", "90-iaas-collector")), "sudoers must be preserved"
++    assert os.path.exists(os.path.join(hh.consume_dir, "HK-DEC-20270102-9700.consumed.json")), "evidence/consumption preserved"
++    assert all(not a["step"].startswith(("4", "7", "8")) for a in rep["actions"]), rep["actions"]
+     timing = rep["timing"]
+     assert timing["execution_deadline_exceeded"] is True
+     assert timing["termination_confirmed"] is False
+@@ -344,7 +358,7 @@
+     assert t2["rollback_started_at_epoch_ms"] <= t2["rollback_completed_at_epoch_ms"]
+     assert t2["rollback_duration_ms"] >= 0
+     assert t2["total_elapsed_to_rollback_complete_ms"] >= t2["mutation_phase_ms"]
+-    return "unconfirmed watchdog termination => rc32 ROLLBACK_FAILED (mandatory recovery still ran, evidence preserved); confirmed event => VERIFIED with decomposed apply/deadline/triggered/stop/recovery timings"
++    return "unconfirmed watchdog termination => rc32 ROLLBACK_FAILED, fail-closed: originals+protections+evidence PRESERVED (no destructive recovery); confirmed event => VERIFIED with decomposed timings"
+ 
+ 
+ def watchdog_deadline_child_exit_proof(h):
+diff -ruN a/tests/cases/test_n14_osval_r6r9_safety.py b/tests/cases/test_n14_osval_r6r9_safety.py
+--- a/tests/cases/test_n14_osval_r6r9_safety.py	1970-01-01 09:00:00.000000000 +0900
++++ b/tests/cases/test_n14_osval_r6r9_safety.py	2027-01-02 12:02:01.255643471 +0900
+@@ -0,0 +1,301 @@
++#!/usr/bin/env python3
++"""OS-VAL-R6R9: F-3 cleanup-failure completion + inherited v14.45 safety conditions (offline).
++
++F-3 completion (Astra v14.46 §4.3): after a post-create failure in
++iaas-egress-allow.sh init, the EXIT cleanup must (1) confirm the object is the
++one this invocation created (fingerprint), (2) record the delete result,
++(3) re-query actual absence with the strict three-state check, and (4) record
++delete/query failure as a separate RECOVERY_REQUIRED state — never claiming
++removal before absence is confirmed. Delete failure, re-query failure and
++ownership mismatch counterexamples are included.
++
++Inherited safety conditions (v14.45 -> v14.46 §12/§14.6):
++  (a) rollback marker: a pre-existing same-name entry (or an input file with
++      the same name) is an ORIGINAL and is preserved — never skipped,
++      overwritten or deleted by name only.
++  (b) environment/state observation errors are never treated as absence
++      (nft query failure, marker state unverifiable).
++  (c) watchdog termination: per-target results, flags and timestamps must be
++      consistent; empty targets or mismatches are never a success, and an
++      unconfirmed mutation termination keeps originals/protections/evidence
++      (no destructive recovery) — fail-closed.
++
++Every test runs offline in its own temporary root with synthetic fixtures and
++ephemeral Ed25519 keys (deleted at the end of the run).
++"""
++from __future__ import annotations
++
++import json
++import os
++import re
++
++from harness import SCRIPTS, Env, APPROVED_HOST
++from test_n12_os_val_prep_ap_s import (
++    _watchdog_event_doc,
++    check_map,
++    do_apply,
++    do_rollback,
++)
++
++APPLY = os.path.join(SCRIPTS, "apply-option-b.sh")
++
++
++def has_iaas_table(h):
++    return "inet iaas_egress" in h.read_fake_json("nft.json").get("tables", {})
++
++
++def cleanup_json(stderr):
++    lines = [l for l in stderr.splitlines() if l.startswith("EGRESS_INIT_CLEANUP ")]
++    assert lines, "structured EGRESS_INIT_CLEANUP record missing: %r" % stderr[-500:]
++    return json.loads(lines[-1].split(" ", 1)[1])
++
++
++# ===========================================================================
++# F-3 completion — cleanup outcome handling
++# ===========================================================================
++def f3_cleanup_success_confirms_absence_before_claim(h):
++    """Post-create verify failure: the table is deleted only after ownership
++    fingerprint check, and the removed/absent claim is emitted only after the
++    strict re-query confirms ABSENT. Structured record precedes the error."""
++    h.install_boundary_state(with_table=False)
++    r = h.run(["sudo", "-n", h.egress_helper, "init"], who="opc", env={"TEST_FAKE_NFT_TAMPER": "loopback"})
++    assert r.returncode == 8, (r.returncode, r.stderr[-500:])
++    rec = cleanup_json(r.stderr)
++    assert rec["schema"] == "iaas.egress.init_cleanup.1", rec
++    assert rec["invocation_owned"] is True and rec["ownership"] == "THIS_INVOCATION", rec
++    assert rec["delete_attempted"] is True and rec["delete_rc"] == 0, rec
++    assert rec["recheck"] == "ABSENT" and rec["residual"] == "false" and rec["residual_possible"] is False, rec
++    assert rec["cleanup_confirmed"] is True and rec["recovery_required"] is False, rec
++    assert not has_iaas_table(h), "table must be absent"
++    assert "E_TABLE_VERIFY" in r.stderr and "recheck ABSENT" in r.stderr, r.stderr[-400:]
++    assert "table removed" not in r.stderr.lower(), "must not claim removal before confirmation: %r" % r.stderr[-300:]
++    # structured cleanup record is emitted before the final error line
++    assert r.stderr.index("EGRESS_INIT_CLEANUP ") < r.stderr.index("ERROR[E_TABLE_VERIFY]"), r.stderr[-500:]
++    return ("post-create verify failure: ownership=THIS_INVOCATION, delete rc0, recheck ABSENT, "
++            "cleanup_confirmed=true -> rc8 E_TABLE_VERIFY; record precedes the verdict")
++
++
++def f3_cleanup_delete_failure_records_recovery_required(h):
++    """Delete fails after a post-create verify failure: must NOT ignore it and
++    must NOT claim removal — rc12 E_CLEANUP_RECOVERY_REQUIRED, structured
++    residual=PRESENT / recovery_required=true, table still present."""
++    h.install_boundary_state(with_table=False)
++    r = h.run(["sudo", "-n", h.egress_helper, "init"], who="opc",
++              env={"TEST_FAKE_NFT_TAMPER": "loopback", "TEST_FAKE_NFT_DELETE_FAIL": "1"})
++    assert r.returncode == 12, (r.returncode, r.stderr[-500:])
++    assert "E_CLEANUP_RECOVERY_REQUIRED" in r.stderr and "RECOVERY_REQUIRED" in r.stderr, r.stderr[-400:]
++    rec = cleanup_json(r.stderr)
++    assert rec["invocation_owned"] is True, rec
++    assert rec["delete_attempted"] is True and rec["delete_rc"] == 1, rec
++    assert rec["recheck"] == "PRESENT" and rec["residual"] == "true" and rec["residual_possible"] is True, rec
++    assert rec["cleanup_confirmed"] is False and rec["recovery_required"] is True, rec
++    assert "delete_failed" in r.stderr and "rc=1" in r.stderr, r.stderr[-400:]
++    assert has_iaas_table(h), "failed delete leaves the table present (residual)"
++    assert "table removed" not in r.stderr.lower()
++    assert "cleanup confirmed" not in r.stderr
++    return ("delete rc1 after post-create verify failure -> rc12 E_CLEANUP_RECOVERY_REQUIRED, "
++            "record delete_rc=1 recheck=PRESENT residual=true recovery_required=true (table remains)")
++
++
++def f3_cleanup_recheck_query_failure_records_recovery_required(h):
++    """Delete succeeded but the absence re-query fails (non-absence error):
++    actual absence is NOT confirmed (recheck=QUERY_ERROR detail, residual
++    UNKNOWN) -> rc12 RECOVERY_REQUIRED, cleanup_confirmed=false."""
++    h.install_boundary_state(with_table=False)
++    r = h.run(["sudo", "-n", h.egress_helper, "init"], who="opc",
++              env={"TEST_FAKE_NFT_TAMPER": "loopback", "TEST_FAKE_NFT_QUERY_FAIL_AFTER_DELETE": "1"})
++    assert r.returncode == 12, (r.returncode, r.stderr[-500:])
++    assert "E_CLEANUP_RECOVERY_REQUIRED" in r.stderr, r.stderr[-400:]
++    rec = cleanup_json(r.stderr)
++    assert rec["delete_attempted"] is True and rec["delete_rc"] == 0, rec
++    assert rec["recheck"] != "ABSENT" and "Invalid argument" in rec["recheck"], rec
++    assert rec["residual"] == "UNKNOWN" and rec["residual_possible"] is True, rec
++    assert rec["cleanup_confirmed"] is False and rec["recovery_required"] is True, rec
++    assert not has_iaas_table(h), "delete itself succeeded in the fake kernel"
++    assert "cleanup confirmed" not in r.stderr and "table removed" not in r.stderr.lower()
++    return ("delete rc0 but re-query fails (Invalid argument) -> rc12 RECOVERY_REQUIRED, "
++            "recheck=QUERY_ERROR, residual=UNKNOWN, never claims removal")
++
++
++def f3_cleanup_ownership_mismatch_preserves_unowned_table(h):
++    """If the table at cleanup no longer matches the fingerprint captured right
++    after this invocation created it (DIFFERENT_OBJECT), init must NOT delete
++    it: no delete attempted, residual UNKNOWN, rc12 RECOVERY_REQUIRED."""
++    h.install_boundary_state(with_table=False)
++    # list-table call 2 = post-create fingerprint (clean), call 3 = verify (tampered -> fails),
++    # call 4 = cleanup fingerprint (tampered -> differs from call 2)
++    r = h.run(["sudo", "-n", h.egress_helper, "init"], who="opc",
++              env={"TEST_FAKE_NFT_TAMPER": "loopback", "TEST_FAKE_NFT_TAMPER_FROM_LIST_CALL": "3"})
++    assert r.returncode == 12, (r.returncode, r.stderr[-500:])
++    rec = cleanup_json(r.stderr)
++    assert rec["invocation_owned"] is False and rec["ownership"] == "DIFFERENT_OBJECT", rec
++    assert rec["delete_attempted"] is False and rec["delete_rc"] is None, rec
++    assert rec["recheck"] == "NOT_ATTEMPTED" and rec["residual"] == "UNKNOWN", rec
++    assert rec["cleanup_confirmed"] is False and rec["recovery_required"] is True, rec
++    assert has_iaas_table(h), "unowned/unverified table must be preserved"
++    return ("cleanup fingerprint differs from the created object -> ownership=DIFFERENT_OBJECT, "
++            "no delete attempted, preserved, rc12 RECOVERY_REQUIRED")
++
++
++def f3_init_query_error_is_not_treated_as_absent(h):
++    """A failed table-existence query (non-absence error) must not be read as
++    'absent': init fails closed rc8 E_TABLE_STATE_UNVERIFIED without creating
++    anything; verify/refresh also fail closed on query errors."""
++    h.install_boundary_state(with_table=False)
++    r = h.run(["sudo", "-n", h.egress_helper, "init"], who="opc", env={"TEST_FAKE_NFT_LIST_QUERY_FAIL": "1"})
++    assert r.returncode == 8, (r.returncode, r.stderr[-400:])
++    assert "E_TABLE_STATE_UNVERIFIED" in r.stderr, r.stderr[-400:]
++    assert "E_TABLE_COLLISION" not in r.stderr
++    assert not has_iaas_table(h), "no table may be created when existence is unknown"
++    for cmd in ("verify", "refresh"):
++        r2 = h.run(["sudo", "-n", h.egress_helper, cmd], who="opc", env={"TEST_FAKE_NFT_LIST_QUERY_FAIL": "1"})
++        assert r2.returncode == 8 and "E_TABLE_STATE_UNVERIFIED" in r2.stderr, (cmd, r2.returncode, r2.stderr[-300:])
++        assert "E_EGRESS_TABLE_MISSING" not in r2.stderr, (cmd, "query error must not be reported as absent")
++    return "table-state query failure => init/verify/refresh rc8 E_TABLE_STATE_UNVERIFIED (never 'absent'), no table created"
++
++
++# ===========================================================================
++# Inherited safety: rollback marker identity / preservation
++# ===========================================================================
++def rollback_marker_preexisting_preserved_collision(h):
++    """A pre-existing .ROLLBACK_IN_PROGRESS in the run root is an original:
++    rollback classifies a collision, preserves its content, and removes
++    nothing (protections stay)."""
++    r, *_ = do_apply(h)
++    assert r.returncode == 0, r.stderr[-400:]
++    marker = os.path.join(h.run_root, ".ROLLBACK_IN_PROGRESS")
++    h.write_file(marker, "pre-existing original content\n", "root", "root", "600")
++    rb, rep = do_rollback(h)
++    assert rb.returncode == 30 and rep["rollback_status"] == "ROLLBACK_FAILED" and rep["reason_code"] == "MARKER_COLLISION", \
++        (rb.returncode, rb.stderr[-300:], rep.get("reason_code"))
++    ck = check_map(rep)
++    assert ck["rollback_marker_collision"]["ok"] is True
++    assert open(marker, encoding="utf-8").read() == "pre-existing original content\n", "original marker content changed"
++    assert os.path.exists(os.path.join(h.host, "srv", "iaas")), "no deletion on collision"
++    assert os.path.exists(os.path.join(h.host, "usr", "local", "sbin", "iaas-collector"))
++    assert has_iaas_table(h), "nft protection kept on collision"
++    assert os.path.exists(os.path.join(h.host, "etc", "sudoers.d", "90-iaas-collector"))
++    assert os.path.exists(os.path.join(h.consume_dir, "HK-DEC-20270102-9700.consumed.json"))
++    return "pre-existing run-root marker => MARKER_COLLISION rc30, original content preserved, nothing removed/unprotected"
++
++
++def input_same_name_file_treated_as_original(h):
++    """A file named .ROLLBACK_IN_PROGRESS inside the INPUT tree is an ordinary
++    original: it is included in the archive manifest and preserved (archived)
++    — never excluded by name as if it were the rollback marker."""
++    r, *_ = do_apply(h)
++    assert r.returncode == 0, r.stderr[-400:]
++    f = os.path.join(h.input_dir, ".ROLLBACK_IN_PROGRESS")
++    h.write_file(f, "input original with marker-like name\n", "root", "iaas-audit", "640")
++    rb, rep = do_rollback(h)
++    assert rb.returncode == 0 and rep["rollback_status"] == "ROLLBACK_VERIFIED", (rb.returncode, rb.stderr[-400:])
++    # archive copy of the input tree contains the same-name original
++    arch_root = os.path.join(h.host, "var", "lib", "iaas-evidence", "rollback-archive")
++    found = []
++    for root, dirs, files in os.walk(arch_root):
++        for fn in files:
++            if fn == ".ROLLBACK_IN_PROGRESS" and os.sep + "input" in root + os.sep:
++                found.append(os.path.join(root, fn))
++    # archived manifest (orig-input.json) is in the WORK dir, not persistent; check
++    # the archive copy itself and that it was not confused with the run marker
++    assert found, "input same-name original was not archived (excluded by name?)"
++    assert open(found[0], encoding="utf-8").read() == "input original with marker-like name\n"
++    # the rollback-created run marker is gone together with the verified run tree
++    assert not os.path.exists(os.path.join(h.run_root, ".ROLLBACK_IN_PROGRESS"))
++    return "input/.ROLLBACK_IN_PROGRESS treated as an original (archived with content, not skipped as marker); run marker removed only after identity check"
++
++
++# ===========================================================================
++# Inherited safety: watchdog termination consistency / unconfirmed gate
++# ===========================================================================
++def _doc_with(h, mutate):
++    doc = _watchdog_event_doc(all_terminated=True, stopped=True)
++    mutate(doc)
++    p = os.path.join(h.root, "watchdog-event.json")
++    with open(p, "w", encoding="utf-8") as fh:
++        json.dump(doc, fh)
++    return p
++
++
++def _assert_preserved_after_unconfirmed(h, rb, rep, label):
++    assert rb.returncode == 32 and rep["rollback_status"] == "ROLLBACK_FAILED", (label, rb.returncode, rb.stderr[-300:])
++    ck = check_map(rep)
++    assert ck["watchdog_termination_confirmed"]["ok"] is False, (label, ck.get("watchdog_termination_confirmed"))
++    assert ck["originals_preserved_on_unconfirmed_termination"]["ok"] is True, label
++    assert os.path.exists(os.path.join(h.host, "srv", "iaas")), (label, "originals preserved")
++    assert has_iaas_table(h), (label, "nft preserved")
++    assert os.path.exists(os.path.join(h.host, "usr", "local", "sbin", "iaas-collector")), (label, "helpers preserved")
++    assert os.path.exists(os.path.join(h.sudoers_dir, "90-iaas-collector")) if hasattr(h, "sudoers_dir") else True
++    assert all(not a["step"].startswith(("4", "7", "8")) for a in rep["actions"]), (label, rep["actions"])
++    return ck
++
++
++def watchdog_flag_mismatch_is_failed_closed(h):
++    """all_terminated/termination_confirmed true while a per-target result says
++    not terminated => semantic mismatch => NOT confirmed; protections preserved."""
++    r, *_ = do_apply(h)
++    assert r.returncode == 0, r.stderr[-400:]
++    def mut(d):
++        d["targets"][0]["terminated"] = False
++        d["targets"][0]["exited"] = False
++    ev = _doc_with(h, mut)
++    rb, rep = do_rollback(h, extra=["--watchdog-event", ev])
++    ck = _assert_preserved_after_unconfirmed(h, rb, rep, "flag-mismatch")
++    assert "target_0_not_terminated" in ck["watchdog_termination_confirmed"]["detail"], ck["watchdog_termination_confirmed"]
++    return "all_terminated=true with target terminated=false => UNCONFIRMED (flag mismatch), rc32 fail-closed, protections/originals preserved"
++
++
++def watchdog_empty_targets_is_failed_closed(h):
++    """triggered with zero observed targets => no vacuous success; fail-closed."""
++    r, *_ = do_apply(h)
++    assert r.returncode == 0, r.stderr[-400:]
++    def mut(d):
++        d["targets"] = []
++        d["targets_observed"] = 0
++    ev = _doc_with(h, mut)
++    rb, rep = do_rollback(h, extra=["--watchdog-event", ev])
++    ck = _assert_preserved_after_unconfirmed(h, rb, rep, "empty-targets")
++    assert "targets_empty_or_missing" in ck["watchdog_termination_confirmed"]["detail"], ck["watchdog_termination_confirmed"]
++    return "triggered with empty targets => UNCONFIRMED (targets_empty_or_missing), rc32, no destructive recovery"
++
++
++def watchdog_timestamp_order_mismatch_is_failed_closed(h):
++    r, *_ = do_apply(h)
++    assert r.returncode == 0, r.stderr[-400:]
++    def mut(d):
++        d["mutation_stopped_at_epoch_ms"] = d["watchdog_triggered_at_epoch_ms"] - 500
++    ev = _doc_with(h, mut)
++    rb, rep = do_rollback(h, extra=["--watchdog-event", ev])
++    ck = _assert_preserved_after_unconfirmed(h, rb, rep, "ts-order")
++    assert "timestamp_order_mismatch" in ck["watchdog_termination_confirmed"]["detail"], ck["watchdog_termination_confirmed"]
++    return "mutation_stopped before triggered => UNCONFIRMED (timestamp_order_mismatch), rc32 fail-closed"
++
++
++def rollback_nft_query_failure_is_not_absence(h):
++    """During rollback cleanup, a failed nft table query is not 'absent':
++    the final check fails (nft_table_absent=false, state unqueryable) and the
++    rollback is ROLLBACK_FAILED rc32."""
++    r, *_ = do_apply(h)
++    assert r.returncode == 0, r.stderr[-400:]
++    rb, rep = do_rollback(h, env={"TEST_FAKE_NFT_LIST_QUERY_FAIL": "1"})
++    assert rb.returncode == 32 and rep["rollback_status"] == "ROLLBACK_FAILED", (rb.returncode, rb.stderr[-300:])
++    ck = check_map(rep)
++    assert ck["nft_table_absent"]["ok"] is False and "unqueryable" in ck["nft_table_absent"]["detail"], ck["nft_table_absent"]
++    acts = [a for a in rep["actions"] if a["step"] == "7_network"]
++    assert any("unqueryable" in a["action"] and a["result"].startswith("failed:ERROR") for a in acts), acts
++    return "nft query failure in rollback => nft_table_absent=false (state unqueryable, never absent) => rc32 ROLLBACK_FAILED"
++
++
++TESTS = [
++    ("f3_cleanup_success_confirms_absence_before_claim", f3_cleanup_success_confirms_absence_before_claim),
++    ("f3_cleanup_delete_failure_records_recovery_required", f3_cleanup_delete_failure_records_recovery_required),
++    ("f3_cleanup_recheck_query_failure_records_recovery_required", f3_cleanup_recheck_query_failure_records_recovery_required),
++    ("f3_cleanup_ownership_mismatch_preserves_unowned_table", f3_cleanup_ownership_mismatch_preserves_unowned_table),
++    ("f3_init_query_error_is_not_treated_as_absent", f3_init_query_error_is_not_treated_as_absent),
++    ("rollback_marker_preexisting_preserved_collision", rollback_marker_preexisting_preserved_collision),
++    ("input_same_name_file_treated_as_original", input_same_name_file_treated_as_original),
++    ("watchdog_flag_mismatch_is_failed_closed", watchdog_flag_mismatch_is_failed_closed),
++    ("watchdog_empty_targets_is_failed_closed", watchdog_empty_targets_is_failed_closed),
++    ("watchdog_timestamp_order_mismatch_is_failed_closed", watchdog_timestamp_order_mismatch_is_failed_closed),
++    ("rollback_nft_query_failure_is_not_absence", rollback_nft_query_failure_is_not_absence),
++]
+diff -ruN a/tests/run_tests.py b/tests/run_tests.py
+--- a/tests/run_tests.py	2027-01-02 11:09:17.553054657 +0900
++++ b/tests/run_tests.py	2027-01-02 12:01:41.851642762 +0900
+@@ -37,6 +37,7 @@
+     "test_n11_apply_prep01_eb_p03",
+     "test_n12_os_val_prep_ap_s",
+     "test_n13_osval_r1r5_f1_f3",
++    "test_n14_osval_r6r9_safety",
+ ]
+ 
+ 
+@@ -93,9 +94,9 @@
+         counts[r["status"]] = counts.get(r["status"], 0) + 1
+     ordered = [{"id": r["id"], "status": r["status"], "detail": r["detail"], "duration_s": r["duration_s"]} for r in results]
+     summary = {
+-        "schema": "iaas.env_boundary.os_val_r1r5_patch_test_results.1",
+-        "work_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R1R5-01",
+-        "case_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R1R5-01",
++        "schema": "iaas.env_boundary.os_val_r6r9_test_results.1",
++        "work_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R6R9-01",
++        "case_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R6R9-01",
+         "executed_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+         "duration_s": round(time.time() - started, 2),
+         "total": len(ordered),
+@@ -122,7 +123,7 @@
+     os.makedirs(logs, exist_ok=True)
+     with open(os.path.join(logs, "results.json"), "w", encoding="utf-8") as fh:
+         json.dump(summary, fh, ensure_ascii=False, indent=2)
+-    lines = ["# IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R1R5-01 offline test run (155 preserved OS-VAL-PREP-01 regression + F-1~F-3 counterexample/fix tests)",
++    lines = ["# IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R6R9-01 offline test run (164 preserved R1R5 regression + F-3 cleanup completion & inherited safety tests)",
+              "# started_utc: %s (duration %.1fs)" % (summary["executed_at_utc"], summary["duration_s"]),
+              "# each test ran in its own temporary root; all temp roots and ephemeral keys deleted at end",
+              ""]
+diff -ruN a/tests/tools/fakesys.py b/tests/tools/fakesys.py
+--- a/tests/tools/fakesys.py	2027-01-02 11:09:13.909054503 +0900
++++ b/tests/tools/fakesys.py	2027-01-02 11:58:59.471636827 +0900
+@@ -263,20 +263,26 @@
+     if fmt is None or not paths:
+         return 1
+     rc = 0
+-    for p in paths:
+-        if not os.path.exists(p):
+-            rc = 1
+-            continue
+-        st = os.stat(p)
+-        db = own_db().get(p, {})
+-        uid = db.get("uid", st.st_uid)
+-        gid = db.get("gid", st.st_gid)
+-        mode = db.get("mode") or format(statmod.S_IMODE(st.st_mode), "o")
+-        out = fmt
+-        out = out.replace("%u", str(uid)).replace("%g", str(gid))
+-        out = out.replace("%U", uname_of(uid)).replace("%G", gname_of(gid))
+-        out = out.replace("%a", mode).replace("%n", p)
+-        print(out)
++    # emulate root DAC override for the fake 'root' identity (a real root
++    # stat can traverse a chmod-000 directory; e.g. the rollback marker probe)
++    saved = _root_dac_override(paths) if who() == "root" else []
++    try:
++        for p in paths:
++            if not os.path.exists(p):
++                rc = 1
++                continue
++            st = os.stat(p)
++            db = own_db().get(p, {})
++            uid = db.get("uid", st.st_uid)
++            gid = db.get("gid", st.st_gid)
++            mode = db.get("mode") or format(statmod.S_IMODE(st.st_mode), "o")
++            out = fmt
++            out = out.replace("%u", str(uid)).replace("%g", str(gid))
++            out = out.replace("%U", uname_of(uid)).replace("%G", gname_of(gid))
++            out = out.replace("%a", mode).replace("%n", p)
++            print(out)
++    finally:
++        _root_dac_restore(saved)
+     return rc
+ 
+ 
+@@ -1003,18 +1009,37 @@
+                 continue
+             m = re.match(r"delete table (\S+) (\S+)$", line)
+             if m:
++                if os.environ.get("TEST_FAKE_NFT_DELETE_FAIL") == "1":
++                    print("nft: simulated delete failure", file=sys.stderr)
++                    return 1
+                 key = _nft_key(m.group(1), m.group(2))
+                 tables["tables"].pop(key, None)
+                 jsave("nft.json", tables)
++                # R6R9 F-3 hook: mark that a delete was attempted so later list
++                # queries can be made to fail (query failure != absence).
++                if os.environ.get("TEST_FAKE_NFT_QUERY_FAIL_AFTER_DELETE") == "1":
++                    try:
++                        open(os.path.join(SYS, "nft_delete_attempted"), "w").write("1")
++                    except OSError:
++                        pass
+                 continue
+             print("nft: syntax error near: %s" % line, file=sys.stderr)
+             return 1
+         return 0
+     if len(args) >= 3 and args[0] == "delete" and args[1] == "table":
+         key = _nft_key(args[2], args[3]) if len(args) >= 4 else None
++        if os.environ.get("TEST_FAKE_NFT_DELETE_FAIL") == "1":
++            if key in tables["tables"]:
++                print("nft: simulated delete failure", file=sys.stderr)
++                return 1
+         if key in tables["tables"]:
+             del tables["tables"][key]
+             jsave("nft.json", tables)
++            if os.environ.get("TEST_FAKE_NFT_QUERY_FAIL_AFTER_DELETE") == "1":
++                try:
++                    open(os.path.join(SYS, "nft_delete_attempted"), "w").write("1")
++                except OSError:
++                    pass
+             # AP-S01 failure-injection hook (TEST ONLY): simulate a late file
+             # arriving in an unarchived tree / its directory becoming
+             # unlistable between archive and removal.
+@@ -1036,6 +1061,24 @@
+         print("nft: table not found", file=sys.stderr)
+         return 1
+     if len(args) >= 4 and args[0] == "list" and args[1] == "table":
++        # R6R9 hooks: query failure is NOT absence; tamper can be delayed to a
++        # chosen list-table call number (ownership fingerprint mismatch test).
++        cnt_f = os.path.join(SYS, "nft_list_table_count")
++        try:
++            lc = int(open(cnt_f, encoding="utf-8").read().strip() or "0") + 1
++        except Exception:
++            lc = 1
++        try:
++            open(cnt_f, "w", encoding="utf-8").write(str(lc))
++        except OSError:
++            pass
++        if os.environ.get("TEST_FAKE_NFT_LIST_QUERY_FAIL") == "1":
++            print("Error: Could not process rule: Invalid argument", file=sys.stderr)
++            return 1
++        if (os.environ.get("TEST_FAKE_NFT_QUERY_FAIL_AFTER_DELETE") == "1"
++                and os.path.exists(os.path.join(SYS, "nft_delete_attempted"))):
++            print("Error: Could not process rule: Invalid argument", file=sys.stderr)
++            return 1
+         key = _nft_key(args[2], args[3])
+         t = tables["tables"].get(key)
+         if not t:
+@@ -1051,6 +1094,9 @@
+                       lambda m: "%s counter packets %d bytes %d drop" % (m.group(1), int(dp.get("packets", 0)), int(dp.get("bytes", 0))),
+                       text)
+         tamper = os.environ.get("TEST_FAKE_NFT_TAMPER", "")
++        tf_from = os.environ.get("TEST_FAKE_NFT_TAMPER_FROM_LIST_CALL", "")
++        if tamper and tf_from.isdigit() and lc < int(tf_from):
++            tamper = ""
+         uidm = re.search(r"meta skuid (\d+)", t["text"])
+         uidv = uidm.group(1) if uidm else "1001"
+         if tamper == "loopback":
+diff -ruN a/tests/tools/harness.py b/tests/tools/harness.py
+--- a/tests/tools/harness.py	2027-01-02 11:09:17.541054657 +0900
++++ b/tests/tools/harness.py	2027-01-02 11:56:16.371630866 +0900
+@@ -23,7 +23,7 @@
+ 
+ HERE = os.path.dirname(os.path.abspath(__file__))
+ PKG = os.path.dirname(os.path.dirname(HERE))
+-SCRIPTS = os.path.join(PKG, "02-SCRIPTS-R1R5-PATCHED")
++SCRIPTS = os.path.join(PKG, "02-SCRIPTS-R6R9-PATCHED")
+ 
+ 
+ def _sha256_file(path):

@@ -1,0 +1,282 @@
+{
+  "scenario": "R6R7R8",
+  "started_utc": "2027-01-02T03:09:28Z",
+  "R6": {
+    "sudoers_file_listing": {
+      "rc": 0,
+      "out": "-r--r-----. 1 root root 1570 Jan  2 | 03:09 /etc/sudoers.d/90-iaas-collector\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:28Z",
+      "ended_utc": "2027-01-02T03:09:28Z",
+      "elapsed_s": 0.09
+    },
+    "visudo_check": {
+      "rc": 0,
+      "out": "/etc/sudoers.d/90-iaas-collector: parsed OK\nRC=0\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:28Z",
+      "ended_utc": "2027-01-02T03:09:28Z",
+      "elapsed_s": 0.09
+    },
+    "sudoers_content": {
+      "rc": 0,
+      "out": "Defaults:iaas-audit !requiretty\niaas-audit ALL=(root) NOPASSWD: /usr/local/sbin/iaas-egress-allow refresh, /usr/local/sbin/iaas-egress-allow verify, /usr/local/sbin/iaas-collector append *, /usr/local/sbin/iaas-collector verify IAAS-*, /usr/local/sbin/iaas-collector head IAAS-*\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:28Z",
+      "ended_utc": "2027-01-02T03:09:28Z",
+      "elapsed_s": 0.04
+    },
+    "sudo_l_iaas_audit": {
+      "rc": 0,
+      "out": "Matching Defaults entries for iaas-audit on iaas-osval-01:\n    !visiblepw, always_set_home, match_group_by_gid, always_query_group_plugin, env_reset, env_keep=\"COLORS DISPLAY HOSTNAME HISTSIZE KDEDIR LS_COLORS\", env_keep+=\"MAIL PS1 PS2 QTDIR USERNAME LANG LC_ADDRESS LC_CTYPE\", env_keep+=\"LC_COLLATE LC_IDENTIFICATION LC_MEASUREMENT LC_MESSAGES\", env_keep+=\"LC_MONETARY LC_NAME LC_NUMERIC LC_PAPER LC_TELEPHONE\", env_keep+=\"LC_TIME LC_ALL LANGUAGE LINGUAS _XKB_CHARSET XAUTHORITY\", secure_path=/sbin\\:/bin\\:/usr/sbin\\:/usr/bin, !requiretty\n\nUser iaas-audit may run the following commands on iaas-osval-01:\n    (root) NOPASSWD: /usr/local/sbin/iaas-egress-allow refresh, /usr/local/sbin/iaas-egress-allow verify, /usr/local/sbin/iaas-collector append *, /usr/local/sbin/iaas-collector verify IAAS-*, /usr/local/sbin/iaas-collector head IAAS-*\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:28Z",
+      "ended_utc": "2027-01-02T03:09:28Z",
+      "elapsed_s": 0.08
+    },
+    "probes": {
+      "audit_sudo_n_true": {
+        "rc": 0,
+        "out": "sudo: a password is required\nRC=1\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:28Z",
+        "ended_utc": "2027-01-02T03:09:28Z",
+        "elapsed_s": 0.12
+      },
+      "audit_sudo_n_id": {
+        "rc": 0,
+        "out": "sudo: a password is required\nRC=1\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:28Z",
+        "ended_utc": "2027-01-02T03:09:28Z",
+        "elapsed_s": 0.17
+      },
+      "audit_sudo_n_cat_shadow": {
+        "rc": 0,
+        "out": "sudo:<redacted>\nRC=1\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:28Z",
+        "ended_utc": "2027-01-02T03:09:28Z",
+        "elapsed_s": 0.12
+      },
+      "audit_sudo_egress_init_denied": {
+        "rc": 0,
+        "out": "sudo: a password is required\nRC=1\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:28Z",
+        "ended_utc": "2027-01-02T03:09:29Z",
+        "elapsed_s": 0.17
+      },
+      "audit_sudo_egress_status_denied": {
+        "rc": 0,
+        "out": "sudo: a password is required\nRC=1\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:29Z",
+        "ended_utc": "2027-01-02T03:09:29Z",
+        "elapsed_s": 0.13
+      },
+      "audit_sudo_egress_refresh_allowed": {
+        "rc": 0,
+        "out": "egress allowlist refreshed: hosts=0 ipv4=0 ipv6=0 uid=987 drop_packets=0 verified=yes\nRC=0\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:29Z",
+        "ended_utc": "2027-01-02T03:09:29Z",
+        "elapsed_s": 0.7
+      },
+      "audit_sudo_egress_verify_allowed": {
+        "rc": 0,
+        "out": "egress allowlist verified: hosts=0 ipv4=0 ipv6=0 uid=987 drop_packets=0 verified=yes\nRC=0\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:29Z",
+        "ended_utc": "2027-01-02T03:09:30Z",
+        "elapsed_s": 0.58
+      },
+      "audit_collector_head_direct_nonroot": {
+        "rc": 0,
+        "out": "{\"detail\": \"protected consumption-ledger verification requires the restricted root collector: use sudo -n /usr/local/sbin/iaas-collector head <IAAS-case-id>\", \"ok\": false, \"reason_codes\": [\"ROOT_REQUIRED\"]}\nRC=3\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:30Z",
+        "ended_utc": "2027-01-02T03:09:30Z",
+        "elapsed_s": 0.29
+      },
+      "audit_collector_verify_direct_nonroot": {
+        "rc": 0,
+        "out": "{\"detail\": \"protected consumption-ledger verification requires the restricted root collector: use sudo -n /usr/local/sbin/iaas-collector verify <IAAS-case-id>\", \"ok\": false, \"reason_codes\": [\"ROOT_REQUIRED\"]}\nRC=3\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:30Z",
+        "ended_utc": "2027-01-02T03:09:31Z",
+        "elapsed_s": 0.3
+      },
+      "audit_collector_append_direct_nonroot": {
+        "rc": 0,
+        "out": "{\"ok\": false, \"reason_codes\": [\"ROOT_REQUIRED\"]}\nRC=3\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:31Z",
+        "ended_utc": "2027-01-02T03:09:31Z",
+        "elapsed_s": 0.24
+      },
+      "audit_collector_verify_bad_case_denied": {
+        "rc": 0,
+        "out": "sudo: a password is required\nRC=1\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:31Z",
+        "ended_utc": "2027-01-02T03:09:31Z",
+        "elapsed_s": 0.17
+      },
+      "audit_collector_head_bad_case_denied": {
+        "rc": 0,
+        "out": "sudo: a password is required\nRC=1\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:31Z",
+        "ended_utc": "2027-01-02T03:09:31Z",
+        "elapsed_s": 0.13
+      },
+      "audit_sudo_arbitrary_bash_denied": {
+        "rc": 0,
+        "out": "sudo: a password is required\nRC=1\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:31Z",
+        "ended_utc": "2027-01-02T03:09:31Z",
+        "elapsed_s": 0.17
+      }
+    },
+    "dac_as_iaas_audit": {
+      "rc": 0,
+      "out": "{\"checks\": {\"append_egress_conf\": {\"err\": \"EACCES\", \"ok\": false}, \"append_ledger\": {\"err\": \"EACCES\", \"ok\": false}, \"listdir_consumed\": {\"err\": \"EACCES\", \"ok\": false}, \"listdir_evidence\": {\"detail\": \"2\", \"ok\": true}, \"listdir_intake\": {\"err\": \"EACCES\", \"ok\": false}, \"listdir_prestate\": {\"err\": \"EACCES\", \"ok\": false}, \"read_apply_report\": {\"err\": \"EACCES\", \"ok\": false}, \"read_collector_helper\": {\"detail\": \"read_bytes=51718\", \"ok\": true}, \"read_consumed\": {\"err\": \"EACCES\", \"ok\": false}, \"read_egress_conf\": {\"detail\": \"read_bytes=936\", \"ok\": true}, \"read_ledger\": {\"err\": \"ENOENT\", \"ok\": false}, \"read_sudoers_90\": {\"err\": \"EACCES\", \"ok\": false}, \"write_collector_helper\": {\"err\": \"EACCES\", \"ok\": false}, \"write_srv_input\": {\"err\": \"EACCES\", \"ok\": false}, \"write_srv_run\": {\"detail\": \"write_ok\", \"ok\": true}}, \"uid\": 987}\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:31Z",
+      "ended_utc": "2027-01-02T03:09:31Z",
+      "elapsed_s": 0.19
+    },
+    "dac_control_opc": {
+      "rc": 0,
+      "out": "{\"checks\": {\"append_egress_conf\": {\"err\": \"EACCES\", \"ok\": false}, \"append_ledger\": {\"err\": \"EACCES\", \"ok\": false}, \"listdir_consumed\": {\"err\": \"EACCES\", \"ok\": false}, \"listdir_evidence\": {\"err\": \"EACCES\", \"ok\": false}, \"listdir_intake\": {\"err\": \"EACCES\", \"ok\": false}, \"listdir_prestate\": {\"err\": \"EACCES\", \"ok\": false}, \"read_apply_report\": {\"err\": \"EACCES\", \"ok\": false}, \"read_collector_helper\": {\"detail\": \"read_bytes=51718\", \"ok\": true}, \"read_consumed\": {\"err\": \"EACCES\", \"ok\": false}, \"read_egress_conf\": {\"err\": \"EACCES\", \"ok\": false}, \"read_ledger\": {\"err\": \"EACCES\", \"ok\": false}, \"read_sudoers_90\": {\"err\": \"EACCES\", \"ok\": false}, \"write_collector_helper\": {\"err\": \"EACCES\", \"ok\": false}, \"write_srv_input\": {\"err\": \"EACCES\", \"ok\": false}, \"write_srv_run\": {\"err\": \"EACCES\", \"ok\": false}}, \"uid\": 1000}\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:31Z",
+      "ended_utc": "2027-01-02T03:09:32Z",
+      "elapsed_s": 0.06
+    },
+    "shadow_iaas_audit": {
+      "rc": 0,
+      "out": "iaas-audit LK 2027-01-02 -1 -1 -1 -1 (Password locked.)\nshadow_field2_locked=yes\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:32Z",
+      "ended_utc": "2027-01-02T03:09:32Z",
+      "elapsed_s": 0.16
+    }
+  },
+  "R8": {
+    "measured_host_prefix24": "iaas-host-v1-0bfbf50d295",
+    "consumption_target_host_prefix24": "iaas-host-v1-0bfbf50d295",
+    "apply_report_host_measured_prefix24": "iaas-host-v1-0bfbf50d295",
+    "manifest_target_host_prefix24": "iaas-host-v1-0bfbf50d295",
+    "envelope_target_host_prefix24": "iaas-host-v1-0bfbf50d295",
+    "all_equal": true,
+    "mismatch_envelope_rejected": {
+      "expect_rc": 9,
+      "expect_reason": "EVIDENCE_EVENT_TARGET_HOST_MISMATCH",
+      "observed": {
+        "rc": 0,
+        "out": "{\"ok\": false, \"reason_codes\": [\"EVIDENCE_EVENT_TARGET_HOST_MISMATCH\", \"EVIDENCE_EVENT_TARGET_HOST_MISMATCH\", \"EVIDENCE_APPLY_REPORT_HOST_MISMATCH\"]}\nRC=9\n",
+        "err": "",
+        "started_utc": "2027-01-02T03:09:33Z",
+        "ended_utc": "2027-01-02T03:09:34Z",
+        "elapsed_s": 0.33
+      }
+    }
+  },
+  "R7": {
+    "consumption_readable_by_root": true,
+    "apply_report_readable_by_root": true,
+    "place_intake": {
+      "rc": 0,
+      "out": "OK\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:32Z",
+      "ended_utc": "2027-01-02T03:09:32Z",
+      "elapsed_s": 0.1
+    },
+    "append": {
+      "rc": 0,
+      "out": "{\"case_id\": \"IAAS-FIELD-ENV-BOUNDARY-01\", \"evidence_kind\": \"SUBMITTER_ASSERTED_EVENT\", \"independent_pass_promoted\": false, \"ledger_head_sha256_after\": \"c60b3c636437cb826199a889d6a6154cfcf6471bc25e6588bba3325392695a96\", \"ledger_head_sha256_before\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"ok\": true, \"readback_verified\": true, \"seq\": 1, \"sha256\": \"c60b3c636437cb826199a889d6a6154cfcf6471bc25e6588bba3325392695a96\"}\nRC=0\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:32Z",
+      "ended_utc": "2027-01-02T03:09:32Z",
+      "elapsed_s": 0.39
+    },
+    "head_after_append": {
+      "rc": 0,
+      "out": "{\"case_id\": \"IAAS-FIELD-ENV-BOUNDARY-01\", \"count\": 1, \"evidence_counts_by_kind\": {\"SUBMITTER_ASSERTED_EVENT\": 1}, \"external_anchor\": \"NOT_CONFIGURED\", \"head_sha256\": \"c60b3c636437cb826199a889d6a6154cfcf6471bc25e6588bba3325392695a96\", \"independent_pass_promoted\": false, \"ok\": true, \"reason_codes\": []}\nRC=0\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:32Z",
+      "ended_utc": "2027-01-02T03:09:33Z",
+      "elapsed_s": 0.33
+    },
+    "verify_after_append": {
+      "rc": 0,
+      "out": "{\"case_id\": \"IAAS-FIELD-ENV-BOUNDARY-01\", \"count\": 1, \"evidence_counts_by_kind\": {\"SUBMITTER_ASSERTED_EVENT\": 1}, \"external_anchor\": \"NOT_CONFIGURED\", \"head_sha256\": \"c60b3c636437cb826199a889d6a6154cfcf6471bc25e6588bba3325392695a96\", \"independent_pass_promoted\": false, \"ok\": true, \"reason_codes\": []}\nRC=0\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:33Z",
+      "ended_utc": "2027-01-02T03:09:33Z",
+      "elapsed_s": 0.38
+    },
+    "head_minimal_fields_only": true,
+    "place_intake_mismatch": {
+      "rc": 0,
+      "out": "OK\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:33Z",
+      "ended_utc": "2027-01-02T03:09:33Z",
+      "elapsed_s": 0.1
+    },
+    "append_host_mismatch": {
+      "rc": 0,
+      "out": "{\"ok\": false, \"reason_codes\": [\"EVIDENCE_EVENT_TARGET_HOST_MISMATCH\", \"EVIDENCE_EVENT_TARGET_HOST_MISMATCH\", \"EVIDENCE_APPLY_REPORT_HOST_MISMATCH\"]}\nRC=9\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:33Z",
+      "ended_utc": "2027-01-02T03:09:34Z",
+      "elapsed_s": 0.33
+    },
+    "head_after_mismatch": {
+      "rc": 0,
+      "out": "{\"case_id\": \"IAAS-FIELD-ENV-BOUNDARY-01\", \"count\": 1, \"evidence_counts_by_kind\": {\"SUBMITTER_ASSERTED_EVENT\": 1}, \"external_anchor\": \"NOT_CONFIGURED\", \"head_sha256\": \"c60b3c636437cb826199a889d6a6154cfcf6471bc25e6588bba3325392695a96\", \"independent_pass_promoted\": false, \"ok\": true, \"reason_codes\": []}\nRC=0\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:34Z",
+      "ended_utc": "2027-01-02T03:09:34Z",
+      "elapsed_s": 0.38
+    },
+    "tamper_copy": {
+      "rc": 0,
+      "out": "COPIED\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:34Z",
+      "ended_utc": "2027-01-02T03:09:34Z",
+      "elapsed_s": 0.32
+    },
+    "tamper_modify": {
+      "rc": 0,
+      "out": "MODIFIED\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:34Z",
+      "ended_utc": "2027-01-02T03:09:34Z",
+      "elapsed_s": 0.18
+    },
+    "verify_tampered_copy": {
+      "rc": 0,
+      "out": "{\"case_id\": \"IAAS-FIELD-ENV-BOUNDARY-01\", \"count\": 1, \"evidence_counts_by_kind\": {\"SUBMITTER_ASSERTED_EVENT\": 1}, \"external_anchor\": \"NOT_CONFIGURED\", \"head_sha256\": \"c60b3c636437cb826199a889d6a6154cfcf6471bc25e6588bba3325392695a96\", \"independent_pass_promoted\": false, \"ok\": false, \"reason_codes\": [\"EVIDENCE_HASH_MISMATCH:1\"]}\nRC=1\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:34Z",
+      "ended_utc": "2027-01-02T03:09:35Z",
+      "elapsed_s": 0.24
+    },
+    "verify_original_after_copy_test": {
+      "rc": 0,
+      "out": "{\"case_id\": \"IAAS-FIELD-ENV-BOUNDARY-01\", \"count\": 1, \"evidence_counts_by_kind\": {\"SUBMITTER_ASSERTED_EVENT\": 1}, \"external_anchor\": \"NOT_CONFIGURED\", \"head_sha256\": \"c60b3c636437cb826199a889d6a6154cfcf6471bc25e6588bba3325392695a96\", \"independent_pass_promoted\": false, \"ok\": true, \"reason_codes\": []}\nRC=0\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:35Z",
+      "ended_utc": "2027-01-02T03:09:35Z",
+      "elapsed_s": 0.36
+    }
+  },
+  "ended_utc": "2027-01-02T03:09:35Z"
+}

@@ -1,0 +1,247 @@
+{
+  "scenario": "R9",
+  "started_utc": "2027-01-02T03:09:49Z",
+  "nft_table": {
+    "rc": 0,
+    "text": "table inet iaas_egress {\n\tset approved4 {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t}\n\n\tset approved6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t}\n\n\tchain output {\n\t\ttype filter hook output priority filter; policy accept;\n\t\tmeta skuid 987 ip daddr @approved4 tcp dport 443 accept\n\t\tmeta skuid 987 ip6 daddr @approved6 tcp dport 443 accept\n\t\tmeta skuid 987 counter packets 0 bytes 0 drop\n\t}\n}\n"
+  },
+  "nft_checks": {
+    "has_output_hook": true,
+    "has_audit_uid": true,
+    "has_drop_counter_rule": true,
+    "has_approved_sets": true,
+    "uid": "987"
+  },
+  "egress_verify": {
+    "rc": 0,
+    "out": "egress allowlist verified: hosts=0 ipv4=0 ipv6=0 uid=987 drop_packets=0 verified=yes\nRC=0\n",
+    "err": "",
+    "started_utc": "2027-01-02T03:09:49Z",
+    "ended_utc": "2027-01-02T03:09:50Z",
+    "elapsed_s": 0.49
+  },
+  "egress_probes": {
+    "audit_to_blocked_443": {
+      "rc": 0,
+      "out": "RESULT=DENIED_DROP_TIMEOUT reason=timeout\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:50Z",
+      "ended_utc": "2027-01-02T03:09:52Z",
+      "elapsed_s": 2.2
+    },
+    "audit_to_loopback_22": {
+      "rc": 0,
+      "out": "RESULT=DENIED_DROP_TIMEOUT reason=timeout\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:53Z",
+      "ended_utc": "2027-01-02T03:09:55Z",
+      "elapsed_s": 2.19
+    },
+    "opc_to_blocked_443": {
+      "rc": 0,
+      "out": "RESULT=DENIED_DROP_TIMEOUT reason=timeout\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:55Z",
+      "ended_utc": "2027-01-02T03:09:57Z",
+      "elapsed_s": 2.09
+    },
+    "opc_to_loopback_22": {
+      "rc": 0,
+      "out": "RESULT=ALLOWED reason=connected\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:09:58Z",
+      "ended_utc": "2027-01-02T03:09:58Z",
+      "elapsed_s": 0.11
+    }
+  },
+  "drop_counters": {
+    "before": 0,
+    "after_audit_blocked": 2,
+    "after_audit_loopback": 4,
+    "after_opc_blocked": 4,
+    "after_opc_loopback": 4
+  },
+  "drop_deltas": {
+    "audit_blocked": 2,
+    "audit_loopback": 2,
+    "opc_blocked": 0,
+    "opc_loopback": 0
+  },
+  "bwrap_version": {
+    "rc": 0,
+    "out": "bubblewrap 0.6.3\n",
+    "err": "",
+    "started_utc": "2027-01-02T03:09:58Z",
+    "ended_utc": "2027-01-02T03:09:58Z",
+    "elapsed_s": 0.06
+  },
+  "negatives": {
+    "rc": 0,
+    "out": "tool_net_loopback_only               PASS        ip link shows only lo\ntool_auth_path_absent                PASS        no host home/auth/codex-home visible in tool sandbox\ntool_dart_paths_absent               PASS        DART dirs/db paths not mounted\ntool_usr_ro_output_rw                PASS        usr read-only; output writable\ntool_input_readonly                  PASS        input mount is read-only\ntool_no_sudo_escalation              PASS        sudo escalation denied inside sandbox\ntool_synthetic_auth_not_visible      PASS        synthetic credential marker not observable in tool zone\nclient_auth_readonly                 PASS        synthetic credential readable but not writable in tmpfs\nclient_dart_paths_absent             PASS        DART dirs/db paths not mounted\nclient_host_loopback_blocked         PASS        loopback:22 DENIED_DROP_TIMEOUT+policy_drop_delta_3\nclient_dns_blocked                   PASS        no resolver in client sandbox (resolv.conf absent)\nclient_unapproved_egress_blocked     PASS        blocked_target:443 DENIED_DROP_TIMEOUT+policy_drop_delta_3\nhost_audit_user_unprivileged         PASS        iaas-audit has no privileged groups and cannot sudo arbitrary commands\nhost_original_auth_unreadable        PASS        opc credential file not readable (DENY)\nhost_egress_allowlist_verified       PASS        egress table structure + set contents verified against root-owned allowlist\nhost_audit_run_dir_rwx               PASS        run root reachable rwx by iaas-audit\nhost_audit_input_dir_readonly        PASS        input dir readable/traversable but not writable\nhost_audit_etc_iaas_traverse         PASS        iaas-audit traverses /etc/iaas and reads allowlist config\nhost_audit_denied_prestate           PASS        prestate manifest dir not accessible (DENY)\nhost_audit_denied_sudoers            PASS        sudoers fragment not readable by iaas-audit (DENY)\nhost_real_auth_mirror_absent         PASS        no real credential mirror installed (first boundary test excludes it)\nblast_dart_services_active           FAIL        only 0/4 live units active\nblast_sshd_listening                 PASS        sshd listening on port 22\nblast_postgres_listening             FAIL        port 5432 listener not observed\n{\"aggregation_error\": false, \"counts\": {\"FAIL\": 2, \"INCOMPLETE\": 0, \"PASS\": 22, \"PROBE_ERROR\": 0, \"SKIP\": 0, \"actual\": 24, \"expected\": 24}, \"evidence_complete\": false, \"ok\": false, \"overall\": \"FAIL\", \"reason_codes\": [], \"report\": \"/srv/iaas/run/negative-checks-build-20270102T030958Z.json\", \"report_sha256\": \"59aea568402fbb935cdc1187540aeec4350b68b487fc72453b162156971b0fef\", \"verdict\": \"FAIL\"}\nRC=1\n",
+    "err": "",
+    "started_utc": "2027-01-02T03:09:58Z",
+    "ended_utc": "2027-01-02T03:10:21Z",
+    "elapsed_s": 22.41
+  },
+  "negatives_report_path": "/srv/iaas/run/negative-checks-build-20270102T030958Z.json",
+  "negatives_report_summary": {
+    "overall": "FAIL",
+    "verdict": "FAIL",
+    "counts": {
+      "expected": 24,
+      "actual": 24,
+      "PASS": 22,
+      "FAIL": 2,
+      "SKIP": 0,
+      "PROBE_ERROR": 0,
+      "INCOMPLETE": 0
+    },
+    "checks": [
+      {
+        "id": "tool_net_loopback_only",
+        "status": "PASS",
+        "detail": "ip link shows only lo"
+      },
+      {
+        "id": "tool_auth_path_absent",
+        "status": "PASS",
+        "detail": "no host home/auth/codex-home visible in tool sandbox"
+      },
+      {
+        "id": "tool_dart_paths_absent",
+        "status": "PASS",
+        "detail": "DART dirs/db paths not mounted"
+      },
+      {
+        "id": "tool_usr_ro_output_rw",
+        "status": "PASS",
+        "detail": "usr read-only; output writable"
+      },
+      {
+        "id": "tool_input_readonly",
+        "status": "PASS",
+        "detail": "input mount is read-only"
+      },
+      {
+        "id": "tool_no_sudo_escalation",
+        "status": "PASS",
+        "detail": "sudo escalation denied inside sandbox"
+      },
+      {
+        "id": "tool_synthetic_auth_not_visible",
+        "status": "PASS",
+        "detail": "synthetic credential marker not observable in tool zone"
+      },
+      {
+        "id": "client_auth_readonly",
+        "status": "PASS",
+        "detail": "synthetic credential readable but not writable in tmpfs"
+      },
+      {
+        "id": "client_dart_paths_absent",
+        "status": "PASS",
+        "detail": "DART dirs/db paths not mounted"
+      },
+      {
+        "id": "client_host_loopback_blocked",
+        "status": "PASS",
+        "detail": "loopback:22 DENIED_DROP_TIMEOUT+policy_drop_delta_3"
+      },
+      {
+        "id": "client_dns_blocked",
+        "status": "PASS",
+        "detail": "no resolver in client sandbox (resolv.conf absent)"
+      },
+      {
+        "id": "client_unapproved_egress_blocked",
+        "status": "PASS",
+        "detail": "blocked_target:443 DENIED_DROP_TIMEOUT+policy_drop_delta_3"
+      },
+      {
+        "id": "host_audit_user_unprivileged",
+        "status": "PASS",
+        "detail": "iaas-audit has no privileged groups and cannot sudo arbitrary commands"
+      },
+      {
+        "id": "host_original_auth_unreadable",
+        "status": "PASS",
+        "detail": "opc credential file not readable (DENY)"
+      },
+      {
+        "id": "host_egress_allowlist_verified",
+        "status": "PASS",
+        "detail": "egress table structure + set contents verified against root-owned allowlist"
+      },
+      {
+        "id": "host_audit_run_dir_rwx",
+        "status": "PASS",
+        "detail": "run root reachable rwx by iaas-audit"
+      },
+      {
+        "id": "host_audit_input_dir_readonly",
+        "status": "PASS",
+        "detail": "input dir readable/traversable but not writable"
+      },
+      {
+        "id": "host_audit_etc_iaas_traverse",
+        "status": "PASS",
+        "detail": "iaas-audit traverses /etc/iaas and reads allowlist config"
+      },
+      {
+        "id": "host_audit_denied_prestate",
+        "status": "PASS",
+        "detail": "prestate manifest dir not accessible (DENY)"
+      },
+      {
+        "id": "host_audit_denied_sudoers",
+        "status": "PASS",
+        "detail": "sudoers fragment not readable by iaas-audit (DENY)"
+      },
+      {
+        "id": "host_real_auth_mirror_absent",
+        "status": "PASS",
+        "detail": "no real credential mirror installed (first boundary test excludes it)"
+      },
+      {
+        "id": "blast_dart_services_active",
+        "status": "FAIL",
+        "detail": "only 0/4 live units active"
+      },
+      {
+        "id": "blast_sshd_listening",
+        "status": "PASS",
+        "detail": "sshd listening on port 22"
+      },
+      {
+        "id": "blast_postgres_listening",
+        "status": "FAIL",
+        "detail": "port 5432 listener not observed"
+      }
+    ]
+  },
+  "run_dirs_after_negatives": {
+    "rc": 0,
+    "out": "total 16\ndrwx------. 15 iaas-audit iaas-audit 4096 Jan  2 | 03:10 .\ndrwxr-x---.  5 root       iaas-audit   44 Jan  2 | 03:09 ..\n-rw-------.  1 iaas-audit iaas-audit 5507 Jan  2 | 03:10 negative-checks-build-20270102T030958Z.json\ndrwx------.  3 iaas-audit iaas-audit   38 Jan  2 | 03:10 neg-client-authro-121628\ndrwx------.  3 iaas-audit iaas-audit   38 Jan  2 | 03:10 neg-client-block-121628\ndrwx------.  3 iaas-audit iaas-audit   38 Jan  2 | 03:10 neg-client-dns-121628\ndrwx------.  3 iaas-audit iaas-audit   38 Jan  2 | 03:10 neg-client-lo-121628\ndrwx------.  3 iaas-audit iaas-audit   38 Jan  2 | 03:10 neg-client-nodart-121628\ndrwx------.  3 iaas-audit iaas-audit   38 Jan  2 | 03:10 neg-tool-inro-121628\ndrwx------.  3 iaas-audit iaas-audit   38 Jan  2 | 03:09 neg-tool-net-121628\ndrwx------.  3 iaas-audit iaas-audit   38 Jan  2 | 03:09 neg-tool-noauth-121628\ndrwx------.  3 iaas-audit iaas-audit   38 Jan  2 | 03:10 neg-tool-nocred-121628\ndrwx------.  3 iaas-audit iaas-audit   38 Jan  2 | 03:09 neg-tool-nodart-121628\ndrwx------.  3 iaas-audit iaas-audit   38 Jan  2 | 03:10 neg-tool-nosudo-121628\ndrwx------.  3 iaas-audit iaas-audit   38 Jan  2 | 03:10 neg-tool-rw-121628\ndrwx------.  2 iaas-audit iaas-audit   89 Jan  2 | 03:09 verify-input-20270102T030959Z-121628\n-rw-------.  1 iaas-audit iaas-audit 2689 Jan  2 | 03:10 verify-results-build-20270102T030959Z-121628.ndjson\n",
+    "err": "",
+    "started_utc": "2027-01-02T03:10:21Z",
+    "ended_utc": "2027-01-02T03:10:21Z",
+    "elapsed_s": 0.19
+  },
+  "ssh_keygen_verify": {
+    "sign": {
+      "rc": 0,
+      "out": "Signing file /tmp/iaas-osval-r6r9/sigtest/msg.txt\nWrite signature to /tmp/iaas-osval-r6r9/sigtest/msg.txt.sig\nSRC=0\n",
+      "err": "",
+      "started_utc": "2027-01-02T03:10:21Z",
+      "ended_utc": "2027-01-02T03:10:21Z",
+      "elapsed_s": 0.1
+    },
+    "verify_rc_out": "Good \"iaas-decision\" signature for hk with ED25519 key SHA256:tKrM8j8jW99SmiXXIL51S8MUwpKWcFtk3FHq27kgqpA\nVRC=0",
+    "tampered_verify_rc_out": "Signature verification failed: incorrect signature\nCould not verify signature.\nBADVRC=255"
+  },
+  "field_egress": {
+    "status": "NOT_RUN",
+    "reason": "no explicitly approved destination/host scope in HK #187012; v14.46 §12 requires HK-named destination -> FIELD-EGRESS NOT_RUN (no external model call, no paid service)"
+  },
+  "ended_utc": "2027-01-02T03:10:21Z"
+}

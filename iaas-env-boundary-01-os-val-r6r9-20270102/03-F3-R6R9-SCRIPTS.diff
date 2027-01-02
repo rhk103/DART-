@@ -1,0 +1,670 @@
+diff -ruN a/02-SCRIPTS-R6R9-PATCHED/ARTIFACT-MANIFEST.sha256 b/02-SCRIPTS-R6R9-PATCHED/ARTIFACT-MANIFEST.sha256
+--- a/02-SCRIPTS-R6R9-PATCHED/ARTIFACT-MANIFEST.sha256	2027-01-02 11:08:55.745053737 +0900
++++ b/02-SCRIPTS-R6R9-PATCHED/ARTIFACT-MANIFEST.sha256	2027-01-02 12:00:19.079639737 +0900
+@@ -1,9 +1,9 @@
+-3f5b670181751f00a68dcf60c4e44cd4a7051f53fd492f633381d5a10a03b8e5  apply-option-b.sh
+-76b7cb88b4303228d1981f618a55cf1230c2ecce9ed59a60b6c5c23710c0274f  rollback.sh
++b7f228ec623d60003da5bdce12d4f3f47262a8a2f1d4d2d2f8ec65c9e7b933c4  apply-option-b.sh
++60a00744ea29ce92cdfd19a9a8d3fc0acc4cbf9b4b4aedaecf4b1f49c76a7d2e  rollback.sh
+ 6996a64056b669470cba4a95032fa951ffdc07f463242f19a385af3b09f28334  verify-hk-decision.sh
+ fbeff26008f19e1b3a89e9dc90d420c677ce71a437311a13d27148e857eaaf56  verify-boundary-negatives.sh
+ c6d54324ca9b66cbfdea9e07846a17e2bdfa0f0a1bb51109bdbcaff09cd9e94f  run-isolated-audit.sh
+-31f0225ea1c732294966e2553cea416ea079075607e4eeaeb103cb732d51e2f6  iaas-egress-allow.sh
++7ffb00173dbace28f7b93b20f692dcffef3b8990f1f78e90225608b5c7b3bafc  iaas-egress-allow.sh
+ b019b690766c5814fd20b6daef044784cf0e20905bbf9e0ff11aaec50b2ab8ce  iaas-collector.py
+ 493dd37ace3c185d5a40c9dcb10dc1abbf89793735b5fa07f482b61cb001e3cc  expected-ids.manifest.json
+ 224c3aa59de46399b8f002f6fb7be92e9129a4582af42b551028732d203c076c  sudoers-iaas-audit
+diff -ruN a/02-SCRIPTS-R6R9-PATCHED/README.md b/02-SCRIPTS-R6R9-PATCHED/README.md
+--- a/02-SCRIPTS-R6R9-PATCHED/README.md	2027-01-02 11:22:27.673087983 +0900
++++ b/02-SCRIPTS-R6R9-PATCHED/README.md	2027-01-02 12:12:37.207666715 +0900
+@@ -1,4 +1,21 @@
+-# 02-SCRIPTS-R1R5-PATCHED — `IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R1R5-01` (OS-VAL-PREP-01 + R1~R5 실증 후 F-1~F-3 패치본)
++# 02-SCRIPTS-R6R9-PATCHED — `IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R6R9-01` (R1~R5 패치본 + F-3 삭제 실패 처리 완료 + v14.45 승계 안전 조건 3건)
++
++> 이 디렉터리는 `02-SCRIPTS-R1R5-PATCHED/`(커밋 `b591bae0`)의 사본에 v14.46 요구 **F-3 삭제·재확인 실패 처리**와 v14.45 승계 안전 조건(롤백 마커 보존·관측 오류 부재 오판 금지·프로세스 종료 미확정 시 허위 성공/파괴적 복구 금지)을 국소 보완한 것이다. 변경 3파일(`iaas-egress-allow.sh`, `rollback.sh`, `apply-option-b.sh`) + `ARTIFACT-MANIFEST.sha256`·README; 나머지 7종 설치 파일은 바이트 동일.
++
++## R6R9 로컬 마감 (2027-01-02, v14.46 §4.3·§12·§14.6)
++
++| 항목 | 보완 내용 |
++|---|---|
++| **F-3 삭제 실패 처리** (`iaas-egress-allow.sh`) | `init`이 테이블 생성 직후 **소유 지문**(counter 정규화 listing sha256)을 기록. 생성 후 실패 시 ① 지문 대조로 이번 호출이 만든 객체인지 확인(불일치 `DIFFERENT_OBJECT`는 삭제 금지) ② `nft delete` rc를 기록(무시 금지) ③ `table_state_strict` 3상태 재조회(ABSENT/PRESENT/QUERY_ERROR — 조회 실패를 부재로 보지 않음) ④ 삭제 rc0 **및** 재조회 ABSENT일 때만 제거 확인·`E_TABLE_VERIFY` rc8, 그 외는 `EGRESS_INIT_CLEANUP` 구조화 JSON + `E_CLEANUP_RECOVERY_REQUIRED` **rc12**(residual/recovery_required=true)로 별도 기록, 부재 확인 전 "removed" 주장 없음. `verify`/`refresh`도 테이블 상태 조회 오류를 부재로 처리하지 않고 `E_TABLE_STATE_UNVERIFIED` rc8 |
++| **롤백 마커 보존** (`rollback.sh`) | 사전 존재하는 `.ROLLBACK_IN_PROGRESS`(파일·링크·기타·상태 불명)는 **충돌**로 분류해 기존 내용 보존·무변경·삭제 중단(rc30 `MARKER_COLLISION`/`MARKER_STATE_UNVERIFIED`). 마커는 이번 롤백만의 토큰(내용+root 소유)을 기록해 생성하고 제거 직전 신원 재확인. 아카이브 매니페스트는 run 루트 top-level 마커만 제외하며 `input` 동일명 파일은 원본으로 아카이브·보존 |
++| **관측 오류 ≠ 부재** (`rollback.sh`, `apply-option-b.sh`) | 롤백 nft 상태 조회를 3상태로 전환(`PRESENT/ABSENT/ERROR`), 조회 오류는 `nft_table_absent=false`로 critical. watchdog는 `/proc` 관측 오류·빈 대상 목록·개별/flags/시각 불일치를 `termination_confirmed=false`로 fail-closed(허위 성공 금지) |
++| **종료 미확정 시 보호 유지** (`rollback.sh`) | `--watchdog-event`가 유효하나 종료 미확정/불일치면 아카이브·삭제·보호 해제를 수행하지 않고 증거·원본·nft/sudoers/헬퍼를 그대로 보존한 채 rc32 `ROLLBACK_FAILED`로 중단 |
++
++오프라인 회귀: **175/175 PASS** = R1~R5 164건 보존(승계 규칙 반영으로 기대값 2건 수정: 재시도 마커 충돌 rc30·미확정 watchdog 보존) + `tests/cases/test_n14_osval_r6r9_safety.py` 신규 11건.
++
++---
++
++# (R1~R5 기록) 02-SCRIPTS-R1R5-PATCHED
+ 
+ > 이 디렉터리는 `02-SCRIPTS-OS-VAL-PREP/`(OS-VAL-PREP-01, 커밋 `18e97037`)의 사본에 R3~R5 실제 Linux 실증에서 발견된 **F-1~F-3**을 국소 패치한 것이다. 패치 파일 3종(`verify-boundary-negatives.sh`, `iaas-egress-allow.sh`, `apply-option-b.sh`)과 그에 따른 `ARTIFACT-MANIFEST.sha256`·이 README만 바뀌었고 나머지 8종은 바이트 동일하다.
+ 
+diff -ruN a/02-SCRIPTS-R6R9-PATCHED/apply-option-b.sh b/02-SCRIPTS-R6R9-PATCHED/apply-option-b.sh
+--- a/02-SCRIPTS-R6R9-PATCHED/apply-option-b.sh	2027-01-02 11:08:52.809053613 +0900
++++ b/02-SCRIPTS-R6R9-PATCHED/apply-option-b.sh	2027-01-02 11:55:38.679629488 +0900
+@@ -655,10 +655,20 @@
+     d = json.load(open(sys.argv[1], encoding="utf-8"))
+ except Exception:
+     print("false"); sys.exit(0)
+-ok = (isinstance(d, dict) and d.get("schema") == "iaas.env_boundary.watchdog_event.1"
+-      and d.get("triggered") is True and d.get("all_terminated") is True
+-      and d.get("termination_confirmed") is True
+-      and isinstance(d.get("mutation_stopped_at_epoch_ms"), int))
++ok = False
++if isinstance(d, dict) and d.get("schema") == "iaas.env_boundary.watchdog_event.1":
++    targets = d.get("targets")
++    st = d.get("apply_started_at_epoch_ms"); dl = d.get("deadline_at_epoch_ms")
++    tr = d.get("watchdog_triggered_at_epoch_ms"); stop = d.get("mutation_stopped_at_epoch_ms")
++    ok = (d.get("triggered") is True
++          and isinstance(targets, list) and len(targets) > 0
++          and d.get("observation_complete") is True
++          and d.get("all_terminated") is True and d.get("termination_confirmed") is True
++          and all(isinstance(x, int) for x in (st, dl, tr, stop)) and st <= dl <= tr <= stop
++          and all(isinstance(t, dict) and t.get("terminated") is True and t.get("exited") is True
++                  and str(t.get("final_proc_state")) in ("GONE", "ZOMBIE")
++                  and isinstance(t.get("confirmed_at_epoch_ms"), int)
++                  and tr <= t.get("confirmed_at_epoch_ms") <= stop for t in targets))
+ print("true" if ok else "false")
+ PY
+ }
+@@ -689,16 +699,29 @@
+     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ms / 1000.0))
+ 
+ 
++obs_errors = 0
++
+ def proc_table():
++    global obs_errors
+     children = {}
+-    for d in os.listdir("/proc"):
++    try:
++        entries = os.listdir("/proc")
++    except OSError:
++        obs_errors += 1
++        entries = []
++    for d in entries:
+         if not d.isdigit():
+             continue
+         try:
+             with open("/proc/%s/stat" % d, "r") as fh:
+                 s = fh.read()
+             ppid = int(s[s.rfind(")") + 2:].split()[1])
++        except FileNotFoundError:
++            continue  # process exited between listdir and read (normal churn)
+         except Exception:
++            # AP-S03 residual: unreadable /proc entry is an observation gap,
++            # recorded and fail-closed (never silently skipped).
++            obs_errors += 1
+             continue
+         children.setdefault(ppid, []).append(int(d))
+     return children
+@@ -853,6 +876,24 @@
+         rec["confirmed_at_epoch_ms"] = stopped_ms
+     targets.append(rec)
+ 
++# AP-S03 residual (v14.45 → v14.46): no vacuous success.
++#  - observation gap (unreadable /proc entry) => observation_complete=false
++#  - triggered with zero observed descendants => not terminated/confirmed
++targets_observed = len(targets)
++observation_complete = (obs_errors == 0)
++if targets_observed == 0:
++    all_term = False
++termination_confirmed = bool(all_term and targets_observed > 0 and observation_complete)
++all_term = termination_confirmed
++if targets_observed == 0:
++    term_note = "NO_TARGETS_OBSERVED: triggered with zero observed descendants; termination is NOT claimed"
++elif not observation_complete:
++    term_note = "OBSERVATION_INCOMPLETE: %d /proc observation error(s); termination is NOT claimed" % obs_errors
++elif not all_term:
++    term_note = "TARGETS_REMAIN_ALIVE"
++else:
++    term_note = "ALL_OBSERVED_TARGETS_GONE_OR_ZOMBIE"
++
+ event = {
+     "schema": "iaas.env_boundary.watchdog_event.1",
+     "triggered": True,
+@@ -865,8 +906,12 @@
+     "watchdog_triggered_at_epoch_ms": triggered_ms,
+     "mutation_stopped_at_utc": utc(stopped_ms) if all_term else None,
+     "mutation_stopped_at_epoch_ms": stopped_ms if all_term else None,
++    "targets_observed": targets_observed,
++    "observation_errors": obs_errors,
++    "observation_complete": observation_complete,
++    "termination_note": term_note,
+     "all_terminated": all_term,
+-    "termination_confirmed": all_term,
++    "termination_confirmed": termination_confirmed,
+     "termination_grace_ms": int(GRACE_S * 1000),
+     "kill_confirm_wait_ms": int(KILL_WAIT_S * 1000),
+     "watchdog_pid": self_pid,
+diff -ruN a/02-SCRIPTS-R6R9-PATCHED/iaas-egress-allow.sh b/02-SCRIPTS-R6R9-PATCHED/iaas-egress-allow.sh
+--- a/02-SCRIPTS-R6R9-PATCHED/iaas-egress-allow.sh	2027-01-02 11:08:36.249052915 +0900
++++ b/02-SCRIPTS-R6R9-PATCHED/iaas-egress-allow.sh	2027-01-02 11:54:49.339627685 +0900
+@@ -61,6 +61,32 @@
+ 
+ table_exists() { nft list table "$TABLE_FAMILY" "$TABLE_NAME" >/dev/null 2>&1; }
+ 
++# F-3 completion (OS-VAL-R6R9, v14.46 §4.3): a failed `nft list table` is NOT
++# proof of absence. Distinguish: PRESENT | ABSENT (only when nft reports the
++# table does not exist) | QUERY_ERROR:<detail> (any other failure).
++table_state_strict() {
++  local out rc
++  set +e
++  out="$(nft list table "$TABLE_FAMILY" "$TABLE_NAME" 2>&1 >/dev/null)"
++  rc=$?
++  set -e
++  if [[ "$rc" -eq 0 ]]; then printf 'PRESENT'; return 0; fi
++  if printf '%s' "$out" | grep -qiE 'No such file or directory|does not exist'; then
++    printf 'ABSENT'; return 0
++  fi
++  printf 'QUERY_ERROR:rc=%s:%s' "$rc" "$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-120)"
++  return 0
++}
++
++# Ownership fingerprint of the table this invocation created: listing text
++# with packet/byte counters normalized (counters may legitimately move).
++table_fingerprint() {
++  local text
++  text="$(nft list table "$TABLE_FAMILY" "$TABLE_NAME" 2>/dev/null)" || return 1
++  [[ -n "$text" ]] || return 1
++  printf '%s' "$text" | sed -E 's/counter packets [0-9]+ bytes [0-9]+/counter packets N bytes M/g' | sha256sum | awk '{print $1}'
++}
++
+ # strict parse of the root-owned hostname list -> stdout hostnames (lowercase)
+ parse_hosts() {
+   python3 - "$ALLOW_CONF" <<'PY'
+@@ -278,7 +304,12 @@
+ 
+ case "$CMD" in
+   init)
+-    if table_exists; then die E_TABLE_COLLISION "table $TABLE_FAMILY $TABLE_NAME already exists" 8; fi
++    TBL_ST="$(table_state_strict)"
++    case "$TBL_ST" in
++      PRESENT) die E_TABLE_COLLISION "table $TABLE_FAMILY $TABLE_NAME already exists" 8 ;;
++      ABSENT) : ;;
++      *) die E_TABLE_STATE_UNVERIFIED "cannot determine whether table $TABLE_FAMILY $TABLE_NAME exists ($TBL_ST); refusing to init" 8 ;;
++    esac
+     # F-3 (OS-VAL R3~R5 finding, MEDIUM): parse and validate the root-owned
+     # allowlist BEFORE any kernel object is created. Previously `nft -f -`
+     # ran first, so a missing/malformed/unresolved/non-global allowlist
+@@ -287,28 +318,99 @@
+     # as pre-existing and preserved it). Now nothing is created on any
+     # allowlist failure.
+     load_expected
+-    # Belt-and-braces: if anything fails AFTER the table was created (verify
+-    # mismatch, unexpected error), the table created by THIS invocation is
+-    # deleted on exit unless init completed successfully.
++    # F-3 completion (v14.46 §4.3): if anything fails AFTER the table was
++    # created, do not ignore the deletion outcome. Confirm that the object is
++    # the one THIS invocation created (fingerprint captured right after apply),
++    # attempt deletion, then re-query actual absence with the strict
++    # three-state check. Only a delete rc0 AND a confirmed ABSENT allow the
++    # "removed" claim; delete failure or unqueryable state is recorded as a
++    # separate RECOVERY_REQUIRED outcome (rc 12) and never reported as removed.
+     INIT_TABLE_CREATED=0
+     INIT_OK=0
+-    cleanup_init_table_on_error() {
++    INIT_TABLE_FP=""
++    INIT_CLEANUP_DONE=0
++    init_cleanup_table() {
++      local own="NOT_CREATED" del_attempted=false del_rc="null" recheck="NOT_NEEDED"
++      local residual="false" confirm=true recov=false
++      local cur_fp st d_out d_rc
++      if [[ "${INIT_TABLE_CREATED:-0}" != "1" ]]; then
++        printf 'EGRESS_INIT_CLEANUP {"schema":"iaas.egress.init_cleanup.1","invocation_owned":false,"ownership":"NOT_CREATED","delete_attempted":false,"delete_rc":null,"recheck":"NOT_NEEDED","residual":false,"residual_possible":false,"cleanup_confirmed":true,"recovery_required":false}\n' >&2
++        return 0
++      fi
++      if cur_fp="$(table_fingerprint 2>/dev/null)"; then
++        if [[ -n "$INIT_TABLE_FP" && "$cur_fp" == "$INIT_TABLE_FP" ]]; then own="THIS_INVOCATION"; else own="DIFFERENT_OBJECT"; fi
++      else
++        own="QUERY_ERROR"
++      fi
++      if [[ "$own" == "THIS_INVOCATION" ]]; then
++        del_attempted=true
++        set +e
++        d_out="$(nft delete table "$TABLE_FAMILY" "$TABLE_NAME" 2>&1 >/dev/null)"
++        d_rc=$?
++        set -e
++        del_rc="$d_rc"
++        st="$(table_state_strict)"
++        case "$st" in
++          ABSENT) recheck="ABSENT"; residual="false" ;;
++          PRESENT) recheck="PRESENT"; residual="true" ;;
++          *) recheck="${st#QUERY_ERROR:}"; residual="UNKNOWN" ;;
++        esac
++      else
++        recheck="NOT_ATTEMPTED"; residual="UNKNOWN"
++      fi
++      confirm=false; recov=true
++      if [[ "$own" == "THIS_INVOCATION" && "$del_attempted" == "true" && "$del_rc" == "0" && "$recheck" == "ABSENT" ]]; then
++        confirm=true; recov=false
++      fi
++      local owned_json=false residual_possible=true
++      [[ "$own" == "THIS_INVOCATION" ]] && owned_json=true
++      [[ "$residual" == "false" ]] && residual_possible=false
++      printf 'EGRESS_INIT_CLEANUP {"schema":"iaas.egress.init_cleanup.1","invocation_owned":%s,"ownership":"%s","delete_attempted":%s,"delete_rc":%s,"recheck":"%s","residual":"%s","residual_possible":%s,"cleanup_confirmed":%s,"recovery_required":%s}\n' \
++        "$owned_json" "$own" "$del_attempted" "$del_rc" "$recheck" "$residual" "$residual_possible" "$confirm" "$recov" >&2
++      if [[ "$del_attempted" == "true" && "$del_rc" != "0" ]]; then
++        printf 'EGRESS_CLEANUP delete_failed: nft delete table %s %s rc=%s err=%s\n' "$TABLE_FAMILY" "$TABLE_NAME" "$del_rc" "$(printf '%s' "$d_out" | tr '\n' ' ' | cut -c1-160)" >&2
++      fi
++      if [[ "$confirm" == "true" ]]; then return 0; fi
++      printf 'RECOVERY_REQUIRED: egress init cleanup did not confirm removal of table %s %s (ownership=%s delete_rc=%s recheck=%s residual=%s)\n' "$TABLE_FAMILY" "$TABLE_NAME" "$own" "$del_rc" "$recheck" "$residual" >&2
++      return 1
++    }
++    cleanup_init_table_on_exit() {
++      local rc=$?
+       if [[ "${INIT_TABLE_CREATED:-0}" == "1" && "${INIT_OK:-0}" != "1" ]]; then
+-        nft delete table "$TABLE_FAMILY" "$TABLE_NAME" >/dev/null 2>&1 || true
++        if [[ "${INIT_CLEANUP_DONE:-0}" == "1" ]]; then exit "$rc"; fi
++        INIT_CLEANUP_DONE=1
++        if init_cleanup_table; then exit "$rc"; fi
++        exit 12
+       fi
++      exit "$rc"
+     }
+-    trap cleanup_init_table_on_error EXIT
++    trap cleanup_init_table_on_exit EXIT
+     ruleset_text | nft -f - || die E_NFT_APPLY "nft ruleset apply failed" 8
+     INIT_TABLE_CREATED=1
++    if ! INIT_TABLE_FP="$(table_fingerprint 2>/dev/null)"; then
++      INIT_TABLE_FP=""
++      INIT_CLEANUP_DONE=1
++      init_cleanup_table || true
++      die E_CLEANUP_RECOVERY_REQUIRED "table created but this invocation's object identity could not be confirmed; nothing deleted, recovery required" 12
++    fi
+     if ! verify_table_state "$N4" "$N6" full; then
+-      die E_TABLE_VERIFY "post-init structure verification failed; table removed" 8
++      INIT_CLEANUP_DONE=1
++      if init_cleanup_table; then
++        die E_TABLE_VERIFY "post-init structure verification failed; cleanup confirmed: the table created by this invocation is absent (recheck ABSENT)" 8
++      fi
++      die E_CLEANUP_RECOVERY_REQUIRED "post-init structure verification failed and cleanup did not confirm removal; residual table may remain (recovery required)" 12
+     fi
+     printf 'egress allowlist initialized: hosts=%s ipv4=%s ipv6=%s uid=%s drop_packets=%s verified=yes\n' \
+       "$HOST_COUNT" "$N4_COUNT" "$N6_COUNT" "$AUDIT_UID" "$(drop_packets_of || echo unavailable)"
+     INIT_OK=1
+-    ;; 
++    ;;
+   refresh)
+-    table_exists || die E_EGRESS_TABLE_MISSING "table $TABLE_FAMILY $TABLE_NAME absent" 8
++    TBL_ST="$(table_state_strict)"
++    case "$TBL_ST" in
++      ABSENT) die E_EGRESS_TABLE_MISSING "table $TABLE_FAMILY $TABLE_NAME absent" 8 ;;
++      PRESENT) : ;;
++      *) die E_TABLE_STATE_UNVERIFIED "cannot query table $TABLE_FAMILY $TABLE_NAME state ($TBL_ST); refusing to refresh (FAIL_CLOSED)" 8 ;;
++    esac
+     verify_table_state "" "" structure || die E_TABLE_VERIFY "existing table structure mismatch; refusing to refresh (FAIL_CLOSED)" 8
+     load_expected
+     {
+@@ -326,7 +428,12 @@
+       "$HOST_COUNT" "$N4_COUNT" "$N6_COUNT" "$AUDIT_UID" "$(drop_packets_of || echo unavailable)"
+     ;;
+   verify)
+-    table_exists || die E_EGRESS_TABLE_MISSING "table $TABLE_FAMILY $TABLE_NAME absent" 8
++    TBL_ST="$(table_state_strict)"
++    case "$TBL_ST" in
++      ABSENT) die E_EGRESS_TABLE_MISSING "table $TABLE_FAMILY $TABLE_NAME absent" 8 ;;
++      PRESENT) : ;;
++      *) die E_TABLE_STATE_UNVERIFIED "cannot query table $TABLE_FAMILY $TABLE_NAME state ($TBL_ST); verification impossible (FAIL_CLOSED)" 8 ;;
++    esac
+     load_expected
+     verify_table_state "$N4" "$N6" full || die E_TABLE_VERIFY "egress table state does not match expected structure/allowlist" 8
+     printf 'egress allowlist verified: hosts=%s ipv4=%s ipv6=%s uid=%s drop_packets=%s verified=yes\n' \
+diff -ruN a/02-SCRIPTS-R6R9-PATCHED/rollback.sh b/02-SCRIPTS-R6R9-PATCHED/rollback.sh
+--- a/02-SCRIPTS-R6R9-PATCHED/rollback.sh	2027-01-02 00:44:31.121869460 +0900
++++ b/02-SCRIPTS-R6R9-PATCHED/rollback.sh	2027-01-02 12:00:03.799639178 +0900
+@@ -282,6 +282,96 @@
+ }
+ audit_procs() { pgrep -u iaas-audit 2>/dev/null | grep -c . || true; }
+ 
++# AP-S01 residual (v14.45 → v14.46 carried condition): strict state of the
++# rollback marker. A pre-existing same-name entry is an ORIGINAL and must be
++# preserved (collision); an unverifiable state also stops the rollback.
++marker_probe() { # path -> ABSENT | PRESENT:FILE:<uid>:<gid>:<ownerlabel>:<sha12> | PRESENT:LINK | PRESENT:OTHER | UNVERIFIED:<detail>
++  local p="$1" typ own uid gid
++  typ="$(sudo -n python3 - "$p" <<'PY'
++import hashlib, os, stat as sm, sys
++p = sys.argv[1]
++try:
++    st = os.lstat(p)
++except FileNotFoundError:
++    print("ABSENT"); sys.exit(0)
++except OSError as exc:
++    print("UNVERIFIED:%s:%s" % (type(exc).__name__, exc.errno)); sys.exit(0)
++if sm.S_ISLNK(st.st_mode):
++    print("PRESENT:LINK"); sys.exit(0)
++if not sm.S_ISREG(st.st_mode):
++    print("PRESENT:OTHER"); sys.exit(0)
++try:
++    data = open(p, "rb").read()
++except OSError as exc:
++    print("UNVERIFIED:%s:%s" % (type(exc).__name__, exc.errno)); sys.exit(0)
++print("PRESENT:FILE:%s" % hashlib.sha256(data).hexdigest()[:12])
++PY
++)"
++  case "$typ" in
++    PRESENT:FILE:*)
++      own="$(sudo -n stat -c '%u %g' "$p" 2>/dev/null)" || { printf 'UNVERIFIED:stat_failed'; return 0; }
++      uid="${own%% *}"; gid="${own##* }"
++      printf 'PRESENT:FILE:%s:%s:%s:%s' "$uid" "$gid" "$([[ "$uid" == "0" ]] && echo root || echo notroot)" "${typ##*:}"
++      ;;
++    *) printf '%s' "$typ" ;;
++  esac
++}
++
++# Strict three-state nft query: a failed query is NEVER treated as absence.
++nft_iaas_state() { # PRESENT | ABSENT | ERROR:<detail>
++  local out rc
++  set +e
++  out="$(sudo -n nft list table inet iaas_egress 2>&1 >/dev/null)"
++  rc=$?
++  set -e
++  if [[ "$rc" -eq 0 ]]; then printf 'PRESENT'; return 0; fi
++  if printf '%s' "$out" | grep -qiE 'No such file or directory|does not exist'; then printf 'ABSENT'; return 0; fi
++  printf 'ERROR:rc=%s:%s' "$rc" "$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-100)"
++  return 0
++}
++
++# AP-S03 residual (v14.45 → v14.46): semantic validation of the watchdog event.
++# Requires non-empty targets, per-target termination proof, flag consistency and
++# timestamp ordering; otherwise UNCONFIRMED/INVALID (never a false success).
++watchdog_event_check() { # event-file -> CONFIRMED:<detail> | UNCONFIRMED:<reason> | INVALID:<reason>
++  python3 - "$1" <<'PY'
++import json, sys
++p = sys.argv[1]
++try:
++    d = json.load(open(p, encoding="utf-8"))
++except Exception as exc:
++    print("INVALID:unreadable:%s" % type(exc).__name__); sys.exit(0)
++if not isinstance(d, dict) or d.get("schema") != "iaas.env_boundary.watchdog_event.1":
++    print("INVALID:SCHEMA"); sys.exit(0)
++if d.get("triggered") is not True:
++    print("UNCONFIRMED:triggered=%r" % d.get("triggered")); sys.exit(0)
++targets = d.get("targets")
++if not isinstance(targets, list) or len(targets) == 0:
++    print("UNCONFIRMED:targets_empty_or_missing"); sys.exit(0)
++st_ms = d.get("apply_started_at_epoch_ms"); dl_ms = d.get("deadline_at_epoch_ms")
++tr_ms = d.get("watchdog_triggered_at_epoch_ms"); stop_ms = d.get("mutation_stopped_at_epoch_ms")
++if not all(isinstance(x, int) for x in (st_ms, dl_ms, tr_ms, stop_ms)):
++    print("UNCONFIRMED:timestamp_missing"); sys.exit(0)
++if not (st_ms <= dl_ms <= tr_ms <= stop_ms):
++    print("UNCONFIRMED:timestamp_order_mismatch"); sys.exit(0)
++for i, t in enumerate(targets):
++    if not isinstance(t, dict):
++        print("UNCONFIRMED:target_%d_not_object" % i); sys.exit(0)
++    if t.get("terminated") is not True or t.get("exited") is not True:
++        print("UNCONFIRMED:target_%d_not_terminated" % i); sys.exit(0)
++    if str(t.get("final_proc_state", "")) not in ("GONE", "ZOMBIE"):
++        print("UNCONFIRMED:target_%d_final_state=%r" % (i, t.get("final_proc_state"))); sys.exit(0)
++    if not (t.get("term_sent") is True or t.get("kill_sent") is True):
++        print("UNCONFIRMED:target_%d_no_signal_recorded" % i); sys.exit(0)
++    ca = t.get("confirmed_at_epoch_ms")
++    if not isinstance(ca, int) or ca < tr_ms or ca > stop_ms:
++        print("UNCONFIRMED:target_%d_confirmed_at_invalid" % i); sys.exit(0)
++if d.get("all_terminated") is not True or d.get("termination_confirmed") is not True:
++    print("UNCONFIRMED:flag_mismatch all_terminated=%r termination_confirmed=%r targets_all_terminated=true" % (d.get("all_terminated"), d.get("termination_confirmed"))); sys.exit(0)
++print("CONFIRMED:triggered_ms=%s stopped_ms=%s deadline_ms=%s targets=%d" % (tr_ms, stop_ms, dl_ms, len(targets)))
++PY
++}
++
+ REPORT_WRITE_OK=1
+ write_report() {
+   local status="$1" reason="$2" crit_fail="$3" ev_preserved="${4:-true}"
+@@ -474,16 +564,53 @@
+ # 1) BLOCK new executions (failure is NOT ignored)
+ # ---------------------------------------------------------------------------
+ ro_probe_refresh "$RUN_ROOT" || ro_probe_fatal "run root state"
++ROLLBACK_MARKER_CREATED=0
++ROLLBACK_MARKER_TOKEN="iaas-rollback-marker.1 run=$RUN_ROOT ts=$TS pid=$$"
+ case "$(rost "$RUN_ROOT")" in
+   DIR)
+-    if ! sudo touch "$RUN_ROOT/.ROLLBACK_IN_PROGRESS" || ! sudo chmod 000 "$RUN_ROOT"; then
+-      add_check "new_executions_blocked" "false" "cannot write rollback marker / chmod 000 run root"
+-      add_check "originals_preserved_on_block_failure" "true" "no deletion performed"
+-      write_report "ROLLBACK_FAILED" "BLOCK_FAILED" "1" "true"
+-      printf 'ROLLBACK_FAILED: could not block new executions; nothing removed\n' >&2
+-      exit 30
+-    fi
+-    add_action "1_block" "marker+chmod000" "$RUN_ROOT" "done"
++    MARKER_ST="$(marker_probe "$RUN_ROOT/.ROLLBACK_IN_PROGRESS")"
++    case "$MARKER_ST" in
++      ABSENT)
++        if ! sudo touch "$RUN_ROOT/.ROLLBACK_IN_PROGRESS"; then
++          add_check "new_executions_blocked" "false" "cannot write rollback marker / chmod 000 run root"
++          add_check "originals_preserved_on_block_failure" "true" "no deletion performed"
++          write_report "ROLLBACK_FAILED" "BLOCK_FAILED" "1" "true"
++          printf 'ROLLBACK_FAILED: could not block new executions; nothing removed\n' >&2
++          exit 30
++        fi
++        if ! printf '%s\n' "$ROLLBACK_MARKER_TOKEN" | sudo tee "$RUN_ROOT/.ROLLBACK_IN_PROGRESS" >/dev/null 2>&1 \
++           || ! sudo chmod 000 "$RUN_ROOT"; then
++          sudo rm -f "$RUN_ROOT/.ROLLBACK_IN_PROGRESS" 2>/dev/null || true
++          add_check "new_executions_blocked" "false" "cannot write rollback marker identity / chmod 000 run root; newly created marker removed"
++          add_check "originals_preserved_on_block_failure" "true" "no deletion performed"
++          write_report "ROLLBACK_FAILED" "BLOCK_FAILED" "1" "true"
++          printf 'ROLLBACK_FAILED: could not block new executions; nothing removed\n' >&2
++          exit 30
++        fi
++        ROLLBACK_MARKER_CREATED=1
++        add_check "rollback_marker_ownership" "true" "pre-existing check ABSENT; marker created by this rollback (root-owned, token recorded)"
++        add_action "1_block" "marker+chmod000" "$RUN_ROOT" "done"
++        ;;
++      PRESENT:*)
++        # AP-S01 residual: a pre-existing entry with the marker name is an
++        # ORIGINAL. Never overwrite or delete it; stop before any removal.
++        add_check "new_executions_blocked" "false" "pre-existing .ROLLBACK_IN_PROGRESS collision; not overwritten, run root left unchanged"
++        add_check "rollback_marker_collision" "true" "pre-existing .ROLLBACK_IN_PROGRESS detected ($MARKER_ST); original preserved; no deletion performed"
++        add_check "originals_preserved_on_block_failure" "true" "existing marker preserved; nothing removed or overwritten"
++        add_action "1_block" "marker collision: preserve pre-existing entry" "$RUN_ROOT/.ROLLBACK_IN_PROGRESS" "PRESERVED"
++        write_report "ROLLBACK_FAILED" "MARKER_COLLISION" "1" "true"
++        printf 'ROLLBACK_FAILED: pre-existing .ROLLBACK_IN_PROGRESS in run root is preserved (collision); nothing removed or overwritten\n' >&2
++        exit 30
++        ;;
++      *)
++        add_check "new_executions_blocked" "false" "cannot determine pre-existing marker state ($MARKER_ST); nothing touched"
++        add_check "originals_preserved_on_block_failure" "true" "marker state unverifiable; no deletion performed"
++        add_action "1_block" "marker state unverifiable: preserve and stop" "$RUN_ROOT/.ROLLBACK_IN_PROGRESS" "$MARKER_ST"
++        write_report "ROLLBACK_FAILED" "MARKER_STATE_UNVERIFIED" "1" "true"
++        printf 'ROLLBACK_FAILED: marker pre-state could not be verified (%s); nothing removed or overwritten\n' "$MARKER_ST" >&2
++        exit 30
++        ;;
++    esac
+     ;;
+   ABSENT)
+     add_action "1_block" "skip(no run root)" "$RUN_ROOT" "skipped"
+@@ -525,6 +652,27 @@
+ fi
+ add_check "processes_terminated" "true" "no iaas-audit process remains"
+ 
++# AP-S03 residual (v14.45 → v14.46): if the mutation phase termination is not
++# CONFIRMED, keep evidence, originals and protections; do NOT proceed with the
++# destructive recovery (archive/removal/unprotect).
++if [[ -n "$WATCHDOG_EVENT" ]]; then
++  WD_GATE="$(watchdog_event_check "$WATCHDOG_EVENT")"
++  case "$WD_GATE" in
++    CONFIRMED:*) : ;;
++    *)
++      add_check "watchdog_event_valid" "$([[ "$WD_GATE" == INVALID:* ]] && echo false || echo true)" "watchdog event: $WD_GATE"
++      add_check "watchdog_termination_confirmed" "false" "${WD_GATE}; fail-closed: mutation termination is NOT confirmed; originals and protections are PRESERVED and destructive recovery is NOT performed"
++      add_check "originals_preserved_on_unconfirmed_termination" "true" "no archive/removal performed; run/input trees kept as-is (rollback marker remains)"
++      add_check "protections_kept_on_unconfirmed_termination" "true" "nft table / sudoers / helpers / installed files untouched"
++      add_check "evidence_preserved_on_unconfirmed_termination" "true" "evidence directories untouched (preserved by design)"
++      add_action "3b_gate" "unconfirmed watchdog termination: stop before archive/removal; preserve protections" "$WATCHDOG_EVENT" "PRESERVED"
++      write_report "ROLLBACK_FAILED" "WATCHDOG_TERMINATION_UNCONFIRMED" "1" "true"
++      printf 'ROLLBACK_FAILED: watchdog termination unconfirmed (%s); protections and originals preserved, no destructive recovery performed\n' "$WD_GATE" >&2
++      exit 32
++      ;;
++  esac
++fi
++
+ # ---------------------------------------------------------------------------
+ # 4) preserve evidence + VERIFIED archive + sync (EB-R1-03)
+ #    Any failure stops the rollback with all originals preserved.
+@@ -534,10 +682,11 @@
+ ARCHIVE_SUB_DIRS=()
+ ARCHIVE_FAIL=""
+ 
+-archive_verification_manifest() { # dir
+-  sudo python3 - "$1" <<'PY'
++archive_verification_manifest() { # dir [allow_marker: 1 only for the run root of THIS rollback]
++  sudo python3 - "$1" "${2:-0}" <<'PY'
+ import hashlib, json, os, stat as sm, sys
+ base = sys.argv[1]
++allow_marker = (len(sys.argv) > 2 and sys.argv[2] == "1")
+ 
+ def fail(msg):
+     print(json.dumps({"error": msg}, ensure_ascii=False))
+@@ -560,7 +709,7 @@
+         fail("LIST_FAIL:%s:%s" % (reldir or ".", exc))
+     for name in names:
+         rel = name if not reldir else reldir + "/" + name
+-        if rel == ".ROLLBACK_IN_PROGRESS":
++        if rel == ".ROLLBACK_IN_PROGRESS" and allow_marker and reldir == "":
+             continue
+         fp = os.path.join(absdir, name)
+         try:
+@@ -654,8 +803,9 @@
+ archive_one() { # src subdir
+   local src="$1" sub="$2"
+   local dst="$ARCHIVE_TS/$sub"
++  local allow_marker=0; [[ "$sub" == "run" ]] && allow_marker=1
+   local src_manifest m_rc=0
+-  if src_manifest="$(archive_verification_manifest "$src")"; then m_rc=0; else m_rc=$?; fi
++  if src_manifest="$(archive_verification_manifest "$src" "$allow_marker")"; then m_rc=0; else m_rc=$?; fi
+   if [[ "$m_rc" -ne 0 ]]; then
+     ARCHIVE_FAIL="manifest_src_failed:$sub:$(archive_manifest_error_code "$src_manifest")"
+     return 1
+@@ -673,8 +823,12 @@
+   local cp_rc=0
+   sudo cp -a "$src/." "$dst/" || cp_rc=$?
+   if [[ "$cp_rc" -ne 0 ]]; then ARCHIVE_FAIL="copy_failed:$sub:rc=$cp_rc"; return 1; fi
++  # the rollback-owned marker is not an archived original: exclude it from the archive copy
++  if [[ "$allow_marker" == "1" ]]; then
++    if ! sudo rm -f -- "$dst/.ROLLBACK_IN_PROGRESS"; then ARCHIVE_FAIL="marker_exclude_failed:$sub"; return 1; fi
++  fi
+   local dst_manifest d_rc=0
+-  if dst_manifest="$(archive_verification_manifest "$dst")"; then d_rc=0; else d_rc=$?; fi
++  if dst_manifest="$(archive_verification_manifest "$dst" "$allow_marker")"; then d_rc=0; else d_rc=$?; fi
+   if [[ "$d_rc" -ne 0 ]]; then
+     ARCHIVE_FAIL="manifest_dst_failed:$sub:$(archive_manifest_error_code "$dst_manifest")"
+     return 1
+@@ -712,8 +866,9 @@
+   local content_detail="no pre-failure baseline or listing failed"
+   if [[ "$path_present" == "true" ]]; then
+     if [[ -f "$WORK/orig-$sub.json" ]]; then
+-      local cur cur_rc=0 want
+-      if cur="$(archive_verification_manifest "$src" 2>/dev/null)"; then cur_rc=0; else cur_rc=$?; fi
++      local cur cur_rc=0 want allow_marker=0
++      [[ "$sub" == "run" ]] && allow_marker=1
++      if cur="$(archive_verification_manifest "$src" "$allow_marker" 2>/dev/null)"; then cur_rc=0; else cur_rc=$?; fi
+       want="$(cat "$WORK/orig-$sub.json" 2>/dev/null || true)"
+       if [[ "$cur_rc" -eq 0 && -n "$cur" && "$cur" == "$want" ]]; then
+         content_state="ORIGINAL_CONTENT_VERIFIED"
+@@ -882,11 +1037,14 @@
+ # 7) remove network policy (only if this apply created the table)
+ # ---------------------------------------------------------------------------
+ if is_created_kind "nft_table" "inet iaas_egress"; then
+-  if sudo nft list table inet iaas_egress >/dev/null 2>&1; then
+-    if sudo nft delete table inet iaas_egress; then add_action "7_network" "delete nft table" "inet iaas_egress" "done"; else add_action "7_network" "delete nft table" "inet iaas_egress" "failed"; fi
+-  else
+-    add_action "7_network" "nft table already absent" "inet iaas_egress" "skipped"
+-  fi
++  NST="$(nft_iaas_state)"
++  case "$NST" in
++    PRESENT)
++      if sudo nft delete table inet iaas_egress; then add_action "7_network" "delete nft table" "inet iaas_egress" "done"; else add_action "7_network" "delete nft table" "inet iaas_egress" "failed"; fi
++      ;;
++    ABSENT) add_action "7_network" "nft table already absent" "inet iaas_egress" "skipped" ;;
++    *) add_action "7_network" "nft table state unqueryable (never treated as absent)" "inet iaas_egress" "failed:$NST" ;;
++  esac
+ else
+   add_action "7_network" "preserve pre-existing nft table (not created by this apply)" "inet iaas_egress" "preserved"
+ fi
+@@ -1031,10 +1189,23 @@
+           if [[ "$list_st" == EMPTY* ]]; then
+             # verified empty unarchived dir: marker (if any) + rmdir ONLY
+             if [[ "$local_sub" == "run" ]]; then
+-              if ! sudo rm -f -- "$target/.ROLLBACK_IN_PROGRESS"; then
+-                LISTING_FAILED=1
+-                add_action "8_resources" "originals kept: rollback marker removal failed" "$target" "PRESERVATION_UNVERIFIED"
+-                continue
++              if [[ "$list_st" == "EMPTY:marker" ]]; then
++                # AP-S01 residual: remove ONLY the marker this rollback created
++                # (token + root ownership identity re-checked right before rm)
++                WANT_MARKER_SHA="$(printf '%s\n' "$ROLLBACK_MARKER_TOKEN" | sha256sum | cut -c1-12)"
++                MARKER_ST2="$(marker_probe "$target/.ROLLBACK_IN_PROGRESS")"
++                if [[ "${ROLLBACK_MARKER_CREATED:-0}" != "1" || ( "$MARKER_ST2" != PRESENT:FILE:0:*:root:"$WANT_MARKER_SHA" ) ]]; then
++                  LISTING_FAILED=1
++                  add_action "8_resources" "originals kept: rollback marker identity mismatch (never removed by name only)" "$target" "PRESERVATION_UNVERIFIED:$MARKER_ST2"
++                  continue
++                fi
++              fi
++              if [[ "$list_st" == "EMPTY:marker" ]]; then
++                if ! sudo rm -f -- "$target/.ROLLBACK_IN_PROGRESS"; then
++                  LISTING_FAILED=1
++                  add_action "8_resources" "originals kept: rollback marker removal failed" "$target" "PRESERVATION_UNVERIFIED"
++                  continue
++                fi
+               fi
+             fi
+             if ! resource_identity_ok "$target" "$owner" "$group" "$mode"; then
+@@ -1072,7 +1243,8 @@
+         # archived manifest exactly before any deletion
+         cur_rc=0
+         set +e
+-        cur_m="$(archive_verification_manifest "$target")"
++        allow_cur=0; [[ "$target" == "$RUN_ROOT" ]] && allow_cur=1
++        cur_m="$(archive_verification_manifest "$target" "$allow_cur")"
+         cur_rc=$?
+         set -e
+         if [[ "$cur_rc" -ne 0 ]]; then
+@@ -1177,11 +1349,14 @@
+ REMAIN="$(audit_procs)"
+ if [[ "$REMAIN" -eq 0 ]]; then add_check "processes_absent_after_cleanup" "true" "none"; else add_check "processes_absent_after_cleanup" "false" "count=$REMAIN"; any_crit; fi
+ 
+-if sudo nft list table inet iaas_egress >/dev/null 2>&1; then
+-  if is_created_kind "nft_table" "inet iaas_egress"; then add_check "nft_table_absent" "false" "created table still present"; any_crit; else add_check "nft_table_absent" "true" "pre-existing table preserved"; fi
+-else
+-  add_check "nft_table_absent" "true" "table absent"
+-fi
++NST="$(nft_iaas_state)"
++case "$NST" in
++  PRESENT)
++    if is_created_kind "nft_table" "inet iaas_egress"; then add_check "nft_table_absent" "false" "created table still present"; any_crit; else add_check "nft_table_absent" "true" "pre-existing table preserved"; fi
++    ;;
++  ABSENT) add_check "nft_table_absent" "true" "table absent (confirmed)" ;;
++  *) add_check "nft_table_absent" "false" "state unqueryable: $NST (never treated as absent)"; any_crit ;;
++esac
+ 
+ # EB-P01: post-state verification reads every protected path via the privileged
+ # probe; unknown/probe-failed paths are critical failures, never "absent".
+@@ -1287,27 +1462,7 @@
+ # event file was supplied). Mandatory recovery above already ran regardless of
+ # the deadline; an unconfirmed child termination prevents a VERIFIED claim.
+ if [[ -n "$WATCHDOG_EVENT" ]]; then
+-  WD_CHECK="$(python3 - "$WATCHDOG_EVENT" <<'PY'
+-import json, sys
+-p = sys.argv[1]
+-try:
+-    d = json.load(open(p, encoding="utf-8"))
+-except Exception as exc:
+-    print("INVALID:%s" % str(exc)[:120]); sys.exit(0)
+-if not isinstance(d, dict) or d.get("schema") != "iaas.env_boundary.watchdog_event.1":
+-    print("INVALID:SCHEMA"); sys.exit(0)
+-if (d.get("triggered") is True and d.get("all_terminated") is True
+-        and d.get("termination_confirmed") is True
+-        and isinstance(d.get("mutation_stopped_at_epoch_ms"), int)):
+-    print("CONFIRMED:triggered_ms=%s stopped_ms=%s deadline_ms=%s targets=%d" % (
+-        d.get("watchdog_triggered_at_epoch_ms"), d.get("mutation_stopped_at_epoch_ms"),
+-        d.get("deadline_at_epoch_ms"), len(d.get("targets", []))))
+-else:
+-    print("UNCONFIRMED:all_terminated=%r termination_confirmed=%r mutation_stopped=%r triggered=%r" % (
+-        d.get("all_terminated"), d.get("termination_confirmed"),
+-        d.get("mutation_stopped_at_epoch_ms"), d.get("triggered")))
+-PY
+-)"
++  WD_CHECK="$(watchdog_event_check "$WATCHDOG_EVENT")"
+   case "$WD_CHECK" in
+     CONFIRMED:*)
+       add_check "watchdog_event_valid" "true" "watchdog event parsed (apply_started/deadline/triggered/mutation_stopped timestamps recorded separately from recovery)"

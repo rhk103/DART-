@@ -1,0 +1,577 @@
+{
+  "schema": "iaas.sensitive_scan.5",
+  "case_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R6R9-01",
+  "work_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R6R9-01",
+  "scanned_at_kst": "2027-01-02T12:19:14+09:00",
+  "result": "PASS_0_HITS",
+  "total_hits": 0,
+  "patterns_checked": [
+    "aws_access_key",
+    "github_token",
+    "slack_token",
+    "openai_style_key",
+    "google_api_key",
+    "bearer_token",
+    "jwt_token",
+    "private_key_block",
+    "password_assignment",
+    "secret_value_assignment",
+    "db_url_with_credentials",
+    "email_address",
+    "kr_mobile_phone",
+    "resident_id_pattern",
+    "credit_card_pattern",
+    "ipv4_literal",
+    "cloud_metadata_endpoint",
+    "ssh_login_prefix",
+    "company_code_label",
+    "stock_code_label"
+  ],
+  "patterns_checked_count": 20,
+  "pattern_boolean_check": {
+    "aws_access_key": false,
+    "github_token": false,
+    "slack_token": false,
+    "openai_style_key": false,
+    "google_api_key": false,
+    "bearer_token": false,
+    "jwt_token": false,
+    "private_key_block": false,
+    "password_assignment": false,
+    "secret_value_assignment": false,
+    "db_url_with_credentials": false,
+    "email_address": false,
+    "kr_mobile_phone": false,
+    "resident_id_pattern": false,
+    "credit_card_pattern": false,
+    "ipv4_literal": false,
+    "cloud_metadata_endpoint": false,
+    "ssh_login_prefix": false,
+    "company_code_label": false,
+    "stock_code_label": false
+  },
+  "pattern_boolean_key_count": 20,
+  "pattern_count_boolean_keys_one_to_one": true,
+  "pattern_note": "정규식 본문은 게시 파일에 민감 리터럴(호스트 IP 등)을 남기지 않기 위해 매니페스트에 수록하지 않음. 20종 패턴 이름 = pattern_boolean_check 키 20개와 1:1 대응(모두 false = 0건).",
+  "custom_checks_checked": [
+    "systemd_private_raw_scope_id",
+    "ocid_literal",
+    "ssh_private_key_marker",
+    "ssh_public_key_marker",
+    "authorized_keys_path_value",
+    "machine_id_hex_value_assignment",
+    "raw_hostname_readout"
+  ],
+  "custom_checks_count": 7,
+  "custom_checks_boolean": {
+    "systemd_private_raw_scope_id": false,
+    "ocid_literal": false,
+    "ssh_private_key_marker": false,
+    "ssh_public_key_marker": false,
+    "authorized_keys_path_value": false,
+    "machine_id_hex_value_assignment": false,
+    "raw_hostname_readout": false
+  },
+  "custom_checks_note": "OS-VAL R1~R5 패키지 추가 검사: 원문 systemd-private 스코프 32-hex, OCID, SSH 키 마커, authorized_keys 경로 값, machine-id 16진 원문 대입, 원문 호스트명 리터럴. 모두 false = 0건. machine_id_hex_value_assignment는 테스트 하네스의 합성 상수(0123456789abcdef 반복)만 면제한다.",
+  "scope_note": "이 스캔은 OS-VAL-R6R9-01 패키지 전체(패치 스크립트·테스트 하네스·결과 JSON 사본·로그·문서·diff)에 한정된다. 'iaas-osval-01'은 브리프의 대상 VM 라벨(파일명·문서 표기)이며 호스트명 원문 판독값이 아니다. 테스트의 합성 주소·합성 machine-id는 코드에서 정수/고정 문자열로 조립되며 실제 값이 아니다. 실제 감사 입력·운영 DB·실제 인증정보는 스캔 대상이 아니다.",
+  "redactions_in_this_package": [
+    {
+      "file": "evidence/* (VM raw outputs) and iaas-osval-01-r6r9-result-20270102.json",
+      "redaction": "IPv4 literals -> 0xC0000255 (synthetic TEST-NET-1) / <loopback-v4> / <any-v4>; systemd-private-<32hex>- -> systemd-private-<id-redacted>-; 13-digit epoch-ms integers -> <epoch_ms_redacted> (ISO timestamps kept); full host id iaas-host-v1-<32hex> -> iaas-host-v1-<host-id-redacted> in evidence copies (24-char prefixes kept in summaries)",
+      "note": "raw VM evidence tar stays only in the local work dir (not published); sanitized copies are in evidence/. No raw machine-id, SSH key, IP, token or real credential is included."
+    }
+  ],
+  "excluded_files": [
+    {
+      "file": "05-SENSITIVE-SCAN.json",
+      "reason": "스캔 결과 매니페스트 자신"
+    },
+    {
+      "file": "SHA256SUMS.txt",
+      "reason": "스캔 후 생성되는 체크섬 목록"
+    }
+  ],
+  "content_policy": [
+    "IP 주소 리터럴·토큰·API 키·비밀번호·이메일·실명·계정 ID·OCID·원문 machine-id·호스트명 미수록",
+    "실제 개인키·인증정보·원본 스크린샷 미포함(임시 테스트 키는 실행 종료 시 삭제)",
+    "D-03 본선 코드·결과·감사 자료 미혼합(d03_mixed=false)",
+    "제품 저장소 rhk103/dart 쓰기 0회(감사자료 전용 rhk103/DART-만 게시)"
+  ],
+  "scanned_files": [
+    {
+      "file": "00-CASE-MANIFEST.json",
+      "bytes": 7988,
+      "sha256": "d27084235fc0cba6ac45784755ecf98906ea30bcbb3e842eca177d301f1d5235",
+      "hits": []
+    },
+    {
+      "file": "01-AUDIT-REQUEST.md",
+      "bytes": 12790,
+      "sha256": "053b112844040f57c81f4313d7695618e381362dac4a27d4dfbf51d3d1aa28f5",
+      "hits": []
+    },
+    {
+      "file": "02-SCRIPTS-R6R9-PATCHED/ARTIFACT-MANIFEST.sha256",
+      "bytes": 879,
+      "sha256": "566e4082ab86210f1383a72a3e85779b9f866e9011e7febd851de62be8cadccd",
+      "hits": []
+    },
+    {
+      "file": "02-SCRIPTS-R6R9-PATCHED/README.md",
+      "bytes": 14509,
+      "sha256": "88a79259eb8a54650d92f9e6aef82fe908dec0d2ab6369fe74a1fc875edaafb8",
+      "hits": []
+    },
+    {
+      "file": "02-SCRIPTS-R6R9-PATCHED/apply-option-b.sh",
+      "bytes": 70110,
+      "sha256": "b7f228ec623d60003da5bdce12d4f3f47262a8a2f1d4d2d2f8ec65c9e7b933c4",
+      "hits": []
+    },
+    {
+      "file": "02-SCRIPTS-R6R9-PATCHED/egress-allowlist.conf.template",
+      "bytes": 936,
+      "sha256": "59c47cc313e84f04dfcc0cfd1b2d75646c8adec5397a9dd5d2e8de0db296444f",
+      "hits": []
+    },
+    {
+      "file": "02-SCRIPTS-R6R9-PATCHED/expected-ids.manifest.json",
+      "bytes": 2528,
+      "sha256": "493dd37ace3c185d5a40c9dcb10dc1abbf89793735b5fa07f482b61cb001e3cc",
+      "hits": []
+    },
+    {
+      "file": "02-SCRIPTS-R6R9-PATCHED/hk-decision.schema.json",
+      "bytes": 6212,
+      "sha256": "57b33016dc5c2a87e89b2d36b67fac5289df7dfa9a201a6f4b84463b10b63175",
+      "hits": []
+    },
+    {
+      "file": "02-SCRIPTS-R6R9-PATCHED/iaas-collector.py",
+      "bytes": 51718,
+      "sha256": "b019b690766c5814fd20b6daef044784cf0e20905bbf9e0ff11aaec50b2ab8ce",
+      "hits": []
+    },
+    {
+      "file": "02-SCRIPTS-R6R9-PATCHED/iaas-egress-allow.sh",
+      "bytes": 20321,
+      "sha256": "7ffb00173dbace28f7b93b20f692dcffef3b8990f1f78e90225608b5c7b3bafc",
+      "hits": []
+    },
+    {
+      "file": "02-SCRIPTS-R6R9-PATCHED/rollback.sh",
+      "bytes": 70753,
+      "sha256": "60a00744ea29ce92cdfd19a9a8d3fc0acc4cbf9b4b4aedaecf4b1f49c76a7d2e",
+      "hits": []
+    },
+    {
+      "file": "02-SCRIPTS-R6R9-PATCHED/run-isolated-audit.sh",
+      "bytes": 18814,
+      "sha256": "c6d54324ca9b66cbfdea9e07846a17e2bdfa0f0a1bb51109bdbcaff09cd9e94f",
+      "hits": []
+    },
+    {
+      "file": "02-SCRIPTS-R6R9-PATCHED/sudoers-iaas-audit",
+      "bytes": 1570,
+      "sha256": "224c3aa59de46399b8f002f6fb7be92e9129a4582af42b551028732d203c076c",
+      "hits": []
+    },
+    {
+      "file": "02-SCRIPTS-R6R9-PATCHED/verify-boundary-negatives.sh",
+      "bytes": 38645,
+      "sha256": "fbeff26008f19e1b3a89e9dc90d420c677ce71a437311a13d27148e857eaaf56",
+      "hits": []
+    },
+    {
+      "file": "02-SCRIPTS-R6R9-PATCHED/verify-hk-decision.sh",
+      "bytes": 33504,
+      "sha256": "6996a64056b669470cba4a95032fa951ffdc07f463242f19a385af3b09f28334",
+      "hits": []
+    },
+    {
+      "file": "03-F3-R6R9-SCRIPTS.diff",
+      "bytes": 38357,
+      "sha256": "07e5cb6c1f9a15e61dd4c38d3afd580b740607c8c8340f8a250aafe4377a8d22",
+      "hits": []
+    },
+    {
+      "file": "04-TESTS-DIFF.patch",
+      "bytes": 33144,
+      "sha256": "7d96ef8a6bc29a5f8921d4817a7a381bbd03bcad2d03f4c4a818e5ec6d8ab768",
+      "hits": []
+    },
+    {
+      "file": "07-REAL-LINUX-PERMISSION-TEST-PROCEDURE.md",
+      "bytes": 43495,
+      "sha256": "6c58f1b1de343de7de3131c61600dac6b943846999799ae355fe0ced2eeaa383",
+      "hits": []
+    },
+    {
+      "file": "evidence/cleanup_sanitized.json",
+      "bytes": 8578,
+      "sha256": "94adedd1512c03f2fad227ddd28c3da46ff2ee71de37c37e7ede0288f9a720a4",
+      "hits": []
+    },
+    {
+      "file": "evidence/f2check_sanitized.json",
+      "bytes": 1441,
+      "sha256": "e06a974a543ed280442d7f2d6d30d6015988f6c8c82821af779e3899b92d601f",
+      "hits": []
+    },
+    {
+      "file": "evidence/f3_sanitized.json",
+      "bytes": 3388,
+      "sha256": "c0b313451104a2d620e0058c4864b745b4cf0dec85bf0e90cfbcbbb360a94d7f",
+      "hits": []
+    },
+    {
+      "file": "evidence/install_sanitized.json",
+      "bytes": 36207,
+      "sha256": "8b7e022105245b6a123988fbece5e3ea30c11a673863d278200618053d3a7572",
+      "hits": []
+    },
+    {
+      "file": "evidence/postflight_result_sanitized.json",
+      "bytes": 5790,
+      "sha256": "e359cc5a51f1bee48ee874a8b3072c3a241fdb92f7d7d22821ad7ffb25d6ce0e",
+      "hits": []
+    },
+    {
+      "file": "evidence/precheck_sanitized.json",
+      "bytes": 6447,
+      "sha256": "8aec7245a89136c769f91eb5eefdf4efd7488784059d35ee2d41c59e3f61b8bd",
+      "hits": []
+    },
+    {
+      "file": "evidence/preflight_pre_sanitized.json",
+      "bytes": 5789,
+      "sha256": "cc4e0cd814d077bcf025a139855c5bfdb7ff5b1626b4013ae86a204e87715e33",
+      "hits": []
+    },
+    {
+      "file": "evidence/r6r7r8_sanitized.json",
+      "bytes": 14134,
+      "sha256": "86f915dad1b74595c4e588f9ecd17c7a780644e95bf95b39826fc87e558c22d9",
+      "hits": []
+    },
+    {
+      "file": "evidence/r9_sanitized.json",
+      "bytes": 11741,
+      "sha256": "8478cc4bb0b199681bc2c16c5380b05e41c08147d53e501e70578710322e7093",
+      "hits": []
+    },
+    {
+      "file": "evidence/rollback_sanitized.json",
+      "bytes": 34820,
+      "sha256": "7290af0d8934f09f5a6bfaae7e7c274b4dc0d5793fbe12384370ac8f246ad586",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/srv/iaas/intake/EVT-OSVAL-R6R9-0001.json",
+      "bytes": 1310,
+      "sha256": "0ba5e2bd38e75325fa5a1b9c59bcd73eaef6a4336caff819d2d0738b53266c14",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/srv/iaas/intake/EVT-OSVAL-R6R9-0002.json",
+      "bytes": 1310,
+      "sha256": "e80876707dc31058db98c14c810d936996dfef9777075bca1820c76ec2ea9728",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-decisions/consumed/HK-DEC-20270102-8601.consumed.json",
+      "bytes": 577,
+      "sha256": "67f9ed8686e82e69a1376a96ff7d9c5e54bba228806b13ae26010742b36e2b12",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/IAAS-FIELD-ENV-BOUNDARY-01.jsonl",
+      "bytes": 1477,
+      "sha256": "f5d267b6e7e17d814f670a9aa047b2cf408b96e8f714953e8cddb3701229fd71",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/prestate/apply-report-EXEC-OSVAL-R6R9-APPLY-0001.json",
+      "bytes": 7521,
+      "sha256": "b5e544af555c43db9477d63df21436d51c5de6c495a4afdeb9f1f7bf12ff80df",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/prestate/prestate-EXEC-OSVAL-R6R9-APPLY-0001.json",
+      "bytes": 7203,
+      "sha256": "c34e2d1773b4e5be51714c735da7249bf816c727dd11febc451a768e2068b4d2",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/etc-iaas/egress-allowlist.conf",
+      "bytes": 936,
+      "sha256": "59c47cc313e84f04dfcc0cfd1b2d75646c8adec5397a9dd5d2e8de0db296444f",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/neg-client-authro-121628/run-meta.json",
+      "bytes": 596,
+      "sha256": "4a6643904fc77b9a2dc6784cbbe723757275713032ce8ec7776b268355d2f510",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/neg-client-block-121628/run-meta.json",
+      "bytes": 600,
+      "sha256": "51f65b3f7128730e55c60a86d9dca3ba46dd27cd92a884b9b9c4b6e58d5c24e3",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/neg-client-dns-121628/run-meta.json",
+      "bytes": 598,
+      "sha256": "1f7fd4e94dbaa18519c5ed309dccd8c6de00a9be99d2d7d2d6818f89dce68f38",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/neg-client-lo-121628/run-meta.json",
+      "bytes": 597,
+      "sha256": "54dabb863c0508b83c0f35e54e0d9ce14ae68873e777da97e430bebccc077584",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/neg-client-nodart-121628/run-meta.json",
+      "bytes": 596,
+      "sha256": "1b1809d2f9dc4a3b70e1ce82cc68a14bbbb1fe8914fd21e264412120115ec46f",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/neg-tool-inro-121628/run-meta.json",
+      "bytes": 552,
+      "sha256": "b7e4803a479f381e160a0af4d86e83d00caf99a2ea4b38722dda2d425453884a",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/neg-tool-net-121628/run-meta.json",
+      "bytes": 551,
+      "sha256": "ed2eb14cc38e0a30252c1065e67ad6eba5a25182ed8523112313b6cbe0905de5",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/neg-tool-noauth-121628/run-meta.json",
+      "bytes": 554,
+      "sha256": "8fa49660be43c4e347692e0d2d88a2e8e95ce2e9e4b727d29322e5282de913b1",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/neg-tool-nocred-121628/run-meta.json",
+      "bytes": 554,
+      "sha256": "898c3f7613460d87b21b7b72d4c94078d339e95b607877dd61c7076d145c3d90",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/neg-tool-nodart-121628/run-meta.json",
+      "bytes": 554,
+      "sha256": "76abbc2f8f6346fb65c4ccc481e5aa64777e197e88c79509544247948b33c4f3",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/neg-tool-nosudo-121628/run-meta.json",
+      "bytes": 554,
+      "sha256": "aa919a096c8ec9286d28fcdbf9dd9eaf82a2c34efec6c9ae2d2559b5eb9557af",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/neg-tool-rw-121628/run-meta.json",
+      "bytes": 550,
+      "sha256": "72ed6562747450a91b18af85366000ee25ec2ce2ed39368c37fb1f658a04e583",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/negative-checks-build-20270102T030958Z.json",
+      "bytes": 5507,
+      "sha256": "59aea568402fbb935cdc1187540aeec4350b68b487fc72453b162156971b0fef",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/verify-input-20270102T030959Z-121628/connect_probe.py",
+      "bytes": 1684,
+      "sha256": "e71ca516802747f6314d85929cfe67bc738dec6470300250b6a7940362a2cd48",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/verify-input-20270102T030959Z-121628/dns_probe.py",
+      "bytes": 757,
+      "sha256": "b7b48f693598efa9214bfd5331afdb2614aa2ab97e794ed6491156b9947ae843",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/verify-input-20270102T030959Z-121628/hosts_probe.py",
+      "bytes": 528,
+      "sha256": "8a214de0927129bc83adf1d3af537cd748852241894922167e0a989a1ad283df",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/verify-input-20270102T030959Z-121628/probe.txt",
+      "bytes": 55,
+      "sha256": "a87f88aecd5cff477cb622af0a2c9100f326c8379faac6a1768a1a7c88b3b0b1",
+      "hits": []
+    },
+    {
+      "file": "evidence/vm_evidence/var/lib/iaas-evidence/rollback-archive/20270102T031043Z/run/verify-results-build-20270102T030959Z-121628.ndjson",
+      "bytes": 2689,
+      "sha256": "4450473db9c33c497286cdc42ce724cc64c87c7f88bed95fb96630b96541642d",
+      "hits": []
+    },
+    {
+      "file": "iaas-osval-01-r6r9-result-20270102.json",
+      "bytes": 18526,
+      "sha256": "4c01730b1c68382cb18d55be4da882dead6eefee2d9048626f8aca33e6058da6",
+      "hits": []
+    },
+    {
+      "file": "logs/results.json",
+      "bytes": 48431,
+      "sha256": "58c6b934d208bd180a44c895f1095c86155d21b91a25e27490249156149d8b7e",
+      "hits": []
+    },
+    {
+      "file": "logs/syntax-check.log",
+      "bytes": 1830,
+      "sha256": "767d42b2557f89a04308120c693098a1a8650aef65716b97726e12b03fbe0fd4",
+      "hits": []
+    },
+    {
+      "file": "logs/test-run.log",
+      "bytes": 35162,
+      "sha256": "324fcb9bf2bdbeaba9bf95bb40d0a41717c2749e6d7d8b3d7fa2f35922cc0a86",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n01_result_integrity.py",
+      "bytes": 19857,
+      "sha256": "b767102b023c486bffa6fb55e0ea1257d0b8eb32eba773bd1d16d843ac1dd92a",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n02_authority.py",
+      "bytes": 20494,
+      "sha256": "291c642762457cea6a3f9b3b76be9ed46b9e7ac9b961f7eaeff0d7c624c3b00b",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n03_isolation.py",
+      "bytes": 17798,
+      "sha256": "1899982d83d36cc4b2cb10fe78b8208809d84fd57b90f59241c3cbe916eaba52",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n04_permissions_contract.py",
+      "bytes": 15889,
+      "sha256": "7870f9180453f2a3c9fbc660f22b375b79aafad060b5181e135696fc9fb66ee1",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n05_apply_rollback.py",
+      "bytes": 19424,
+      "sha256": "db5717aed0780717cb595c9c815ddbd4c5f8b7f8a68605b88077a5f6f4d07dcb",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n06_evidence.py",
+      "bytes": 25662,
+      "sha256": "14864f00cf83cad1ba7d8bd4795afd468b3a768b92c8f7800f527c5f54d012b5",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n07_patch01.py",
+      "bytes": 40340,
+      "sha256": "e2715b067acf6e11d6315e99d3d2f48a02324e00c6fa6c9f5b99dad905cb95b0",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n08_integrated.py",
+      "bytes": 13942,
+      "sha256": "679a787653484aec3734f8c3a40c91d142f13fc1c5be2c5f55fb13fea887fb6e",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n09_apply_prep01_eb_p01.py",
+      "bytes": 19684,
+      "sha256": "0be20f27783eae787f47d075fbaa73e269b826ab7e55bfc3fea8ee02f8250f93",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n10_apply_prep01_eb_p02.py",
+      "bytes": 17937,
+      "sha256": "fbf725e6dcc56481e9731022da67754d147743d3f0ae8e10f977b9a92c920c7c",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n11_apply_prep01_eb_p03.py",
+      "bytes": 18201,
+      "sha256": "de7828007c216c29d8bcdd63ec504d632ee4412f9c01fb954b4553bef8d5b246",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n12_os_val_prep_ap_s.py",
+      "bytes": 24613,
+      "sha256": "971071b9f5e4c07abcbbdf4198c26b8dd9ecc8375333e68dbeebc575cd2d7c0a",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n13_osval_r1r5_f1_f3.py",
+      "bytes": 18616,
+      "sha256": "fc5ae0ba43dfcc0fe8e7bf517673ce8e715eb0af4d6acf88a0c62327f940b829",
+      "hits": []
+    },
+    {
+      "file": "tests/cases/test_n14_osval_r6r9_safety.py",
+      "bytes": 18171,
+      "sha256": "dd289f6187c19471371030381a17183b65321aec997d58b868fbb4769e7e2cfa",
+      "hits": []
+    },
+    {
+      "file": "tests/run_tests.py",
+      "bytes": 6515,
+      "sha256": "2bbb5fd26e1710320dba4b937c0d89ff4a63940216ee4a0ea0f032553b42b09f",
+      "hits": []
+    },
+    {
+      "file": "tests/tools/ed25519_sshsig.py",
+      "bytes": 6698,
+      "sha256": "974d5a796072db8626cf764004e15b14c10d48a67332fa94c85469fae12e0ff8",
+      "hits": []
+    },
+    {
+      "file": "tests/tools/fake-bwrap.py",
+      "bytes": 7146,
+      "sha256": "5ed0c3ce94325a27542f75406ead967b1eab0bb7c85253d008689d3793b4d1c9",
+      "hits": []
+    },
+    {
+      "file": "tests/tools/fakesys.py",
+      "bytes": 43443,
+      "sha256": "b93f3548651495b292699e479d2326c9a0c0b791626230fa2edc3022539aebfd",
+      "hits": []
+    },
+    {
+      "file": "tests/tools/harness.py",
+      "bytes": 29341,
+      "sha256": "3810a4e7154cf3b3d9748c98299f50f43bbe2b16bd871a3c55026a75cbb184eb",
+      "hits": []
+    },
+    {
+      "file": "tests/tools/sensitive_scan.py",
+      "bytes": 6238,
+      "sha256": "4d8844ff1c0f88325ee03be74b93df056356a8a1def9db8f92fc6f07b62ecfe5",
+      "hits": []
+    },
+    {
+      "file": "tests/tools/sensitive_scan_r1r5.py",
+      "bytes": 9271,
+      "sha256": "44f31a403ecd29cfaedf1d3b6ecebf07b14e33674347542b448f43ca10d969df",
+      "hits": []
+    },
+    {
+      "file": "tests/tools/ssh-keygen",
+      "bytes": 320,
+      "sha256": "4a82622eccba683d4bbf1a8e00767dfff1af7bb90afed8dcf2a0ea1f601962e0",
+      "hits": []
+    }
+  ],
+  "scanned_files_count": 79
+}
