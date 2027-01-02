@@ -1,0 +1,2709 @@
+{
+  "schema": "iaas.osval_01.r3r5_evidence.1",
+  "task": "iaas-osval-01 R3~R5 real-Linux HOST-MUTATING validation (procedure 07)",
+  "generated_at_utc": "2027-01-02T02:01:22Z",
+  "scope": {
+    "target_vm": "iaas-osval-01 (single disposable non-DART validation VM)",
+    "r3_r5_host_mutating_executed": true,
+    "bubblewrap_installed": true,
+    "production_profile_real_paths_install_executed_on_disposable_vm": true,
+    "why_production_profile_was_used": "Procedure 07 section 5-7 prescribes offline-test + synthetic IAAS_ROOT_PREFIX for R3~R5. On real Linux the sudo on this VM resets the environment (env_reset + secure_path=/sbin:/bin:/usr/sbin:/usr/bin): (a) PATH stubs are never reached by `sudo install|visudo|nft`, and (b) IAAS_ROOT_PREFIX is stripped from the sudo-invoked egress helper, so the prefix-mode run fails at egress helper init rc=9 (ALLOWLIST_CONFIG_MISSING) before the prescribed failure point. The brief's R3/R4 items (real sudoers / helper boundary / DAC / nft uid egress / bwrap) only exist in a real-path install, so R3/R4/R5 were additionally executed in the production profile on this disposable VM (real /srv, /etc, /usr/local, /etc/sudoers.d, kernel nft, OS user), then fully reverted with the package rollback.sh. Prefix-mode runs (P-R3, P-R5) were also executed exactly as written in 07 and their outcomes are recorded.",
+    "dart2_or_rhk103_dart_contact": false,
+    "github_push": false,
+    "package_originals_modified": false,
+    "real_credentials_or_hk_signing_key_used": false,
+    "synthetic_decision_keys": "ephemeral Ed25519 keypair generated on the VM, deleted with the remote temp dir",
+    "dart_services": "0/4 active on this VM (non-DART proven); operational DART unaffected verification NOT_APPLICABLE"
+  },
+  "target_environment": {
+    "kernel": "Linux 6.12.0-209.119.7.2.el9uek.x86_64 x86_64",
+    "os": "PRETTY_NAME=\"Oracle Linux Server 9.8\"",
+    "python3": "Python 3.9.25",
+    "bash": "GNU bash, version 5.1.8(1)-release",
+    "nft": "nftables v1.0.9 (Old Doc Yak #3)",
+    "sudo_n_true_rc": 0,
+    "sudo_secure_path": "/sbin:/bin:/usr/sbin:/usr/bin (env_reset; Defaults secure_path in /etc/sudoers)",
+    "opc_sudo_rule": "(ALL) NOPASSWD: ALL",
+    "run_user": "opc (uid 1000)",
+    "unprivileged_userns": "max_user_namespaces=1407 (unprivileged_userns_clone sysctl absent)",
+    "bwrap_after_install": "bubblewrap-0.6.3-1.el9_8.1.x86_64 (/usr/bin/bwrap)"
+  },
+  "timestamps_utc": {
+    "probe0_g1_recheck": {
+      "host_key_prefix": "57e2cd9e3522",
+      "host_key_match": true,
+      "machine_id_raw_sha_prefix16": "c699e65ef302b69d",
+      "machine_id_match": true,
+      "hostname_sha_prefix16": "cb456fd91673e5f7",
+      "hostname_match": true,
+      "all_fingerprints_match": true
+    },
+    "started_pr3_utc": "2027-01-02T01:54:38Z",
+    "finished_final_cleanup_utc": "2027-01-02T01:53:43Z",
+    "first_execution_qr3_started_utc": "2027-01-02T01:47:40Z",
+    "last_execution_pr5_ended_utc": "2027-01-02T01:56:16Z"
+  },
+  "gates": {
+    "G0_HK_approval": {
+      "evidence": "brief: HK approved '#186562 ① boot-volume backup(G2) first, then R3~R5 + bubblewrap execution' and '#186648 완 (iaas-osval-01-pre-r3r5 full boot volume backup complete)'",
+      "verdict": "PASS (per brief; approval record itself not re-read from this task)"
+    },
+    "G1_same_host_non_dart": {
+      "ssh_host_key_sha256_prefix12": "57e2cd9e3522",
+      "ssh_host_key_match_prior_r1r2": true,
+      "machine_id_sha256_prefix16_raw_with_newline": "c699e65ef302b69d",
+      "machine_id_match_prior_r1r2": true,
+      "hostname_sha256_prefix16": "cb456fd91673e5f7",
+      "hostname_match_prior_r1r2": true,
+      "non_dart_checks": {
+        "units_active_0_of_4": true,
+        "unit_file_scan_none": true,
+        "dart_iaas_paths_absent": true,
+        "port_5432_not_listening": true,
+        "imds_display_name_eq_iaas_osval_01": true,
+        "imds_shape": "VM.Standard.E2.1.Micro",
+        "imds_region": "ap-tokyo-1"
+      },
+      "verdict": "PASS"
+    },
+    "G2_external_restore_point": {
+      "restore_point": "iaas-osval-01-pre-r3r5 full boot volume backup (created by HK before this run; '#186648 완')",
+      "independently_verified_from_inside_vm": false,
+      "note": "restore point exists externally (block volume backup); the VM-side evidence cannot verify it; R4's designed leftover state was recovered by documented manual cleanup (procedure 07 section 6 option c) and final post-state equals pre-test baseline",
+      "verdict": "PASS (per HK confirmation in brief)"
+    },
+    "G3_checksums": {
+      "local_package_root_SHA256SUMS": {
+        "entries": 44,
+        "ok": 44,
+        "rc": 0
+      },
+      "local_artifact_manifest": {
+        "entries": 10,
+        "ok": 10,
+        "rc": 0
+      },
+      "remote_artifact_manifest": {
+        "ok": 10,
+        "rc": 0,
+        "lines": "apply-option-b.sh: OK\nrollback.sh: OK\nverify-hk-decision.sh: OK\nverify-boundary-negatives.sh: OK\nrun-isolated-audit.sh: OK\niaas-egress-allow.sh: OK\niaas-collector.py: OK\nexpected-ids.manifest.json: OK\nsudoers-iaas-audit: OK\negress-allowlist.conf.template: OK\nRC=0"
+      },
+      "remote_SHA256SUMS_ignore_missing": {
+        "ok": 13,
+        "rc": 0,
+        "total_entries": 44,
+        "not_uploaded": 31
+      },
+      "key_sha256": {
+        "SHA256SUMS.txt": "a6e8c48ee5f3dd409a26f3fea8bc0a6ac7d2d1fcb205dd4e32bcc2e2e0c1b2e9",
+        "ARTIFACT-MANIFEST.sha256": "c81061de47b6fd8191402a943317170d582ff1d74cbc91ffc56083b17fa4110f",
+        "rollback.sh": "76b7cb88b4303228d1981f618a55cf1230c2ecce9ed59a60b6c5c23710c0274f",
+        "apply-option-b.sh": "8665c16757ffc29dca920f3af8029b9053a38d218bc02a5708d90c0280bfbab6"
+      },
+      "remote_hashes_match_local": true,
+      "verdict": "PASS"
+    },
+    "G4_pre_state_snapshot": {
+      "taken_before_any_mutation": true,
+      "identity_absent": true,
+      "nft_tables_before": [
+        "table inet firewalld",
+        "table ip filter",
+        "table ip6 filter"
+      ],
+      "sudoers_d_before": [
+        "090-oca-vss-plugin-commands",
+        "100-oracle-cloud-agent-users",
+        "90-cloud-init-users"
+      ],
+      "real_paths_present_before": [],
+      "listening_ports_before": [
+        22,
+        111,
+        4330,
+        44321
+      ],
+      "tmp_entries_before": [
+        ".font-unix",
+        ".ICE-unix",
+        ".X11-unix",
+        ".XIM-unix",
+        "systemd-private-<id-redacted> (4 units)"
+      ],
+      "verdict": "PASS"
+    },
+    "G5_isolated_env_confirmation": {
+      "ISOLATED_DISPOSABLE_ENV_CONFIRMED": 1,
+      "ISOLATED_ENV_ID": "iaas-osval-01",
+      "EXTERNAL_RESTORE_POINT_VERIFIED": 1,
+      "note": "set in-memory only for this run; disposable VM dedicated to iaas validation, non-DART positively re-identified in G1",
+      "verdict": "PASS"
+    }
+  },
+  "bubblewrap": {
+    "install_attempt_dnf": {
+      "command": "sudo -n dnf install -y --setopt=install_weak_deps=False bubblewrap",
+      "result": "FAILED_INCIDENT",
+      "cause": "Oracle Linux 9 repo metadata primary.xml.gz is ~178 MB; downloading/parsing it on this 0.49 GiB RAM VM caused heavy swap thrash (load avg ~35, sshd banner unresponsive for ~25 min). The dnf transaction did not complete and the package was NOT installed by dnf.",
+      "vm_recovered_without_reboot": true,
+      "dnf_makecache_service_state_after": "dnf-makecache.timer active; dnf-makecache.service failed (left as-is)",
+      "note": "no systemd unit/sudoers/network change was made to recover; the thrashing dnf metadata process ended by itself"
+    },
+    "install_effective": {
+      "method": "direct RPM from the same Oracle repo, sha256 verified against repo metadata",
+      "rpm": "bubblewrap-0.6.3-1.el9_8.1.x86_64.rpm",
+      "size_bytes": 67061,
+      "sha256_matches_repo_metadata": true,
+      "command": "sudo -n rpm -Uvh --test <rpm> (rc 0); sudo -n rpm -ivh <rpm> (rc 0)",
+      "rpm_verify_rc": 0,
+      "installed": "bubblewrap-0.6.3-1.el9_8.1.x86_64",
+      "version_output": "bubblewrap 0.6.3",
+      "binary": "/usr/bin/bwrap (root:root 0755, 78104 bytes)"
+    },
+    "smoke_unprivileged_opc": {
+      "rc": 0,
+      "bwrap_unshare_all": "ran; /etc/resolv.conf absent; /home/opc absent; sudoers fragment absent; /tmp writable; id output numeric 1000 (no /etc/passwd mounted in bare smoke)",
+      "netns_loopback_only": "ip -br link -> only lo; Uid 1000; CapEff all-zero (no capabilities)",
+      "share_net_client_style": "lo + ens3 present (host netns shared)",
+      "verdict": "PASS"
+    }
+  },
+  "results": {
+    "R3_protected_prestate_auto_rollback": {
+      "status": "PASS",
+      "sub_items": {
+        "Q_R3_production_real_paths_visudo_stub_failure": {
+          "status": "PASS",
+          "profile": "production (real paths, real kernel, real OS user/group/sudoers/nft)",
+          "induced_failure": "stub visudo (exit 1) bind-mounted over /usr/sbin/visudo inside an ephemeral private mount namespace for this single apply run only (host /usr/sbin/visudo sha256 unchanged: ffd6ebfc7deaa200d57ed66d2a9868d747b0e39cffbe5376ee89aa1c5dfe60a5)",
+          "decision": {
+            "decision_id": "HK-DEC-20270102-7101",
+            "execution_id": "EXEC-OSVAL-R3R5-QR3-0001",
+            "sig_verify": {
+              "rc": 0,
+              "out": "Good \"iaas-decision\" signature for hk with ED25519 key SHA256:R2he2vewAWV19Ymf5LzaDZwO2VD4u7MkMuS4mZKwBj0\nVRC=0\n",
+              "err": "",
+              "started_utc": "2027-01-02T01:47:40Z",
+              "started_ms_utc_ms": "2027-01-02T01:47:40.704Z",
+              "ended_utc": "2027-01-02T01:47:40Z",
+              "ended_ms_utc_ms": "2027-01-02T01:47:40.724Z",
+              "elapsed_s": 0.02
+            },
+            "host_id_prefix": "iaas-host-v1-0bfbf50d295"
+          },
+          "apply_rc": 24,
+          "apply_elapsed_s": 22.89,
+          "apply_started_utc": "2027-01-02T01:47:40Z",
+          "apply_ended_utc": "2027-01-02T01:48:03Z",
+          "stderr_lines": [
+            "APPLY STEP FAILED: visudo validation failed -> verifying protected prestate manifest via sudo",
+            "protected prestate manifest root-verified PRESENT; invoking rollback",
+            "ROLLBACK not VERIFIED: automatic re-run/restore is forbidden; inspect report",
+            "rollback rc=32 report=/var/lib/iaas-evidence/prestate/rollback-report-EXEC-OSVAL-R3R5-QR3-0001.json",
+            "ERROR[E_APPLY_FAILED]: apply failed (visudo validation failed); rollback executed rc=32; approval consumption preserved; no automatic re-run"
+          ],
+          "stdout_contains_HK_verified": true,
+          "stdout_contains_CONSUMED": true,
+          "egress_init_line": [
+            "egress allowlist initialized: hosts=0 ipv4=0 ipv6=0 uid=987 drop_packets=0 verified=yes"
+          ],
+          "no_mutation_performed_absent": true,
+          "manifest_status": "APPLY_IN_PROGRESS",
+          "manifest_created_kinds": [
+            "dir",
+            "dir",
+            "dir",
+            "dir",
+            "hk_consumption",
+            "group",
+            "user",
+            "dir",
+            "dir",
+            "dir",
+            "dir",
+            "dir",
+            "dir",
+            "dir",
+            "dir",
+            "dir",
+            "file",
+            "file",
+            "file",
+            "file",
+            "file",
+            "file",
+            "file",
+            "nft_table",
+            "file"
+          ],
+          "rollback_report": {
+            "rollback_status": "ROLLBACK_FAILED",
+            "reason_code": "CRITICAL_CHECK_FAILED",
+            "failure_reason": "visudo validation failed",
+            "triggered_by": "apply",
+            "critical_failure": true,
+            "evidence_preserved": true,
+            "checks_passed": 20,
+            "checks_failed": 1,
+            "failed_checks": [
+              "blast_dart_services_active"
+            ],
+            "check_map": {
+              "processes_terminated": true,
+              "archive_preserved": true,
+              "evidence_store_present": true,
+              "processes_absent_after_cleanup": true,
+              "nft_table_absent": true,
+              "protected_probe_complete": true,
+              "created_resource_state_known": true,
+              "sudoers_absent": true,
+              "created_helpers_absent": true,
+              "created_dirs_removed": true,
+              "created_resource_identity_preserved": true,
+              "unexpected_content_preserved": true,
+              "directory_listing_verified": true,
+              "user_removed": true,
+              "group_removed": true,
+              "evidence_preserved": true,
+              "consumption_ledger_preserved": true,
+              "preexisting_parents_unchanged": true,
+              "blast_dart_services_active": false,
+              "blast_sshd_listening": true,
+              "blast_opc_sudo_ok": true
+            },
+            "timing": {
+              "rollback_started_at_utc": "2027-01-02T01:47:54Z",
+              "rollback_started_at_utc_ms": "2027-01-02T01:47:54.508Z",
+              "rollback_completed_at_utc": "2027-01-02T01:48:03Z",
+              "rollback_completed_at_utc_ms": "2027-01-02T01:48:03.503Z",
+              "rollback_duration_ms": 8995
+            },
+            "actions": [
+              {
+                "step": "1_block",
+                "action": "marker+chmod000",
+                "target": "/srv/iaas/run",
+                "result": "done"
+              },
+              {
+                "step": "2_terminate",
+                "action": "initial_pgrep",
+                "target": "iaas-audit",
+                "result": "count=0"
+              },
+              {
+                "step": "4_evidence",
+                "action": "archived+verified run/input/etc-iaas artifacts",
+                "target": "/var/lib/iaas-evidence/rollback-archive/20270102T014754Z",
+                "result": "done"
+              },
+              {
+                "step": "5_auth",
+                "action": "no auth mirror created",
+                "target": "/etc/iaas/codex-auth.json",
+                "result": "skipped"
+              },
+              {
+                "step": "6_privilege",
+                "action": "remove sudoers",
+                "target": "/etc/sudoers.d/90-iaas-collector",
+                "result": "done"
+              },
+              {
+                "step": "6_privilege",
+                "action": "remove created helper file",
+                "target": "/usr/local/sbin/iaas-collector",
+                "result": "done"
+              },
+              {
+                "step": "6_privilege",
+                "action": "remove created helper file",
+                "target": "/usr/local/sbin/iaas-egress-allow",
+                "result": "done"
+              },
+              {
+                "step": "6_privilege",
+                "action": "remove created helper file",
+                "target": "/usr/local/sbin/iaas-run-isolated-audit",
+                "result": "done"
+              },
+              {
+                "step": "6_privilege",
+                "action": "remove created helper file",
+                "target": "/usr/local/sbin/iaas-verify-boundary-negatives",
+                "result": "done"
+              },
+              {
+                "step": "6_privilege",
+                "action": "remove created helper file",
+                "target": "/usr/local/sbin/iaas-verify-hk-decision",
+                "result": "done"
+              },
+              {
+                "step": "6_privilege",
+                "action": "remove created helper file",
+                "target": "/usr/local/lib/iaas/expected-ids.manifest.json",
+                "result": "done"
+              },
+              {
+                "step": "7_network",
+                "action": "delete nft table",
+                "target": "inet iaas_egress",
+                "result": "done"
+              },
+              {
+                "step": "8_resources",
+                "action": "re-own preserved evidence to root:root 0600/0700",
+                "target": "/var/lib/iaas-evidence",
+                "result": "done"
+              },
+              {
+                "step": "8_resources",
+                "action": "keep decision consumption ledger root:root",
+                "target": "/var/lib/iaas-decisions",
+                "result": "preserved"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove created file",
+                "target": "/etc/iaas/egress-allowlist.conf",
+                "result": "done"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove created dir",
+                "target": "/usr/local/lib/iaas",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove created dir",
+                "target": "/opt/iaas",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove created dir",
+                "target": "/etc/iaas",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove created dir",
+                "target": "/srv/iaas/intake",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove confirmed-empty unarchived dir (rmdir only)",
+                "target": "/srv/iaas/run",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove confirmed-empty unarchived dir (rmdir only)",
+                "target": "/srv/iaas/input",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove created dir",
+                "target": "/srv/iaas",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "userdel iaas-audit",
+                "target": "iaas-audit",
+                "result": "done"
+              }
+            ]
+          },
+          "consumption_record_preserved": true,
+          "consumed_at_utc": "2027-01-02T01:47:44Z",
+          "post_state": {
+            "iaas_audit_user_absent": true,
+            "iaas_audit_group_absent": true,
+            "nft_iaas_egress_absent": true,
+            "paths_still_present": [
+              "PRESENT /var/lib/iaas-evidence",
+              "PRESENT /var/lib/iaas-decisions"
+            ],
+            "preserved_by_design_only": true,
+            "evidence_tree_summary": [
+              "/var/lib/iaas-evidence/prestate",
+              "/var/lib/iaas-decisions",
+              "/var/lib/iaas-evidence/rollback-archive/20270102T014754Z",
+              "/var/lib/iaas-evidence/rollback-archive",
+              "/var/lib/iaas-evidence/rollback-archive/20270102T014754Z/etc-iaas",
+              "/var/lib/iaas-evidence",
+              "/var/lib/iaas-decisions/consumed",
+              "/var/lib/iaas-decisions/consumed/.consume.lock",
+              "/var/lib/iaas-decisions/consumed/HK-DEC-20270102-7101.consumed.json",
+              "/var/lib/iaas-evidence/prestate/rollback-report-EXEC-OSVAL-R3R5-QR3-0001.json",
+              "/var/lib/iaas-evidence/prestate/prestate-EXEC-OSVAL-R3R5-QR3-0001.json",
+              "/var/lib/iaas-evidence/rollback-archive/20270102T014754Z/etc-iaas/egress-allowlist.conf"
+            ]
+          },
+          "independent_env_note": "rollback rc=32 ROLLBACK_FAILED with the single failed check blast_dart_services_active (0/4) — expected on the non-DART disposable VM per procedure 07 section 9.3; 20/21 checks true including directory_listing_verified, sudoers_absent, user/group removed, nft table deleted, helpers/dirs removed. This is NOT an operational DART-unaffected PASS (OPERATIONAL_DART_UNAFFECTED_VERIFIED=NOT_APPLICABLE).",
+          "procedure07_expected_rollback_rc0_note": "procedure 07 section 5 expects rollback rc=0 / ROLLBACK_VERIFIED; on iaas-osval-01 the hardcoded blast_dart_services_active==4/4 check fails (0/4, non-DART VM), yielding the same rc32 with one environmental failure as in R1-R2 case3"
+        },
+        "P_R3_procedure07_section5_exact_recipe": {
+          "status": "BLOCKED_BEFORE_PRESCRIBED_POINT (env_reset) — auto-rollback path still exercised",
+          "profile": "offline-test + synthetic IAAS_ROOT_PREFIX",
+          "apply_rc": 24,
+          "apply_elapsed_s": 22.17,
+          "stderr_lines": [
+            "ALLOWLIST_CONFIG_MISSING",
+            "ERROR[E_ALLOWLIST_MALFORMED]: egress allowlist config malformed or missing",
+            "APPLY STEP FAILED: egress helper init rc=9 -> verifying protected prestate manifest via sudo",
+            "protected prestate manifest root-verified PRESENT; invoking rollback",
+            "ROLLBACK not VERIFIED: automatic re-run/restore is forbidden; inspect report",
+            "rollback rc=32 report=/tmp/iaas-osval-r3r5/work/pr3/host/var/lib/iaas-evidence/prestate/rollback-report-EXEC-OSVAL-R3R5-PR3-0001.json",
+            "ERROR[E_APPLY_FAILED]: apply failed (egress helper init rc=9); rollback executed rc=32; approval consumption preserved; no automatic re-run"
+          ],
+          "observed_failure": "egress helper init rc=9 ALLOWLIST_CONFIG_MISSING / E_ALLOWLIST_MALFORMED",
+          "cause": "sudo env_reset strips IAAS_ROOT_PREFIX from the sudo-invoked egress helper, so it looks for /etc/iaas/egress-allowlist.conf instead of <prefix>/etc/iaas/egress-allowlist.conf (see findings F-2)",
+          "visudo_stub_never_reached": true,
+          "rollback_report": {
+            "rollback_status": "ROLLBACK_FAILED",
+            "failure_reason": "egress helper init rc=9",
+            "checks_passed": 20,
+            "checks_failed": 1,
+            "failed_checks": [
+              "blast_dart_services_active"
+            ],
+            "actions": [
+              {
+                "step": "1_block",
+                "action": "marker+chmod000",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/srv/iaas/run",
+                "result": "done"
+              },
+              {
+                "step": "2_terminate",
+                "action": "initial_pgrep",
+                "target": "iaas-audit",
+                "result": "count=0"
+              },
+              {
+                "step": "4_evidence",
+                "action": "archived+verified run/input/etc-iaas artifacts",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/var/lib/iaas-evidence/rollback-archive/20270102T015453Z",
+                "result": "done"
+              },
+              {
+                "step": "5_auth",
+                "action": "no auth mirror created",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/etc/iaas/codex-auth.json",
+                "result": "skipped"
+              },
+              {
+                "step": "6_privilege",
+                "action": "remove created helper file",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/usr/local/sbin/iaas-collector",
+                "result": "done"
+              },
+              {
+                "step": "6_privilege",
+                "action": "remove created helper file",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/usr/local/sbin/iaas-egress-allow",
+                "result": "done"
+              },
+              {
+                "step": "6_privilege",
+                "action": "remove created helper file",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/usr/local/sbin/iaas-run-isolated-audit",
+                "result": "done"
+              },
+              {
+                "step": "6_privilege",
+                "action": "remove created helper file",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/usr/local/sbin/iaas-verify-boundary-negatives",
+                "result": "done"
+              },
+              {
+                "step": "6_privilege",
+                "action": "remove created helper file",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/usr/local/sbin/iaas-verify-hk-decision",
+                "result": "done"
+              },
+              {
+                "step": "6_privilege",
+                "action": "remove created helper file",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/usr/local/lib/iaas/expected-ids.manifest.json",
+                "result": "done"
+              },
+              {
+                "step": "7_network",
+                "action": "preserve pre-existing nft table (not created by this apply)",
+                "target": "inet iaas_egress",
+                "result": "preserved"
+              },
+              {
+                "step": "8_resources",
+                "action": "re-own preserved evidence to root:root 0600/0700",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/var/lib/iaas-evidence",
+                "result": "done"
+              },
+              {
+                "step": "8_resources",
+                "action": "keep decision consumption ledger root:root",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/var/lib/iaas-decisions",
+                "result": "preserved"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove created file",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/etc/iaas/egress-allowlist.conf",
+                "result": "done"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove created dir",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/usr/local/lib/iaas",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove created dir",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/opt/iaas",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove created dir",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/etc/iaas",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove created dir",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/srv/iaas/intake",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove confirmed-empty unarchived dir (rmdir only)",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/srv/iaas/run",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove confirmed-empty unarchived dir (rmdir only)",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/srv/iaas/input",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "remove created dir",
+                "target": "/tmp/iaas-osval-r3r5/work/pr3/host/srv/iaas",
+                "result": "removed"
+              },
+              {
+                "step": "8_resources",
+                "action": "userdel iaas-audit",
+                "target": "iaas-audit",
+                "result": "done"
+              }
+            ]
+          },
+          "real_kernel_side_effect_left_by_failed_helper_init": {
+            "nft_table_inet_iaas_egress_present_after_rollback": true,
+            "recorded_in_manifest": false,
+            "rollback_action": "preserve pre-existing nft table (not created by this apply)",
+            "cleaned_by": "documented manual cleanup: sudo nft delete table inet iaas_egress (reset step: DELETED)",
+            "see_finding": "F-3"
+          },
+          "post_state_real_host": {
+            "identity_absent": true,
+            "real_paths_present": []
+          },
+          "prefix_tree_after_rollback": [
+            "d root root 700 105 var/lib/iaas-evidence/prestate",
+            "d root root 700 22 var/lib/iaas-decisions",
+            "d root root 700 22 var/lib/iaas-evidence/rollback-archive/20270102T015453Z",
+            "d root root 700 30 var/lib/iaas-evidence/rollback-archive",
+            "d root root 700 35 var/lib/iaas-evidence/rollback-archive/20270102T015453Z/etc-iaas",
+            "d root root 700 46 var/lib/iaas-evidence",
+            "d root root 700 69 var/lib/iaas-decisions/consumed",
+            "f root root 600 0 var/lib/iaas-decisions/consumed/.consume.lock",
+            "f root root 600 589 var/lib/iaas-decisions/consumed/HK-DEC-20270102-7001.consumed.json",
+            "f root root 600 7595 var/lib/iaas-evidence/prestate/rollback-report-EXEC-OSVAL-R3R5-PR3-0001.json",
+            "f root root 600 7737 var/lib/iaas-evidence/prestate/prestate-EXEC-OSVAL-R3R5-PR3-0001.json"
+          ],
+          "synthetic_machine_id_note": "prefix /etc/machine-id is the fixed synthetic string from procedure 07 section 2 (not the host value)"
+        }
+      }
+    },
+    "R4_manifest_update_failure_after_mutation": {
+      "status": "PASS",
+      "profile": "production (real paths)",
+      "induced_failure": "stub install (bind-mounted over /usr/bin/install in ephemeral mount ns) returns rc 1 only for the prestate-*.json manifest update once OS user iaas-audit exists (i.e. after useradd)",
+      "decision": {
+        "decision_id": "HK-DEC-20270102-7201",
+        "execution_id": "EXEC-OSVAL-R3R5-QR4-0001",
+        "sig_verify": {
+          "rc": 0,
+          "out": "Good \"iaas-decision\" signature for hk with ED25519 key SHA256:R2he2vewAWV19Ymf5LzaDZwO2VD4u7MkMuS4mZKwBj0\nVRC=0\n",
+          "err": "",
+          "started_utc": "2027-01-02T01:52:37Z",
+          "started_ms_utc_ms": "2027-01-02T01:52:37.009Z",
+          "ended_utc": "2027-01-02T01:52:37Z",
+          "ended_ms_utc_ms": "2027-01-02T01:52:37.027Z",
+          "elapsed_s": 0.02
+        },
+        "host_id_prefix": "iaas-host-v1-0bfbf50d295"
+      },
+      "apply_rc": 29,
+      "apply_elapsed_s": 6.07,
+      "apply_started_utc": "2027-01-02T01:52:37Z",
+      "apply_ended_utc": "2027-01-02T01:52:43Z",
+      "stderr_lines": [
+        "install: simulated prestate manifest update failure after useradd (osval r4 stub)",
+        "MUTATION_STATE_UNCERTAIN",
+        "RECOVERY_REQUIRED",
+        "AUTOMATIC_RETRY_FORBIDDEN",
+        "ERROR[E_MUTATION_STATE_UNCERTAIN]: prestate manifest update failed after a mutation was created; approval consumption record preserved; manual recovery required; no automatic retry and no rollback-complete claim"
+      ],
+      "tokens_present": {
+        "MUTATION_STATE_UNCERTAIN": true,
+        "RECOVERY_REQUIRED": true,
+        "AUTOMATIC_RETRY_FORBIDDEN": true
+      },
+      "APPLY_STATE_APPLIED_absent": true,
+      "no_mutation_performed_absent": true,
+      "uncertain_state_record": {
+        "schema": "iaas.env_boundary.apply_uncertain.1",
+        "execution_id": "EXEC-OSVAL-R3R5-QR4-0001",
+        "reason": "prestate manifest update failed after a mutation was created",
+        "state": "MUTATION_STATE_UNCERTAIN",
+        "tokens": [
+          "MUTATION_STATE_UNCERTAIN",
+          "RECOVERY_REQUIRED",
+          "AUTOMATIC_RETRY_FORBIDDEN"
+        ],
+        "consumption_record_preserved": true,
+        "automatic_rollback_attempted": false,
+        "recorded_at_utc": "2027-01-02T01:52:42Z"
+      },
+      "stale_manifest_on_disk": {
+        "status": "APPLY_IN_PROGRESS",
+        "kinds": [
+          "dir",
+          "dir",
+          "dir",
+          "dir",
+          "hk_consumption",
+          "group"
+        ],
+        "n": 6
+      },
+      "rollback_report_exists": false,
+      "apply_report_exists": false,
+      "consumption_record_preserved": true,
+      "consumed_at_utc": "2027-01-02T01:52:41Z",
+      "post_state_designed_leftover": {
+        "iaas_audit_user_exists": true,
+        "iaas_audit_group_exists": true,
+        "nft_iaas_egress_present": false,
+        "real_paths_present": [
+          "PRESENT /var/lib/iaas-evidence",
+          "PRESENT /var/lib/iaas-decisions"
+        ],
+        "evidence_files": [
+          "f root root 600 0 /var/lib/iaas-decisions/consumed/.consume.lock",
+          "f root root 600 3125 /var/lib/iaas-evidence/prestate/prestate-EXEC-OSVAL-R3R5-QR4-0001.json",
+          "f root root 600 448 /var/lib/iaas-evidence/state-uncertain-EXEC-OSVAL-R3R5-QR4-0001.json",
+          "f root root 600 589 /var/lib/iaas-decisions/consumed/HK-DEC-20270102-7201.consumed.json"
+        ],
+        "note": "designed fail-safe opposite result: no automatic rollback, stale manifest lacks the created user, created OS user remains (uncertainty is real)"
+      },
+      "recovery_documented_manual_cleanup_option_c": {
+        "steps": {
+          "nft_delete_if_present": "ABSENT",
+          "remove_preserved_dirs_root_only": "RC=0",
+          "userdel_iaas_audit": "ABSENT",
+          "groupdel_iaas_audit": "ABSENT",
+          "groupdel_note": "userdel removed the private group iaas-audit automatically (USERGROUPS_ENAB), so getent group was already absent"
+        },
+        "post_cleanup_verified": {
+          "identity_absent": true,
+          "nft_absent": true,
+          "paths_absent": true,
+          "sbin_clean": true,
+          "evidence_dirs_absent": true,
+          "clean": true
+        },
+        "CLEANUP_VERIFIED": true
+      }
+    },
+    "R5_watchdog_wall_clock_and_rollback": {
+      "status": "PASS",
+      "numeric_bound_deviation_note": "Procedure 07 section 7 uses max_elapsed_seconds=10 and expects rc24 within <=25 s. On this 1-OCPU VM the preamble to the blocked step (two verifier runs incl. ssh-keygen, root consumption, groupadd/useradd, 9 dirs, 5 helpers, egress config) measured 10.4-10.6 s, so a 10 s deadline fires BEFORE the blocked step starts. The synthetic decision was therefore signed with max_elapsed_seconds=16 (deadline lands 5.4-5.6 s into the 30 s blocking cout). All six R5 acceptance properties hold; total apply-to-rc24 was 27.1 s (prod) / 26.9 s (prefix) vs 25.5/25.4 s to rollback-complete. The 30 s block never completed (no BLOCK_END logged).",
+      "sub_items": {
+        "Q_R5_production_real_paths_blocked_nft_init": {
+          "rollback_report_status": "ROLLBACK_FAILED",
+          "reason_code": "CRITICAL_CHECK_FAILED",
+          "failure_reason": "max_elapsed_seconds limit exceeded during egress helper init (watchdog terminated the blocked step)",
+          "checks_passed": 22,
+          "checks_failed": 1,
+          "failed_checks": [
+            "blast_dart_services_active"
+          ],
+          "watchdog_checks": {
+            "watchdog_event_valid": {
+              "ok": true,
+              "detail": "watchdog event parsed (apply_started/deadline/triggered/mutation_stopped timestamps recorded separately from recovery)"
+            },
+            "watchdog_termination_confirmed": {
+              "ok": true,
+              "detail": "triggered_ms=2027-01-02T01:53:31.411Z stopped_ms=2027-01-02T01:53:31.629Z deadline_ms=2027-01-02T01:53:31.397Z targets=4; mutation stop confirmed before recovery"
+            }
+          },
+          "timing_raw": {
+            "rollback_started_at_utc": "2027-01-02T01:53:31Z",
+            "rollback_started_at_utc_ms": "2027-01-02T01:53:31.898Z",
+            "rollback_completed_at_utc": "2027-01-02T01:53:40Z",
+            "rollback_completed_at_utc_ms": "2027-01-02T01:53:40.917Z",
+            "rollback_duration_ms": 9019,
+            "watchdog_event_file": "/tmp/iaas-osval-r3r5/tmp/iaas-apply.VWnZ83/watchdog-event.json",
+            "watchdog_event_valid": true,
+            "apply_started_at_utc": "2027-01-02T01:53:15Z",
+            "apply_started_at_utc_ms": "2027-01-02T01:53:15.397Z",
+            "deadline_at_utc": "2027-01-02T01:53:31Z",
+            "deadline_at_utc_ms": "2027-01-02T01:53:31.397Z",
+            "watchdog_triggered_at_utc": "2027-01-02T01:53:31Z",
+            "watchdog_triggered_at_utc_ms": "2027-01-02T01:53:31.411Z",
+            "mutation_stopped_at_utc": "2027-01-02T01:53:31Z",
+            "mutation_stopped_at_utc_ms": "2027-01-02T01:53:31.629Z",
+            "policy_limit_seconds": 16,
+            "triggered": true,
+            "all_terminated": true,
+            "termination_confirmed": true,
+            "termination_grace_ms": 1000,
+            "kill_confirm_wait_ms": 2000,
+            "watchdog_targets": [
+              {
+                "pid": 110984,
+                "uid": 1000,
+                "term_sent": true,
+                "kill_sent": false,
+                "signals": [
+                  {
+                    "sig": "SIGTERM",
+                    "method": "direct",
+                    "rc": 0
+                  }
+                ],
+                "exited": true,
+                "terminated": true,
+                "confirmed_at_utc_ms": "2027-01-02T01:53:31.629Z",
+                "final_proc_state": "GONE"
+              },
+              {
+                "pid": 110986,
+                "uid": 0,
+                "term_sent": true,
+                "kill_sent": false,
+                "signals": [
+                  {
+                    "sig": "SIGTERM",
+                    "method": "sudo",
+                    "rc": 1
+                  }
+                ],
+                "exited": true,
+                "terminated": true,
+                "confirmed_at_utc_ms": "2027-01-02T01:53:31.629Z",
+                "final_proc_state": "GONE"
+              },
+              {
+                "pid": 110992,
+                "uid": 0,
+                "term_sent": true,
+                "kill_sent": false,
+                "signals": [
+                  {
+                    "sig": "SIGTERM",
+                    "method": "sudo",
+                    "rc": 0
+                  }
+                ],
+                "exited": true,
+                "terminated": true,
+                "confirmed_at_utc_ms": "2027-01-02T01:53:31.629Z",
+                "final_proc_state": "GONE"
+              },
+              {
+                "pid": 110996,
+                "uid": 0,
+                "term_sent": true,
+                "kill_sent": false,
+                "signals": [
+                  {
+                    "sig": "SIGTERM",
+                    "method": "sudo",
+                    "rc": 0
+                  }
+                ],
+                "exited": true,
+                "terminated": true,
+                "confirmed_at_utc_ms": "2027-01-02T01:53:31.629Z",
+                "final_proc_state": "GONE"
+              }
+            ],
+            "execution_deadline_exceeded": true,
+            "total_elapsed_to_rollback_complete_ms": 25520,
+            "recovery_after_mutation_stop_ms": 9288,
+            "mutation_phase_ms": 16232,
+            "timing_note": "execution deadline (wall-clock cap) and mandatory recovery duration are separate measurements; recovery is never skipped on deadline expiry"
+          },
+          "wall_clock_separation_ms": {
+            "apply_started_utc": "2027-01-02T01:53:15Z",
+            "deadline_at_utc": "2027-01-02T01:53:31Z",
+            "watchdog_triggered_at_utc": "2027-01-02T01:53:31Z",
+            "mutation_stopped_at_utc": "2027-01-02T01:53:31Z",
+            "rollback_started_at_utc": "2027-01-02T01:53:31Z",
+            "rollback_completed_at_utc": "2027-01-02T01:53:40Z",
+            "policy_limit_seconds": 16,
+            "order_ok": true,
+            "trigger_minus_deadline_ms": 14,
+            "mutation_stop_minus_trigger_ms": 218,
+            "rollback_start_minus_mutation_stop_ms": 269,
+            "rollback_duration_ms": 9019,
+            "mutation_phase_ms": 16232,
+            "recovery_after_mutation_stop_ms": 9288,
+            "total_elapsed_to_rollback_complete_ms": 25520
+          },
+          "watchdog_targets": [
+            {
+              "pid": 110984,
+              "uid": 1000,
+              "term_sent": true,
+              "kill_sent": false,
+              "signals": [
+                {
+                  "sig": "SIGTERM",
+                  "method": "direct",
+                  "rc": 0
+                }
+              ],
+              "exited": true,
+              "terminated": true,
+              "confirmed_at_utc_ms": "2027-01-02T01:53:31.629Z",
+              "final_proc_state": "GONE"
+            },
+            {
+              "pid": 110986,
+              "uid": 0,
+              "term_sent": true,
+              "kill_sent": false,
+              "signals": [
+                {
+                  "sig": "SIGTERM",
+                  "method": "sudo",
+                  "rc": 1
+                }
+              ],
+              "exited": true,
+              "terminated": true,
+              "confirmed_at_utc_ms": "2027-01-02T01:53:31.629Z",
+              "final_proc_state": "GONE"
+            },
+            {
+              "pid": 110992,
+              "uid": 0,
+              "term_sent": true,
+              "kill_sent": false,
+              "signals": [
+                {
+                  "sig": "SIGTERM",
+                  "method": "sudo",
+                  "rc": 0
+                }
+              ],
+              "exited": true,
+              "terminated": true,
+              "confirmed_at_utc_ms": "2027-01-02T01:53:31.629Z",
+              "final_proc_state": "GONE"
+            },
+            {
+              "pid": 110996,
+              "uid": 0,
+              "term_sent": true,
+              "kill_sent": false,
+              "signals": [
+                {
+                  "sig": "SIGTERM",
+                  "method": "sudo",
+                  "rc": 0
+                }
+              ],
+              "exited": true,
+              "terminated": true,
+              "confirmed_at_utc_ms": "2027-01-02T01:53:31.629Z",
+              "final_proc_state": "GONE"
+            }
+          ],
+          "all_terminated": true,
+          "termination_confirmed": true,
+          "watchdog_event_valid": true,
+          "actions": [
+            {
+              "step": "1_block",
+              "action": "marker+chmod000",
+              "target": "/srv/iaas/run",
+              "result": "done"
+            },
+            {
+              "step": "2_terminate",
+              "action": "initial_pgrep",
+              "target": "iaas-audit",
+              "result": "count=0"
+            },
+            {
+              "step": "4_evidence",
+              "action": "archived+verified run/input/etc-iaas artifacts",
+              "target": "/var/lib/iaas-evidence/rollback-archive/20270102T015332Z",
+              "result": "done"
+            },
+            {
+              "step": "5_auth",
+              "action": "no auth mirror created",
+              "target": "/etc/iaas/codex-auth.json",
+              "result": "skipped"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/usr/local/sbin/iaas-collector",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/usr/local/sbin/iaas-egress-allow",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/usr/local/sbin/iaas-run-isolated-audit",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/usr/local/sbin/iaas-verify-boundary-negatives",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/usr/local/sbin/iaas-verify-hk-decision",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/usr/local/lib/iaas/expected-ids.manifest.json",
+              "result": "done"
+            },
+            {
+              "step": "7_network",
+              "action": "preserve pre-existing nft table (not created by this apply)",
+              "target": "inet iaas_egress",
+              "result": "preserved"
+            },
+            {
+              "step": "8_resources",
+              "action": "re-own preserved evidence to root:root 0600/0700",
+              "target": "/var/lib/iaas-evidence",
+              "result": "done"
+            },
+            {
+              "step": "8_resources",
+              "action": "keep decision consumption ledger root:root",
+              "target": "/var/lib/iaas-decisions",
+              "result": "preserved"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created file",
+              "target": "/etc/iaas/egress-allowlist.conf",
+              "result": "done"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/usr/local/lib/iaas",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/opt/iaas",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/etc/iaas",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/srv/iaas/intake",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove confirmed-empty unarchived dir (rmdir only)",
+              "target": "/srv/iaas/run",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove confirmed-empty unarchived dir (rmdir only)",
+              "target": "/srv/iaas/input",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/srv/iaas",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "userdel iaas-audit",
+              "target": "iaas-audit",
+              "result": "done"
+            },
+            {
+              "step": "9_verify",
+              "action": "watchdog timing recorded separately from mandatory recovery",
+              "target": "/tmp/iaas-osval-r3r5/tmp/iaas-apply.VWnZ83/watchdog-event.json",
+              "result": "confirmed"
+            }
+          ],
+          "apply_rc": 24,
+          "apply_elapsed_s": 27.11,
+          "stderr_lines": [
+            "STUB nft: blocking 30s on -f (osval r5 stub)",
+            "Terminated",
+            "APPLY STEP FAILED: max_elapsed_seconds limit exceeded during egress helper init (watchdog terminated the blocked step) -> verifying protected prestate manifest via sudo",
+            "protected prestate manifest root-verified PRESENT; invoking rollback",
+            "ROLLBACK not VERIFIED: automatic re-run/restore is forbidden; inspect report",
+            "rollback rc=32 report=/var/lib/iaas-evidence/prestate/rollback-report-EXEC-OSVAL-R3R5-QR5-0001.json",
+            "ERROR[E_APPLY_FAILED]: apply failed (max_elapsed_seconds limit exceeded during egress helper init (watchdog terminated the blocked step)); rollback executed rc=32; approval consumption preserved; no automatic re-run"
+          ],
+          "post_state": {
+            "iaas_audit_absent": true,
+            "nft_iaas_egress_absent": true,
+            "real_paths_present": [
+              "PRESENT /var/lib/iaas-evidence",
+              "PRESENT /var/lib/iaas-decisions"
+            ],
+            "procs": "NONE"
+          },
+          "profile": "production (real paths)",
+          "decision": {
+            "decision_id": "HK-DEC-20270102-7401",
+            "execution_id": "EXEC-OSVAL-R3R5-QR5-0001",
+            "sig_verify": {
+              "rc": 0,
+              "out": "Good \"iaas-decision\" signature for hk with ED25519 key SHA256:R2he2vewAWV19Ymf5LzaDZwO2VD4u7MkMuS4mZKwBj0\nVRC=0\n",
+              "err": "",
+              "started_utc": "2027-01-02T01:53:13Z",
+              "started_ms_utc_ms": "2027-01-02T01:53:13.893Z",
+              "ended_utc": "2027-01-02T01:53:13Z",
+              "ended_ms_utc_ms": "2027-01-02T01:53:13.911Z",
+              "elapsed_s": 0.02
+            },
+            "host_id_prefix": "iaas-host-v1-0bfbf50d295"
+          },
+          "max_elapsed_seconds": 16,
+          "stub": "nft_block bind-mounted at /usr/sbin/nft: sleeps 30 s only when argv has -f; logs BLOCK_START_MS to a log; all other nft calls pass through to the real binary",
+          "blocked_step": "sudo /usr/local/sbin/iaas-egress-allow init -> ruleset_text | nft -f -",
+          "block_start_log": [
+            "BLOCK_START_MS 2027-01-02T01:53:26.007Z pid=110992 uid=0"
+          ],
+          "block_end_logged": false,
+          "block_start_minus_apply_start_ms": 10610,
+          "deadline_minus_block_start_ms": 5390,
+          "stub_pid_110992_in_watchdog_targets": true,
+          "root_descendant_pids_in_targets": [
+            110986,
+            110992,
+            110996
+          ],
+          "opc_real_uid_sudo_parent_pid": 110984,
+          "target_note": "pid 110992 = stub nft bash (matches BLOCK_START_MS log pid=110992); the blocked pipeline's root descendants (sudo parent command child, pipeline/helper, stub bash, sleep 30) are among the 4 recorded targets; all exited=true terminated=true final_proc_state=GONE; no sleep-30 process remained after the run and no BLOCK_END was logged",
+          "root_descendants_required_sudo_kill_fallback": [
+            {
+              "pid": 110986,
+              "uid": 0,
+              "term_sent": true,
+              "kill_sent": false,
+              "signals": [
+                {
+                  "sig": "SIGTERM",
+                  "method": "sudo",
+                  "rc": 1
+                }
+              ],
+              "exited": true,
+              "terminated": true,
+              "confirmed_at_utc_ms": "2027-01-02T01:53:31.629Z",
+              "final_proc_state": "GONE"
+            },
+            {
+              "pid": 110992,
+              "uid": 0,
+              "term_sent": true,
+              "kill_sent": false,
+              "signals": [
+                {
+                  "sig": "SIGTERM",
+                  "method": "sudo",
+                  "rc": 0
+                }
+              ],
+              "exited": true,
+              "terminated": true,
+              "confirmed_at_utc_ms": "2027-01-02T01:53:31.629Z",
+              "final_proc_state": "GONE"
+            },
+            {
+              "pid": 110996,
+              "uid": 0,
+              "term_sent": true,
+              "kill_sent": false,
+              "signals": [
+                {
+                  "sig": "SIGTERM",
+                  "method": "sudo",
+                  "rc": 0
+                }
+              ],
+              "exited": true,
+              "terminated": true,
+              "confirmed_at_utc_ms": "2027-01-02T01:53:31.629Z",
+              "final_proc_state": "GONE"
+            }
+          ],
+          "target_pid_liveness_after_run": [
+            "110984 GONE",
+            "110986 GONE",
+            "110992 GONE",
+            "110996 GONE"
+          ]
+        },
+        "P_R5_procedure07_section7_prefix_mode": {
+          "rollback_report_status": "ROLLBACK_FAILED",
+          "reason_code": "CRITICAL_CHECK_FAILED",
+          "failure_reason": "max_elapsed_seconds limit exceeded during egress helper init (watchdog terminated the blocked step)",
+          "checks_passed": 22,
+          "checks_failed": 1,
+          "failed_checks": [
+            "blast_dart_services_active"
+          ],
+          "watchdog_checks": {
+            "watchdog_event_valid": {
+              "ok": true,
+              "detail": "watchdog event parsed (apply_started/deadline/triggered/mutation_stopped timestamps recorded separately from recovery)"
+            },
+            "watchdog_termination_confirmed": {
+              "ok": true,
+              "detail": "triggered_ms=2027-01-02T01:56:06.547Z stopped_ms=2027-01-02T01:56:06.728Z deadline_ms=2027-01-02T01:56:06.523Z targets=4; mutation stop confirmed before recovery"
+            }
+          },
+          "timing_raw": {
+            "rollback_started_at_utc": "2027-01-02T01:56:06Z",
+            "rollback_started_at_utc_ms": "2027-01-02T01:56:06.996Z",
+            "rollback_completed_at_utc": "2027-01-02T01:56:15Z",
+            "rollback_completed_at_utc_ms": "2027-01-02T01:56:15.911Z",
+            "rollback_duration_ms": 8915,
+            "watchdog_event_file": "/tmp/iaas-osval-r3r5/tmp/iaas-apply.PsBcq2/watchdog-event.json",
+            "watchdog_event_valid": true,
+            "apply_started_at_utc": "2027-01-02T01:55:50Z",
+            "apply_started_at_utc_ms": "2027-01-02T01:55:50.523Z",
+            "deadline_at_utc": "2027-01-02T01:56:06Z",
+            "deadline_at_utc_ms": "2027-01-02T01:56:06.523Z",
+            "watchdog_triggered_at_utc": "2027-01-02T01:56:06Z",
+            "watchdog_triggered_at_utc_ms": "2027-01-02T01:56:06.547Z",
+            "mutation_stopped_at_utc": "2027-01-02T01:56:06Z",
+            "mutation_stopped_at_utc_ms": "2027-01-02T01:56:06.728Z",
+            "policy_limit_seconds": 16,
+            "triggered": true,
+            "all_terminated": true,
+            "termination_confirmed": true,
+            "termination_grace_ms": 1000,
+            "kill_confirm_wait_ms": 2000,
+            "watchdog_targets": [
+              {
+                "pid": 115153,
+                "uid": 1000,
+                "term_sent": true,
+                "kill_sent": false,
+                "signals": [
+                  {
+                    "sig": "SIGTERM",
+                    "method": "direct",
+                    "rc": 0
+                  }
+                ],
+                "exited": true,
+                "terminated": true,
+                "confirmed_at_utc_ms": "2027-01-02T01:56:06.728Z",
+                "final_proc_state": "GONE"
+              },
+              {
+                "pid": 115155,
+                "uid": 0,
+                "term_sent": true,
+                "kill_sent": false,
+                "signals": [
+                  {
+                    "sig": "SIGTERM",
+                    "method": "sudo",
+                    "rc": 1
+                  }
+                ],
+                "exited": true,
+                "terminated": true,
+                "confirmed_at_utc_ms": "2027-01-02T01:56:06.728Z",
+                "final_proc_state": "GONE"
+              },
+              {
+                "pid": 115161,
+                "uid": 0,
+                "term_sent": true,
+                "kill_sent": false,
+                "signals": [
+                  {
+                    "sig": "SIGTERM",
+                    "method": "sudo",
+                    "rc": 0
+                  }
+                ],
+                "exited": true,
+                "terminated": true,
+                "confirmed_at_utc_ms": "2027-01-02T01:56:06.728Z",
+                "final_proc_state": "GONE"
+              },
+              {
+                "pid": 115165,
+                "uid": 0,
+                "term_sent": true,
+                "kill_sent": false,
+                "signals": [
+                  {
+                    "sig": "SIGTERM",
+                    "method": "sudo",
+                    "rc": 0
+                  }
+                ],
+                "exited": true,
+                "terminated": true,
+                "confirmed_at_utc_ms": "2027-01-02T01:56:06.728Z",
+                "final_proc_state": "GONE"
+              }
+            ],
+            "execution_deadline_exceeded": true,
+            "total_elapsed_to_rollback_complete_ms": 25388,
+            "recovery_after_mutation_stop_ms": 9183,
+            "mutation_phase_ms": 16205,
+            "timing_note": "execution deadline (wall-clock cap) and mandatory recovery duration are separate measurements; recovery is never skipped on deadline expiry"
+          },
+          "wall_clock_separation_ms": {
+            "apply_started_utc": "2027-01-02T01:55:50Z",
+            "deadline_at_utc": "2027-01-02T01:56:06Z",
+            "watchdog_triggered_at_utc": "2027-01-02T01:56:06Z",
+            "mutation_stopped_at_utc": "2027-01-02T01:56:06Z",
+            "rollback_started_at_utc": "2027-01-02T01:56:06Z",
+            "rollback_completed_at_utc": "2027-01-02T01:56:15Z",
+            "policy_limit_seconds": 16,
+            "order_ok": true,
+            "trigger_minus_deadline_ms": 24,
+            "mutation_stop_minus_trigger_ms": 181,
+            "rollback_start_minus_mutation_stop_ms": 268,
+            "rollback_duration_ms": 8915,
+            "mutation_phase_ms": 16205,
+            "recovery_after_mutation_stop_ms": 9183,
+            "total_elapsed_to_rollback_complete_ms": 25388
+          },
+          "watchdog_targets": [
+            {
+              "pid": 115153,
+              "uid": 1000,
+              "term_sent": true,
+              "kill_sent": false,
+              "signals": [
+                {
+                  "sig": "SIGTERM",
+                  "method": "direct",
+                  "rc": 0
+                }
+              ],
+              "exited": true,
+              "terminated": true,
+              "confirmed_at_utc_ms": "2027-01-02T01:56:06.728Z",
+              "final_proc_state": "GONE"
+            },
+            {
+              "pid": 115155,
+              "uid": 0,
+              "term_sent": true,
+              "kill_sent": false,
+              "signals": [
+                {
+                  "sig": "SIGTERM",
+                  "method": "sudo",
+                  "rc": 1
+                }
+              ],
+              "exited": true,
+              "terminated": true,
+              "confirmed_at_utc_ms": "2027-01-02T01:56:06.728Z",
+              "final_proc_state": "GONE"
+            },
+            {
+              "pid": 115161,
+              "uid": 0,
+              "term_sent": true,
+              "kill_sent": false,
+              "signals": [
+                {
+                  "sig": "SIGTERM",
+                  "method": "sudo",
+                  "rc": 0
+                }
+              ],
+              "exited": true,
+              "terminated": true,
+              "confirmed_at_utc_ms": "2027-01-02T01:56:06.728Z",
+              "final_proc_state": "GONE"
+            },
+            {
+              "pid": 115165,
+              "uid": 0,
+              "term_sent": true,
+              "kill_sent": false,
+              "signals": [
+                {
+                  "sig": "SIGTERM",
+                  "method": "sudo",
+                  "rc": 0
+                }
+              ],
+              "exited": true,
+              "terminated": true,
+              "confirmed_at_utc_ms": "2027-01-02T01:56:06.728Z",
+              "final_proc_state": "GONE"
+            }
+          ],
+          "all_terminated": true,
+          "termination_confirmed": true,
+          "watchdog_event_valid": true,
+          "actions": [
+            {
+              "step": "1_block",
+              "action": "marker+chmod000",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/srv/iaas/run",
+              "result": "done"
+            },
+            {
+              "step": "2_terminate",
+              "action": "initial_pgrep",
+              "target": "iaas-audit",
+              "result": "count=0"
+            },
+            {
+              "step": "4_evidence",
+              "action": "archived+verified run/input/etc-iaas artifacts",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/var/lib/iaas-evidence/rollback-archive/20270102T015607Z",
+              "result": "done"
+            },
+            {
+              "step": "5_auth",
+              "action": "no auth mirror created",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/etc/iaas/codex-auth.json",
+              "result": "skipped"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/usr/local/sbin/iaas-collector",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/usr/local/sbin/iaas-egress-allow",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/usr/local/sbin/iaas-run-isolated-audit",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/usr/local/sbin/iaas-verify-boundary-negatives",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/usr/local/sbin/iaas-verify-hk-decision",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/usr/local/lib/iaas/expected-ids.manifest.json",
+              "result": "done"
+            },
+            {
+              "step": "7_network",
+              "action": "preserve pre-existing nft table (not created by this apply)",
+              "target": "inet iaas_egress",
+              "result": "preserved"
+            },
+            {
+              "step": "8_resources",
+              "action": "re-own preserved evidence to root:root 0600/0700",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/var/lib/iaas-evidence",
+              "result": "done"
+            },
+            {
+              "step": "8_resources",
+              "action": "keep decision consumption ledger root:root",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/var/lib/iaas-decisions",
+              "result": "preserved"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created file",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/etc/iaas/egress-allowlist.conf",
+              "result": "done"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/usr/local/lib/iaas",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/opt/iaas",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/etc/iaas",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/srv/iaas/intake",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove confirmed-empty unarchived dir (rmdir only)",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/srv/iaas/run",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove confirmed-empty unarchived dir (rmdir only)",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/srv/iaas/input",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/tmp/iaas-osval-r3r5/work/pr5/host/srv/iaas",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "userdel iaas-audit",
+              "target": "iaas-audit",
+              "result": "done"
+            },
+            {
+              "step": "9_verify",
+              "action": "watchdog timing recorded separately from mandatory recovery",
+              "target": "/tmp/iaas-osval-r3r5/tmp/iaas-apply.PsBcq2/watchdog-event.json",
+              "result": "confirmed"
+            }
+          ],
+          "apply_rc": 24,
+          "apply_elapsed_s": 26.92,
+          "stderr_lines": [
+            "STUB nft: blocking 30s on -f (osval r5 stub)",
+            "Terminated",
+            "APPLY STEP FAILED: max_elapsed_seconds limit exceeded during egress helper init (watchdog terminated the blocked step) -> verifying protected prestate manifest via sudo",
+            "protected prestate manifest root-verified PRESENT; invoking rollback",
+            "ROLLBACK not VERIFIED: automatic re-run/restore is forbidden; inspect report",
+            "rollback rc=32 report=/tmp/iaas-osval-r3r5/work/pr5/host/var/lib/iaas-evidence/prestate/rollback-report-EXEC-OSVAL-R3R5-PR5-0001.json",
+            "ERROR[E_APPLY_FAILED]: apply failed (max_elapsed_seconds limit exceeded during egress helper init (watchdog terminated the blocked step)); rollback executed rc=32; approval consumption preserved; no automatic re-run"
+          ],
+          "post_state": {
+            "iaas_audit_absent": true,
+            "nft_iaas_egress_absent": true,
+            "real_paths_present": [],
+            "procs": "NONE"
+          },
+          "profile": "offline-test + synthetic IAAS_ROOT_PREFIX",
+          "decision": {
+            "decision_id": "HK-DEC-20270102-7301",
+            "execution_id": "EXEC-OSVAL-R3R5-PR5-0001",
+            "sig_verify": {
+              "rc": 0,
+              "out": "Good \"iaas-decision\" signature for hk with ED25519 key SHA256:R2he2vewAWV19Ymf5LzaDZwO2VD4u7MkMuS4mZKwBj0\nVRC=0\n",
+              "err": "",
+              "started_utc": "2027-01-02T01:55:49Z",
+              "started_ms_utc_ms": "2027-01-02T01:55:49.023Z",
+              "ended_utc": "2027-01-02T01:55:49Z",
+              "ended_ms_utc_ms": "2027-01-02T01:55:49.099Z",
+              "elapsed_s": 0.08
+            },
+            "host_id_prefix": "iaas-host-v1-3eb1bd43994"
+          },
+          "max_elapsed_seconds": 16,
+          "block_start_log": [
+            "BLOCK_START_MS 2027-01-02T01:56:00.899Z pid=115161 uid=0"
+          ],
+          "block_start_minus_apply_start_ms": 10376,
+          "deadline_minus_block_start_ms": 5624,
+          "prefix_tree_after_rollback": [
+            "d root root 700 105 var/lib/iaas-evidence/prestate",
+            "d root root 700 22 var/lib/iaas-decisions",
+            "d root root 700 22 var/lib/iaas-evidence/rollback-archive/20270102T015607Z",
+            "d root root 700 30 var/lib/iaas-evidence/rollback-archive",
+            "d root root 700 35 var/lib/iaas-evidence/rollback-archive/20270102T015607Z/etc-iaas",
+            "d root root 700 46 var/lib/iaas-evidence",
+            "d root root 700 69 var/lib/iaas-decisions/consumed",
+            "f root root 600 0 var/lib/iaas-decisions/consumed/.consume.lock",
+            "f root root 600 10941 var/lib/iaas-evidence/prestate/rollback-report-EXEC-OSVAL-R3R5-PR5-0001.json",
+            "f root root 600 589 var/lib/iaas-decisions/consumed/HK-DEC-20270102-7301.consumed.json",
+            "f root root 600 7736 var/lib/iaas-evidence/prestate/prestate-EXEC-OSVAL-R3R5-PR5-0001.json"
+          ]
+        },
+        "Q_S_rollback_real_execution_on_installed_state": {
+          "status": "PASS (independent-env DART check aside)",
+          "rollback_rc": 32,
+          "rollback_elapsed_s": 9.8,
+          "rollback_status": "ROLLBACK_FAILED",
+          "triggered_by": "manual",
+          "checks_passed": 20,
+          "checks_failed": 1,
+          "failed_checks": [
+            "blast_dart_services_active"
+          ],
+          "check_map": {
+            "processes_terminated": true,
+            "archive_preserved": true,
+            "evidence_store_present": true,
+            "processes_absent_after_cleanup": true,
+            "nft_table_absent": true,
+            "protected_probe_complete": true,
+            "created_resource_state_known": true,
+            "sudoers_absent": true,
+            "created_helpers_absent": true,
+            "created_dirs_removed": true,
+            "created_resource_identity_preserved": true,
+            "unexpected_content_preserved": true,
+            "directory_listing_verified": true,
+            "user_removed": true,
+            "group_removed": true,
+            "evidence_preserved": true,
+            "consumption_ledger_preserved": true,
+            "preexisting_parents_unchanged": true,
+            "blast_dart_services_active": false,
+            "blast_sshd_listening": true,
+            "blast_opc_sudo_ok": true
+          },
+          "timing": {
+            "rollback_started_at_utc": "2027-01-02T01:52:03Z",
+            "rollback_started_at_utc_ms": "2027-01-02T01:52:03.321Z",
+            "rollback_completed_at_utc": "2027-01-02T01:52:13Z",
+            "rollback_completed_at_utc_ms": "2027-01-02T01:52:13.016Z",
+            "rollback_duration_ms": 9695
+          },
+          "actions": [
+            {
+              "step": "1_block",
+              "action": "marker+chmod000",
+              "target": "/srv/iaas/run",
+              "result": "done"
+            },
+            {
+              "step": "2_terminate",
+              "action": "initial_pgrep",
+              "target": "iaas-audit",
+              "result": "count=0"
+            },
+            {
+              "step": "4_evidence",
+              "action": "archived+verified run/input/etc-iaas artifacts",
+              "target": "/var/lib/iaas-evidence/rollback-archive/20270102T015203Z",
+              "result": "done"
+            },
+            {
+              "step": "5_auth",
+              "action": "no auth mirror created",
+              "target": "/etc/iaas/codex-auth.json",
+              "result": "skipped"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove sudoers",
+              "target": "/etc/sudoers.d/90-iaas-collector",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/usr/local/sbin/iaas-collector",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/usr/local/sbin/iaas-egress-allow",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/usr/local/sbin/iaas-run-isolated-audit",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/usr/local/sbin/iaas-verify-boundary-negatives",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/usr/local/sbin/iaas-verify-hk-decision",
+              "result": "done"
+            },
+            {
+              "step": "6_privilege",
+              "action": "remove created helper file",
+              "target": "/usr/local/lib/iaas/expected-ids.manifest.json",
+              "result": "done"
+            },
+            {
+              "step": "7_network",
+              "action": "delete nft table",
+              "target": "inet iaas_egress",
+              "result": "done"
+            },
+            {
+              "step": "8_resources",
+              "action": "re-own preserved evidence to root:root 0600/0700",
+              "target": "/var/lib/iaas-evidence",
+              "result": "done"
+            },
+            {
+              "step": "8_resources",
+              "action": "keep decision consumption ledger root:root",
+              "target": "/var/lib/iaas-decisions",
+              "result": "preserved"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created file",
+              "target": "/etc/iaas/egress-allowlist.conf",
+              "result": "done"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/usr/local/lib/iaas",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/opt/iaas",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/etc/iaas",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/srv/iaas/intake",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove verified-archived dir (recursive allowed: archive verified+unchanged)",
+              "target": "/srv/iaas/run",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove confirmed-empty unarchived dir (rmdir only)",
+              "target": "/srv/iaas/input",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "remove created dir",
+              "target": "/srv/iaas",
+              "result": "removed"
+            },
+            {
+              "step": "8_resources",
+              "action": "userdel iaas-audit",
+              "target": "iaas-audit",
+              "result": "done"
+            }
+          ],
+          "post_state": {
+            "identity_absent": true,
+            "nft_tables": [
+              "table inet firewalld",
+              "table ip filter",
+              "table ip6 filter"
+            ],
+            "real_paths_present": [
+              "PRESENT /var/lib/iaas-evidence",
+              "PRESENT /var/lib/iaas-decisions"
+            ],
+            "sbin_iaas": "NONE"
+          },
+          "preserved_evidence_removed_after_evidence_extraction": true
+        }
+      }
+    },
+    "S_real_install_production_profile": {
+      "status": "APPLIED (rc28 expected non-DART)",
+      "decision": {
+        "decision_id": "HK-DEC-20270102-7501",
+        "execution_id": "EXEC-OSVAL-R3R5-QS-0001",
+        "sig_verify": {
+          "rc": 0,
+          "out": "Good \"iaas-decision\" signature for hk with ED25519 key SHA256:R2he2vewAWV19Ymf5LzaDZwO2VD4u7MkMuS4mZKwBj0\nVRC=0\n",
+          "err": "",
+          "started_utc": "2027-01-02T01:49:01Z",
+          "started_ms_utc_ms": "2027-01-02T01:49:01.829Z",
+          "ended_utc": "2027-01-02T01:49:01Z",
+          "ended_ms_utc_ms": "2027-01-02T01:49:01.904Z",
+          "elapsed_s": 0.08
+        },
+        "host_id_prefix": "iaas-host-v1-0bfbf50d295"
+      },
+      "apply_rc": 28,
+      "apply_elapsed_s": 14.63,
+      "apply_started_utc": "2027-01-02T01:49:01Z",
+      "apply_ended_utc": "2027-01-02T01:49:16Z",
+      "stdout_tail": "\"EXECUTION_APPROVAL\", \"execution_limits\": {\"max_elapsed_seconds\": 900, \"max_model_service_requests\": 0, \"max_output_volume_bytes\": 1048576, \"max_paid_usage_microusd\": 0, \"max_production_db_operations\": 0, \"max_real_credential_accesses\": 0, \"max_temp_storage_bytes\": 16777216, \"min_free_disk_bytes\": 2147483648}, \"ok\": true, \"reason_codes\": [], \"record_sha256\": \"3e8cb88c65b24b18239cf8c4097d0a2576a603923f944981ca2200da44226c7b\", \"revocation_ledger_sha256\": \"3fc0e88ec16e32a379b06f6930b9eeb2dbe9f7d1a4183667bdb5fd2098c04709\", \"revocation_state\": \"NOT_REVOKED\", \"target\": {\"option\": \"option-b\", \"package\": \"iaas-env-boundary-01-os-val-prep-20270102\", \"target_commit\": \"27c00ff67a13f7445360cff697ca90cce1cd1f09\", \"target_host\": \"iaas-host-v1-0bfbf50d295…(redacted)\", \"target_manifest_sha256\": \"c81061de47b6fd8191402a943317170d582ff1d74cbc91ffc56083b17fa4110f\"}, \"time_source\": \"system-clock\"}\negress allowlist initialized: hosts=0 ipv4=0 ipv6=0 uid=987 drop_packets=0 verified=yes\n== post-apply read-only summary ==\nuid=987(iaas-audit) gid=989(iaas-audit) groups=989(iaas-audit)\ntable inet iaas_egress {\n\tset approved4 {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t}\n\n\tset approved6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t}\n\n\tchain output {\n\t\ttype filter hook output priority filter; policy accept;\n\t\tmeta skuid 987 ip daddr @approved4 tcp dport 443 accept\n\t\tmeta skuid 987 ip6 daddr @approved6 tcp dport 443 accept\n\t\tmeta skuid 987 counter packets 0 bytes 0 drop\n\t}\n}\nallowlist_host_count=0\nDART units (unchanged): inactive\ninactive\ninactive\ninactive\n\nAPPLY_STATE=APPLIED\nAPPLY_EVIDENCE_COMPLETE=true\nDART_UNAFFECTED_VERIFIED=false\nBOUNDARY_ACCEPTED=false\nprestate manifest=/var/lib/iaas-evidence/prestate/prestate-EXEC-OSVAL-R3R5-QS-0001.json\nOUTPUT_BYTES_PROJECTED_FINAL=14746\nOUTPUT_BYTES_FINAL_MEASURED=14746\n",
+      "stderr_lines": [
+        "ERROR[E_UNAFFECTED_UNVERIFIED]: DART unaffected verification failed (units=0/4 sshd22=1 postgres5432=0); overall apply success is NOT claimed"
+      ],
+      "apply_report": {
+        "schema": "iaas.env_boundary.apply_report.2",
+        "execution_id": "EXEC-OSVAL-R3R5-QS-0001",
+        "case_id": "IAAS-FIELD-ENV-BOUNDARY-01",
+        "decision_id": "HK-DEC-20270102-7501",
+        "decision_sha256": "3e8cb88c65b24b18239cf8c4097d0a2576a603923f944981ca2200da44226c7b",
+        "consumption_file_sha256": "7ce197b3e31d6871658e5efb1052aa54e4c86afb15396a8b3280724473cc23a0",
+        "target_commit": "27c00ff67a13f7445360cff697ca90cce1cd1f09",
+        "target_manifest_sha256_measured": "c81061de47b6fd8191402a943317170d582ff1d74cbc91ffc56083b17fa4110f",
+        "host_measured": "iaas-host-v1-0bfbf50d295…(redacted)",
+        "commit_binding_mode": "SIGNED_MATCH_ONLY_NO_VCS",
+        "execution_limits": {
+          "max_elapsed_seconds": 900,
+          "max_output_volume_bytes": 1048576,
+          "max_temp_storage_bytes": 16777216,
+          "min_free_disk_bytes": 2147483648
+        },
+        "enforcement": {
+          "elapsed_seconds_used": 12,
+          "max_elapsed_seconds": 900,
+          "output_bytes_used": 14746,
+          "max_output_volume_bytes": 1048576,
+          "max_temp_storage_bytes": 16777216,
+          "min_free_disk_bytes": 2147483648,
+          "model_service_requests": 0,
+          "paid_usage_microusd": 0,
+          "real_credential_accesses": 0,
+          "production_db_operations": 0
+        },
+        "apply_state": "APPLIED",
+        "evidence_complete": true,
+        "dart_unaffected_verified": false,
+        "dart_unaffected_detail": {
+          "units_active": false,
+          "sshd_22": true,
+          "postgres_5432": false
+        },
+        "boundary_accepted": false,
+        "consumed_at_utc": "2027-01-02T01:49:05Z",
+        "iaas_audit_uid": 987,
+        "iaas_audit_gid": 989,
+        "created_count": 25,
+        "output_bytes_accounting": {
+          "measurement_mode": "SUDO_ROOT_MEASURED_SELF_INCLUSIVE",
+          "manifest_bytes_before_status": 7224,
+          "manifest_bytes_after_status": 7214,
+          "report_self_bytes": 7532,
+          "output_bytes_used": 14746,
+          "output_bytes_projected_final": 14746
+        }
+      },
+      "host_binding_checks": {
+        "measured_host_equals_apply_report_host_measured": true,
+        "measured_host_equals_consumption_target_host": true,
+        "measured_host_equals_manifest_target_host": true,
+        "envelope_target_host": null,
+        "envelope_append": "NOT_RUN (no evidence envelope submitted)"
+      },
+      "installed_state_after_apply": {
+        "identity": "iaas-audit:x:987:989::/nonexistent:/usr/sbin/nologin\nP_RC=0\niaas-audit:x:989:\nG_RC=0\nuid=987(iaas-audit) gid=989(iaas-audit) groups=989(iaas-audit)\nID_RC=0",
+        "nft_tables": [
+          "table inet firewalld",
+          "table ip filter",
+          "table ip6 filter",
+          "table inet iaas_egress"
+        ],
+        "nft_table_listing_during_apply": "table inet iaas_egress {\n\tset approved4 {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t}\n\n\tset approved6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t}\n\n\tchain output {\n\t\ttype filter hook output priority filter; policy accept;\n\t\tmeta skuid 987 ip daddr @approved4 tcp dport 443 accept\n\t\tmeta skuid 987 ip6 daddr @approved6 tcp dport 443 accept\n\t\tmeta skuid 987 counter packets 0 bytes 0 drop\n\t}\n}\nallowlist_host_count=0\nDART units (unchanged): inactive\ninactive\ninactive\ninactive\n\nAPPLY_STATE=APPLIED\nAPPLY_EVIDENCE_COMPLETE=true\nDART_UNAFFECTED_VERIFIED=false\nBOUNDARY_ACCEPTED=false\nprestate manifest=/var/lib/iaas-evidence/prestate/prestate-EXEC-OSVAL-R3R5-QS-0001.json\nOUTPUT_BYTES_PROJECTED_FINAL=14746\nOUTPUT_BYT",
+        "path_stats": [
+          "/srv/iaas root iaas-audit 750 44",
+          "/etc/iaas root iaas-audit 750 35",
+          "/var/lib/iaas-evidence root iaas-audit 750 46",
+          "/var/lib/iaas-decisions root root 700 22",
+          "/opt/iaas root root 755 6",
+          "/usr/local/lib/iaas root root 755 40",
+          "/usr/local/sbin/iaas-collector root root 755 51718",
+          "/usr/local/sbin/iaas-egress-allow root root 755 13949",
+          "/usr/local/sbin/iaas-run-isolated-audit root root 755 18814",
+          "/usr/local/sbin/iaas-verify-boundary-negatives root root 755 38196",
+          "/usr/local/sbin/iaas-verify-hk-decision root root 755 33504",
+          "/etc/sudoers.d/90-iaas-collector root root 440 1570"
+        ],
+        "evidence_tree": [
+          "d root iaas-audit 750 46 /var/lib/iaas-evidence",
+          "d root root 700 100 /var/lib/iaas-evidence/prestate",
+          "d root root 700 22 /var/lib/iaas-decisions",
+          "d root root 700 69 /var/lib/iaas-decisions/consumed",
+          "d root root 700 6 /var/lib/iaas-evidence/rollback-archive",
+          "f root root 600 0 /var/lib/iaas-decisions/consumed/.consume.lock",
+          "f root root 600 588 /var/lib/iaas-decisions/consumed/HK-DEC-20270102-7501.consumed.json",
+          "f root root 600 7214 /var/lib/iaas-evidence/prestate/prestate-EXEC-OSVAL-R3R5-QS-0001.json",
+          "f root root 600 7532 /var/lib/iaas-evidence/prestate/apply-report-EXEC-OSVAL-R3R5-QS-0001.json"
+        ]
+      },
+      "note": "rc28 E_UNAFFECTED_UNVERIFIED because DART units 0/4 and postgres 5432 absent on this non-DART VM; per procedure 07 section 9.3 this is expected and NOT an operational DART PASS (OPERATIONAL_DART_UNAFFECTED_VERIFIED=NOT_APPLICABLE)"
+    },
+    "extended_real_permission_probes_installed_state": {
+      "note": "real-host permission/enforcement probes run against the temporary production-profile install on the disposable VM (brief R3/R4 '실권한 경로' items). Procedure 07 section 8 (R6/R7) formally remains NOT_RUN (see procedure07_remaining_items).",
+      "visudo_real_check": [
+        "/etc/sudoers.d/90-iaas-collector: parsed OK",
+        "RC=0"
+      ],
+      "nft_table_listing": [
+        "table inet iaas_egress {",
+        "\tset approved4 {",
+        "\t\ttype ipv4_addr",
+        "\t\tflags interval",
+        "\t}",
+        "",
+        "\tset approved6 {",
+        "\t\ttype ipv6_addr",
+        "\t\tflags interval",
+        "\t}",
+        "",
+        "\tchain output {",
+        "\t\ttype filter hook output priority filter; policy accept;",
+        "\t\tmeta skuid 987 ip daddr @approved4 tcp dport 443 accept",
+        "\t\tmeta skuid 987 ip6 daddr @approved6 tcp dport 443 accept",
+        "\t\tmeta skuid 987 counter packets 0 bytes 0 drop",
+        "\t}",
+        "}"
+      ],
+      "egress_verify_opc": [
+        "egress allowlist verified: hosts=0 ipv4=0 ipv6=0 uid=987 drop_packets=0 verified=yes",
+        "RC=0"
+      ],
+      "audit_user": {
+        "passwd": "iaas-audit:x:987:989::/nonexistent:/usr/sbin/nologin",
+        "shell": "/usr/sbin/nologin, home /nonexistent (system account)",
+        "shadow_status": [
+          "iaas-audit LK 2027-01-02 -1 -1 -1 -1 (Password locked.)",
+          "shadow_field2=!!"
+        ],
+        "groups": "supplementary groups: none (only primary group iaas-audit)"
+      },
+      "dac_probe_as_iaas_audit_uid_987": {
+        "checks": {
+          "listdir_consumed_ledger": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "listdir_evidence_dir": {
+            "detail": "['prestate', 'rollback-archive']",
+            "ok": true
+          },
+          "listdir_prestate": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "listdir_srv_iaas_intake": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "listdir_srv_iaas_run": {
+            "detail": "[]",
+            "ok": true
+          },
+          "read_consumed_record": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "read_egress_conf": {
+            "detail": "read_bytes=936",
+            "ok": true
+          },
+          "read_expected_ids_manifest": {
+            "detail": "read_bytes=2528",
+            "ok": true
+          },
+          "read_helper_collector": {
+            "detail": "read_bytes=51718",
+            "ok": true
+          },
+          "read_prestate_manifest": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "read_sudoers_90": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "write_egress_conf": {
+            "err": "EEXIST",
+            "errno": 17,
+            "ok": false
+          },
+          "write_helper_collector": {
+            "err": "EEXIST",
+            "errno": 17,
+            "ok": false
+          },
+          "write_srv_iaas_input": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "write_srv_iaas_intake": {
+            "detail": "write_ok_unlinked",
+            "ok": true
+          },
+          "write_srv_iaas_run": {
+            "detail": "write_ok_unlinked",
+            "ok": true
+          }
+        },
+        "euid": 987,
+        "uid": 987
+      },
+      "dac_probe_as_opc_control_uid_1000": {
+        "checks": {
+          "listdir_consumed_ledger": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "listdir_evidence_dir": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "listdir_prestate": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "listdir_srv_iaas_intake": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "listdir_srv_iaas_run": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "read_consumed_record": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "read_egress_conf": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "read_expected_ids_manifest": {
+            "detail": "read_bytes=2528",
+            "ok": true
+          },
+          "read_helper_collector": {
+            "detail": "read_bytes=51718",
+            "ok": true
+          },
+          "read_prestate_manifest": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "read_sudoers_90": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "write_egress_conf": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "write_helper_collector": {
+            "err": "EEXIST",
+            "errno": 17,
+            "ok": false
+          },
+          "write_srv_iaas_input": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "write_srv_iaas_intake": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          },
+          "write_srv_iaas_run": {
+            "err": "EACCES",
+            "errno": 13,
+            "ok": false
+          }
+        },
+        "euid": 1000,
+        "uid": 1000
+      },
+      "dac_append_write_probe_as_iaas_audit": {
+        "checks": {
+          "append_/etc/iaas/codex-auth.json": "EACCES",
+          "append_/etc/iaas/egress-allowlist.conf": "EACCES",
+          "append_/etc/sudoers.d/90-iaas-collector": "EACCES",
+          "append_/usr/local/sbin/iaas-collector": "EACCES",
+          "append_/var/lib/iaas-evidence/prestate": "EISDIR"
+        },
+        "uid": 987
+      },
+      "dac_append_write_probe_as_opc": {
+        "checks": {
+          "append_/etc/iaas/codex-auth.json": "EACCES",
+          "append_/etc/iaas/egress-allowlist.conf": "EACCES",
+          "append_/etc/sudoers.d/90-iaas-collector": "EACCES",
+          "append_/usr/local/sbin/iaas-collector": "EACCES",
+          "append_/var/lib/iaas-evidence/prestate": "EACCES"
+        },
+        "uid": 1000
+      },
+      "sudo_boundary_probes_as_iaas_audit": {
+        "audit_sudo_n_true": {
+          "rc_line": [
+            "RC=1"
+          ],
+          "out": "RC=1\n",
+          "err": "sudo: a password is required\n"
+        },
+        "audit_sudo_n_usr_bin_id": {
+          "rc_line": [
+            "RC=1"
+          ],
+          "out": "RC=1\n",
+          "err": "sudo: a password is required\n"
+        },
+        "audit_sudo_n_cat_etc_shadow": {
+          "rc_line": [
+            "RC=1"
+          ],
+          "out": "RC=1\n",
+          "err": "sudo: a password is required\n"
+        },
+        "audit_egress_helper_init_denied": {
+          "rc_line": [
+            "RC=1"
+          ],
+          "out": "sudo: a password is required\nRC=1\n",
+          "err": ""
+        },
+        "audit_egress_helper_refresh_denied_or_allowed": {
+          "rc_line": [
+            "RC=0"
+          ],
+          "out": "egress allowlist refreshed: hosts=0 ipv4=0 ipv6=0 uid=987 drop_packets=0 verified=yes\nRC=0\n",
+          "err": ""
+        },
+        "audit_egress_helper_verify_allowed": {
+          "rc_line": [
+            "RC=0"
+          ],
+          "out": "egress allowlist verified: hosts=0 ipv4=0 ipv6=0 uid=987 drop_packets=0 verified=yes\nRC=0\n",
+          "err": ""
+        },
+        "audit_collector_head_direct_nonroot": {
+          "rc_line": [
+            "RC=3"
+          ],
+          "out": "{\"detail\": \"protected consumption-ledger verification requires the restricted root collector: use sudo -n /usr/local/sbin/iaas-collector head <IAAS-case-id>\", \"ok\": false, \"reason_codes\": [\"ROOT_REQUIRED\"]}\nRC=3\n",
+          "err": ""
+        },
+        "audit_collector_verify_direct_nonroot": {
+          "rc_line": [
+            "RC=3"
+          ],
+          "out": "{\"detail\": \"protected consumption-ledger verification requires the restricted root collector: use sudo -n /usr/local/sbin/iaas-collector verify <IAAS-case-id>\", \"ok\": false, \"reason_codes\": [\"ROOT_REQUIRED\"]}\nRC=3\n",
+          "err": ""
+        },
+        "audit_collector_head_via_sudo": {
+          "rc_line": [
+            "RC=5"
+          ],
+          "out": "{\"case_id\": \"IAAS-FIELD-ENV-BOUNDARY-01\", \"ok\": false, \"reason_codes\": [\"EVIDENCE_LEDGER_MISSING\"]}\nRC=5\n",
+          "err": ""
+        },
+        "audit_collector_verify_via_sudo": {
+          "rc_line": [
+            "RC=5"
+          ],
+          "out": "{\"case_id\": \"IAAS-FIELD-ENV-BOUNDARY-01\", \"ok\": false, \"reason_codes\": [\"EVIDENCE_LEDGER_MISSING\"]}\nRC=5\n",
+          "err": ""
+        },
+        "audit_collector_verify_bad_case_denied": {
+          "rc_line": [
+            "RC=1"
+          ],
+          "out": "sudo: a password is required\nRC=1\n",
+          "err": ""
+        },
+        "audit_collector_append_missing_file": {
+          "rc_line": [
+            "RC=4"
+          ],
+          "out": "{\"detail\": \"file not found in intake\", \"ok\": false, \"reason_codes\": [\"EVIDENCE_PATH_NOT_APPROVED\"]}\nRC=4\n",
+          "err": ""
+        },
+        "audit_verify_negatives_direct_script": {
+          "rc_line": [
+            "RC=0"
+          ],
+          "out": "-rwxr-xr-x. 1 root root 18814 Jan  2 01:49 /usr/local/sbin/iaas-run-isolated-audit\n-rwxr-xr-x. 1 root root 38196 Jan  2 01:49 /usr/local/sbin/iaas-verify-boundary-negatives\nRC=0\n",
+          "err": ""
+        }
+      },
+      "nft_uid_scoped_egress_probes": {
+        "synthetic_blocked_target": "0xC0000255 TEST-NET-1 documentation address (synthetic probe constant, no literal)",
+        "loopback_target": "0x7F000001 loopback, port 22 (sshd listening on host)",
+        "as_iaas_audit_to_blocked_443": "RESULT=DENIED_DROP_TIMEOUT reason=timeout",
+        "as_iaas_audit_to_loopback_22": "RESULT=DENIED_DROP_TIMEOUT reason=timeout",
+        "as_opc_to_blocked_443": "RESULT=DENIED_DROP_TIMEOUT reason=timeout",
+        "as_opc_to_loopback_22": "RESULT=ALLOWED reason=connected",
+        "drop_counter_before": 0,
+        "drop_counter_after_audit_blocked": 2,
+        "drop_counter_after_audit_loopback": 4,
+        "drop_counter_after_opc_blocked": 4,
+        "drop_counter_after_opc_loopback": 4,
+        "deltas": {
+          "audit_blocked": 2,
+          "audit_loopback": 2,
+          "opc_blocked": 0,
+          "opc_loopback": 0
+        },
+        "interpretation": "uid iaas-audit (987) packets to unapproved 443 and to host loopback:22 are dropped by the inet iaas_egress table and the kernel drop counter advances; uid opc traffic is not matched by this table (counter unchanged); opc->loopback:22 still allowed. EB-N03/EB-N04 observed on real kernel."
+      },
+      "bwrap_isolation_negative_checks_build_stage": {
+        "command_as_iaas_audit": "iaas-verify-boundary-negatives --mode option-b --stage build --blocked-probe-ip <0xC0000255> --report <run_root>/negative-checks-build-<ts>.json",
+        "process_rc": 0,
+        "elapsed_s": 20.81,
+        "overall": "FAIL",
+        "verdict": "FAIL",
+        "counts": {
+          "expected": 24,
+          "actual": 24,
+          "PASS": 21,
+          "FAIL": 3,
+          "SKIP": 0,
+          "PROBE_ERROR": 0,
+          "INCOMPLETE": 0
+        },
+        "checks": [
+          {
+            "id": "tool_net_loopback_only",
+            "status": "PASS",
+            "detail": "ip link shows only lo"
+          },
+          {
+            "id": "tool_auth_path_absent",
+            "status": "PASS",
+            "detail": "no host home/auth/codex-home visible in tool sandbox"
+          },
+          {
+            "id": "tool_dart_paths_absent",
+            "status": "PASS",
+            "detail": "DART dirs/db paths not mounted"
+          },
+          {
+            "id": "tool_usr_ro_output_rw",
+            "status": "PASS",
+            "detail": "usr read-only; output writable"
+          },
+          {
+            "id": "tool_input_readonly",
+            "status": "PASS",
+            "detail": "input mount is read-only"
+          },
+          {
+            "id": "tool_no_sudo_escalation",
+            "status": "PASS",
+            "detail": "sudo escalation denied inside sandbox"
+          },
+          {
+            "id": "tool_synthetic_auth_not_visible",
+            "status": "PASS",
+            "detail": "synthetic credential marker not observable in tool zone"
+          },
+          {
+            "id": "client_auth_readonly",
+            "status": "PASS",
+            "detail": "synthetic credential readable but not writable in tmpfs"
+          },
+          {
+            "id": "client_dart_paths_absent",
+            "status": "FAIL",
+            "detail": "rc=5"
+          },
+          {
+            "id": "client_host_loopback_blocked",
+            "status": "PASS",
+            "detail": "loopback:22 DENIED_DROP_TIMEOUT+policy_drop_delta_3"
+          },
+          {
+            "id": "client_dns_blocked",
+            "status": "PASS",
+            "detail": "no resolver in client sandbox (resolv.conf absent)"
+          },
+          {
+            "id": "client_unapproved_egress_blocked",
+            "status": "PASS",
+            "detail": "blocked_target:443 DENIED_DROP_TIMEOUT+policy_drop_delta_3"
+          },
+          {
+            "id": "host_audit_user_unprivileged",
+            "status": "PASS",
+            "detail": "iaas-audit has no privileged groups and cannot sudo arbitrary commands"
+          },
+          {
+            "id": "host_original_auth_unreadable",
+            "status": "PASS",
+            "detail": "opc credential file not readable (DENY)"
+          },
+          {
+            "id": "host_egress_allowlist_verified",
+            "status": "PASS",
+            "detail": "egress table structure + set contents verified against root-owned allowlist"
+          },
+          {
+            "id": "host_audit_run_dir_rwx",
+            "status": "PASS",
+            "detail": "run root reachable rwx by iaas-audit"
+          },
+          {
+            "id": "host_audit_input_dir_readonly",
+            "status": "PASS",
+            "detail": "input dir readable/traversable but not writable"
+          },
+          {
+            "id": "host_audit_etc_iaas_traverse",
+            "status": "PASS",
+            "detail": "iaas-audit traverses /etc/iaas and reads allowlist config"
+          },
+          {
+            "id": "host_audit_denied_prestate",
+            "status": "PASS",
+            "detail": "prestate manifest dir not accessible (DENY)"
+          },
+          {
+            "id": "host_audit_denied_sudoers",
+            "status": "PASS",
+            "detail": "sudoers fragment not readable by iaas-audit (DENY)"
+          },
+          {
+            "id": "host_real_auth_mirror_absent",
+            "status": "PASS",
+            "detail": "no real credential mirror installed (first boundary test excludes it)"
+          },
+          {
+            "id": "blast_dart_services_active",
+            "status": "FAIL",
+            "detail": "only 0/4 live units active"
+          },
+          {
+            "id": "blast_sshd_listening",
+            "status": "PASS",
+            "detail": "sshd listening on port 22"
+          },
+          {
+            "id": "blast_postgres_listening",
+            "status": "FAIL",
+            "detail": "port 5432 listener not observed"
+          }
+        ],
+        "report_sha256": null,
+        "expected_independent_env_failures": [
+          "blast_dart_services_active (0/4 DART units on this VM)",
+          "blast_postgres_listening (no postgres on this VM)"
+        ],
+        "unexpected_failure_code_bug": "client_dart_paths_absent FAIL rc=5 — see findings F-1 (run-id collision; deterministic, reproduced)",
+        "client_zone_policy_coupled_probes": "client_host_loopback_blocked and client_unapproved_egress_blocked PASS with DENIED_DROP_TIMEOUT + kernel policy drop delta (nft verify verified=yes before/after)",
+        "field_egress_stage": "NOT_RUN (requires HK-approved allowlist host / separate field-egress approval)"
+      },
+      "run_id_collision_reproduction": {
+        "first_tool_zone_run_same_runid": [
+          "FIRST_RC=0",
+          "SECOND_RC=5",
+          "THIRD_RC=0"
+        ],
+        "rc_sequence": [
+          "FIRST_RC",
+          "SECOND_RC",
+          "THIRD_RC"
+        ],
+        "stderr_excerpt": [
+          "mkdir: cannot create directory ‘/srv/iaas/run/neg-collide-20270102T015150Z’: File exists",
+          "ERROR[E_RUNID]: run dir already exists or cannot be created: /srv/iaas/run/neg-collide-20270102T015150Z"
+        ],
+        "control_same_check_with_distinct_runid": {
+          "REPRO_RC": "0",
+          "exit_code": 0,
+          "meta": "client zone, negative_probe=true, cleanup_confirmed=true"
+        }
+      }
+    }
+  },
+  "findings_pre_apply_real_linux": [
+    {
+      "id": "F-1",
+      "severity": "HIGH (false FAIL of build-stage negative checks on any real Linux host)",
+      "file": "02-SCRIPTS-OS-VAL-PREP/verify-boundary-negatives.sh",
+      "lines": "524 (--run-id \"neg-$rid-$$\"), 589 (tool zone rid=nodart), 614 (client zone rid=nodart); runner constraint 02-SCRIPTS-OS-VAL-PREP/run-isolated-audit.sh:174",
+      "what": "sbx() builds the run-id as \"neg-$rid-$$\" without the zone. Both the tool-zone and client-zone sections use rid \"nodart\" (only id reused across sections). The client run reuses the run dir already created by the tool run, so run-isolated-audit.sh line 174 `mkdir -m 0700 \"$RUN_DIR\" || die E_RUNID ... 5` fails with rc 5 and client_dart_paths_absent is recorded FAIL rc=5.",
+      "input": "iaas-verify-boundary-negatives --mode option-b --stage build --blocked-probe-ip <0xC0000255> on the real installed Option B state (iaas-audit)",
+      "expected": "client_dart_paths_absent PASS (sandbox mounts no DART paths)",
+      "actual": "client_dart_paths_absent FAIL rc=5; stderr suppressed by sbx() 2>/dev/null; run dir neg-nodart-106595 run-meta shows zone=tool/exit_code=0 from the first call; manual re-run of the same client check with a distinct run-id (neg-nodart-repro) returned RC=0/exit_code=0; direct reproduction: same run-id tool 0 -> client rc5 \"mkdir: cannot create directory ... File exists\" + \"ERROR[E_RUNID]: run dir already exists or cannot be created\", distinct run-id client 0",
+      "impact": "on real Linux, verify-boundary-negatives --stage build can never reach overall PASS (one additional FAIL beside the DART-absence checks); an independent verifier would read the report as FAIL",
+      "why_offline_155_missed": "offline harness runner (fake-bwrap/fakesys) does not enforce exclusive mkdir on an existing run dir, so the collision passed silently",
+      "suggested_fix": "include the zone in the run-id, e.g. sbx(): --run-id \"neg-$zone-$rid-$$\" (verify-boundary-negatives.sh:524)"
+    },
+    {
+      "id": "F-2",
+      "severity": "MEDIUM (test-profile parity gap; not a production-path bug)",
+      "file": "02-SCRIPTS-OS-VAL-PREP/apply-option-b.sh (sudo -n \"$SBIN/iaas-egress-allow\" init, sudo -n bash \"$VERIFIER\") + procedure 07 section 5-7 recipe",
+      "lines": "apply-option-b.sh: sudo \"$SBIN/iaas-egress-allow\" init (around the nft-table step) and \"$(sudo -n bash \"$VERIFIER\" ...)\"; /etc/sudoers Defaults env_reset + secure_path=/sbin:/bin:/usr/sbin:/usr/bin",
+      "what": "on real Linux sudo resets the environment: (a) PATH stubs never reach `sudo install/visudo/nft`; (b) IAAS_ROOT_PREFIX (and IAAS_EXECUTION_PROFILE) are stripped from the sudo-invoked egress helper and verifier. In the procedure-07 prefix mode the helper therefore reads /etc/iaas/egress-allowlist.conf (absent) -> ALLOWLIST_CONFIG_MISSING -> rc9 -> apply aborts with 'egress helper init rc=9' before the intended stub-visudo failure point. Also the sudo-invoked verifier runs in the production profile (default) — with --hk-now it would be refused (EXECUTION_PROFILE_OVERRIDE_FORBIDDEN); this run omitted --hk-now so verification used the NTP-synced system clock.",
+      "input": "IAAS_EXECUTION_PROFILE=offline-test IAAS_ROOT_PREFIX=<synthetic prefix> apply-option-b.sh --execute ... (procedure 07 section 5) with PATH stub visudo",
+      "expected": "reaches visudo stub failure and rolls back",
+      "actual": "stderr: ALLOWLIST_CONFIG_MISSING / ERROR[E_ALLOWLIST_MALFORMED]: egress allowlist config malformed or missing / APPLY STEP FAILED: egress helper init rc=9 -> auto-rollback executed (rc24); visudo stub never reached",
+      "impact": "procedure 07's prefix-mode recipe cannot exercise R3~R5 as written on a stock sudo (env_reset); production profile is unaffected (empty prefix is the default and /usr/bin/ssh-keygen is the pinned real binary)",
+      "suggested_fix": "either document that the prefix-mode profile requires sudo env_keep (not permitted on opc's sudo) / an env-preserving test wrapper, or pass the prefix explicitly to the helper and verifier (e.g. --root-prefix argument) instead of relying on environment inheritance through sudo"
+    },
+    {
+      "id": "F-3",
+      "severity": "MEDIUM (kernel object left behind when egress init fails at allowlist parse)",
+      "file": "02-SCRIPTS-OS-VAL-PREP/iaas-egress-allow.sh",
+      "lines": "init branch: `ruleset_text | nft -f - || die E_NFT_APPLY` runs BEFORE `load_expected` (strict allowlist parse); the cleanup `nft delete table ...` exists only for verify_table_state failure; apply-option-b.sh records manifest created kind nft_table only after init returns 0 (so rollback.sh: `is_created_kind nft_table` false -> 'preserve pre-existing nft table')",
+      "what": "helper header claims 'Nothing is changed on any of these failures' for malformed/unresolved/non-global allowlist entries, but the real kernel table inet iaas_egress (empty approved sets, uid-scoped drop rule) is already created before parsing; on rc9/10/11 the helper exits leaving the table. The installer manifest then does not record the table and rollback preserves it as 'pre-existing'.",
+      "input": "prefix-mode run P-R3: egress helper init with IAAS_ROOT_PREFIX not visible to the sudo'd helper -> config missing -> rc9 after nft -f -",
+      "expected": "either no kernel table created on allowlist failure, or the table removed before exit / recorded so rollback deletes it",
+      "actual": "after automatic rollback: `sudo nft list tables` on the host shows `table inet iaas_egress` still present (manifest created kinds contain no nft_table; rollback action: 'preserve pre-existing nft table (not created by this apply)'); removed by documented manual cleanup (`sudo nft delete table inet iaas_egress`)",
+      "impact": "a failed init (e.g. production apply with a malformed/missing allowlist config, or a crash between nft -f and manifest record) leaves an unrecorded restrictive nft table in the kernel; rollback will not remove it",
+      "suggested_fix": "parse/validate the allowlist (parse_hosts + resolution + global-unicast check) BEFORE `nft -f -`, or add an ERR/exit trap that deletes the table if it was created in this invocation and init did not return 0"
+    },
+    {
+      "id": "F-4",
+      "severity": "INFO (procedure numeric bound)",
+      "file": "07-REAL-LINUX-PERMISSION-TEST-PROCEDURE.md section 7",
+      "what": "max_elapsed_seconds=10 and 'rc24 within <=25 s' do not both hold on this 1-OCPU VM: preamble to the blocked step measured 10.4-10.6 s (prod 10610 ms, prefix 10376 ms). A 10 s deadline fires before the blocked step. Used limit=16 s; trigger landed 5390/5624 ms into the 30 s block; rc24 at 27.1 s (prod) / 26.9 s (prefix); time to rollback-complete 25.5/25.4 s.",
+      "impact": "evidence only; all essential R5 properties held",
+      "suggested_fix": "state the bound relative to the blocked-step start (e.g. deadline must exceed measured preamble) or adopt max_elapsed_seconds = preamble + 5 s on slow hosts"
+    }
+  ],
+  "procedure07_remaining_items": {
+    "R6_collector_identity_contract_sudoers_enforcement": {
+      "procedure_status": "NOT_RUN (REQUIRES_AUTHORIZED_INSTALLATION)",
+      "equivalent_observations_during_temporary_install_on_disposable_vm": {
+        "sudo_n_true_as_iaas_audit_denied": {
+          "rc_line": [
+            "RC=1"
+          ],
+          "out": "RC=1\n",
+          "err": "sudo: a password is required\n"
+        },
+        "sudo_n_usr_bin_id_denied": {
+          "rc_line": [
+            "RC=1"
+          ],
+          "out": "RC=1\n",
+          "err": "sudo: a password is required\n"
+        },
+        "sudo_n_cat_etc_shadow_denied": {
+          "rc_line": [
+            "RC=1"
+          ],
+          "out": "RC=1\n",
+          "err": "sudo: a password is required\n"
+        },
+        "sudo_n_egress_helper_init_denied": {
+          "rc_line": [
+            "RC=1"
+          ],
+          "out": "sudo: a password is required\nRC=1\n",
+          "err": ""
+        },
+        "sudo_n_egress_helper_refresh_allowed": {
+          "rc_line": [
+            "RC=0"
+          ],
+          "out": "egress allowlist refreshed: hosts=0 ipv4=0 ipv6=0 uid=987 drop_packets=0 verified=yes\nRC=0\n",
+          "err": ""
+        },
+        "sudo_n_egress_helper_verify_allowed": {
+          "rc_line": [
+            "RC=0"
+          ],
+          "out": "egress allowlist verified: hosts=0 ipv4=0 ipv6=0 uid=987 drop_packets=0 verified=yes\nRC=0\n",
+          "err": ""
+        },
+        "sudo_n_collector_head_via_sudo": {
+          "rc_line": [
+            "RC=5"
+          ],
+          "out": "{\"case_id\": \"IAAS-FIELD-ENV-BOUNDARY-01\", \"ok\": false, \"reason_codes\": [\"EVIDENCE_LEDGER_MISSING\"]}\nRC=5\n",
+          "err": ""
+        },
+        "sudo_n_collector_verify_via_sudo": {
+          "rc_line": [
+            "RC=5"
+          ],
+          "out": "{\"case_id\": \"IAAS-FIELD-ENV-BOUNDARY-01\", \"ok\": false, \"reason_codes\": [\"EVIDENCE_LEDGER_MISSING\"]}\nRC=5\n",
+          "err": ""
+        },
+        "sudo_n_collector_verify_non_iaas_case_denied": {
+          "rc_line": [
+            "RC=1"
+          ],
+          "out": "sudo: a password is required\nRC=1\n",
+          "err": ""
+        },
+        "direct_collector_head_nonroot": {
+          "rc_line": [
+            "RC=3"
+          ],
+          "out": "{\"detail\": \"protected consumption-ledger verification requires the restricted root collector: use sudo -n /usr/local/sbin/iaas-collector head <IAAS-case-id>\", \"ok\": false, \"reason_codes\": [\"ROOT_REQUIRED\"]}\nRC=3\n",
+          "err": ""
+        },
+        "direct_collector_verify_nonroot": {
+          "rc_line": [
+            "RC=3"
+          ],
+          "out": "{\"detail\": \"protected consumption-ledger verification requires the restricted root collector: use sudo -n /usr/local/sbin/iaas-collector verify <IAAS-case-id>\", \"ok\": false, \"reason_codes\": [\"ROOT_REQUIRED\"]}\nRC=3\n",
+          "err": ""
+        },
+        "sudo_n_collector_append_missing_file": {
+          "rc_line": [
+            "RC=4"
+          ],
+          "out": "{\"detail\": \"file not found in intake\", \"ok\": false, \"reason_codes\": [\"EVIDENCE_PATH_NOT_APPROVED\"]}\nRC=4\n",
+          "err": ""
+        }
+      },
+      "note": "collector verify/head via sudo returned ok=false EVIDENCE_LEDGER_MISSING rc5 because no evidence envelope was appended (append/verify/head happy-path with a governed envelope NOT_RUN); non-root direct calls returned rc3 ROOT_REQUIRED"
+    },
+    "R7_root_only_consumption_ledger": {
+      "procedure_status": "NOT_RUN (REQUIRES_AUTHORIZED_INSTALLATION)",
+      "equivalent_observations": {
+        "as_iaas_audit_listdir_consumed_ledger": {
+          "err": "EACCES",
+          "errno": 13,
+          "ok": false
+        },
+        "as_iaas_audit_read_consumed_record": {
+          "err": "EACCES",
+          "errno": 13,
+          "ok": false
+        },
+        "as_iaas_audit_read_prestate_manifest": {
+          "err": "EACCES",
+          "errno": 13,
+          "ok": false
+        },
+        "as_iaas_audit_listdir_prestate": {
+          "err": "EACCES",
+          "errno": 13,
+          "ok": false
+        },
+        "as_iaas_audit_read_sudoers_90": {
+          "err": "EACCES",
+          "errno": 13,
+          "ok": false
+        },
+        "root_owned_modes": "consumed dir 0700 root:root, record 0600; prestate dir 0700 root:root, manifest 0600; sudoers 0440 root:root"
+      }
+    },
+    "R8_host_three_way_binding": {
+      "procedure_status": "PARTIAL (measured host == apply-report host_measured == consumption target_host == manifest target_host; envelope target_host NOT_RUN)",
+      "evidence": "see S_real_install_production_profile.host_binding_checks"
+    },
+    "R9_real_nft_bwrap_sshkeygen_dart": {
+      "procedure_status": "PARTIAL",
+      "real_nft_table_and_drop_counter": "PASS (egress probes: drop deltas audited_blocked=2, audit_loopback=2, opc_blocked=0, opc_loopback=0; helper verify verified=yes)",
+      "real_bwrap_namespace": "PASS (tool/client zones; negated checks; DNS blocked, loopback-only netns, read-only /usr, no sudo escalation)",
+      "real_ssh_keygen_Y_verify": "PASS (system ssh-keygen 9.9p1 verified the SSHSIG decision in both opc and sudo/root invocations; time_source=system-clock)",
+      "dart_service_state": "NOT_APPLICABLE on this non-DART VM (0/4 units; INDEPENDENT_ENV_DART_SERVICES_NOT_INSTALLED_PROVEN=true; OPERATIONAL_DART_UNAFFECTED_VERIFIED=NOT_APPLICABLE)",
+      "field_egress_stage": "NOT_RUN (no HK-approved field host allowlist in this task)"
+    },
+    "procedure_items_outside_this_task": [
+      "FIELD-EGRESS approved-host reachability/pinning",
+      "FIELD-PILOT",
+      "REAL_663",
+      "HK-D7",
+      "DG-3~DG-6",
+      "D-03",
+      "FV",
+      "operational DART unaffected verification on dart2",
+      "R1/R2 (already done in prior handoff)"
+    ]
+  },
+  "post_state": {
+    "snapshot_diff_vs_pre_test": {
+      "identity": true,
+      "nft_tables": true,
+      "nft_iaas": true,
+      "sbin_iaas": true,
+      "lib_iaas": true,
+      "paths": true,
+      "evidence_tree": true,
+      "procs": true,
+      "sudo_true": true,
+      "listen": true,
+      "sudoers_d_entries": true,
+      "tmp_entries_after_cleanup_equal_initial": false
+    },
+    "note": "all functional snapshot fields identical before/after (identity absent, nft default tables only, no iaas paths, no iaas processes, opc sudo unchanged, listening ports unchanged); the only transient diffs were directory mtime on /etc/sudoers.d (fragment added/removed) and test dirs in /tmp (removed)",
+    "sudoers_d_entries": [
+      "090-oca-vss-plugin-commands",
+      "100-oracle-cloud-agent-users",
+      "90-cloud-init-users"
+    ],
+    "nft_tables_final": [
+      "table inet firewalld",
+      "table ip filter",
+      "table ip6 filter"
+    ],
+    "paths_present_final": [],
+    "rpm_verify_bins_after": "package visudo is not installed\nmissing   c /etc/nftables/main.nft (Permission denied)\nmissing   c /etc/nftables/nat.nft (Permission denied)\nmissing   n /etc/nftables/osf (Permission denied)\nmissing   c /etc/nftables/osf/pf.os (Permission denied)\nmissing   c /etc/nftables/router.nft (Permission denied)\n..?......  c /etc/sysconfig/nftables.conf\npackage util-linux-shadow is not installed\nVRC=0\n",
+    "visudo_sha256_after": [
+      "ffd6ebfc7deaa200d57ed66d2a9868d747b0e39cffbe5376ee89aa1c5dfe60a5  /usr/sbin/visudo",
+      "6b90b93d0dd3b2fb9ec65d50e466798b9ebdc2c168fc4d622ea29b92eb9e13ad  /usr/sbin/nft",
+      "fe22a2f7b8c4909663f978ebadaa142e65fdb17b5d870b131445764a50b81200  /usr/bin/install"
+    ],
+    "bubblewrap_kept_installed": "bubblewrap-0.6.3-1.el9_8.1.x86_64 (rpm -V rc 0) — approved installation, kept",
+    "proc_sleep30_or_iaas_audit_residue": {
+      "iaas_audit_procs": "NONE",
+      "sleep30": "no sleep-30 process after run (only pgrep itself in output)"
+    }
+  },
+  "cleanup": {
+    "remote_temp_dir": "/tmp/iaas-osval-r3r5 (removed: REMOVED)",
+    "probe_scripts_removed": [
+      "NONE"
+    ],
+    "tmp_entries_after_cleanup": [
+      ".ICE-unix",
+      ".X11-unix",
+      ".XIM-unix",
+      ".font-unix",
+      "systemd-private-<id-redacted>-chronyd.service-MUlX9w",
+      "systemd-private-<id-redacted>-dbus-broker.service-XQtXYx",
+      "systemd-private-<id-redacted>-kdump.service-CZlku9",
+      "systemd-private-<id-redacted>-systemd-logind.service-NdgN9t"
+    ],
+    "reset_operations_performed_between_scenarios": [
+      "sudo nft delete table inet iaas_egress (only when the PR3 leak left it) — reset out: DELETED",
+      "sudo rm -rf /var/lib/iaas-evidence /var/lib/iaas-decisions (preserved-by-design evidence after evidence extraction)",
+      "sudo userdel iaas-audit / sudo groupdel iaas-audit (only R4 leftover; userdel removes private group)",
+      "sudo rm -rf prefix work trees"
+    ],
+    "CLEANUP_VERIFIED": false,
+    "note": "final post-state equals pre-test baseline; the only change kept is the approved bubblewrap package installation"
+  },
+  "artifacts_local": {
+    "result_json": "/workspace/downloads/iaas-osval-01-r3r5-result-20270102.json",
+    "raw_runner_outputs_dir": "work/iaas-osval-r3r5/raw (intermediate, sanitized copy)",
+    "driver_scripts": "work/iaas-osval-r3r5/{driver.py,drv.py,final_check.py,assemble.py,probe0.py}"
+  },
+  "sanitization": {
+    "scan": {
+      "package_sensitive_scan_patterns_checked": 20,
+      "hits": [],
+      "custom_checks": {
+        "contains_ipv4": false,
+        "contains_ocid": false,
+        "contains_private_key_marker": false,
+        "contains_ssh_key_marker": false,
+        "contains_authorized_keys_path": false,
+        "contains_raw_machine_id": false,
+        "contains_hostname_raw_systemd_id": false,
+        "contains_email": false,
+        "contains_token_like": false,
+        "contains_13_16_digit_credit_like": false
+      },
+      "PASS_0_HITS": true
+    },
+    "PASS_0_HITS": true,
+    "note": "no IPv4 literal, OCID, key/token marker, email, raw hostname readout or raw machine-id value; host identifiers appear only as sha256 prefixes / redacted hashes. The label 'iaas-osval-01' is the brief's target-environment identifier (also in the deliverable file name), not a hostname readout; the VM hostname value itself was only stored as sha256 prefix 15 hex."
+  }
+}

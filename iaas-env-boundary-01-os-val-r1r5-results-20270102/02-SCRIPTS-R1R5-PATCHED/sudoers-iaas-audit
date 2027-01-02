@@ -1,0 +1,21 @@
+# IAAS-FIELD-ENV-BOUNDARY-01-APPLY-PREP-01 (EB-P02) — sudoers fragment
+# Installed to /etc/sudoers.d/90-iaas-collector (root:root 0440) only by
+# apply-option-b.sh --execute after HK approval, and validated with
+#   visudo -c -f /etc/sudoers.d/90-iaas-collector
+# The root-only approval consumption ledger (/var/lib/iaas-decisions/consumed,
+# root:root 0700) is never widened. The restricted collector is the single
+# trusted component that reads it; the unprivileged audit user may run ONLY
+# these root helpers:
+#   - refresh the root-owned egress allowlist sets from the root-owned config
+#     (structure/content verified; fail-closed)
+#   - verify (read-only) the applied egress table structure + set contents
+#     (used before a client run and by the in-run policy monitor)
+#   - append one chained evidence record from the restricted intake dir
+#   - verify the evidence chain + re-check every stored event against the
+#     root-only consumption ledger (prints only ok/reason/count/head/hashes)
+#   - read the ledger head / count for an IAAS-* case (minimal summary only)
+# The wildcard arguments are restricted to IAAS-* case ids; the collector
+# validates CASE_RE and never returns raw consumption-ledger contents.
+# opc's existing sudoers rule is NOT modified by this package.
+Defaults:iaas-audit !requiretty
+iaas-audit ALL=(root) NOPASSWD: /usr/local/sbin/iaas-egress-allow refresh, /usr/local/sbin/iaas-egress-allow verify, /usr/local/sbin/iaas-collector append *, /usr/local/sbin/iaas-collector verify IAAS-*, /usr/local/sbin/iaas-collector head IAAS-*

@@ -1,0 +1,51 @@
+# F-1~F-3: pre-patch counterexample vs patched fix (offline synthetic harness)
+# test module: tests/cases/test_n13_osval_r1r5_f1_f3.py
+#
+# (A) PRE-PATCH scripts = 02-SCRIPTS-OS-VAL-PREP (OS-VAL-PREP-01, commit 18e97037) with the same new tests.
+#     Expected: the 3 counterexample reproductions PASS, the fix-target tests FAIL
+#     (F-1 collision rc 1; F-2 helper leaves table; F-2 apply consumes/fails rc 23;
+#      F-3 allowlist failure reaches nft -f rc 8). production-boundary invariance test PASS.
+# (B) PATCHED scripts = 02-SCRIPTS-R1R5-PATCHED with the same new tests: 9/9 PASS.
+
+=== (A) PRE-PATCH scripts ===
+[PASS ] 156 test_n13_osval_r1r5_f1_f3::f1_baseline_same_run_id_collision_reproduced (0.76s)
+        pre-fix run-id shape (no zone): tool run rc0 then client run rc5 E_RUNID "File exists" (F-1 counterexample reproduced)
+[FAIL ] 157 test_n13_osval_r1r5_f1_f3::f1_fixed_run_ids_zone_scoped_no_collision_full_build_pass (14.61s)
+        (1, 'it_denied_sudoers            PASS        sudoers fragment not readable by iaas-audit (DENY)\nhost_real_auth_mirror_absent         PASS        no real credential mirror installed (first boundary test excludes it)\nblast_dart_services_active           PASS        4/4 live units active (dart-monitor, dart-collab, codex-watch, oracle-dart2 runner)\nblast_sshd_listening                 PASS        sshd listening on port 22\nblast_postgres_listening             PASS        postgres listening on p
+[FAIL ] 158 test_n13_osval_r1r5_f1_f3::f2_baseline_sudo_env_reset_egress_helper_rc9_reproduced (0.17s)
+        {'inet iaas_egress': {'text': 'table inet iaas_egress {\nset approved4 {\ntype ipv4_addr\nflags interval\n}\nset approved6 {\ntype ipv6_addr\nflags interval\n}\nchain output {\ntype filter hook output priority 0; policy accept;\nmeta skuid 1001 ip daddr @approved4 tcp dport 443 accept\nmeta skuid 1001 ip6 daddr @approved6 tcp dport 443 accept\nmeta skuid 1001 counter drop\n}\n}\n', 'sets': {'approved4': [], 'approved6': []}, 'counters': {'drop': {'packets': 0, 'bytes': 0}}, 'fam': 'inet', 'name'
+[FAIL ] 159 test_n13_osval_r1r5_f1_f3::f2_offline_prefix_sudo_env_reset_fails_fast_before_consumption (1.68s)
+        (23, '{"detail": "--now is only permitted in the offline-test profile; production uses the trusted system clock", "ok": false, "reason_codes": ["EXECUTION_PROFILE_OVERRIDE_FORBIDDEN"]}\nERROR[E_HK_CONSUME]: HK decision consumption failed (rc=2); no changes applied\n')
+[PASS ] 160 test_n13_osval_r1r5_f1_f3::f2_production_profile_boundary_unchanged (0.03s)
+        production profile guard unchanged: non-empty prefix and --hk-now still E_PROFILE rc 2; E_OFFLINE_SUDO_BOUNDARY never fires in production; nothing consumed
+[PASS ] 161 test_n13_osval_r1r5_f1_f3::f3_baseline_old_order_leaves_table_on_parse_failure_reproduced (0.05s)
+        pre-fix init order (nft -f first, allowlist parse afterwards): rc 9 exits with table inet iaas_egress still present (F-3 counterexample reproduced)
+[FAIL ] 162 test_n13_osval_r1r5_f1_f3::f3_fixed_init_allowlist_failures_leave_no_table (0.15s)
+        ('missing', 8, 'nft: simulated apply failure\nERROR[E_NFT_APPLY]: nft ruleset apply failed\n')
+[PASS ] 163 test_n13_osval_r1r5_f1_f3::f3_fixed_init_verify_failure_after_create_removes_table (1.49s)
+        post-create verify failure (tampered table) -> rc 8, table deleted (0 left); clean init -> verified=yes, table present, refresh+verify rc 0
+[PASS ] 164 test_n13_osval_r1r5_f1_f3::f3_fixed_init_nft_apply_failure_no_table (0.14s)
+        nft apply failure with a valid/empty allowlist -> rc 8 E_NFT_APPLY, no table left
+
+# total=9 PASS=5 FAIL=4 ERROR=0 SKIP=0 (14.6s)
+
+=== (B) PATCHED scripts ===
+[PASS ] 156 test_n13_osval_r1r5_f1_f3::f1_baseline_same_run_id_collision_reproduced (0.77s)
+        pre-fix run-id shape (no zone): tool run rc0 then client run rc5 E_RUNID "File exists" (F-1 counterexample reproduced)
+[PASS ] 157 test_n13_osval_r1r5_f1_f3::f1_fixed_run_ids_zone_scoped_no_collision_full_build_pass (15.26s)
+        exclusive mkdir: build stage 24/24 PASS, verdict OFFLINE_BOUNDARY_TEST_PASS, client_dart_paths_absent PASS; 12 distinct zone-scoped run dirs (neg-tool-* / neg-client-*)
+[PASS ] 158 test_n13_osval_r1r5_f1_f3::f2_baseline_sudo_env_reset_egress_helper_rc9_reproduced (0.21s)
+        env-stripped helper (no IAAS_ROOT_PREFIX view): rc 9 ALLOWLIST_CONFIG_MISSING reproduced; allowlist parse now precedes nft -f (nft-fail hook still rc 9) and 0 tables remain
+[PASS ] 159 test_n13_osval_r1r5_f1_f3::f2_offline_prefix_sudo_env_reset_fails_fast_before_consumption (0.19s)
+        stock sudo env_reset/secure_path emulated: apply fails fast rc 2 E_OFFLINE_SUDO_BOUNDARY before HK verify/consume (consumption ledger absent/empty, no identity/paths/table created)
+[PASS ] 160 test_n13_osval_r1r5_f1_f3::f2_production_profile_boundary_unchanged (0.01s)
+        production profile guard unchanged: non-empty prefix and --hk-now still E_PROFILE rc 2; E_OFFLINE_SUDO_BOUNDARY never fires in production; nothing consumed
+[PASS ] 161 test_n13_osval_r1r5_f1_f3::f3_baseline_old_order_leaves_table_on_parse_failure_reproduced (0.04s)
+        pre-fix init order (nft -f first, allowlist parse afterwards): rc 9 exits with table inet iaas_egress still present (F-3 counterexample reproduced)
+[PASS ] 162 test_n13_osval_r1r5_f1_f3::f3_fixed_init_allowlist_failures_leave_no_table (0.70s)
+        invalid allowlist (missing/malformed/non-global/unresolved) -> rc 9/9/10/11, nft -f never reached, 0 tables left: {"missing": {"rc": 9, "tables_left": 0}, "malformed": {"rc": 9, "tables_left": 0}, "nonglobal": {"rc": 10, "tables_left": 0}, "unresolved": {"rc": 11, "tables_left": 0}}
+[PASS ] 163 test_n13_osval_r1r5_f1_f3::f3_fixed_init_verify_failure_after_create_removes_table (1.53s)
+        post-create verify failure (tampered table) -> rc 8, table deleted (0 left); clean init -> verified=yes, table present, refresh+verify rc 0
+[PASS ] 164 test_n13_osval_r1r5_f1_f3::f3_fixed_init_nft_apply_failure_no_table (0.17s)
+        nft apply failure with a valid/empty allowlist -> rc 8 E_NFT_APPLY, no table left
+# total=9 PASS=9 FAIL=0 ERROR=0 SKIP=0 (from logs/results.json / logs/test-run.log full run)

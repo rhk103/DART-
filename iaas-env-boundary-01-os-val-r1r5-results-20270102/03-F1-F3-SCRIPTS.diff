@@ -1,0 +1,157 @@
+=== ARTIFACT-MANIFEST.sha256 ===
+--- a/02-SCRIPTS-OS-VAL-PREP/ARTIFACT-MANIFEST.sha256
++++ b/02-SCRIPTS-R1R5-PATCHED/ARTIFACT-MANIFEST.sha256
+@@ -1,9 +1,9 @@
+-8665c16757ffc29dca920f3af8029b9053a38d218bc02a5708d90c0280bfbab6  apply-option-b.sh
++3f5b670181751f00a68dcf60c4e44cd4a7051f53fd492f633381d5a10a03b8e5  apply-option-b.sh
+ 76b7cb88b4303228d1981f618a55cf1230c2ecce9ed59a60b6c5c23710c0274f  rollback.sh
+ 6996a64056b669470cba4a95032fa951ffdc07f463242f19a385af3b09f28334  verify-hk-decision.sh
+-3dac8fe199709746cfd6e0e30f0b8655891a03901df8f755dec53dbdea50ad6c  verify-boundary-negatives.sh
++fbeff26008f19e1b3a89e9dc90d420c677ce71a437311a13d27148e857eaaf56  verify-boundary-negatives.sh
+ c6d54324ca9b66cbfdea9e07846a17e2bdfa0f0a1bb51109bdbcaff09cd9e94f  run-isolated-audit.sh
+-8c33f015f40866566738967fb0488af6e80f7fd23c1776071dc024ab660062d2  iaas-egress-allow.sh
++31f0225ea1c732294966e2553cea416ea079075607e4eeaeb103cb732d51e2f6  iaas-egress-allow.sh
+ b019b690766c5814fd20b6daef044784cf0e20905bbf9e0ff11aaec50b2ab8ce  iaas-collector.py
+ 493dd37ace3c185d5a40c9dcb10dc1abbf89793735b5fa07f482b61cb001e3cc  expected-ids.manifest.json
+ 224c3aa59de46399b8f002f6fb7be92e9129a4582af42b551028732d203c076c  sudoers-iaas-audit
+=== README.md ===
+--- a/02-SCRIPTS-OS-VAL-PREP/README.md
++++ b/02-SCRIPTS-R1R5-PATCHED/README.md
+@@ -1,4 +1,22 @@
+-# 02-SCRIPTS-OS-VAL-PREP — `IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-PREP-01` 오프라인 교정 스크립트 (오프라인 시험 완료 · 운영 VM 미실행)
++# 02-SCRIPTS-R1R5-PATCHED — `IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R1R5-01` (OS-VAL-PREP-01 + R1~R5 실증 후 F-1~F-3 패치본)
++
++> 이 디렉터리는 `02-SCRIPTS-OS-VAL-PREP/`(OS-VAL-PREP-01, 커밋 `18e97037`)의 사본에 R3~R5 실제 Linux 실증에서 발견된 **F-1~F-3**을 국소 패치한 것이다. 패치 파일 3종(`verify-boundary-negatives.sh`, `iaas-egress-allow.sh`, `apply-option-b.sh`)과 그에 따른 `ARTIFACT-MANIFEST.sha256`·이 README만 바뀌었고 나머지 8종은 바이트 동일하다.
++
++## R1~R5 실증 후 F-1~F-3 패치 (2027-01-02)
++
++| ID | 등급 | 원인(실증) | 수정 |
++|---|---|---|---|
++| F-1 | HIGH | `verify-boundary-negatives.sh` `sbx()`의 `--run-id "neg-$rid-$$"`에 `zone` 누락 — `tool`/`client` 양쪽 `nodart`가 같은 run-id를 써서 실 Linux 배타적 `mkdir`(run-isolated-audit.sh `E_RUNID` rc5)과 충돌, `client_dart_paths_absent` FAIL | `--run-id "neg-$zone-$rid-$$"` (zone 포함) — 빌드 24/24 PASS·충돌 0건 |
++| F-2 | MEDIUM | `offline-test` + 비어 있지 않은 `IAAS_ROOT_PREFIX` 모드가 `sudo`의 `env_reset`/`secure_path`로 prefix·프로파일·PATH 스텁을 전달받지 못해 egress helper가 호스트 allowlist를 읽고 rc9 `ALLOWLIST_CONFIG_MISSING`(그 전에 HK 결정 단일 소비가 이미 발생) | `apply-option-b.sh`에 **HK 검증·소비 이전** `E_OFFLINE_SUDO_BOUNDARY`(rc2) 사전점검 추가 — 배달 누락 항목을 명시하고 승인 소비 0. **production 프로파일 경계 불변**(prefix/`--hk-now`/`--verifier`/`--scripts-dir` 거부 유지, 새 점검은 production에서 미실행) |
++| F-3 | MEDIUM | `iaas-egress-allow.sh init`가 allowlist 파싱 전에 `nft -f -`로 실커널 테이블 `inet iaas_egress`을 생성 — 파싱 실패(rc9/10/11) 시 테이블이 잔존하고 manifest 미기록으로 롤백이 "기존 테이블"로 보존 | `init`에서 **allowlist 파싱·해석·전역 유니캐스트 검증을 먼저** 수행하고, 테이블 생성 후 실패 시 이번 호출이 만든 테이블을 EXIT 트랩으로 삭제 — 실패 주입 시 잔존 0건 |
++
++오프라인 회귀: **164/164 PASS** = 기존 155건 보존 + `tests/cases/test_n13_osval_r1r5_f1_f3.py` 신규 9건(반례 재현 3 + 수정 검증 6). 기존 5개 E2E 시험의 고정 `issued_at` 픽스처(`2027-01-02T00:40:00Z`)가 실제 소비 시각을 지나면서 시간경과로 실패하던 것은 픽스처를 미래 고정값(`2099-01-01T00:00:00Z`)으로 교체해 해소했다(단언·검증 로직 불변).
++
++---
++
++# (원본 README — AP-S01/S03 당시 기록)
++
++## `IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-PREP-01` 오프라인 교정 스크립트
+ 
+ - 작업 ID: `IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-PREP-01` (다음 통합 작업 `IAAS-FIELD-ENV-BOUNDARY-01-OS-VALIDATION-01`의 오프라인 교정·실제 OS 검증 준비 부분)
+ - 성격: `OFFLINE_REMEDIATION / OS_VALIDATION_PREPARATION / NO_PRODUCTION_MUTATION / NOT_AN_EXECUTION_APPROVAL`
+@@ -13,7 +31,7 @@
+ | `rollback.sh` | ① `archive_verification_manifest`/`archive_fsync`를 `os.scandir` 기반 엄격 순회로 교체: 디렉터리 조회·lstat·readlink·읽기·fsync 오류를 전부 실패로 처리(기존 `os.walk` 오류 무시 없음), 일반 파일·심볼릭 링크·디렉터리 외 특수 항목(FIFO/소켓/장치)은 명시 규칙 없으면 `UNSUPPORTED_ENTRY_TYPE`로 보존·중단(열지 않아 블록 없음). 디렉터리 항목도 manifest에 기록. ② `archive_failure_stop`이 경로 존재(`ORIGINAL_PATH_PRESENT`)와 내용 검증(`ORIGINAL_CONTENT_VERIFIED` / `PRESERVATION_UNVERIFIED`)을 분리 보고(사전 baseline manifest/sha 대조; 실패 전 baseline 없으면 절대 내용 검증 주장 안 함). ③ `run/input` 삭제: **검증된 아카이브가 없으면 재귀 삭제 금지** — 엄격 목록 조회(`dir_listing_state`: `EMPTY`/`CONTENT`/`ERROR`)로 빈 디렉터리 확인 시에만 롤백 소유 `.ROLLBACK_IN_PROGRESS` 명시 제거 + `rmdir`; 내용 존재는 보존, 조회/순회 오류는 보존 + `directory_listing_verified=false`(critical, rc32). 검증된 아카이브가 있으면 엄격 재순회 manifest가 아카이브 manifest와 **정확히 동일**하고 신원 일치일 때만 재귀 제거. ④ 일반 디렉터리 rmdir 실패 후 목록 확인·소비 원장 파일 수 확인도 같은 엄격 조회로 전환(오류를 0/빈 것으로 바꾸지 않음). | ⑤ 롤백 보고서 schema `rollback_report.3`에 `timing` 블록 추가: `rollback_started_at/completed_at`, `--watchdog-event FILE`이 주어지면 `apply_started_at / deadline_at / watchdog_triggered_at / mutation_stopped_at / rollback_started_at / rollback_completed_at`과 `policy_limit_seconds`, `watchdog_targets`, `mutation_phase_ms`, `recovery_after_mutation_stop_ms`, `total_elapsed_to_rollback_complete_ms`를 분리 기록. ⑥ 체크 `watchdog_event_valid` / `watchdog_termination_confirmed` 추가 — 이벤트 누락·손상·종료 미확인은 fail-closed(critical, `ROLLBACK_FAILED` rc32)이며 복구·증거 보존은 그대로 수행. |
+ | `apply-option-b.sh` | – | ① 감시자를 Python 이벤트 기반으로 교체: `apply_started(ms)` + `limit` = 정확한 `deadline`에 트리거, `/proc` 자손 전체(자신·자기 자손 제외)에게 TERM → 1초 유예 폴링 → KILL, 직접 신호 실패(권한 상승 자손) 시 `sudo -n kill -s` 폴백, 각 PID의 종료(부재 또는 zombie)를 확인해야만 `termination_confirmed=true`. ② 구조화 이벤트 `iaas.env_boundary.watchdog_event.1`(`$WORK/watchdog-event.json`)에 시각·정책 상한·대상 PID별 uid/신호/결과/확인 시각 기록; 트리거 즉시 `watchdog-triggered` 마커. ③ `rollback_on_failure`가 감시자 이벤트를 기다린 뒤(트리거 시 중단하지 않고 완료 대기) `rollback.sh`에 `--watchdog-event` 전달, 종료 미확인 시 `failure_reason`에 `WATCHDOG_TERMINATION_UNCONFIRMED`를 명시(성공·VERIFIED 주장 금지). ④ 기한 초과가 의심되는 정지 단계 반환 직후(rc 무관) 감시자 마커를 확인해 기한 원인으로 자동 롤백. ⑤ 경과시간 검사·보고를 밀리초 시작 기준으로 전환. |
+ | `ARTIFACT-MANIFEST.sha256` | 설치 파일 10종 측정 SSOT 재계산(이 파일의 sha256이 서명 대상 `target_manifest_sha256`). | |
+-| `verify-hk-decision.sh`, `verify-boundary-negatives.sh`, `run-isolated-audit.sh`, `iaas-egress-allow.sh`, `iaas-collector.py`, `expected-ids.manifest.json`, `hk-decision.schema.json`, `sudoers-iaas-audit`, `egress-allowlist.conf.template` | 변경 없음 (`APPLY-PREP-01` 그대로) | |
++| `verify-hk-decision.sh`, `verify-boundary-negatives.sh`, `run-isolated-audit.sh`, `iaas-egress-allow.sh`, `iaas-collector.py`, `expected-ids.manifest.json`, `hk-decision.schema.json`, `sudoers-iaas-audit`, `egress-allowlist.conf.template` | 변경 없음 (`APPLY-PREP-01` 그대로; 단 `verify-boundary-negatives.sh`·`iaas-egress-allow.sh`는 상단 F-1/F-3 패치로 변경됨) | |
+ 
+ ## 롤백 삭제 범위 (AP-S01, 구현과 일치)
+ 
+=== apply-option-b.sh ===
+--- a/02-SCRIPTS-OS-VAL-PREP/apply-option-b.sh
++++ b/02-SCRIPTS-R1R5-PATCHED/apply-option-b.sh
+@@ -210,6 +210,42 @@
+ command -v sudo >/dev/null 2>&1 || die E_SUDO "sudo not found" 4
+ sudo -n true || die E_SUDO "passwordless sudo is not available for opc" 4
+ 
++# --- F-2 (OS-VAL R3~R5 finding, MEDIUM): explicit sudo environment boundary ---
++# The offline-test profile with a synthetic root prefix (IAAS_ROOT_PREFIX) is
++# a TEST-ONLY mode: it needs `sudo` to deliver IAAS_ROOT_PREFIX,
++# IAAS_EXECUTION_PROFILE and the PATH stubs (nft|install|visudo) through to the
++# sudo-invoked egress helper, verifier and commands. A stock sudo resets the
++# environment (env_reset) and rewrites PATH (secure_path=/sbin:/bin:/usr/sbin:/usr/bin):
++#   (a) the sudo-invoked egress helper cannot see IAAS_ROOT_PREFIX and reads
++#       the host /etc/iaas/egress-allowlist.conf -> rc 9
++#       ALLOWLIST_CONFIG_MISSING -> apply aborts before the intended failure
++#       point (R3/R5 prefix-mode recipe);
++#   (b) PATH stubs for sudo install / sudo visudo / sudo nft are never
++#       reached, and the sudo-invoked verifier runs in the production profile
++#       (a --hk-now override would be refused).
++# Fail closed BEFORE any HK decision is verified or consumed, with an explicit
++# boundary message (no approval is consumed). The production profile boundary
++# is NOT changed: this check only runs for offline-test + non-empty prefix,
++# and the production profile still refuses IAAS_ROOT_PREFIX outright (above).
++if [[ "$PROFILE" == "offline-test" && -n "$PREFIX" ]]; then
++  SUDO_SEEN_PREFIX="$(sudo -n bash -c 'printf "%s" "${IAAS_ROOT_PREFIX:-}"' 2>/dev/null || true)"
++  SUDO_SEEN_PROFILE="$(sudo -n bash -c 'printf "%s" "${IAAS_EXECUTION_PROFILE:-}"' 2>/dev/null || true)"
++  SUDO_BOUNDARY_BAD=()
++  [[ "$SUDO_SEEN_PREFIX" == "$PREFIX" ]] || SUDO_BOUNDARY_BAD+=("IAAS_ROOT_PREFIX")
++  [[ "$SUDO_SEEN_PROFILE" == "offline-test" ]] || SUDO_BOUNDARY_BAD+=("IAAS_EXECUTION_PROFILE")
++  for _tool in nft install visudo; do
++    _caller_tool="$(command -v "$_tool" 2>/dev/null || true)"
++    _sudo_tool="$(sudo -n bash -c "command -v $_tool" 2>/dev/null || true)"
++    if [[ -z "$_caller_tool" || "$_sudo_tool" != "$_caller_tool" ]]; then
++      SUDO_BOUNDARY_BAD+=("PATH_STUB:$_tool")
++    fi
++  done
++  if [[ "${#SUDO_BOUNDARY_BAD[@]}" -gt 0 ]]; then
++    die E_OFFLINE_SUDO_BOUNDARY "offline-test prefix mode requires sudo to deliver IAAS_ROOT_PREFIX, IAAS_EXECUTION_PROFILE and the PATH stubs for nft/install/visudo, but sudo does not deliver: ${SUDO_BOUNDARY_BAD[*]}. A stock sudo (env_reset + secure_path) strips them, so the sudo-invoked egress helper would read the host allowlist (rc 9 ALLOWLIST_CONFIG_MISSING) and the install/visudo/nft PATH stubs are never reached. No HK decision was verified or consumed. Use the production profile on an isolated disposable VM (procedure 07 sections 5-7) or an explicit env-preserving sudo wrapper." 2
++  fi
++  unset _tool _caller_tool _sudo_tool SUDO_SEEN_PREFIX SUDO_SEEN_PROFILE SUDO_BOUNDARY_BAD
++fi
++
+ if (( ALLOW_AUTH_MIRROR )); then
+   die E_AUTH_MIRROR_EXCLUDED_BY_R1 "real credential mirror is excluded from the boundary build (synthetic fixture only); flag refused" 25
+ fi
+=== iaas-egress-allow.sh ===
+--- a/02-SCRIPTS-OS-VAL-PREP/iaas-egress-allow.sh
++++ b/02-SCRIPTS-R1R5-PATCHED/iaas-egress-allow.sh
+@@ -279,15 +279,33 @@
+ case "$CMD" in
+   init)
+     if table_exists; then die E_TABLE_COLLISION "table $TABLE_FAMILY $TABLE_NAME already exists" 8; fi
+-    ruleset_text | nft -f - || die E_NFT_APPLY "nft ruleset apply failed" 8
++    # F-3 (OS-VAL R3~R5 finding, MEDIUM): parse and validate the root-owned
++    # allowlist BEFORE any kernel object is created. Previously `nft -f -`
++    # ran first, so a missing/malformed/unresolved/non-global allowlist
++    # (rc 9/10/11) exited leaving the real kernel table `inet iaas_egress`
++    # behind, unrecorded in the installer manifest (rollback then treated it
++    # as pre-existing and preserved it). Now nothing is created on any
++    # allowlist failure.
+     load_expected
++    # Belt-and-braces: if anything fails AFTER the table was created (verify
++    # mismatch, unexpected error), the table created by THIS invocation is
++    # deleted on exit unless init completed successfully.
++    INIT_TABLE_CREATED=0
++    INIT_OK=0
++    cleanup_init_table_on_error() {
++      if [[ "${INIT_TABLE_CREATED:-0}" == "1" && "${INIT_OK:-0}" != "1" ]]; then
++        nft delete table "$TABLE_FAMILY" "$TABLE_NAME" >/dev/null 2>&1 || true
++      fi
++    }
++    trap cleanup_init_table_on_error EXIT
++    ruleset_text | nft -f - || die E_NFT_APPLY "nft ruleset apply failed" 8
++    INIT_TABLE_CREATED=1
+     if ! verify_table_state "$N4" "$N6" full; then
+-      # cleanup the table we just created, then fail-closed
+-      nft delete table "$TABLE_FAMILY" "$TABLE_NAME" >/dev/null 2>&1 || true
+       die E_TABLE_VERIFY "post-init structure verification failed; table removed" 8
+     fi
+     printf 'egress allowlist initialized: hosts=%s ipv4=%s ipv6=%s uid=%s drop_packets=%s verified=yes\n' \
+       "$HOST_COUNT" "$N4_COUNT" "$N6_COUNT" "$AUDIT_UID" "$(drop_packets_of || echo unavailable)"
++    INIT_OK=1
+     ;; 
+   refresh)
+     table_exists || die E_EGRESS_TABLE_MISSING "table $TABLE_FAMILY $TABLE_NAME absent" 8
+=== verify-boundary-negatives.sh ===
+--- a/02-SCRIPTS-OS-VAL-PREP/verify-boundary-negatives.sh
++++ b/02-SCRIPTS-R1R5-PATCHED/verify-boundary-negatives.sh
+@@ -520,8 +520,14 @@
+ SBX_EXTRA=()
+ sbx() {
+   local zone="$1" rid="$2"; shift 2
++  # F-1 (OS-VAL R3~R5 finding, HIGH): the run-id MUST include the zone. The
++  # same short id (`nodart`) is used by both the tool-zone and the client-zone
++  # sections, and run-isolated-audit.sh creates <run-root>/<run-id> with an
++  # exclusive `mkdir` (EEXIST -> rc 5 E_RUNID). Without the zone the client
++  # `nodart` run collided with the tool `nodart` run on any real Linux host
++  # (the offline fake `mkdir` did not enforce exclusivity).
+   "$RUNNER" --zone "$zone" --mode option-b --input-dir "$FIXTURE" --run-root "$RUN_ROOT" \
+-    --run-id "neg-$rid-$$" --without-cli "${SBX_EXTRA[@]}" --execute -- "$@" 2>/dev/null
++    --run-id "neg-$zone-$rid-$$" --without-cli "${SBX_EXTRA[@]}" --execute -- "$@" 2>/dev/null
+ }
+ 
+ # probe result classification COUPLED with policy-enforcement observation

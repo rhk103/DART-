@@ -1,0 +1,321 @@
+{
+  "schema": "iaas.case_manifest.7",
+  "case_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R1R5-01",
+  "work_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R1R5-01",
+  "parent_work_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-PREP-01",
+  "validation_unit": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VALIDATION-01",
+  "baseline_work_id": "IAAS-FIELD-ENV-BOUNDARY-01",
+  "package_name": "iaas-env-boundary-01-os-val-r1r5-results-20270102",
+  "created_at_kst": "2027-01-02T11:24:57+09:00",
+  "created_at_utc": "2027-01-02T02:24:57Z",
+  "character": "OS_VALIDATION_EVIDENCE_AND_LOCAL_PATCH_AFTER_REAL_LINUX",
+  "authoring_state": "REAL_LINUX_R1_R5_EXECUTED_F1_F3_PATCHED",
+  "publication_state": "PUBLISHED_TO_rhk103_DART_MINUS_AUDIT_ONLY",
+  "publication_repo": "rhk103/DART- (audit-only; NOT the product repo rhk103/dart)",
+  "iaas_only": true,
+  "d03_mixed": false,
+  "fv_mixed": false,
+  "approval_issued": false,
+  "approval_consumed_by_this_package": false,
+  "field_pilot_authorized": false,
+  "real_execution": "BLOCKED",
+  "actual_billing_microusd": null,
+  "additional_charge_ceiling_microusd": 0,
+  "standard_wording": "안전 경계 유지 + 비차단 분리 + 실가동 최단 경로",
+  "approval_reference": {
+    "card_answer": "#186805",
+    "choice": "① F-1~F-3 국소 패치 + R3~R5 실증 결과 rhk103/DART- 안전 게시 (추천)",
+    "answer_time_kst": "2027-01-02 11:02:55"
+  },
+  "effects": {
+    "product_repo_rhk103_dart_writes": 0,
+    "audit_repo_rhk103_DART_minus_writes": "new folder iaas-env-boundary-01-os-val-r1r5-results-20270102/ only (+A only)",
+    "original_prep_package_mutated": false,
+    "original_result_json_mutated": false,
+    "real_linux_vm_runs_this_task": 0,
+    "external_ai_model_calls": 0,
+    "real_credentials_used": 0,
+    "paid_credits_used": 0,
+    "ephemeral_test_keys_left_in_package": 0
+  },
+  "real_linux_validation": {
+    "target_vm_label": "iaas-osval-01 (single disposable non-DART validation VM)",
+    "os": "Oracle Linux Server 9.8",
+    "kernel": "Linux 6.12.0-209.119.7.2.el9uek.x86_64 x86_64",
+    "shape": "VM.Standard.E2.1.Micro (1-OCPU, ~0.49 GiB RAM)",
+    "bubblewrap": "bubblewrap-0.6.3-1.el9_8.1.x86_64 (dnf OOM incident; official RPM from same Oracle repo, sha256 verified, rpm -V rc0; kept installed as approved)",
+    "r1_r2_result_json": "iaas-osval-01-r1r2-result-20270102.json",
+    "r1_r2": {
+      "overall": "PASS",
+      "R1": "PASS",
+      "R2_strict_traversal": "PASS",
+      "R2_procedure07_measurement": "PASS",
+      "no_system_change_identical": true
+    },
+    "r3_r5_result_json": "iaas-osval-01-r3r5-result-20270102.json",
+    "r3_r5": {
+      "R3": "PASS",
+      "R4": "PASS",
+      "R5": "PASS",
+      "S_real_install_production_profile": "APPLIED (rc28 expected on non-DART VM)",
+      "operational_dart_unaffected_verified": "NOT_APPLICABLE"
+    },
+    "gates": "G0 HK approval per brief; G1 same-host non-DART; G2 external restore point (HK boot volume backup); G3 44/44 + 10/10; G4 pre/post snapshot; G5 ISOLATED_DISPOSABLE_ENV_CONFIRMED=1 + EXTERNAL_RESTORE_POINT_VERIFIED=1",
+    "post_state_restored": "functional snapshot identical (identity/nft/paths/procs/sudo/ports/sudoers.d); only approved bubblewrap 0.6.3 kept",
+    "max_elapsed_seconds_used_r5": 16,
+    "r6_r9_remaining": "R6/R7 NOT_RUN (requires authorized installation; equivalent observations only); R8 partial (envelope target_host NOT_RUN); R9 partial (field-egress NOT_RUN, operational DART unaffected NOT_APPLICABLE); FIELD-PILOT/REAL_663/HK-D7/DG-3~DG-6/D-03/FV outside scope"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "HIGH",
+      "file": "verify-boundary-negatives.sh:524 (sbx run-id)",
+      "status": "FIXED_OFFLINE_TESTED",
+      "summary": "run-id neg-$rid-$$ lacked zone; tool/client nodart collided on real Linux exclusive mkdir (run-isolated-audit.sh:174 E_RUNID rc5) -> client_dart_paths_absent FAIL; fix --run-id neg-$zone-$rid-$$"
+    },
+    {
+      "id": "F-2",
+      "severity": "MEDIUM",
+      "file": "apply-option-b.sh offline-test prefix mode (sudo env_reset/secure_path)",
+      "status": "FIXED_OFFLINE_TESTED_PRODUCTION_BOUNDARY_UNCHANGED",
+      "summary": "offline-test + non-empty IAAS_ROOT_PREFIX lost prefix/profile/PATH stubs through stock sudo -> egress helper rc9 ALLOWLIST_CONFIG_MISSING after approval consumption; fix: pre-consume E_OFFLINE_SUDO_BOUNDARY rc2 fail-fast naming missing deliveries; production guard unchanged and preflight never runs in production"
+    },
+    {
+      "id": "F-3",
+      "severity": "MEDIUM",
+      "file": "iaas-egress-allow.sh init ordering",
+      "status": "FIXED_OFFLINE_TESTED",
+      "summary": "nft -f ran before allowlist parse -> rc9/10/11 left kernel table inet iaas_egress unrecorded; fix: parse/resolve/global-unicast validation first + EXIT trap deletes a table created by this invocation on later failure"
+    },
+    {
+      "id": "F-4",
+      "severity": "INFO",
+      "file": "07-REAL-LINUX-PERMISSION-TEST-PROCEDURE.md section 7 timing bound",
+      "status": "DOCUMENTED",
+      "summary": "1-OCPU VM preamble 10.4-10.6s (10610/10376 ms) makes max_elapsed_seconds=10 and <=25s mutually impossible; run used 16s (trigger +5390/+5624ms into 30s block; rc24 27.1/26.9s; rollback-complete 25.5/25.4s); documented in procedure section 13.3 without lowering R5 acceptance properties"
+    }
+  ],
+  "patch": {
+    "type": "LOCAL_PATCH_NO_PRODUCTION_MUTATION",
+    "files_changed": [
+      {
+        "file": "02-SCRIPTS-R1R5-PATCHED/verify-boundary-negatives.sh",
+        "finding": "F-1",
+        "baseline_sha256": "3dac8fe199709746cfd6e0e30f0b8655891a03901df8f755dec53dbdea50ad6c",
+        "patched_sha256": "fbeff26008f19e1b3a89e9dc90d420c677ce71a437311a13d27148e857eaaf56"
+      },
+      {
+        "file": "02-SCRIPTS-R1R5-PATCHED/iaas-egress-allow.sh",
+        "finding": "F-3",
+        "baseline_sha256": "8c33f015f40866566738967fb0488af6e80f7fd23c1776071dc024ab660062d2",
+        "patched_sha256": "31f0225ea1c732294966e2553cea416ea079075607e4eeaeb103cb732d51e2f6"
+      },
+      {
+        "file": "02-SCRIPTS-R1R5-PATCHED/apply-option-b.sh",
+        "finding": "F-2",
+        "baseline_sha256": "8665c16757ffc29dca920f3af8029b9053a38d218bc02a5708d90c0280bfbab6",
+        "patched_sha256": "3f5b670181751f00a68dcf60c4e44cd4a7051f53fd492f633381d5a10a03b8e5"
+      },
+      {
+        "file": "02-SCRIPTS-R1R5-PATCHED/ARTIFACT-MANIFEST.sha256",
+        "finding": "recomputed for the 3 files",
+        "baseline_sha256": "c81061de47b6fd8191402a943317170d582ff1d74cbc91ffc56083b17fa4110f",
+        "patched_sha256": "5541155142e55514fd3a8342c3fed174c881e0c029bb60a3d45e523f43838e01"
+      }
+    ],
+    "unchanged_artifacts": [
+      {
+        "file": "rollback.sh",
+        "sha256": "76b7cb88b4303228d1981f618a55cf1230c2ecce9ed59a60b6c5c23710c0274f"
+      },
+      {
+        "file": "verify-hk-decision.sh",
+        "sha256": "6996a64056b669470cba4a95032fa951ffdc07f463242f19a385af3b09f28334"
+      },
+      {
+        "file": "run-isolated-audit.sh",
+        "sha256": "c6d54324ca9b66cbfdea9e07846a17e2bdfa0f0a1bb51109bdbcaff09cd9e94f"
+      },
+      {
+        "file": "iaas-collector.py",
+        "sha256": "b019b690766c5814fd20b6daef044784cf0e20905bbf9e0ff11aaec50b2ab8ce"
+      },
+      {
+        "file": "expected-ids.manifest.json",
+        "sha256": "493dd37ace3c185d5a40c9dcb10dc1abbf89793735b5fa07f482b61cb001e3cc"
+      },
+      {
+        "file": "sudoers-iaas-audit",
+        "sha256": "224c3aa59de46399b8f002f6fb7be92e9129a4582af42b551028732d203c076c"
+      },
+      {
+        "file": "egress-allowlist.conf.template",
+        "sha256": "59c47cc313e84f04dfcc0cfd1b2d75646c8adec5397a9dd5d2e8de0db296444f"
+      }
+    ],
+    "new_target_manifest_sha256": "5541155142e55514fd3a8342c3fed174c881e0c029bb60a3d45e523f43838e01",
+    "production_profile_boundary_unchanged": true,
+    "diff_files": [
+      "03-F1-F3-SCRIPTS.diff",
+      "04-TESTS-DIFF.patch"
+    ],
+    "patched_scripts_real_vm_reexecution": "NOT_RUN (offline synthetic harness only)"
+  },
+  "test_summary": {
+    "harness": "tests/run_tests.py (offline, per-test temp root, synthetic fixtures, ephemeral Ed25519 keys deleted at end)",
+    "total": 164,
+    "PASS": 164,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "duration_s": 237.82,
+    "executed_at_utc": "2027-01-02T02:21:46Z",
+    "workers": 4,
+    "by_module": {
+      "test_n01_result_integrity": 25,
+      "test_n02_authority": 22,
+      "test_n03_isolation": 20,
+      "test_n04_permissions_contract": 6,
+      "test_n05_apply_rollback": 12,
+      "test_n06_evidence": 17,
+      "test_n07_patch01": 21,
+      "test_n08_integrated": 5,
+      "test_n09_apply_prep01_eb_p01": 10,
+      "test_n10_apply_prep01_eb_p02": 5,
+      "test_n11_apply_prep01_eb_p03": 4,
+      "test_n12_os_val_prep_ap_s": 8,
+      "test_n13_osval_r1r5_f1_f3": 9
+    },
+    "preserved_os_val_prep_01_tests": 155,
+    "new_tests": 9,
+    "new_test_module": "tests/cases/test_n13_osval_r1r5_f1_f3.py",
+    "new_counterexample_reproduction_tests": 3,
+    "new_fix_verification_tests": 6,
+    "pre_patch_vs_patched": "pre-patch scripts with the same 9 tests: 5 PASS / 4 FAIL (fix-target tests fail, counterexamples reproduced); patched: 9/9 PASS (logs/f1-f3-baseline-vs-patched.log)",
+    "time_proof_fixture_fix": {
+      "tests_affected": [
+        "test_n04_permissions_contract::apply_then_verify_then_collect_e2e",
+        "test_n08_integrated::e2e_chain_rejects_inconsistent_references",
+        "test_n10_apply_prep01_eb_p02::card_sudo_sequence_works_with_root_only_ledger",
+        "test_n10_apply_prep01_eb_p02::ledger_access_denied_distinct_and_unreadable_by_audit",
+        "test_n10_apply_prep01_eb_p02::collector_output_minimal_and_no_raw_ledger_exposure"
+      ],
+      "change": "fixed envelope issued_at fixture 2027-01-02T00:40:00Z -> 2099-01-01T00:00:00Z (7 occurrences across 5 files); assertions unchanged; failed identically on pre-patch scripts due to wall clock passing consumed_at"
+    },
+    "logs": [
+      "logs/results.json",
+      "logs/test-run.log",
+      "logs/syntax-check.log",
+      "logs/f1-f3-baseline-vs-patched.log"
+    ]
+  },
+  "syntax_checks": {
+    "bash_n": "7/7 OK (6 scripts + test-double wrapper)",
+    "python_syntax_compile": "21 files OK",
+    "json_parse": "5 files OK at syntax log time (00-CASE-MANIFEST.json / 02-SENSITIVE-SCAN.json generated afterwards)",
+    "log": "logs/syntax-check.log"
+  },
+  "sensitive_scan": {
+    "file": "02-SENSITIVE-SCAN.json",
+    "result": "PASS_0_HITS",
+    "patterns": 20,
+    "pattern_boolean_keys": 20,
+    "custom_checks": 7,
+    "custom_all_false": true
+  },
+  "redactions": [
+    {
+      "file": "iaas-osval-01-r1r2-result-20270102.json",
+      "what": "systemd-private-<32hex>- 4 occurrences -> systemd-private-<id-redacted>-",
+      "original_sha256": "8852012e4af252ed2810717821afda777fcb37862cb68661b9be8cd4a027e5ad",
+      "original_bytes": 49040,
+      "redacted_sha256": "0c4a5e03ca35d34d0e8b3537637e91a888c9eda3cca14098013dc4b4ec5e60cd",
+      "redacted_bytes": 48964,
+      "note": "32-hex sha256 matches neither recorded machine-id digest prefix; masked to match R3~R5 redaction form; all other bytes identical"
+    },
+    {
+      "file": "iaas-osval-01-r3r5-result-20270102.json",
+      "what": "none (original byte-identical copy)",
+      "sha256": "1de84caea27e2750dbd984214dcb83fc398000e6119314a53ce2230be59eb34a",
+      "bytes": 118405
+    }
+  ],
+  "not_run": [
+    "real Linux re-execution of the F-1~F-3 patched scripts on the validation VM (offline synthetic harness only)",
+    "R6/R7 happy-path governed evidence envelope append->verify (procedure NOT_RUN; equivalent observations only)",
+    "R8 envelope target_host binding (partial)",
+    "R9 FIELD-EGRESS approved-host reachability/pinning (NOT_RUN)",
+    "operational DART unaffected verification on the real DART VM (NOT_APPLICABLE on the non-DART validation VM)",
+    "IAAS real-environment pilot / production APPLY (approval not issued; pending Astra+HKing decision)",
+    "FIELD-PILOT, REAL_663, HK-D7, DG-3~DG-6, D-03, FV"
+  ],
+  "may_not_be_claimed": [
+    "this package issues no approval (approval_issued=false)",
+    "R3~R5 on the non-DART disposable VM is not operational DART-unaffected verification",
+    "patched scripts are verified offline only; real VM re-run remains a next approval unit"
+  ],
+  "key_file_hashes": {
+    "01-AUDIT-REQUEST.md": "af24efa9f075e29fc42b4ea7153c7866a5ab5d84dc03ff098a570a6028002af4",
+    "07-REAL-LINUX-PERMISSION-TEST-PROCEDURE.md": "a01736ba4b5567e8783534a43366e45bd134d615c0a4df648f4a43f5e64cd4b2",
+    "02-SCRIPTS-R1R5-PATCHED/ARTIFACT-MANIFEST.sha256": "5541155142e55514fd3a8342c3fed174c881e0c029bb60a3d45e523f43838e01",
+    "03-F1-F3-SCRIPTS.diff": "80c6dc749f5aef65f6723d12b92357f63db4c71986ea0f69b37197373bcef7a5",
+    "04-TESTS-DIFF.patch": "15a7b714ceac8f3cc296f7a265ec301c7e40d402dcb9748c41cc442945abf6db",
+    "iaas-osval-01-r1r2-result-20270102.json": "0c4a5e03ca35d34d0e8b3537637e91a888c9eda3cca14098013dc4b4ec5e60cd",
+    "iaas-osval-01-r3r5-result-20270102.json": "1de84caea27e2750dbd984214dcb83fc398000e6119314a53ce2230be59eb34a",
+    "tests/cases/test_n13_osval_r1r5_f1_f3.py": "fc5ae0ba43dfcc0fe8e7bf517673ce8e715eb0af4d6acf88a0c62327f940b829",
+    "logs/results.json": "9b2101560b5e687377c6e4f5fb115b8d5ea20aab3795a51c0d65a304b3d5ea7d",
+    "logs/test-run.log": "0c101b504e9dffdbba8623e64668b4edeadff2e79f654baaad93c6e02fc43d75",
+    "logs/syntax-check.log": "41eb8a68449a9d0d95315b6fbfe2a76e4904771e0d7bb5d6cc34bf4379ec0541",
+    "logs/f1-f3-baseline-vs-patched.log": "85366d0aca20f449d8b2e0afb2ac4518939dd4be8af99188d2cc3dca3b360d80"
+  },
+  "deliverables": [
+    {
+      "file": "01-AUDIT-REQUEST.md",
+      "role": "Astra audit request: R1~R5 evidence, F-1~F-4, F-1~F-3 patch, R6~R9 remaining, verdict request"
+    },
+    {
+      "file": "07-REAL-LINUX-PERMISSION-TEST-PROCEDURE.md",
+      "role": "procedure revised after R1~R5 execution (section 13: results, F-1~F-4, F-4 numeric bound)"
+    },
+    {
+      "file": "02-SCRIPTS-R1R5-PATCHED/",
+      "role": "patched script copies (10 artifacts + ARTIFACT-MANIFEST + README + schema)"
+    },
+    {
+      "file": "03-F1-F3-SCRIPTS.diff",
+      "role": "unified diff of 02-SCRIPTS vs OS-VAL-PREP-01 baseline (3 scripts + manifest + README)"
+    },
+    {
+      "file": "04-TESTS-DIFF.patch",
+      "role": "diff of tests vs baseline (harness hooks, new test module, time-proof fixture)"
+    },
+    {
+      "file": "iaas-osval-01-r1r2-result-20270102.json",
+      "role": "R1~R2 real-Linux evidence (PASS; 1 redaction as documented)"
+    },
+    {
+      "file": "iaas-osval-01-r3r5-result-20270102.json",
+      "role": "R3~R5 real-Linux evidence (PASS; F-1~F-4 source)"
+    },
+    {
+      "file": "02-SENSITIVE-SCAN.json",
+      "role": "package sensitive scan (20 patterns + 7 custom; PASS_0_HITS)"
+    },
+    {
+      "file": "tests/",
+      "role": "offline regression harness 164 tests (155 preserved + 9 new)"
+    },
+    {
+      "file": "logs/",
+      "role": "results.json, test-run.log, syntax-check.log, f1-f3-baseline-vs-patched.log"
+    },
+    {
+      "file": "00-CASE-MANIFEST.json",
+      "role": "this case manifest"
+    },
+    {
+      "file": "SHA256SUMS.txt",
+      "role": "package checksums (self-excluded)"
+    }
+  ]
+}
