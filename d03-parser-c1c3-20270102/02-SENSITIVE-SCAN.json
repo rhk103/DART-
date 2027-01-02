@@ -1,0 +1,130 @@
+{
+ "schema": "d03-parser-c1c3-package-sensitive-scan-v1",
+ "package": "d03-parser-c1c3-20270102",
+ "scannedAtUtc": "2027-01-02T07:44:53Z",
+ "policy": "전 파일 2층 스캔: (1) 비밀/개인정보 정규식(봇 토큰·GitHub/OpenAI/Google 키·JWT/Bearer·PEM 개인키·이메일·휴대폰·주민번호형·IPv4/IPv6·OCID·사설 호스트명·개인 절대경로·자격증명 리터럴·자격증명 포함 URL), (2) 허용 문맥 분류(루프백 127.0.0.1/0.0.0.0, 공개 DART 접수번호·회사명, /workspace 작업 경로). 민감 히트 0일 때만 PASS_0_HITS.",
+ "patterns": {
+  "telegram_bot_token": "\\b\\d{7,10}:[A-Za-z0-9_-]{25,}\\b",
+  "github_token": "(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})",
+  "openai_key": "\\bsk-[A-Za-z0-9_-]{20,}\\b",
+  "google_api_key": "\\bAIza[0-9A-Za-z_-]{20,}\\b",
+  "jwt_or_bearer": "(eyJ[A-Za-z0-9_-]{20,}|Bearer\\s+[A-Za-z0-9._-]{20,})",
+  "private_key_pem": "-----BEGIN [A-Z ]*PRIVATE KEY-----",
+  "email": "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}",
+  "kr_mobile_phone": "(?<![0-9])01[016789][-. ]?[0-9]{3,4}[-. ]?[0-9]{4}(?![0-9])",
+  "kr_rrn_like": "(?<![0-9])[0-9]{6}[- ][1-4][0-9]{6}(?![0-9])",
+  "ipv4": "(?<![0-9.])(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?![0-9.])",
+  "ipv6_literal": "(?<![0-9a-fA-F:])(?:[0-9a-fA-F]{1,4}:){3,}[0-9a-fA-F]{0,4}(?![0-9a-fA-F:])",
+  "ocid": "ocid1\\.[a-z0-9]+",
+  "private_hostname_markers": "(opc\\x40|duckdns\\.org|oraclecloud\\.com|compute-[0-9])",
+  "personal_abs_path": "(/home/[A-Za-z0-9_.-]+|/Users/[A-Za-z0-9_.-]+|[A-Za-z]:\\\\Users\\\\[A-Za-z0-9_.-]+|\\x2essh\\x2f|id_rs\\x61)",
+  "credential_literal": "(?i)(password|passwd|secret|api[_-]?key|token)\\s*[:=]\\s*['\\\"][^'\\\"]{6,}['\\\"]",
+  "url_with_credentials": "[a-z][a-z0-9+.-]*://[^/\\s:@]+:([^/\\s@]+)@"
+ },
+ "allowedContextRules": [
+  "ipv4 in {127.0.0.1, 0.0.0.0} = loopback notation only",
+  "url_with_credentials / credential_literal containing c1c3@127.0.0.1 = disposable local test PostgreSQL URL in new regression test (ephemeral cluster per run, no real DB)",
+  "14-digit numbers starting with 20 (e.g. 20261218900786) = public DART receipt numbers (public record)",
+  "corp names (하림지주·AK홀딩스 etc.) = public DART disclosure company names",
+  "/workspace/... paths = non-personal task workspace paths"
+ ],
+ "filesScanned": 4,
+ "bytesScanned": 115433,
+ "files": [
+  {
+   "path": "01-AUDIT-REQUEST.md",
+   "bytes": 13585,
+   "sha256": "0395a7d6d2e9d7dd400e6d5bf90c631f663521a4194e058505ffdd35696b00b4",
+   "sensitiveHits": 0,
+   "allowedContext": 1
+  },
+  {
+   "path": "d03-parser-c1c3-patch-20270102.diff",
+   "bytes": 62710,
+   "sha256": "5ba3f12f7765d58264cfec1eddaed8cf971fbdae8bb1850d80fdd1f1e549fe9a",
+   "sensitiveHits": 0,
+   "allowedContext": 2
+  },
+  {
+   "path": "d03-parser-c1c3-report-20270102.md",
+   "bytes": 23261,
+   "sha256": "b21e0cc8eaade6412d90995ee4ffa33fc0e98476abe2912c9fcfc83cfb88db7a",
+   "sensitiveHits": 0,
+   "allowedContext": 0
+  },
+  {
+   "path": "d03-parser-c1c3-result-20270102.json",
+   "bytes": 15877,
+   "sha256": "0a922e703da8a0c495cc6fed8dde558400586ae8cc6ff4164e85781897f7d2b4",
+   "sensitiveHits": 0,
+   "allowedContext": 0
+  }
+ ],
+ "hits": [],
+ "hitCount": 0,
+ "allowedContext": [
+  {
+   "pattern": "ipv4",
+   "line": 108,
+   "match": "127.0.0.1",
+   "linePreview": "- 공개 DART 공시 회사명·접수번호는 감사 대상 식별용 공개 기록이며 개인정보가 아니다. 스캔에서 허용한 항목은 루프백 표기 `127.0.0.1`(시험용 DB URL)과 공개 식별자뿐이다.",
+   "file": "01-AUDIT-REQUEST.md"
+  },
+  {
+   "pattern": "ipv4",
+   "line": 794,
+   "match": "127.0.0.1",
+   "linePreview": "+process.env.DATABASE_URL ||= \"postgres://<local-test-user>:<local-test-pass>@127.0.0.1:5497/c1c3\";",
+   "file": "d03-parser-c1c3-patch-20270102.diff"
+  },
+  {
+   "pattern": "url_with_credentials",
+   "line": 794,
+   "match": "postgres://<local-test-user>:<local-test-pass>@127.0.0.1:5497/c1c3",
+   "linePreview": "+process.env.DATABASE_URL ||= \"postgres://<local-test-user>:<local-test-pass>@127.0.0.1:5497/c1c3\";",
+   "file": "d03-parser-c1c3-patch-20270102.diff"
+  }
+ ],
+ "allowedContextCount": 3,
+ "verdict": "PASS_0_HITS",
+ "redactionNote": "패턴 정의 문자열 중 자기참조를 만드는 리터럴은 동등한 \\xHH 이스케이프로 표기하고, 허용 문맥에 인용한 로컬 시험 DB URL의 자격증명 부분은 <local-test-user>/<local-test-pass>로 마스킹했다(대상 파일에는 루프백 시험 전용 값 그대로 존재, 실 DB 아님).",
+ "filesScannedMainPass": 4,
+ "filesScannedAfterSelfArtifacts": 7,
+ "selfArtifactsPass2": [
+  {
+   "file": "02-SENSITIVE-SCAN.json",
+   "sensitiveHits": 0,
+   "allowedContext": 16
+  },
+  {
+   "file": "PASS_0_HITS",
+   "sensitiveHits": 0,
+   "allowedContext": 0
+  },
+  {
+   "file": "PASS_0_HITS.json",
+   "sensitiveHits": 0,
+   "allowedContext": 3
+  }
+ ],
+ "generatedAfterThisReport": [
+  "00-CASE-MANIFEST.json",
+  "SHA256SUMS.txt"
+ ],
+ "generatedAfterThisReportNote": "두 파일은 이 리포트 뒤에 생성된다. 매니페스트는 파일 목록·바이트·SHA-256 메타데이터만 담고 SHA256SUMS.txt는 헥스 다이제스트만 담는다. 생성 직후 같은 스캐너로 전 폴더(9파일) 재스캔하여 민감 히트 0을 확인한다.",
+ "allowedContextSummary": {
+  "contentFiles": {
+   "01-AUDIT-REQUEST.md": 1,
+   "d03-parser-c1c3-patch-20270102.diff": 2,
+   "d03-parser-c1c3-report-20270102.md": 0,
+   "d03-parser-c1c3-result-20270102.json": 0
+  },
+  "selfArtifactsPass2": {
+   "02-SENSITIVE-SCAN.json": 16,
+   "PASS_0_HITS": 0,
+   "PASS_0_HITS.json": 3
+  },
+  "totalAfterSelfArtifacts": 22,
+  "classification": "전부 루프백 표기(127.0.0.1/0.0.0.0)와 그 문맥의 로컬 시험 DB URL 마스킹 표기 — 개인정보·비밀값 아님"
+ }
+}

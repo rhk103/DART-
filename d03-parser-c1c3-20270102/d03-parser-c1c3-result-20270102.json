@@ -1,0 +1,489 @@
+{
+ "task": "d03-parser-c1c3-20270102",
+ "title": "D-03 파서 C-1~C-3 구조교정 + 정정 전 오채택 가드 — 로컬 격리 패치·13건 회귀 고정·990건 재파싱 재검증",
+ "approval": {
+  "ref": "#187362",
+  "option": "① C-1~C-3 (+ 정정 전 오채택 가드) 로컬 격리 패치 + 13건 회귀 테스트 고정",
+  "groundtruth_report": "/workspace/downloads/d03-reparse-13cases-groundtruth-20270102.md"
+ },
+ "workspace": "/workspace/.tmp/d03-parser-c1c3-20270102/repo",
+ "base": "/workspace/.tmp/d03-b23-allowlist-20270102/repo",
+ "boundary": {
+  "canonical_candidate_repo_changed": 0,
+  "operational_dart2_changed": 0,
+  "operational_db_changed": 0,
+  "telegram_calls": 0,
+  "opendart_calls": 0,
+  "rhk103_dart_changed": 0,
+  "rhk103_DART_changed": 0,
+  "reparse_fetch_blocked_counter": 0,
+  "test_db": "ephemeral disposable PostgreSQL cluster per run (scripts/closeout-db-guard.mjs)"
+ },
+ "changedSourceFiles": [
+  "artifacts/api-server/src/dart-bot/format.ts",
+  "artifacts/api-server/src/dart-bot/parse/document-attribution.ts",
+  "artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts",
+  "artifacts/api-server/src/dart-bot/parse/structured-fields/conversion.ts",
+  "artifacts/api-server/src/dart-bot/parse/table-event-attribution.ts",
+  "artifacts/api-server/src/dart-bot/parse/tables.ts"
+ ],
+ "newTest": {
+  "file": "artifacts/api-server/test/d03-parser-c1c3-regression.test.mjs",
+  "tests": 18,
+  "pass": 18,
+  "fixtures_dir": "artifacts/api-server/test/fixtures/c1c3-regression (13 html)",
+  "fixture_sha256": {
+   "20261208000248": "d01943baedee6c82342654453fe89c359b618a2bd23ccd8f97942726e062afd5",
+   "20261208000319": "54d2bd57b0be58154955a34f68e04f5c19c6e4ca782371cc0b684c940ed655cc",
+   "20261208900429": "569c3cbfa3c8daac0d604240bb1dbc0330b8ed0f053343e5a16a670efad0f634",
+   "20261209900431": "544eb00ffa891b719654cd8b0e920e644b9d70b0f230e47a53adbb458a5a7e45",
+   "20261210000176": "16e39096d62b0ed3f76cb721a3cea5eac739922efb62f44bf734316ffb8689f3",
+   "20261210000667": "1515b1135acab99615b096ea645f8830f828bd900f0130c389a4e38aedbabbb3",
+   "20261210000713": "27773f8ceda2447536a8d75d6b513d04d845c0873417e059cf369bd9cf665ab6",
+   "20261214800429": "73e66b4b84e92ec337435e8e47e0c09ed4c0f55deea3533769d05c5e6eb814d2",
+   "20261218900786": "4d0756c581aca932935aae304963fb7aff4207daaaae0162ad37bb93c572e380",
+   "20261218900787": "910836277701c33564aa7c478fdc8ce99945bb16ed48ae921fe6f3ab8b1d3edc",
+   "20261222800756": "4cc717635ed212888a59662de5e4e6cec35b9d8eebef8ec16c6c00d385132611",
+   "20261230000828": "cc0d56d8a57749231b4e8e5605473c62b57d667c3b8941a578fecd6abbb5cf93",
+   "20261231000476": "0e20711c733d8cf3aa6ad6af3b8eb3de6470b418e812d0f92c8a4b547d6dbc21"
+  }
+ },
+ "gates": {
+  "api_suite": {
+   "files": 34,
+   "tests": 297,
+   "pass": 297,
+   "fail": 0,
+   "note": "기존 33파일 279/279 + 신규 d03-parser-c1c3-regression 18/18",
+   "log": "logs/final-api.json"
+  },
+  "r17_suite": {
+   "files": 27,
+   "tests": 417,
+   "pass": 417,
+   "fail": 0,
+   "log": "logs/final-r17.json"
+  },
+  "golden63": {
+   "docs": 63,
+   "unchanged": 61,
+   "changed": 2,
+   "diffs": [
+    {
+     "doc": "20261026800139",
+     "corp": "한진",
+     "field": "conversionPrice",
+     "before": null,
+     "after": 16690,
+     "ground_truth": "⑦ 조정 후 전환가액 : 16,690원(호가단위 절상)",
+     "verdict": "improvement (price_adjustment 서식 priceAdjustment.after 우선 연결)"
+    },
+    {
+     "doc": "20261117900359",
+     "corp": "에이팩트",
+     "field": "conversionPrice",
+     "before": null,
+     "after": 4776,
+     "ground_truth": "3) 조정후 행사가액: 4,776원",
+     "verdict": "improvement (price_adjustment 서식 priceAdjustment.after 우선 연결)"
+    }
+   ],
+   "log": "logs/final-golden63.json"
+  },
+  "tsc": {
+   "libs": 0,
+   "api": 0,
+   "admin": 0,
+   "logs": [
+    "logs/tsc-libs.log",
+    "logs/tsc-api.log",
+    "logs/tsc-admin.log"
+   ]
+  },
+  "api_clean_build": {
+   "rc": 0,
+   "version": "20270102-1318",
+   "commit": "d03-c1c3-r1",
+   "files": 198,
+   "manifest_sha256": "6800518406e78f42e8d3851a214458561304853c1907dfa5f9f63fe0a0a05b18",
+   "baseline_manifest_sha256": "612053b8bbd2cd7718d3931e3d6bbaa82945ce7c8051e16b9728d40c332dc05d",
+   "note": "manifest = sha256(sorted 'rel:size:sha256' lines); baseline 동일 알고리즘으로 612053b8 재현 확인. health.mjs 에 빌드 version(시각) 문자열이 박혀 같은 코드라도 빌드 시각만 바뀌면 해시가 달라짐 — 이 해시는 20270102-1318 빌드 식별자."
+  }
+ },
+ "reparse990": {
+  "input": "/workspace/.tmp/d03-db-reparse-diff-20270102/data/sample-990.jsonl.gz",
+  "before_output": "/workspace/.tmp/d03-db-reparse-diff-20270102/data/parsed-990.jsonl (dist 612053b8)",
+  "after_output": "/workspace/.tmp/d03-parser-c1c3-20270102/data/parsed-990-after.jsonl (dist 68005184)",
+  "disclosures": 990,
+  "ok": 990,
+  "failed": 0,
+  "fetchBlocked": 0,
+  "rowsAnyFieldChanged": 112,
+  "fieldChangeCounts": {
+   "conversionPrice": 52,
+   "outstandingBonds": 44,
+   "isWithdrawal": 1,
+   "treasuryShare": 3,
+   "fundingAmount": 5,
+   "callOption": 1,
+   "newShares": 8,
+   "issuePrice": 3,
+   "treasuryBondSale": 1
+  },
+  "coreChanges": 68,
+  "coreNewlyFilled": 63,
+  "coreNewlyEmptied": 4,
+  "coreValueChanged": 1,
+  "newlyEmptiedCoreAll": [
+   {
+    "receipt": "20261218000295",
+    "corp": null,
+    "field": "newShares",
+    "kind": "newly-emptied",
+    "delta": "762321 → ∅",
+    "before": "762321",
+    "after": "null"
+   },
+   {
+    "receipt": "20261230000828",
+    "corp": null,
+    "field": "newShares",
+    "kind": "newly-emptied",
+    "delta": "3800217 → ∅",
+    "before": "3800217",
+    "after": "null"
+   },
+   {
+    "receipt": "20261231000476",
+    "corp": null,
+    "field": "newShares",
+    "kind": "newly-emptied",
+    "delta": "762321 → ∅",
+    "before": "762321",
+    "after": "null"
+   },
+   {
+    "receipt": "20261231000603",
+    "corp": null,
+    "field": "newShares",
+    "kind": "newly-emptied",
+    "delta": "456144 → ∅",
+    "before": "456144",
+    "after": "null"
+   }
+  ],
+  "unintendedRegressions": 0,
+  "notes": {
+   "newShares_newly_emptied": "전부 AFTER_MISSING 가드 대상(정정 후 전환에 따라 발행할 주식수 '-'): 20261218000295·20261230000828·20261231000476·20261231000603",
+   "newShares_newly_filled": "786·787·756(C-1) + 20261216000232 이원컴포텍 964,000(원문 보통주식 964,000주, 표 격자 복원)",
+   "fundingAmount_newly_filled": "786·787·756(C-1), 176·667(C-2)",
+   "conversionPrice": "52건 전부 priceAdjustment.after 와 동일 값(51 신규 채움 + 431 2,317→2,500). price_adjustment 서식 우선 연결(C-3).",
+   "outstandingBonds": "44건 전부 행 수 1(또는 0)→2 등 미상환 전환사채 표의 첫 행 복원(홑따옴표 ROWSPAN/COLSPAN 격자 교정). 예: 20261207000461 제3회+제4회(원문 L497 제3회 존재 확인).",
+   "treasuryShare": "3건 null→자기주식 취득 결정(신탁/장내매수) 채움",
+   "isWithdrawal": "1건 20261209900335 청보: 제목 '타법인주식및출자증권처분결정(철회)' → true",
+   "callOption": "1건 20261211000463 designatedParty 'url(/images/temp/add' CSS 오염 → null",
+   "treasuryBondSale": "1건 20261221900583 엑스플러스 issueRound '2회'·bondName·maturityDate 채움"
+  }
+ },
+ "cases13": {
+  "20261218900786": {
+   "corp": "하림지주",
+   "before": {
+    "fundingAmount": null,
+    "newShares": null,
+    "issuePrice": null,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "주주배정 유상증자"
+   },
+   "after": {
+    "fundingAmount": 20000000000,
+    "newShares": 20000,
+    "issuePrice": 1000000,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "주주배정 유상증자"
+   },
+   "after_priceAdjustment_after": null
+  },
+  "20261218900787": {
+   "corp": "하림지주",
+   "before": {
+    "fundingAmount": null,
+    "newShares": null,
+    "issuePrice": null,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "주주배정 유상증자"
+   },
+   "after": {
+    "fundingAmount": 12000000000,
+    "newShares": 12000,
+    "issuePrice": 1000000,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "주주배정 유상증자"
+   },
+   "after_priceAdjustment_after": null
+  },
+  "20261222800756": {
+   "corp": "AK홀딩스",
+   "before": {
+    "fundingAmount": null,
+    "newShares": null,
+    "issuePrice": null,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "주주배정 유상증자"
+   },
+   "after": {
+    "fundingAmount": 30268300000,
+    "newShares": 5300000,
+    "issuePrice": 5711,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "주주배정 유상증자"
+   },
+   "after_priceAdjustment_after": null
+  },
+  "20261210000176": {
+   "corp": "한솔아이원스",
+   "before": {
+    "fundingAmount": null,
+    "newShares": 6579000,
+    "issuePrice": 9120,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": -20,
+    "exactIssuanceName": "주주배정후실권주일반공모 유상증자"
+   },
+   "after": {
+    "fundingAmount": 44210880000,
+    "newShares": 6579000,
+    "issuePrice": 9120,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": -20,
+    "exactIssuanceName": "주주배정후실권주일반공모 유상증자"
+   },
+   "after_priceAdjustment_after": null
+  },
+  "20261210000667": {
+   "corp": "한울소재과학",
+   "before": {
+    "fundingAmount": null,
+    "newShares": 3667481,
+    "issuePrice": 818,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": -30,
+    "exactIssuanceName": "일반공모 유상증자"
+   },
+   "after": {
+    "fundingAmount": 2999999458,
+    "newShares": 3667481,
+    "issuePrice": 818,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": -30,
+    "exactIssuanceName": "일반공모 유상증자"
+   },
+   "after_priceAdjustment_after": null
+  },
+  "20261208000319": {
+   "corp": "코아스템켐온",
+   "before": {
+    "fundingAmount": null,
+    "newShares": null,
+    "issuePrice": null,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": null
+   },
+   "after": {
+    "fundingAmount": null,
+    "newShares": null,
+    "issuePrice": null,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": null
+   },
+   "after_priceAdjustment_after": null
+  },
+  "20261209900431": {
+   "corp": "씨유메디칼",
+   "before": {
+    "fundingAmount": null,
+    "newShares": null,
+    "issuePrice": null,
+    "conversionPrice": 2317,
+    "lowestAdjustmentPrice": 1866,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "제11회 사채"
+   },
+   "after": {
+    "fundingAmount": null,
+    "newShares": null,
+    "issuePrice": null,
+    "conversionPrice": 2500,
+    "lowestAdjustmentPrice": 1866,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "제11회 사채"
+   },
+   "after_priceAdjustment_after": 2500
+  },
+  "20261230000828": {
+   "corp": "엑스플러스",
+   "before": {
+    "fundingAmount": null,
+    "newShares": 3800217,
+    "issuePrice": null,
+    "conversionPrice": 1842,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "제7회 무기명식 이권부 무보증 사모 전환사채"
+   },
+   "after": {
+    "fundingAmount": null,
+    "newShares": null,
+    "issuePrice": null,
+    "conversionPrice": 1842,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "제7회 무기명식 이권부 무보증 사모 전환사채"
+   },
+   "after_priceAdjustment_after": null
+  },
+  "20261231000476": {
+   "corp": "제이에스링크",
+   "before": {
+    "fundingAmount": null,
+    "newShares": 762321,
+    "issuePrice": null,
+    "conversionPrice": 13067,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "제14회 무기명식 이권부 무보증 사모 전환사채"
+   },
+   "after": {
+    "fundingAmount": null,
+    "newShares": null,
+    "issuePrice": null,
+    "conversionPrice": 13067,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "제14회 무기명식 이권부 무보증 사모 전환사채"
+   },
+   "after_priceAdjustment_after": null
+  },
+  "20261210000713": {
+   "corp": "아이티아이즈",
+   "before": {
+    "fundingAmount": 2999998640,
+    "newShares": 1466992,
+    "issuePrice": 2045,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": -25,
+    "exactIssuanceName": "일반공모 유상증자"
+   },
+   "after": {
+    "fundingAmount": 2999998640,
+    "newShares": 1466992,
+    "issuePrice": 2045,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": -25,
+    "exactIssuanceName": "일반공모 유상증자"
+   },
+   "after_priceAdjustment_after": null
+  },
+  "20261208000248": {
+   "corp": "영진약품",
+   "before": {
+    "fundingAmount": null,
+    "newShares": 12556278,
+    "issuePrice": null,
+    "conversionPrice": 1999,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "제2회 무기명식 이권부\n무보증 사모 전환사채"
+   },
+   "after": {
+    "fundingAmount": null,
+    "newShares": 12556278,
+    "issuePrice": null,
+    "conversionPrice": 1999,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "제2회 무기명식 이권부\n무보증 사모 전환사채"
+   },
+   "after_priceAdjustment_after": null
+  },
+  "20261214800429": {
+   "corp": "엘앤에프",
+   "before": {
+    "fundingAmount": 16000000000,
+    "newShares": null,
+    "issuePrice": null,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "제11회 무기명식 무이권부 무보증 사모 전환사채"
+   },
+   "after": {
+    "fundingAmount": 16000000000,
+    "newShares": null,
+    "issuePrice": null,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": null,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": "제11회 무기명식 무이권부 무보증 사모 전환사채"
+   },
+   "after_priceAdjustment_after": null
+  },
+  "20261208900429": {
+   "corp": "오가노이드사이언스",
+   "before": {
+    "fundingAmount": null,
+    "newShares": null,
+    "issuePrice": null,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": 16470,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": null
+   },
+   "after": {
+    "fundingAmount": null,
+    "newShares": null,
+    "issuePrice": null,
+    "conversionPrice": null,
+    "lowestAdjustmentPrice": 16470,
+    "disclosedDiscountRate": null,
+    "exactIssuanceName": null
+   },
+   "after_priceAdjustment_after": 16470
+  }
+ },
+ "residual": [
+  {
+   "item": "한솔아이원스 20261210000176 issuePrice",
+   "value": 9120,
+   "ground_truth_correction_after": 6720,
+   "status": "pre-existing mismatch (§E-2), before=9120 after=9120 — 이번 C-1~C-4 범위 밖, 재파싱 회귀 아님"
+  }
+ ],
+ "deliverables": {
+  "patch_diff": "/workspace/downloads/d03-parser-c1c3-patch-20270102.diff",
+  "report": "/workspace/downloads/d03-parser-c1c3-report-20270102.md",
+  "result_json": "/workspace/downloads/d03-parser-c1c3-result-20270102.json"
+ }
+}

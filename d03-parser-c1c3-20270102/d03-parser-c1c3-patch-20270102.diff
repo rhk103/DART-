@@ -1,0 +1,995 @@
+--- a/artifacts/api-server/src/dart-bot/format.ts
++++ b/artifacts/api-server/src/dart-bot/format.ts
+@@ -18,6 +18,9 @@
+ export function preserveTableStructure(value: string): string {
+   if (!value) return "";
+   let text = value
++    // `<style>`·`<script>` 블록은 문서 본문이 아니다 — 태그만 지우면 CSS 규칙이 본문 첫 줄들로 남아
++    // 표제 탐색·줄 번호·인용 규칙(`AttributionLine`)을 오염시킨다(document.xml 머리의 .xforms 스타일).
++    .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+     .replace(/<tr\b[^>]*>/gi, "\n")
+     .replace(/<\/tr>/gi, "\n")
+     .replace(/<(?:td|th)\b[^>]*>/gi, " | ")
+--- a/artifacts/api-server/src/dart-bot/parse/document-attribution.ts
++++ b/artifacts/api-server/src/dart-bot/parse/document-attribution.ts
+@@ -19,6 +19,7 @@
+ import { classifyReportForm, type ReportForm } from "../report-taxonomy";
+ import { documentHeaderTitle } from "./guards";
+ import { stripMarkup } from "../format";
++import { stripMarkupText } from "./normalize";
+ import { attributeCorrectionTables, type TableEventAttribution } from "./table-event-attribution";
+ 
+ export interface AttributionLine {
+@@ -304,6 +305,61 @@
+   return { citation: false, reason: "current_companion_heading", dateOnNextLine };
+ }
+ 
++/**
++ * 표제가 문서 자신의 서식(declaredForm 에서 파생한 호스트 사건)과 같은 사건인가.
++ * 문서 첫 표제가 `유상증자결정(종속회사의 주요경영사항)` 처럼 종속회사 표기를 달았더라도
++ * 그 사건이 문서 자신의 서식 사건과 같으면 인용이 아니라 문서 자신의 표제다.
++ */
++function headingMatchesHostEvent(text: string, hostEventType: "share" | "bond" | "mixed" | "unknown", hostShareCurrent: boolean): boolean {
++  const t = text.replace(/^\s*\|?\s*/, "").trim();
++  const token = HEADING_TOKEN_RE.exec(t);
++  const event = headingEventType(token ? token[0] : t);
++  if (event === "unknown") return false;
++  if (hostEventType === "share") return event === "share";
++  if (hostEventType === "bond") return event === "bond";
++  if (hostEventType === "mixed") return true;
++  return hostShareCurrent && event === "share";
++}
++
++/**
++ * DART `document.xml`의 `<title>`(회사명/서식명/(날짜)문서명)은 문서 자체의 표제다.
++ * 이 머리글 줄은 과거 인용 공시 표제가 아니므로 어떤 `PAST_HEADING_RULES`에도 적용하지 않고,
++ * 같은 `<title>`이 가리키는 서식명 줄(본문 첫 표제)도 문서 자신의 표제로 등록한다.
++ */
++function documentXmlOwnTitle(
++  mainDocHtml: string | undefined,
++  lines: AttributionLine[],
++): { titleIndexes: Set<number>; headingIndex: number | null } {
++  const titleIndexes = new Set<number>();
++  if (!mainDocHtml) return { titleIndexes, headingIndex: null };
++  const match = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(mainDocHtml);
++  if (!match) return { titleIndexes, headingIndex: null };
++  const norm = (value: string): string => value.replace(/\s+/g, " ").trim();
++  const titleText = norm(stripMarkupText(match[1] ?? ""));
++  if (!titleText) return { titleIndexes, headingIndex: null };
++  let titleLine = -1;
++  const limit = Math.min(lines.length, 40);
++  for (let i = 0; i < limit; i += 1) {
++    if (norm(lines[i]!.text) === titleText) { titleLine = i; titleIndexes.add(i); break; }
++  }
++  // `회사명/서식명/(YYYY.MM.DD)문서명` — 서식명 줄(본문 첫 표제)을 문서 자신의 표제로 잇는다.
++  // `<title>` 줄을 본문에서 찾지 못했으면(머리 절단 등) 표제 줄 추정을 하지 않는다.
++  if (titleLine < 0) return { titleIndexes, headingIndex: null };
++  const parts = titleText.split("/").map((part) => part.trim()).filter((part) => part.length > 0);
++  const datedDoc = parts.length >= 3 ? parts[parts.length - 1]! : "";
++  if (parts.length < 3 || !/\(\s*\d{4}\s*[.\-/]\s*\d{1,2}\s*[.\-/]\s*\d{1,2}\s*\)/.test(datedDoc)) {
++    return { titleIndexes, headingIndex: titleLine };
++  }
++  const formNames = new Set<string>([
++    parts[1]!,
++    datedDoc.replace(/^\(\s*\d{4}\s*[.\-/]\s*\d{1,2}\s*[.\-/]\s*\d{1,2}\s*\)\s*/, "").trim(),
++  ].map(norm).filter((name) => name.length > 0));
++  for (let i = titleLine + 1; i <= Math.min(lines.length - 1, titleLine + 4); i += 1) {
++    if (formNames.has(norm(lines[i]!.text))) return { titleIndexes, headingIndex: i };
++  }
++  return { titleIndexes, headingIndex: titleLine };
++}
++
+ function findOwnTitle(lines: AttributionLine[], hostEventType: "share" | "bond" | "mixed" | "unknown" = "share"): { index: number; shareDecision: boolean } | null {
+   // 문서 자신의 표제는 **첫 표제 단위**다. 첫 표제가 날짜·대괄호·따옴표·타 주체·다른 회차·종속회사 표시가
+   // 없는(또는 `[정정]` 표지의) 표제면 문서 표제이고, 첫 표제부터 인용이면 문서 표제는 앞에 없다.
+@@ -330,6 +386,11 @@
+     if (unit.reason === "current_companion_heading" || unit.reason === "corrected_or_reference_disclosure_title") {
+       return { index: i, shareDecision: /유상\s*증자\s*결정|유상\s*증자결정/.test(lines[i]!.text) };
+     }
++    // 첫 표제가 문서 서식(declaredForm)과 같은 사건의 종속회사 표기 표제면 — 인용이 아니라 문서 자신의 표제다.
++    if (unit.reason === "subsidiary_disclosure_title"
++      && headingMatchesHostEvent(lines[i]!.text, hostEventType, hostEventType === "share" || hostEventType === "mixed")) {
++      return { index: i, shareDecision: /유상\s*증자\s*결정|유상\s*증자결정/.test(lines[i]!.text) };
++    }
+     return null;
+   }
+   return null;
+@@ -523,11 +584,13 @@
+   return cEnd;
+ }
+ 
+-function detectForbiddenSpans(lines: AttributionLine[], hostShareCurrent: boolean, ownTitleIndex: number, hostEventType: "share" | "bond" | "mixed" | "unknown" = hostShareCurrent ? "share" : "unknown", withdrawalForm = false): ForbiddenSpan[] {
++function detectForbiddenSpans(lines: AttributionLine[], hostShareCurrent: boolean, ownTitleIndex: number, hostEventType: "share" | "bond" | "mixed" | "unknown" = hostShareCurrent ? "share" : "unknown", withdrawalForm = false, documentTitleLineIndexes: ReadonlySet<number> = new Set()): ForbiddenSpan[] {
+   const spans: ForbiddenSpan[] = [];
+   const seenStarts = new Set<number>();
+   for (let i = 0; i < lines.length; i += 1) {
+     const text = lines[i].text;
++    // 문서 자체 표제(`document.xml <title>`·그 서식명 줄)는 인용 규칙을 적용하지 않는다.
++    if (documentTitleLineIndexes.has(i)) continue;
+     // ① 표제 단위(표제 + 날짜·정정·주체·회차) — 귀속을 표제 자체의 긍정 근거로 판정한다.
+     const unit = parseHeadingUnit(lines, i, hostShareCurrent, i === ownTitleIndex, hostEventType);
+     if (unit) {
+@@ -771,8 +834,14 @@
+   // 호스트 사건 유형은 철회 대상(유상증자·전환사채 등)에서 파생한다 — 경계(R3·철회 사유 절)를 그 사건 유형의
+   // 정형 절 어휘로 가를 수 있어야 하고, 철회 서식 고유 절(`3. 철회 사유` 등)도 호스트 절로 인정한다.
+   const withdrawalForm = declaredForm === "withdrawal";
+-  const ownTitle = findOwnTitle(lines, withdrawalForm ? "mixed" : debtFormDeclared ? "bond" : "share");
++  const xmlOwnTitle = documentXmlOwnTitle(mainDocHtml, lines);
++  const ownTitleFromXml = xmlOwnTitle.headingIndex !== null
++    ? { index: xmlOwnTitle.headingIndex, shareDecision: /유상\s*증자\s*결정|유상\s*증자결정/.test(lines[xmlOwnTitle.headingIndex]?.text ?? "") }
++    : null;
++  const ownTitle = ownTitleFromXml ?? findOwnTitle(lines, withdrawalForm ? "mixed" : debtFormDeclared ? "bond" : "share");
+   const ownTitleIndex = ownTitle?.index ?? -1;
++  const documentTitleLineIndexes = new Set<number>(xmlOwnTitle.titleIndexes);
++  if (ownTitleFromXml) documentTitleLineIndexes.add(ownTitleFromXml.index);
+   const withdrawalTargetEventType = (() => {
+     if (!withdrawalForm) return null;
+     const titleText = `${ownTitleIndex >= 0 ? lines[ownTitleIndex]?.text ?? "" : ""} ${headerTitle ?? ""}`;
+@@ -789,14 +858,14 @@
+   // v2.2.1(J5): `[기재정정]주요사항보고서(전환사채권발행결정)` 처럼 문서 첫 표제가 `[정정]` 표지여도
+   // 문서 자신의 표제다 — 서식이 분류된 문서에서도 첫 표제 단위를 확인해 인용으로 오인하지 않는다.
+   let hostShareCurrent = shareForm || Boolean(ownTitle?.shareDecision);
+-  let forbiddenSpans = detectForbiddenSpans(lines, hostShareCurrent, ownTitleIndex, hostEventType, withdrawalForm);
++  let forbiddenSpans = detectForbiddenSpans(lines, hostShareCurrent, ownTitleIndex, hostEventType, withdrawalForm, documentTitleLineIndexes);
+   let coverSecuritiesText = detectCoverSecuritiesText(lines, forbiddenSpans);
+   let coverClass = classifyCoverSecurities(coverSecuritiesText);
+   // 표지가 혼재(사채 + 주식)인 채무증권 서식 — 현재 사건에 신주 발행이 포함되므로 무표지 동반 표제를
+   // 다시 현재 사건 첨부로 본다(표지 근거를 얻은 뒤의 2차 판정).
+   if (!hostShareCurrent && (coverClass === "share" || coverClass === "mixed")) {
+     hostShareCurrent = true;
+-    forbiddenSpans = detectForbiddenSpans(lines, hostShareCurrent, ownTitleIndex, "mixed", withdrawalForm);
++    forbiddenSpans = detectForbiddenSpans(lines, hostShareCurrent, ownTitleIndex, "mixed", withdrawalForm, documentTitleLineIndexes);
+     coverSecuritiesText = detectCoverSecuritiesText(lines, forbiddenSpans);
+     coverClass = classifyCoverSecurities(coverSecuritiesText);
+   }
+--- a/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts
++++ b/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts
+@@ -169,9 +169,11 @@
+ 
+ /** 물리 셀 신원 — 문서 + 물리 표 + 원본 anchor 좌표(row·column). */
+ export function physicalCellKey(
+-  cell: Pick<FinancialCellEvidence, "documentRef" | "tableRef" | "anchorRow" | "anchorColumn">,
++  cell: Pick<FinancialCellEvidence, "documentRef" | "tableRef" | "anchorRow" | "anchorColumn"> & { readonly nestedItemIndex?: number },
+ ): string {
+-  return `${cell.documentRef}|${cell.tableRef}|${cell.anchorRow}|${cell.anchorColumn}`;
++  const base = `${cell.documentRef}|${cell.tableRef}|${cell.anchorRow}|${cell.anchorColumn}`;
++  // 한 물리 셀 안 중첩 표의 서로 다른 항목은 별개 사실이다(같은 셀 좌표만으로 합치지 않는다).
++  return cell.nestedItemIndex === undefined ? base : `${base}|nested:${cell.nestedItemIndex}`;
+ }
+ 
+ /* ───────────────────────── 필드별 금융 권한 (EXT-R6-08) ───────────────────────── */
+--- a/artifacts/api-server/src/dart-bot/parse/structured-fields/conversion.ts
++++ b/artifacts/api-server/src/dart-bot/parse/structured-fields/conversion.ts
+@@ -60,6 +60,35 @@
+ }
+ export type ConversionRestrictions = ReturnType<typeof readConversionRestrictions>;
+ 
++/**
++ * 정정사항 표의 **정정 후** 칸에서 정정 후 전환가액을 읽는다.
++ *  · `조정후 전환가액(원) - 2,500` 처럼 숫자 뒤 `원`이 없는 표기를 읽는다.
++ *  · 문단 길이와 무관하게 `… 조정 후 전환가액 : 2,500원` 명시 문장을 읽는다.
++ *  · `조정 전 전환가액`·`산정 전환가액은 2,317원이나 …` 같은 폐기·이론 산정값 문맥은 제외한다.
++ */
++function correctedConversionPriceFromAfter(afterRaw: string): number | null {
++  const after = String(afterRaw ?? "");
++  if (!after.trim()) return null;
++  // ① 명시 조정 후(금번·최종) 가액 문장 — 문단 안에서도 읽는다.
++  const explicit = [...after.matchAll(/(?:금번\s*|최종\s*)?조정\s*후\s*(?:전환|행사|교환)?\s*가액\s*[:：]?\s*([\d,]+)\s*원/g)];
++  for (let i = explicit.length - 1; i >= 0; i -= 1) {
++    const m = explicit[i]!;
++    const before = after.slice(Math.max(0, (m.index ?? 0) - 4), m.index ?? 0);
++    if (/산정\s*$/.test(before)) continue;
++    const value = Number(m[1]!.replace(/,/g, ""));
++    if (Number.isFinite(value) && value > 0) return value;
++  }
++  if (after.length > 60) return null;
++  // ② 짧은 정정 후 칸 — `(조정후) 전환가액(원) N`(끝 `원` 선택). `조정 전`·`산정` 문맥은 제외.
++  for (const m of after.matchAll(/(?:조정\s*후\s*)?(?:전환|행사|교환)가액[^\d]{0,14}([\d,]+)\s*(?:원)?/g)) {
++    const before = after.slice(0, m.index ?? 0);
++    if (/(?:조정\s*전|산정|최대|최저)\s*$/.test(before)) continue;
++    const value = Number(m[1]!.replace(/,/g, ""));
++    if (Number.isFinite(value) && value > 0) return value;
++  }
++  return null;
++}
++
+ export function readConversionTerms(state: StructuredContext & IssuancePrices & IssuanceNumbers & FundsPurpose & FundingCandidates & FundingResolution & Correction & ConversionRestrictions) {
+   const {
+     documentText,
+@@ -167,13 +196,8 @@
+           const value = Number(after.replace(/[^\d]/g, ""));
+           if (Number.isFinite(value) && value >= 100 && value <= 5_000_000) return value;
+         }
+-        // 정정 후 칸이 **문단**이면 그 안의 `전환가액의 조정한도는 액면가(500원)` 같은 문장을 가액으로 읽는다 —
+-        // 가액 표기는 짧은 칸에만 있다.
+-        if (after.length > 60) continue;
+-        const match = after.match(/(?:전환|행사|교환)가액[^\d]{0,14}([\d,]+)\s*원/);
+-        if (!match) continue;
+-        const value = Number(match[1]!.replace(/,/g, ""));
+-        if (Number.isFinite(value) && value > 0) return value;
++        const fromAfter = correctedConversionPriceFromAfter(after);
++        if (fromAfter !== null) return fromAfter;
+       }
+       return null;
+     })();
+@@ -182,6 +206,16 @@
+       priceStatus = "resolved"; priceReason = "correction-after"; priceSource = "correction";
+       return correctedPrice;
+     }
++    // price_adjustment 서식(전환가액 조정 안내공시)에서는 파서가 이미 산출한 조정 후 전환가액이 정본이다 —
++    // 표·평문 후보(산정 전환가액 등)보다 먼저 연결한다.
++    const priceAdjustmentAfter = state.attribution?.declaredForm === "price_adjustment"
++      && typeof state.priceAdjustment?.after === "number" && Number.isFinite(state.priceAdjustment.after) && state.priceAdjustment.after > 0
++      ? state.priceAdjustment.after : null;
++    if (priceAdjustmentAfter !== null) {
++      priceTraces.push(decisionTrace({ source: "price-adjustment", role: "conversion-price", value: priceAdjustmentAfter, eligibility: "eligible", evidenceId: "price-adjustment:after", ctx: decisionCtx, reason: "price-adjustment-after", precedence: TRACE_PRECEDENCE.explicitCorrection }));
++      priceStatus = "resolved"; priceReason = "price-adjustment-after"; priceSource = "price-adjustment";
++      return priceAdjustmentAfter;
++    }
+     // 2026-12-01 인산가 20261201900876: 본문 4항이 "조정된 행사가액은 13,587원"이라고 명시했는데
+     // 표의 옛 행사가(1,941원·1,359원)를 먼저 읽어 화면·원장에 병합 전 값이 남았다.
+     // **본문이 명시한 조정가**가 표보다 우선한다.
+@@ -196,9 +230,11 @@
+       }
+     }
+     // ② 발행 조건 표의 `전환·교환·행사가액 (원/주)` 칸 — 발행 조건의 정본이다.
++    //    `조정후 전환가액 (원)` 접두 라벨도 읽되, 합병보정 표(`합병` 문맥)의 값은 현재 발행 조건이 아니다.
+     const tableCells: number[] = [];
+-    for (const m of scopeMainDoc.matchAll(/>\s*(?:[0-9.-]+\s*)?(?:전환|교환|행사)가액\s*\(원(?:\/주)?\)\s*</gi)) {
++    for (const m of scopeMainDoc.matchAll(/>\s*(?:[0-9.-]+\s*)?(?:조정\s*후\s*)?(?:전환|교환|행사)가액\s*\(원(?:\/주)?\)\s*</gi)) {
+       if (m.index === undefined) continue;
++      if (/조정\s*후/.test(m[0]) && /합병/.test(scopeMainDoc.slice(Math.max(0, m.index - 800), m.index + 800))) continue;
+       const rest = scopeMainDoc.slice(m.index + m[0].length);
+       const cell = rest.match(/<(?:TD|TH|TE|TU)[^>]*>([\s\S]*?)<\/(?:TD|TH|TE|TU)>/i);
+       if (cell) {
+@@ -224,7 +260,7 @@
+     // 자동 확정하지 않는다(경합 → 미채택).
+     const columnarCandidates: Array<{ value: number; round: { summary: string; detail: string | null } | null }> = [];
+     {
+-      const priceRole = /^(?:\d+(?:-\d+)?\.?)?(?:전환|행사|교환)(?:\((?:행사|전환|교환)\))?가액\(?원(?:\/주)?\)?$/;
++      const priceRole = /^(?:\d+(?:-\d+)?\.?)?(?:조정\s*후\s*)?(?:전환|행사|교환)(?:\((?:행사|전환|교환)\))?가액\(?원(?:\/주)?\)?$/;
+       for (const tableXml of scopeMainDoc.split(/<\/TABLE>/i)) {
+         let priceCol = -1;
+         let roundCol = -1;
+@@ -241,7 +277,8 @@
+           if (pIdx >= 0 && compact.length >= 2) {
+             // 라벨-값 한 행(`전환가액 (원) | 10,000`)은 머리글이 아니다 — 바로 다음 칸이 숫자면 그 행은 위 tableCells가 읽는다.
+             // 합병보정 표(`합병비율`·`조정후 전환가액`)의 가격 열은 현재 발행 조건이 아니다 — 합병보정 경로가 따로 판정한다.
+-            const mergerTableHeader = compact.some((cell) => /합병|조정\s*후/.test(cell));
++            const mergerTableHeader = compact.some((cell) => /합병/.test(cell))
++              || (compact.some((cell) => /조정\s*후/.test(cell)) && /합병/.test(tableXml));
+             const nextCell = compact[pIdx + 1];
+             labelValueRow = nextCell !== undefined && /^[\d,]+$/.test(nextCell.replace(/,/g, ""));
+             if (mergerTableHeader) { priceCol = -1; roundCol = -1; headerLen = -1; continue; }
+@@ -290,7 +327,7 @@
+       priceStatus = "conflict"; priceReason = "columnar-conflict"; priceSource = "columnar:round-match";
+       return null;
+     }
+-    const tableValue = numericTableValue(scopeMainDoc, /(?:전환|교환|행사)가액\s*\(원(?:\/주)?\)|(?:전환|교환|행사)가액/);
++    const tableValue = numericTableValue(scopeMainDoc, /(?:조정\s*후\s*)?(?:전환|교환|행사)가액\s*\(원(?:\/주)?\)|(?:전환|교환|행사)가액/);
+     if (tableValue !== null && tableValue > 0) candidates.push(tableValue);
+     // ③ 마지막 »— 다른 사채를 설명하며 인용한 문장(상환대상 사채 설명 등). 표에 값이 없을 때만 쓴다.
+     // v2.2(10-A-3): `최대 리픽싱(70%)이 되었을 때 행사가액은 3,625원` 처럼 가정·최대 시나리오 문장은
+@@ -302,6 +339,8 @@
+       const at = loose.index ?? 0;
+       const around = scopeText.slice(Math.max(0, at - 60), at + (loose[0]?.length ?? 0) + 30);
+       if (/리픽싱|최대\s*전환|될\s*때|되었을\s*때|될\s*경우|경우의\s*(?:가액|가격)|최저\s*조정|최대\s*행사/.test(around)) continue;
++      // `산정 전환가액은 2,317원이나 … 최종 전환가액으로 2,500원` — 이론 산정값은 최종 확정가가 아니다.
++      if (/산정\s*(?:전환|행사|교환)?\s*가액\s*(?:은|는)?\s*$/.test(scopeText.slice(Math.max(0, at - 12), at))) continue;
+       const value = Number(loose[1]!.replace(/,/g, ""));
+       if (Number.isFinite(value) && value > 0 && !looseValues.includes(value)) looseValues.push(value);
+     }
+@@ -359,24 +398,33 @@
+     if (resolvedConversionPrice !== null) return false;
+     const corrected = correctionTableItems.some((item) => {
+       const after = String((item as { after?: unknown }).after ?? "");
+-      return after.length <= 60 && /(?:전환|행사|교환)가액[^\d]{0,14}[\d,]+\s*원/.test(after);
++      return correctedConversionPriceFromAfter(after) !== null;
+     });
+     if (corrected) return false;
+     const loose = [...scopeText.matchAll(/(?:전환|행사|교환)가액(?:은|는)\s*([\d,]{4,})\s*원/g)]
+       .filter((m) => {
+         const at = m.index ?? 0;
+         const around = scopeText.slice(Math.max(0, at - 60), at + m[0].length + 30);
+-        return !/리픽싱|최대\s*전환|될\s*때|되었을\s*때|될\s*경우|경우의\s*(?:가액|가격)|최저\s*조정|최대\s*행사/.test(around);
++        if (/리픽싱|최대\s*전환|될\s*때|되었을\s*때|될\s*경우|경우의\s*(?:가액|가격)|최저\s*조정|최대\s*행사/.test(around)) return false;
++        if (/산정\s*(?:전환|행사|교환)?\s*가액\s*(?:은|는)?\s*$/.test(scopeText.slice(Math.max(0, at - 12), at))) return false;
++        return true;
+       })
+       .map((m) => Number(m[1]!.replace(/,/g, "")))
+       .filter((v) => Number.isFinite(v) && v > 0);
+     return new Set(loose).size > 1;
+   })();
+-  const primaryConvertibleShares = pickConsistentShares(
+-    convertibleShareValues,
+-    sharePriceForConsistency ?? resolvedConversionPrice,
+-    resolvedFundingAmount,
+-  ) ?? convertibleSharesFallback;
++  // 정정 후 셀이 공란(afterMissing)인 NEW_SHARES 확정 셀이 있으면 정정 전 숫자를 텍스트·표 폴백으로 되살리지 않는다.
++  // (`convertibleShareCandidates`·`numericTableValue` 는 정정 전/후 열 소유를 모르므로 정정 전 값을 폴백으로 돌려줄 수 있다.)
++  const confirmedAfterMissingNewShares = (state.financialCellEvidence ?? []).some(
++    (cell) => cell.authority === "CONFIRMED" && cell.fieldRole === "NEW_SHARES" && cell.afterMissing === true,
++  );
++  const primaryConvertibleShares = confirmedAfterMissingNewShares
++    ? null
++    : (pickConsistentShares(
++      convertibleShareValues,
++      sharePriceForConsistency ?? resolvedConversionPrice,
++      resolvedFundingAmount,
++    ) ?? convertibleSharesFallback);
+   // 발행 조건 표(단가×주식수=조달금액)가 이미 맞으면 미상환 표(현재 조정된 전환가·주식수)로
+   // 덮지 않는다. 미상환 표는 리피싱된 후 값이라 발행 당시 조건과 다르다(2026-11-20 씨엔플로스).
+   const primarySharesConsistent = primaryConvertibleShares !== null
+@@ -409,7 +457,7 @@
+     }
+     const acodeShares = codedValid && !acodeCodeInForeignSection("STK_CNT") ? coded : null;
+     const rowDiagnostics: { conflict?: boolean; sharesValues?: number[] } = {};
+-    const rowTerms = resolvedFundingAmount !== null && resolvedFundingAmount >= 100_000_000
++    const rowTerms = !confirmedAfterMissingNewShares && resolvedFundingAmount !== null && resolvedFundingAmount >= 100_000_000
+       ? lastConsistentBondRowTerms(scopeMainDoc, resolvedFundingAmount, docRound, rowDiagnostics)
+       : null;
+     sharesRowConflict = rowDiagnostics.conflict === true;
+--- a/artifacts/api-server/src/dart-bot/parse/table-event-attribution.ts
++++ b/artifacts/api-server/src/dart-bot/parse/table-event-attribution.ts
+@@ -379,6 +379,8 @@
+   readonly authority: FinancialAuthority;
+   /** 정정 후 물리 셀이 공란/`-` — 정정 전 값의 현재값 승격 금지(AFTER_MISSING, EXT-R4-05). */
+   readonly afterMissing?: boolean;
++  /** 한 물리 셀 안의 하위 표(정정 전/후 열 안 중첩 표) 항목의 순번 — 같은 셀에서 나온 별개 사실을 구분한다. */
++  readonly nestedItemIndex?: number;
+ }
+ 
+ /** EXT-R4-03 권고 참조 구현 — 결정·가격 후보 역할·증권 역할에서 금융정보 공급 권한을 계산한다. */
+@@ -613,6 +615,51 @@
+   return squashed.length === 0 || squashed === "-" || squashed === "–" || squashed === "—" || squashed === "|";
+ };
+ 
++interface FlattenedNestedPair {
++  readonly label: string;
++  readonly unitRaw: string;
++  readonly valueRaw: string;
++}
++
++/**
++ * 한 셀 안에 든 **하위 표**가 평탄화된 텍스트(`시설자금 (원) 44,210,880,000 영업양수자금 (원) - …`)를
++ * `라벨 (단위) 값` 짝 목록으로 복원한다.
++ *
++ * 왜 —
++ *   정정 비교표의 `정정 전`·`정정 후` 칸 안에 자금조달 목적표·주식종류별 발행가표가 하위 표로 들어간다.
++ *   바깥 표 행의 열 위치가 곧 정정 전/후 소유이므로, 그 칸의 하위 표 항목들을 같은 열의 사건 사실로 펴야
++ *   한다. 문장(비고·서술)은 대부분을 차지하지 못해 이 판독에서 제외된다(커버리지 게이트).
++ */
++function parseFlattenedNestedPairs(rawText: string): FlattenedNestedPair[] {
++  const text = rawText.replace(/\s+/g, " ").trim();
++  if (!text || text.length < 6) return [];
++  const unitRe = /\(\s*(원|주|%|천원|백만원|억원)\s*\)/g;
++  const out: FlattenedNestedPair[] = [];
++  let previousValueEnd = 0;
++  let consumed = 0;
++  let unitMatch: RegExpExecArray | null;
++  while ((unitMatch = unitRe.exec(text)) !== null) {
++    const unitStart = unitMatch.index ?? 0;
++    const afterUnit = text.slice(unitStart + unitMatch[0].length);
++    const valueMatch = /^\s*(-|[\d,]+(?:\s*(?:원|주|%))?)(?=\s|[;,)]|$)/.exec(afterUnit);
++    if (!valueMatch) continue;
++    const valueRaw = valueMatch[1]!.replace(/\s+/g, "");
++    const labelRaw = text.slice(previousValueEnd, unitStart).replace(/^[\s,;·:/\-]+/, "").trim();
++    if (!labelRaw || labelRaw.length > 30) continue;
++    if (/[.。]|습니다|합니다|입니다|됩니다/.test(labelRaw)) continue;
++    const valueEnd = unitStart + unitMatch[0].length + valueMatch[0].length;
++    out.push({ label: labelRaw, unitRaw: unitMatch[1]!, valueRaw });
++    consumed += labelRaw.length + unitMatch[0].length + valueRaw.length;
++    previousValueEnd = valueEnd;
++  }
++  if (out.length === 0) return [];
++  // 문장 사이에 우연해 들어간 괄호·값을 하위 표로 오인하지 않는다 — 짝들이 텍스트 대부분을 차지하고,
++  // 실제 수치 항목이 하나 이상 있어야 한다(`조정후 전환가액(원) - 2,500` 같은 단일 라벨-값 칸은 짝이 아니다).
++  if (consumed < Math.floor(text.length * 0.6)) return [];
++  if (!out.some((pair) => !isBlankCellText(pair.valueRaw))) return [];
++  return out;
++}
++
+ /**
+  * D-03 P2-R5-A(EXT-R4-02·EXT-R4-04·EXT-R4-05) — 정정 비교표의 물리 셀 사실.
+  *
+@@ -640,19 +687,14 @@
+   const beforeCols = new Set<number>();
+   const afterCols = new Set<number>();
+   const remarkCols = new Set<number>();
+-  let headerWidth = 0;
+   for (const entry of headerCells) {
+     const squashed = entry.anchor.text.replace(/\s+/g, "");
+-    headerWidth = Math.max(headerWidth, entry.logicalColumn + entry.colSpan);
+     for (let c = entry.logicalColumn; c < entry.logicalColumn + entry.colSpan; c += 1) {
+       if (REVISION_BEFORE_HEADER.test(squashed)) beforeCols.add(c);
+       else if (REVISION_AFTER_HEADER.test(squashed)) afterCols.add(c);
+       else if (EVENT_REMARK_HEADER_RE.test(squashed)) remarkCols.add(c);
+     }
+   }
+-  if (headerWidth === 0) {
+-    headerWidth = Math.max(...(evidenceRows[headerRow] ?? []).map((c) => c.logicalColumn + 1), 1);
+-  }
+   const beforeMin = beforeCols.size > 0 ? Math.min(...beforeCols) : Number.POSITIVE_INFINITY;
+   const afterMin = afterCols.size > 0 ? Math.min(...afterCols) : Number.POSITIVE_INFINITY;
+   const orderedSides: ReadonlyArray<"BEFORE" | "AFTER"> = afterCols.size === 0
+@@ -669,10 +711,11 @@
+     side: EventRevisionSide,
+     r: number,
+     c: number,
+-    extra?: { afterMissing?: boolean },
++    extra?: { afterMissing?: boolean; nestedItemIndex?: number },
+   ): void => {
+     const { fieldRole: labelRole, unit: labelUnit, currency: labelCurrency } = parseEventFieldLabel(label);
+-    const cellRef = `r${r}c${c}`;
++    const nestedItemIndex = extra?.nestedItemIndex;
++    const cellRef = `r${r}c${c}${nestedItemIndex === undefined ? "" : `#${nestedItemIndex + 1}`}`;
+     const componentRefOf = (fieldRole: FinancialFieldRole, roleText: string, currency: string | null): string | null => {
+       if (fieldRole === "USE_OF_FUNDS_AMOUNT") return fundingComponentKey({ label: roleText, currency });
+       // EXT-R6-04: 직접 총액은 라벨별 구성요소가 아니다 — 라벨을 업무 키에 넣지 않는다(집계기 키와 정합).
+@@ -702,6 +745,7 @@
+         rawValue: rawText.trim(),
+         numericValue: null,
+         afterMissing: true,
++        ...(nestedItemIndex === undefined ? {} : { nestedItemIndex }),
+       });
+       return;
+     }
+@@ -731,16 +775,17 @@
+       shareClass: shareClassOf(labelRole),
+       componentRef: componentRefOf(fieldRole, labelRole, currency),
+       aggregationRole: "UNKNOWN",
+-      revisionSide: side === "BEFORE" ? "BEFORE" : "AFTER",
++      revisionSide: side === "BEFORE" ? "BEFORE" : side === "AFTER" ? "AFTER" : "UNRESOLVED",
+       fieldRole,
+       label: labelRole,
+       unit,
+       currency,
+       rawValue: rawText.trim(),
+       numericValue: numeric !== null && Number.isFinite(numeric) ? numeric : null,
++      ...(nestedItemIndex === undefined ? {} : { nestedItemIndex }),
+     });
+-    // 비교는 현재값(정정 후 또는 열 구분 없는 단일값)만 쓴다 — 정정 전 값은 기록만 한다.
+-    if (side === "BEFORE" || kind === "other") return;
++    // 비교는 현재값(정정 후 또는 열 구분 없는 단일값)만 쓴다 — 정정 전·미확정 값은 기록만 한다.
++    if (side !== "AFTER" || kind === "other") return;
+     const key = `${fieldRoleKey(fact.fieldRole)}|${unit ?? ""}|${currency ?? ""}`;
+     const bucket = kind === "price" ? price : identity;
+     const set = bucket.get(key);
+@@ -763,26 +808,67 @@
+     const hasAfterHdr = anchors.some((entry) => REVISION_AFTER_HEADER.test(entry.anchor.text.replace(/\s+/g, "")));
+     if (hasBeforeHdr && hasAfterHdr) continue; // 반복 머리글 행은 값 행이 아니다.
+ 
+-    const explicitLabels = anchors.filter((entry) => {
+-      const text = entry.anchor.text.trim();
+-      if (isBlankCellText(text) || isRevisionHeaderSquashed(text.replace(/\s+/g, ""))) return false;
+-      return parseEventCellValue(text) === null;
+-    });
+-    // 정정 전/후 데이터 열 안에 라벨 같은 텍스트가 있으면(반복 라벨·열 시프트) 폭 일치만으로 열 의미를 확정하지 않는다.
+-    const labelInDataCols = anchors.some((entry) => {
+-      const text = entry.anchor.text.trim();
++    const pairsByAnchor = new Map<CorrectionRowCell, FlattenedNestedPair[]>();
++    const isLabelText = (raw: string): boolean => {
++      const text = raw.trim();
+       if (isBlankCellText(text) || isRevisionHeaderSquashed(text.replace(/\s+/g, ""))) return false;
+       if (parseEventCellValue(text) !== null) return false;
+-      return coveredBy(entry.logicalColumn, entry.colSpan, beforeCols) || coveredBy(entry.logicalColumn, entry.colSpan, afterCols);
++      return parseFlattenedNestedPairs(text).length === 0;
++    };
++    for (const entry of anchors) {
++      const text = entry.anchor.text.trim();
++      if (isBlankCellText(text) || isRevisionHeaderSquashed(text.replace(/\s+/g, ""))) continue;
++      if (parseEventCellValue(text) !== null) continue;
++      const pairs = parseFlattenedNestedPairs(text);
++      if (pairs.length > 0) pairsByAnchor.set(entry, pairs);
++    }
++    const isLabelLikeEntry = (entry: CorrectionRowCell): boolean => isLabelText(entry.anchor.text);
++    const explicitLabels = anchors.filter(isLabelLikeEntry);
++    // 정정 전/후 데이터 열 안에 **라벨**이 들어 있으면(반복 라벨 `label value label value`) 순차 배치다.
++    // 중첩 표가 평탄화된 값 칸은 라벨이 아니라 그 열의 다중 값이므로 여기 들지 않는다.
++    const labelInDataCols = anchors.some((entry) => isLabelLikeEntry(entry)
++      && (coveredBy(entry.logicalColumn, entry.colSpan, beforeCols) || coveredBy(entry.logicalColumn, entry.colSpan, afterCols)));
++    // 값 칸들이 열 헤더의 정정 전/후 열에 그대로 놓였는가 — ROWSPAN 상속으로 셀 수가 적어도 놓인 열이 맞으면 열 위치 판정이다.
++    // 압축 행(값 칸이 한쪽 정정 열에만 몰리고 다른 정정 열에는 하나도 없음)은 종전처럼 순차 배치로 읽는다.
++    const valueAnchors = anchors.filter((entry) => !isLabelLikeEntry(entry));
++    const sideCoverage = (entry: CorrectionRowCell): { inBefore: boolean; inAfter: boolean; inRemark: boolean } => ({
++      inBefore: coveredBy(entry.logicalColumn, entry.colSpan, beforeCols),
++      inAfter: coveredBy(entry.logicalColumn, entry.colSpan, afterCols),
++      inRemark: coveredBy(entry.logicalColumn, entry.colSpan, remarkCols),
++    });
++    const columnAligned = valueAnchors.every((entry) => {
++      const { inBefore, inAfter, inRemark } = sideCoverage(entry);
++      if (inBefore && inAfter) return false;
++      return inBefore || inAfter || inRemark;
+     });
+-    const useSequential = labelInDataCols || anchors.length !== headerWidth;
++    const hasColBefore = valueAnchors.some((entry) => { const { inBefore, inAfter } = sideCoverage(entry); return inBefore && !inAfter; });
++    const hasColAfter = valueAnchors.some((entry) => { const { inBefore, inAfter } = sideCoverage(entry); return inAfter && !inBefore; });
++    const bothSidesPresent = beforeCols.size === 0 || afterCols.size === 0 || (hasColBefore && hasColAfter);
++    // 압축 행(값 칸이 열 헤더 폭에 맞지 않게 모이며 한쪽 정정 열에만 몰림·열 밖으로 벗어남)은 열 머리글
++    // 대신 라벨·값의 순서가 정정 전/후를 말한다. 열에 맞게 놓인 행만 열 위치가 열 머리글보다 먼저다.
++    const compressedLayout = !columnAligned || !bothSidesPresent;
++    // 행의 셀 수가 머리글 폭보다 적은 것은 ROWSPAN 상속(정정사유 열) 때문에도 생긴다 —
++    // 그 경우에도 셀의 논리 열이 정정 전/후 열에 그대로 놓이므로 열 위치로 판정한다.
++    const useSequential = labelInDataCols || compressedLayout;
+     const rowLabel = explicitLabels.length > 0
+       ? explicitLabels[0]!.anchor.text.trim()
+       : ((evidenceRows[r] ?? []).find((cell) => cell && cell.inherited && cell.anchorLogicalRow < r
+-        && cell.text.trim().length > 0 && parseEventCellValue(cell.text) === null
+-        && !isRevisionHeaderSquashed(cell.text.replace(/\s+/g, "")) && !isBlankCellText(cell.text))?.text.trim() ?? "");
++        && cell.text.trim().length > 0 && isLabelText(cell.text))?.text.trim() ?? "");
+     const missingAfter: Array<{ label: string; cell: CorrectionRowCell }> = [];
+ 
++    // 평탄화된 하위 표 칸 — 같은 열(정정 전/후)의 항목별 사실로 편다.
++    // 하위 표의 `-` 항목은 그 항목의 값 없음(0)이다 — 행 전체 공란(AFTER_MISSING)과 달리 결측 보류로 번지게 하지 않는다.
++    const pushNestedCell = (entry: CorrectionRowCell, pairs: FlattenedNestedPair[], side: EventRevisionSide): void => {
++      let pushed = 0;
++      for (let pairIndex = 0; pairIndex < pairs.length; pairIndex += 1) {
++        const pair = pairs[pairIndex]!;
++        if (isBlankCellText(pair.valueRaw)) continue;
++        pushFact(`${pair.label} (${pair.unitRaw})`, pair.valueRaw, side, r, entry.logicalColumn, { nestedItemIndex: pairIndex });
++        pushed += 1;
++      }
++      if (pushed === 0 && side === "AFTER" && rowLabel) missingAfter.push({ label: rowLabel, cell: entry });
++    };
++
+     if (!useSequential) {
+       for (const entry of anchors) {
+         const text = entry.anchor.text.trim();
+@@ -792,6 +878,8 @@
+         if (inRemark && !inBefore && !inAfter) continue;
+         const side: EventRevisionSide | null = inAfter && !inBefore ? "AFTER" : inBefore && !inAfter ? "BEFORE" : null;
+         if (!side || !rowLabel) continue;
++        const pairs = pairsByAnchor.get(entry);
++        if (pairs && pairs.length > 0) { pushNestedCell(entry, pairs, side); continue; }
+         if (parseEventCellValue(text) === null) {
+           if (side === "AFTER" && isBlankCellText(text)) missingAfter.push({ label: rowLabel, cell: entry });
+           continue;
+@@ -810,9 +898,7 @@
+       }
+       for (const entry of anchors) {
+         const text = entry.anchor.text.trim();
+-        const isLabelLike = !isBlankCellText(text)
+-          && !isRevisionHeaderSquashed(text.replace(/\s+/g, ""))
+-          && parseEventCellValue(text) === null;
++        const isLabelLike = isLabelLikeEntry(entry);
+         if (isLabelLike) {
+           group += 1;
+           lastWasLabel = true;
+@@ -821,8 +907,21 @@
+         }
+         if (!lastWasLabel) group += 1;
+         lastWasLabel = false;
+-        const side = group >= 0 && group < orderedSides.length ? orderedSides[group]! : null;
+-        if (side === null || !labelSeen) continue; // 데이터 그룹 밖의 비고·잔여 셀
++        if (!labelSeen) continue; // 데이터 그룹 밖의 비고·잔여 셀
++        // side 판정: 압축 행은 라벨·값 그룹 순서가 우선이고, 열이 맞는 행은 열 머리글의 물리 위치가 우선이다.
++        // 어느 쪽으로도 확정되지 않으면 정정 전으로 단정하지 않고 UNRESOLVED(UNKNOWN)로 보류한다.
++        const inBefore = coveredBy(entry.logicalColumn, entry.colSpan, beforeCols);
++        const inAfter = coveredBy(entry.logicalColumn, entry.colSpan, afterCols);
++        const columnSide: EventRevisionSide | null = inAfter && !inBefore ? "AFTER" : inBefore && !inAfter ? "BEFORE" : null;
++        const groupSide: EventRevisionSide | null = group >= 0 && group < orderedSides.length ? orderedSides[group]! : null;
++        let side: EventRevisionSide;
++        if (compressedLayout) {
++          side = groupSide ?? columnSide ?? "UNKNOWN";
++        } else {
++          side = columnSide ?? groupSide ?? "UNKNOWN";
++        }
++        const pairs = pairsByAnchor.get(entry);
++        if (pairs && pairs.length > 0) { pushNestedCell(entry, pairs, side); continue; }
+         if (parseEventCellValue(text) === null) {
+           if (side === "AFTER" && isBlankCellText(text)) missingAfter.push({ label: rowLabel, cell: entry });
+           continue;
+--- a/artifacts/api-server/src/dart-bot/parse/tables.ts
++++ b/artifacts/api-server/src/dart-bot/parse/tables.ts
+@@ -29,8 +29,9 @@
+ export type TableCell = { tag: string; attrs: string; text: string };
+ 
+ function attribute(attrs: string, name: string): string | null {
+-  const matched = attrs.match(new RegExp(`\\b${name}="([^"]*)"`, "i"));
+-  return matched ? matched[1] : null;
++  // 공개 뷰어 HTML은 속성을 홑따옴표(`rowspan='5'`)로도 적는다 — 양쪽 따옴표·따옴표 없는 값을 모두 읽는다.
++  const matched = attrs.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i"));
++  return matched ? (matched[1] ?? matched[2] ?? matched[3] ?? null) : null;
+ }
+ 
+ /**
+@@ -122,46 +123,137 @@
+ 
+ type RawRow = { cells: RawCell[]; offsetInTable: number };
+ 
++/**
++ * DART 표 하나의 **최상위(바깥) 표** 행·셀을 읽는다 — 중첩 `<TABLE>` 깊이를 추적한다.
++ *
++ * 왜 —
++ *   정정 비교표는 `정정 전`·`정정 후` 칸 안에 하위 표를 넣는다(자금조달 목적 6행, 주식종류별 발행가 등).
++ *   종전 정규식은 중첩 표의 `<TR>`·`<TD>`를 바깥 표의 행·셀로 그대로 잘라, 바깥 4열 행이
++ *   2셀 행 여러 개로 평탄화됐다. 그러면 `정정 후` 열 소유가 사라져 값이 `정정 전`으로 오귀속된다.
++ *
++ * 계약 —
++ *   · `tableHtml`은 바깥 `<TABLE>`의 안쪽 HTML(또는 바깥 `<TABLE>…</TABLE>` 전체)이다.
++ *   · 깊이 0의 `<TR>`·바깥 셀 태그만 행·셀로 수집하고, 한 셀의 내부 HTML(중첩 표 포함)은 통째로
++ *     그 셀의 텍스트(`stripMarkupText`)가 된다 — 중첩 표는 셀 안에 남는 정보이지 별도 행이 아니다.
++ *   · `offsetInTable`은 전달받은 `tableHtml` 문자열 시작 기준의 셀·행 열기 태그 오프셋이다(종전 계약 유지).
++ */
+ function parseTableRowsWithOffsets(tableHtml: string): RawRow[] {
+   const out: RawRow[] = [];
+-  const rowRe = /<TR\b[^>]*>([\s\S]*?)<\/TR>/gi;
+-  let rowMatch: RegExpExecArray | null;
+-  while ((rowMatch = rowRe.exec(tableHtml)) !== null) {
+-    const full = rowMatch[0];
+-    const openMatch = full.match(/^<TR\b[^>]*>/i);
+-    const contentStart = (rowMatch.index ?? 0) + (openMatch ? openMatch[0].length : 0);
+-    const content = rowMatch[1] ?? "";
+-    const cells: RawCell[] = [];
+-    const cellRe = /<(TD|TH|TE|TU)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
+-    let cellMatch: RegExpExecArray | null;
+-    while ((cellMatch = cellRe.exec(content)) !== null) {
+-      const attrs = cellMatch[2] ?? "";
+-      const spanInfo = (name: string, max: number): { effective: number; raw: number | null; clamped: boolean; anomaly: boolean } => {
+-        const attrText = attribute(attrs, name);
+-        if (attrText === null) return { effective: 1, raw: null, clamped: false, anomaly: false };
+-        const value = Number(attrText);
+-        if (!Number.isFinite(value) || value <= 0) return { effective: 1, raw: Number.isFinite(value) ? value : null, clamped: false, anomaly: true };
+-        const floored = Math.floor(value);
+-        const clamped = floored > max;
+-        return { effective: Math.min(max, floored), raw: value, clamped, anomaly: clamped };
+-      };
+-      const rs = spanInfo("ROWSPAN", 50);
+-      const cs = spanInfo("COLSPAN", 30);
+-      cells.push({
+-        tag: cellMatch[1]!.toUpperCase(),
+-        attrs,
+-        text: stripMarkupText(cellMatch[3] ?? ""),
+-        rowspan: rs.effective,
+-        colspan: cs.effective,
+-        rawRowspan: rs.raw,
+-        rawColspan: cs.raw,
+-        rowSpanClamped: rs.clamped,
+-        colSpanClamped: cs.clamped,
+-        spanAnomaly: rs.anomaly || cs.anomaly,
+-        offsetInTable: contentStart + (cellMatch.index ?? 0),
+-      });
++  let html = tableHtml;
++  let baseOffset = 0;
++  // 입력이 바깥 `<TABLE>…</TABLE>` 전체를 포함하면 여는/닫는 래퍼를 벗겨 안쪽만 같은 좌표로 본다.
++  const rootOpen = /^\s*<TABLE\b[^>]*>/i.exec(tableHtml);
++  if (rootOpen) {
++    const lastClose = tableHtml.toLowerCase().lastIndexOf("</table");
++    if (lastClose > rootOpen[0].length - 1) {
++      baseOffset = rootOpen[0].length;
++      html = tableHtml.slice(baseOffset, lastClose);
++    }
++  }
++  const tagRe = /<TR\b[^>]*>|<\/TR\s*>|<TABLE\b[^>]*>|<\/TABLE\s*>|<(TD|TH|TE|TU)\b([^>]*)>|<\/(TD|TH|TE|TU)\s*>/gi;
++  // 중첩 표 깊이는 **짝이 맞는** `<TABLE>…</TABLE>` 에만 적용한다 — 호출부가 바깥 표를 잘라 넘긴 조각은
++  // 중첩 표의 한쪽 태그가 빠져 있을 수 있다(예: 중첩 여는 태그만 있고 닫는 태그는 조각 밖).
++  // 짝 없는 `<TABLE` 을 깊이 증가로 세면 이후 모든 행이 중첩 표 안으로 오인되어 표가 통째로 비어 버린다.
++  const matchedTableOpens = new Set<number>();
++  const matchedTableCloses = new Set<number>();
++  {
++    const tableTagRe = /<TABLE\b[^>]*>|<\/TABLE\s*>/gi;
++    const stack: number[] = [];
++    let tm: RegExpExecArray | null;
++    while ((tm = tableTagRe.exec(html)) !== null) {
++      if (!/^<\s*\//.test(tm[0])) { stack.push(tm.index); continue; }
++      const open = stack.pop();
++      if (open !== undefined) { matchedTableOpens.add(open); matchedTableCloses.add(tm.index); }
++    }
++  }
++  let depth = 0;
++  let inRow = false;
++  let rowStart = -1;
++  let rowCells: RawCell[] = [];
++  let cellTag: string | null = null;
++  let cellAttrs = "";
++  let cellStart = -1;
++  let cellContentStart = -1;
++
++  const spanInfoOf = (attrs: string, name: string, max: number): { effective: number; raw: number | null; clamped: boolean; anomaly: boolean } => {
++    const attrText = attribute(attrs, name);
++    if (attrText === null) return { effective: 1, raw: null, clamped: false, anomaly: false };
++    const value = Number(attrText);
++    if (!Number.isFinite(value) || value <= 0) return { effective: 1, raw: Number.isFinite(value) ? value : null, clamped: false, anomaly: true };
++    const floored = Math.floor(value);
++    const clamped = floored > max;
++    return { effective: Math.min(max, floored), raw: value, clamped, anomaly: clamped };
++  };
++
++  const finishCell = (contentEnd: number): void => {
++    if (cellStart < 0 || cellTag === null) return;
++    const attrs = cellAttrs;
++    const rs = spanInfoOf(attrs, "ROWSPAN", 50);
++    const cs = spanInfoOf(attrs, "COLSPAN", 30);
++    rowCells.push({
++      tag: cellTag,
++      attrs,
++      text: stripMarkupText(html.slice(cellContentStart, contentEnd)),
++      rowspan: rs.effective,
++      colspan: cs.effective,
++      rawRowspan: rs.raw,
++      rawColspan: cs.raw,
++      rowSpanClamped: rs.clamped,
++      colSpanClamped: cs.clamped,
++      spanAnomaly: rs.anomaly || cs.anomaly,
++      offsetInTable: baseOffset + cellStart,
++    });
++    cellTag = null;
++    cellAttrs = "";
++    cellStart = -1;
++    cellContentStart = -1;
++  };
++
++  let match: RegExpExecArray | null;
++  while ((match = tagRe.exec(html)) !== null) {
++    const tag = match[0];
++    const closing = /^<\s*\//.test(tag);
++    if (/^<\s*TABLE\b/i.test(tag)) { if (matchedTableOpens.has(match.index)) depth += 1; continue; }
++    if (/^<\s*\/TABLE\b/i.test(tag)) { if (matchedTableCloses.has(match.index)) depth = Math.max(0, depth - 1); continue; }
++    if (depth > 0) continue; // 중첩 표의 행·셀 태그는 바깥 표에 섞지 않는다.
++    if (/^<\s*TR\b/i.test(tag)) {
++      // 앞 행이 닫히지 않은 비정상 HTML — 있던 셀까지의 행을 보존하고 새 행을 연다.
++      if (inRow) {
++        finishCell(html.length);
++        out.push({ cells: rowCells, offsetInTable: baseOffset + rowStart });
++      }
++      inRow = true;
++      rowStart = match.index;
++      rowCells = [];
++      continue;
++    }
++    if (/^<\s*\/TR\b/i.test(tag)) {
++      if (!inRow) continue;
++      finishCell(match.index);
++      out.push({ cells: rowCells, offsetInTable: baseOffset + rowStart });
++      inRow = false;
++      rowStart = -1;
++      rowCells = [];
++      continue;
+     }
+-    out.push({ cells, offsetInTable: rowMatch.index ?? 0 });
++    if (!inRow) continue;
++    if (!closing && /^<\s*(?:TD|TH|TE|TU)\b/i.test(tag)) {
++      // 앞 셀의 닫는 태그가 빠진 비정상 HTML — 그 셀을 닫고 새 셀을 연다.
++      if (cellStart >= 0) finishCell(match.index);
++      cellTag = (match[1] ?? "").toUpperCase();
++      cellAttrs = match[2] ?? "";
++      cellStart = match.index;
++      cellContentStart = match.index + tag.length;
++      continue;
++    }
++    if (closing && /^<\s*\/(?:TD|TH|TE|TU)\b/i.test(tag)) {
++      finishCell(match.index);
++      continue;
++    }
++  }
++  if (inRow) {
++    finishCell(html.length);
++    out.push({ cells: rowCells, offsetInTable: baseOffset + rowStart });
+   }
+   return out;
+ }
+--- a/artifacts/api-server/test/d03-parser-c1c3-regression.test.mjs
++++ b/artifacts/api-server/test/d03-parser-c1c3-regression.test.mjs
+@@ -0,0 +1,222 @@
++/**
++ * D-03 파서 구조교정 C-1~C-3 회귀 고정 시험 (2027-01-02).
++ *
++ * 대상(원문 대조 정답 기준 13건 — `d03-reparse-13cases-groundtruth-20270102.md`):
++ *   C-1 document.xml `<title>` 자체 표제·종속회사 서식명 표제 오판 회귀 (하림지주 2·AK홀딩스 1)
++ *   C-2 정정 비교표 안 중첩 하위표 평탄화·정정 후 열 소유 회귀 (한솔아이원스·한울소재과학)
++ *   C-3 정정 후 전환가액(2,500) 대신 평문 `산정 전환가액`(2,317) 채택 회귀 (씨유메디칼)
++ *   C-4 정정 후 공란(afterMissing)인데 정정 전 신주수를 폴백 채택하던 부분개선 (엑스플러스·제이에스링크)
++ *   + 기존 개선·정상 판정 유지 4건(아이티아이즈·영진약품·엘앤에프·오가노이드사이언스) 및 오탐 1건(코아스템켐온 철회)
++ *
++ * 구조 규칙 시험(C1-SYN·C2-SYN·C3-SYN·C4-SYN): 회사명·접수번호 예외가 아닌 일반 규칙임을 합성 문서로 고정한다.
++ *
++ * 경계: 운영 DB·외부 네트워크 없음. 실제 제품 판독기(`parseReportDocumentHtml`·`analyzeDocumentSemantics`)만 쓴다.
++ * 사용: node --test test/d03-parser-c1c3-regression.test.mjs (node ./build.mjs 이후)
++ */
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import test from "node:test";
++
++process.env.NODE_ENV = "test";
++process.env.DATABASE_URL ||= "postgres://c1c3:c1c3@127.0.0.1:5497/c1c3";
++
++const DIST = new URL("../dist/", import.meta.url).href;
++const { parseReportDocumentHtml, analyzeDocumentSemantics } = await import(`${DIST}dart-bot/dart-client.mjs`);
++
++const FIXTURE_DIR = new URL("./fixtures/c1c3-regression/", import.meta.url);
++const loadFixture = (receipt) => readFileSync(new URL(`${receipt}.html`, FIXTURE_DIR), "utf8");
++const parseFixture = (receipt) => parseReportDocumentHtml(loadFixture(receipt), receipt);
++const semanticOf = (receipt) => analyzeDocumentSemantics(loadFixture(receipt));
++
++const T = (rows) => `<TABLE>${rows.map((row) => `<TR>${row.map((cell) => (/^<T[DH]/i.test(cell) ? cell : `<TD>${cell}</TD>`)).join("")}</TR>`).join("")}</TABLE>`;
++const PAD = `<P>${"가".repeat(450)}</P>`;
++const confirmedCells = (sem) => (sem.attribution.tableAttributions ?? []).flatMap((r) => r.financialCells ?? [])
++  .filter((cell) => cell.authority === "CONFIRMED");
++
++/* ═══════════════════ C-1: document.xml 자체 표제는 인용이 아니다 ═══════════════════ */
++
++test("C1-01: 하림지주 20261218900786 — document.xml <title> 자체 표제를 과거 인용으로 배제하지 않는다 (조달 200억·신주 20,000·발행가 1,000,000)", () => {
++  const doc = parseFixture("20261218900786");
++  const s = doc.structured;
++  assert.equal(s.fundingAmount, 20_000_000_000);
++  assert.equal(s.newShares, 20_000);
++  assert.equal(s.issuePrice, 1_000_000);
++  const sem = semanticOf("20261218900786");
++  assert.equal(sem.attribution.forbiddenSpans.some((span) => span.reason === "dated_cited_disclosure_title"), false, "문서 자체 <title> 줄은 dated 인용 표제가 아니다");
++  assert.equal(sem.attribution.forbiddenSpans.filter((span) => span.zone === "Z90-2").length, 0, "문서 전체가 Z90-2 로 덮이지 않는다");
++  assert.equal(sem.attribution.hasCurrentRightsIssueStructure, true);
++  // CSS 블록이 본문 줄에 섞이지 않는다.
++  assert.equal(sem.attribution.lines.some((line) => /\.xforms|border\s*:/.test(line.text)), false, "AttributionLine 에 <style> 노이즈 없음");
++});
++
++test("C1-02: 하림지주 20261218900787 — 같은 구조 문서도 원문 수치 복원 (조달 120억·신주 12,000·발행가 1,000,000)", () => {
++  const s = parseFixture("20261218900787").structured;
++  assert.equal(s.fundingAmount, 12_000_000_000);
++  assert.equal(s.newShares, 12_000);
++  assert.equal(s.issuePrice, 1_000_000);
++});
++
++test("C1-03: AK홀딩스 20261222800756 — 문서 첫 표제가 종속회사 표기여도 declaredForm 과 같은 서식이면 인용이 아니다 (조달 302.683억·신주 530만·발행가 5,711)", () => {
++  const s = parseFixture("20261222800756").structured;
++  assert.equal(s.fundingAmount, 30_268_300_000);
++  assert.equal(s.newShares, 5_300_000);
++  assert.equal(s.issuePrice, 5_711);
++  const sem = semanticOf("20261222800756");
++  assert.equal(sem.attribution.forbiddenSpans.some((span) => span.reason === "subsidiary_disclosure_title"), false, "문서 자신의 종속회사 서식 표제는 인용이 아니다");
++  assert.equal(sem.attribution.forbiddenSpans.length, 0);
++});
++
++/* ═══════════════════ C-2: 정정 비교표 안 중첩 하위표 = 정정 전/후 열 소유 ═══════════════════ */
++
++test("C2-01: 한솔아이원스 20261210000176 — 정정 후 열 안 하위표의 시설자금 44,210,880,000 을 채택한다", () => {
++  const doc = parseFixture("20261210000176");
++  const s = doc.structured;
++  assert.equal(s.fundingAmount, 44_210_880_000, "정정 후 시설자금 (정정 전 60,000,480,000 아님)");
++  assert.equal(s.newShares, 6_579_000);
++  assert.deepEqual((s.useOfFundsItems ?? []).map((item) => [item.purpose, item.amount]), [["시설자금", 44_210_880_000]]);
++  const cells = confirmedCells(semanticOf("20261210000176"));
++  const afterFunds = cells.filter((cell) => cell.fieldRole === "USE_OF_FUNDS_AMOUNT" && cell.revisionSide === "AFTER");
++  assert.deepEqual(afterFunds.map((cell) => [cell.label, cell.numericValue]), [["시설자금", 44_210_880_000]], "정정 후 열의 하위표 항목이 AFTER 셀로 남는다");
++  assert.equal(cells.some((cell) => cell.fieldRole === "USE_OF_FUNDS_AMOUNT" && cell.revisionSide === "AFTER" && cell.numericValue === 60_000_480_000), false, "정정 전 금액은 AFTER 가 아니다");
++});
++
++test("C2-02: 한울소재과학 20261210000667 — 정정 후 열 하위표 두 용도(799,999,458 + 2,200,000,000)를 합산해 2,999,999,458 을 채택한다", () => {
++  const doc = parseFixture("20261210000667");
++  const s = doc.structured;
++  assert.equal(s.fundingAmount, 2_999_999_458, "정정 후 운영자금 + 채무상환자금 (정정 전 799,999,835 아님)");
++  assert.equal(s.newShares, 3_667_481);
++  assert.equal(s.issuePrice, 818);
++  const cells = confirmedCells(semanticOf("20261210000667"));
++  const afterFunds = cells.filter((cell) => cell.fieldRole === "USE_OF_FUNDS_AMOUNT" && cell.revisionSide === "AFTER")
++    .map((cell) => [cell.label, cell.numericValue]).sort();
++  assert.deepEqual(afterFunds, [["운영자금", 799_999_458], ["채무상환자금", 2_200_000_000]], "두 용도 모두 정정 후 열 소유");
++  assert.equal(cells.some((cell) => cell.fieldRole === "USE_OF_FUNDS_AMOUNT" && cell.revisionSide === "BEFORE" && cell.numericValue === 799_999_458), false, "정정 후 값이 BEFORE 로 오귀속되지 않는다");
++});
++
++/* ═══════════════════ C-3: 정정 후 전환가액 우선 ═══════════════════ */
++
++test("C3-01: 씨유메디칼 20261209900431 — 조정후 전환가액(원) - 2,500 을 채택하고 평문의 산정 전환가액 2,317 을 배제한다", () => {
++  const s = parseFixture("20261209900431").structured;
++  assert.equal(s.conversionPrice, 2_500, "정정 후 최종 전환가액 2,500 (산정 전환가액 2,317 아님)");
++  assert.equal(s.priceAdjustment.after, 2_500);
++  assert.equal(s.lowestAdjustmentPrice, 1_866, "기존 최저 조정한도 판정 유지");
++});
++
++/* ═══════════════════ C-4: 정정 후 공란(afterMissing) 가드 ═══════════════════ */
++
++test("C4-01: 엑스플러스 20261230000828 — 정정 후 주식수 '-' 이면 정정 전 3,800,217 을 폴백 채택하지 않는다", () => {
++  const s = parseFixture("20261230000828").structured;
++  assert.equal(s.newShares, null, "정정 후 공란 — 정정 전 3,800,217 도 기존 오값 2,027 도 아니다");
++  assert.equal(s.conversionPrice, 1_842);
++  const cells = confirmedCells(semanticOf("20261230000828"));
++  assert.equal(cells.some((cell) => cell.fieldRole === "NEW_SHARES" && cell.afterMissing === true), true, "AFTER_MISSING 근거 보존");
++});
++
++test("C4-02: 제이에스링크 20261231000476 — 정정 후 주식수 '-' 이면 정정 전 762,321 을 폴백 채택하지 않는다", () => {
++  const s = parseFixture("20261231000476").structured;
++  assert.equal(s.newShares, null);
++  assert.equal(s.conversionPrice, 13_067);
++  const cells = confirmedCells(semanticOf("20261231000476"));
++  assert.equal(cells.some((cell) => cell.fieldRole === "NEW_SHARES" && cell.afterMissing === true), true, "AFTER_MISSING 근거 보존");
++});
++
++test("C4-03: 코아스템켐온 20261208000319 — 철회(전체삭제) 정정본은 조달·전환가·신주수 공란이 원문 정답이다", () => {
++  const s = parseFixture("20261208000319").structured;
++  assert.equal(s.fundingAmount, null);
++  assert.equal(s.conversionPrice, null);
++  assert.equal(s.newShares, null);
++  assert.equal((s.correctionTableItems ?? []).some((item) => /철회/.test(String(item.reason ?? "")) || /전체삭제/.test(String(item.after ?? ""))), true, "철회 정정 사실은 보존");
++});
++
++/* ═══════════════════ 기존 개선 4건 — 회귀 없이 유지 ═══════════════════ */
++
++test("C1-C4 유지 10: 아이티아이즈 20261210000713 — disclosedDiscountRate -25", () => {
++  assert.equal(parseFixture("20261210000713").structured.disclosedDiscountRate, -25);
++});
++
++test("C1-C4 유지 11: 영진약품 20261208000248 — 전환에 따라 발행할 주식수 12,556,278", () => {
++  assert.equal(parseFixture("20261208000248").structured.newShares, 12_556_278);
++});
++
++test("C1-C4 유지 12: 엘앤에프 20261214800429 — exactIssuanceName 원문 일치", () => {
++  assert.equal(parseFixture("20261214800429").structured.exactIssuanceName, "제11회 무기명식 무이권부 무보증 사모 전환사채");
++});
++
++test("C1-C4 유지 13: 오가노이드사이언스 20261208900429 — lowestAdjustmentPrice 16,470", () => {
++  const s = parseFixture("20261208900429").structured;
++  assert.equal(s.lowestAdjustmentPrice, 16_470);
++  assert.equal(s.priceAdjustment.after, 16_470);
++  assert.equal(s.priceAdjustment.convertibleShares, 364_289);
++});
++
++/* ═══════════════════ 구조 규칙 합성 시험 (회사명·접수번호 예외 없음) ═══════════════════ */
++
++test("C1-SYN: document.xml `<title>회사/서식명/(날짜)서식명</title>` 자체 표제는 회사명과 무관한 일반 규칙이다 (원문의 회사명만 가상 회사로 바꾼 문서도 동일 복원)", () => {
++  const xml = loadFixture("20261218900786")
++    .replaceAll("하림지주", "가상홀딩스")
++    .replaceAll("하림식품", "가상식품")
++    .replaceAll("하림", "가상");
++  assert.match(xml, /<title>가상홀딩스\/유상증자결정\/\(2026\.12\.18\)/);
++  const sem = analyzeDocumentSemantics(xml);
++  assert.equal(sem.attribution.forbiddenSpans.some((span) => span.reason === "dated_cited_disclosure_title"), false);
++  assert.equal(sem.attribution.lines.some((line) => /\.xforms|font-size\s*:/.test(line.text)), false, "style 내용은 줄로 남지 않는다");
++  const s = parseReportDocumentHtml(xml, "20260102000001").structured;
++  assert.equal(s.fundingAmount, 20_000_000_000);
++  assert.equal(s.newShares, 20_000);
++  assert.equal(s.issuePrice, 1_000_000);
++});
++
++test("C1-SYN-2: document.xml `<title>` 의 서식명이 종속회사 표기(`(종속회사의 주요경영사항)`)여도 회사명과 무관하게 문서 자신의 표제다", () => {
++  const xml = loadFixture("20261222800756")
++    .replaceAll("AK홀딩스", "가상홀딩스")
++    .replaceAll("에이케이아이에스", "가상아이에스");
++  assert.match(xml, /<title>가상홀딩스\/유상증자결정\(종속회사의 주요경영사항\)\//);
++  const sem = analyzeDocumentSemantics(xml);
++  assert.equal(sem.attribution.forbiddenSpans.some((span) => span.reason === "subsidiary_disclosure_title"), false);
++  assert.equal(sem.attribution.forbiddenSpans.length, 0);
++  const s = parseReportDocumentHtml(xml, "20260102000002").structured;
++  assert.equal(s.fundingAmount, 30_268_300_000);
++  assert.equal(s.newShares, 5_300_000);
++  assert.equal(s.issuePrice, 5_711);
++});
++
++test("C2-SYN: 정정 비교표의 정정 전/후 칸에 든 중첩 하위표는 바깥 행으로 평탄화되지 않고 그 열의 소유로 읽힌다", () => {
++  const nested = (amount) => `<TABLE><TR><TD>시설자금 (원)</TD><TD>${amount}</TD></TR><TR><TD>운영자금 (원)</TD><TD>-</TD></TR></TABLE>`;
++  const table = `<TABLE>`
++    + `<TR><TD>항 목</TD><TD>정정사유</TD><TD>정 정 전</TD><TD>정 정 후</TD></TR>`
++    + `<TR><TD>4. 자금조달의 목적</TD><TD rowspan='2'>가액 확정</TD><TD>${nested("60,000,000")}</TD><TD>${nested("44,000,000")}</TD></TR>`
++    + `<TR><TD>1. 신주의 종류와 수 - 보통주식 (주)</TD><TD>2,680,965</TD><TD>3,667,481</TD></TR>`
++    + "</TABLE>";
++  const xml = `<P>[기재정정] 주요사항보고서(유상증자결정)</P><P>3. 정정사항</P>${table}`;
++  const s = parseReportDocumentHtml(xml, "20260102000003").structured;
++  assert.equal(s.fundingAmount, 44_000_000, "정정 후 열의 시설자금 (정정 전 60,000,000 아님)");
++  assert.equal(s.newShares, 3_667_481);
++  const sem = analyzeDocumentSemantics(xml);
++  const cells = confirmedCells(sem);
++  const after = cells.filter((cell) => cell.fieldRole === "USE_OF_FUNDS_AMOUNT" && cell.revisionSide === "AFTER");
++  assert.deepEqual(after.map((cell) => [cell.label, cell.numericValue]), [["시설자금", 44_000_000]]);
++});
++
++test("C3-SYN: `조정후 전환가액(원) - N`(끝 원 없음)과 `산정 전환가액` 문단이 함께 있으면 정정 후 가액을 채택한다", () => {
++  const table = T([
++    ["정정항목", "정정전", "정정후"],
++    ["1. 조정에 관한 사항", "조정후 전환가액(원) - 2,317", "조정후 전환가액(원) - 2,500"],
++  ]);
++  const xml = `<P>(2026.12.09) [기재정정]전환가액의조정</P><P>3. 정정사유</P><P>오기재 정정</P><P>4. 정정사항</P>${table}`
++    + `<P>1. 사채의 종류</P>${T([["회차", "11"], ["종류", "무기명식 이권부 무보증 사모 전환사채"]])}`
++    + `<P>2. 사채의 권면(전자등록)총액 (원)</P>${T([["5,000,000,000"]])}${PAD}`
++    + `<P>- 시가 하락에 따른 산정 전환가액은 2,317원이나, 조정근거 (6)에 따라 최종 전환가액으로 2,500원을 적용하였습니다.</P>`;
++  const s = parseReportDocumentHtml(xml, "20260102000004").structured;
++  assert.equal(s.conversionPrice, 2_500, "산정 전환가액 2,317 이 아니다");
++});
++
++test("C4-SYN: 정정 후 신주수 칸이 '-' 이면 정정 전 숫자를 폴백으로 채택하지 않는다", () => {
++  const table = T([
++    ["항 목", "정정사유", "정 정 전", "정 정 후"],
++    ["10. 전환에 관한 사항- 전환에 따라 발행할 주식수", "행사자 지정 해지", "3,800,217", "-"],
++  ]);
++  const xml = `<P>(2026.12.30) [기재정정]주요사항보고서(전환사채매수선택권행사자지정)</P><P>3. 정정사항</P>${table}${PAD}`
++    + `<P>10. 전환에 관한 사항</P>${T([["전환에 따라 발행할 주식", "종류", "가상회사 기명식 보통주"], ["주식수", "-"]])}`;
++  const s = parseReportDocumentHtml(xml, "20260102000005").structured;
++  assert.equal(s.newShares, null, "정정 후 공란 — 정정 전 3,800,217 폴백 채택 금지");
++});
