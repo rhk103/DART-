@@ -1,0 +1,181 @@
+{
+ "task": "d03-final-delta-01-20270102",
+ "title": "D-03 v8.70 FINAL-DELTA-01 (EXT-PC-M01·M02·M03·N01) 잔여 표적 구조 교정·회귀 검증·새 API dist 결속",
+ "approval": {
+  "ref": "#187550",
+  "option": "① D-03 v8.70 잔여 표적 보완 4건 (로컬 격리)",
+  "audit_source": "/workspace/downloads/d03-v870-parser-c1c4-audit-reply-20270102.txt (§6.3, §7, §8.2~§8.3, §9.2)"
+ },
+ "workspace": "/workspace/.tmp/d03-final-delta-01-20270102/repo",
+ "base": {
+  "workspace": "/workspace/.tmp/d03-pb-m01-20270102/repo",
+  "api_dist_manifest_sha256": "5e260840d7084e5ffc21a149e539bfe38fce321f9ce50681390a8070922d7ea2",
+  "api_dist_files": 198,
+  "baseline_dist_unchanged_rechecked": true,
+  "baseline_tree_modified_by_this_task": 0,
+  "workspace_dart_modified": 0,
+  "hardcoded_company_or_receipt_exceptions": 0
+ },
+ "new_build": {
+  "build_version": "20270102-1739",
+  "build_commit": "d03-fdelta01",
+  "build_time": "2027-01-02T17:39:10+09:00",
+  "api_dist_files": 198,
+  "api_dist_manifest_sha256": "1737ec53efc12adc26eafeff283a49ce532b05db121a5cb545e328a958f2d338",
+  "build_log": "/workspace/.tmp/d03-final-delta-01-20270102/logs/api-build-final.log"
+ },
+ "boundary": {
+  "operational_dart2_changed": 0,
+  "operational_db_changed": 0,
+  "telegram_real_calls": 0,
+  "external_network_requests_during_tests": 0,
+  "rhk103_dart_changed": 0,
+  "rhk103_DART_changed": 0,
+  "original_pb_m01_repo_writes": 0,
+  "workspace_dart_writes": 0,
+  "test_db": "ephemeral disposable PostgreSQL cluster per run (scripts/closeout-db-guard.mjs), disposed after each run"
+ },
+ "changedFiles": {
+  "source": [
+   "artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts",
+   "artifacts/api-server/src/dart-bot/parse/structured-assemble.ts",
+   "artifacts/api-server/src/dart-bot/parse/structured-fields/issuance.ts",
+   "artifacts/api-server/src/dart-bot/parse/structured-fields/conversion.ts",
+   "artifacts/api-server/src/dart-bot/parse/tables.ts"
+  ],
+  "tests": [
+   "artifacts/api-server/test/d03-parser-c1c3-regression.test.mjs",
+   "artifacts/api-server/test/d03-parser-c1c4-final-delta.test.mjs"
+  ],
+  "sourceStats": {
+   "financial-fact-identity.ts": "+70 -0 (new function resolveConfirmedIssuePrice)",
+   "structured-assemble.ts": "+48 -2 (confirmed AFTER physical price integration, conflict/after-missing hold)",
+   "structured-fields/issuance.ts": "+18 -7 (rightsIssuePrice confirmed physical cell priority, held=>null)",
+   "structured-fields/conversion.ts": "+110 -23 (M02 candidate context/round/conflict + M03 scoped AFTER_MISSING guard)",
+   "tables.ts": "+3 -1 (finishCell(match.index) on unclosed prior row)"
+  }
+ },
+ "findings": {
+  "EXT-PC-M01": {
+   "status": "PASS",
+   "realFixture": "20261210000176 (한솔아이원스)",
+   "baseline": { "issuePrice": 9120, "newShares": 6579000, "fundingAmount": 44210880000, "arithmetic": "9120*6579000=59976480000 != 44210880000" },
+   "after": { "issuePrice": 6720, "newShares": 6579000, "fundingAmount": 44210880000, "arithmetic": "6579000*6720=44210880000 exact" },
+   "mechanism": [
+    "resolveConfirmedIssuePrice: CONFIRMED+ISSUE_PRICE+발행가 역할 라벨 셀만 대상, 같은 사건그룹·같은 증권의 AFTER 수치 채택(보통주식/null 우선), afterMissing·값 충돌·다중 사건그룹·AFTER 부재는 held, beforeValues 반환",
+    "issuance.rightsIssuePrice: confirmed resolved=>값, held=>null, absent(역할 라벨 없음)=>기존 폴백 유지",
+    "structured-assemble.issuePrice: 기존 confirmedPriceCells 충돌/공란 보정 금지 유지 + confirmedAfterPrice를 정본으로 통합; raw가 beforeValues면 AFTER 채택, 다른 값이면 보류, statedIssuePrice/tableIssuePrice와 충돌 시 보류"
+   ],
+   "verification": {
+    "PC-01": "real fixture 6720/6579000/44210880000, 6720*6579000=44210880000 PASS",
+    "PC-02a": "company-name substituted 한솔->가상 real fixture 6720/6579000/44210880000 PASS",
+    "PC-02b": "synthetic same-form different numbers/company: baseline 6000 -> after 5000, 2000000 shares, 10000000000 funding, arithmetic exact PASS",
+    "PC-02c": "synthetic nested after-missing price: baseline 6000 -> after null PASS",
+    "C2-01": "strengthened assertion issuePrice===6720 and price*shares===fundingAmount, c1c3 18/18 PASS",
+    "C2-02": "한울소재과학 20261210000667 issuePrice 818 preserved PASS"
+   }
+  },
+  "EXT-PC-M02": {
+   "status": "PASS",
+   "mechanism": [
+    "correctedConversionPriceFromAfter collects all explicit matches (no last-wins), excludes role contexts via EXCLUDED_CONVERSION_PRICE_PREFIX on 24-char prefix (fixes match.index offset bug for 산정 전환가액은), filters by round token vs docRound, distinct same-role finals >1 => null, short-cell branch same rules",
+    "looseValues and conversionUndeterminedConflict prefix exclusion switched to EXCLUDED_CONVERSION_PRICE_PREFIX",
+    "resolvedConversionPrice: correctedPrice vs priceAdjustment.after differ => conflict null with excluded traces"
+   ],
+   "verification": {
+    "PC-03": { "input": "금번 조정 후 전환가액: 2,500원 최저 조정 후 전환가액: 1,866원", "baseline": 1866, "after": 2500 },
+    "PC-04_doc1": { "input": "제1회 2,500원 제2회 3,000원", "docRound": "1회", "baseline": 3000, "after": 2500 },
+    "PC-04_doc2": { "docRound": "2회", "baseline": 3000, "after": 3000 },
+    "PC-04_unknown_round": { "docRound": "11회", "baseline": 3000, "after": null },
+    "PC-05": { "input": "산정 전환가액은 2,317원이나 최종 전환가액은 미확정", "baseline": 2317, "after": null },
+    "PC-05b": { "input": "after cell = 산정 전환가액은 2,317원", "baseline": 2317, "after": null },
+    "PC-05c": { "input": "씨유메디칼 mutated correction after 9,999 vs priceAdjustment.after 2,500", "baseline": 9999, "after": null },
+    "C3-01": "씨유메디칼 20261209900431 conversionPrice 2500, lowestAdjustmentPrice 1866 preserved PASS"
+   }
+  },
+  "EXT-PC-M03": {
+   "status": "PASS",
+   "mechanism": [
+    "scope CONFIRMED NEW_SHARES cells by label round token vs docRound; label without round token stays document-wide",
+    "afterMissing cell ignored for blocking when scoped numeric AFTER NEW_SHARES cells all belong to DISTINCT share class (shareSecurityRelationOf)",
+    "resolvedConvertibleShares returns null immediately when scoped guard active (blocks ACODE STK_CNT, rowTerms, text fallback)",
+    "conversionSharesDecision returns undetermined( after-missing-scoped-guard ) so assemble blocks refinement and holds newShares=null"
+   ],
+   "verification": {
+    "PC-06": { "input": "doc round 2, 제1회 '-', 제2회 250,000, terms 4,000/250,000/1,000,000,000", "baseline": null, "after": { "newShares": 250000, "conversionPrice": 4000, "fundingAmount": 1000000000, "decision": "resolved:row-round-and-price-consistent" }, "afterMissingEvidencePreserved": true },
+    "PC-06b": { "input": "same round, 기타주식 '-', 보통주식 250,000", "baseline": null, "after": 250000 },
+    "PC-07": { "input": "current round 2 afterMissing + ACODE STK_CNT 100,000 + body fallback 100,000", "baseline": { "newShares": 100000, "decision": "resolved:acode-stk-cnt" }, "after": { "newShares": null, "decision": "undetermined:after-missing-scoped-guard", "decisionValue": null } },
+    "C4-01": "20261230000828 (7회) newShares null + AFTER_MISSING evidence preserved PASS",
+    "C4-02": "20261231000476 (14회) newShares null + AFTER_MISSING evidence preserved PASS",
+    "C4-03": "20261208000319 withdrawal empty PASS"
+   }
+  },
+  "EXT-PC-N01": {
+   "status": "PASS",
+   "mechanism": "parseTableRowsWithOffsets: when <TR> encountered with inRow, finishCell(match.index) instead of finishCell(html.length); trailing unclosed cell at table end still finishCell(html.length); existing spanAnomaly distinguishes abnormal span values",
+   "verification": {
+    "PC-09": {
+     "input": "malformed correction table: row1 운영자금 after 20,000,000 unclosed TD/TR, row2 시설자금 after 40,000,000",
+     "baseline": { "cellText": "20,000,000 시설자금 (원) 40,000,000", "useOfFundsItems": [["시설자금", 40000000]] },
+     "after": { "cellText": "20,000,000", "useOfFundsItems": [["시설자금", 40000000], ["운영자금", 20000000]], "evidenceGridMatches": true }
+    },
+    "PC-09b": "rowspan=0 and colspan=abc => spanAnomaly true, effective span 1; normal cell spanAnomaly false PASS"
+   }
+  }
+ },
+ "tests": {
+  "d03-ext-pb-m01-fail-closed": { "total": 7, "pass": 7, "fail": 0, "rc": 0 },
+  "d03-pcs-tg02-allowlist-guard": { "total": 16, "pass": 16, "fail": 0, "rc": 0 },
+  "d03-parser-c1c3-regression": { "total": 18, "pass": 18, "fail": 0, "rc": 0, "strengthenedWithHansolIssuePrice": true },
+  "d03-parser-c1c4-final-delta": { "total": 15, "pass": 15, "fail": 0, "rc": 0 },
+  "api_targeted_suite": { "files": 36, "total": 319, "pass": 319, "fail": 0, "rc": 0 },
+  "r17_g": { "files": 27, "total": 417, "pass": 417, "fail": 0, "rc": 0 }
+ },
+ "golden63": {
+  "docs": 63,
+  "changedVsPreC1C3Baseline": 2,
+  "changedDocs": [
+   { "receipt": "20261026800139", "corp": "한진", "field": "conversionPrice", "before": null, "after": 16690, "reason": "⑦ 조정 후 전환가액 : 16,690원(호가단위 절상) — prior C1~C3 accepted improvement" },
+   { "receipt": "20261117900359", "corp": "에이팩트", "field": "conversionPrice", "before": null, "after": 4776, "reason": "3) 조정후 행사가액: 4,776원 — prior C1~C3 accepted improvement" }
+  ],
+  "newChangesFromThisTask": 0,
+  "identicalToPriorC1C3Hashes": "63/63"
+ },
+ "reparse990": {
+  "disclosures": 990,
+  "ok": 990,
+  "failed": 0,
+  "fetchBlocked": 0,
+  "chosenZip": 144,
+  "chosenViewer": 846,
+  "attachmentOnly": 0,
+  "shortText": 8,
+  "rowsAnyFieldChanged": 1,
+  "fieldChangeCounts": { "issuePrice": 1 },
+  "coreChanges": [
+   { "receipt": "20261210000176", "field": "issuePrice", "kind": "value-changed", "delta": "9120 → 6720" }
+  ],
+  "newlyEmptiedCore": 0,
+  "newlyFilledCore": 0,
+  "exceptions": 0,
+  "unexpectedNewRegressions": 0
+ },
+ "typecheck": {
+  "tsc_libs_rc": 0,
+  "tsc_api_rc": 0,
+  "tsc_admin_rc": 0
+ },
+ "deliverables": {
+  "patch": "/workspace/downloads/d03-final-delta-01-patch-20270102.diff",
+  "report": "/workspace/downloads/d03-final-delta-01-report-20270102.md",
+  "result": "/workspace/downloads/d03-final-delta-01-result-20270102.json",
+  "sensitiveScan": "PASS_0_HITS",
+  "published": false
+ },
+ "residual": [
+  "로컬 격리 교정·검증만 수행; 운영 배포·게시는 별도 승인 필요(운영 접촉 0회)",
+  "golden63 2건(한진·에이팩트)은 직전 C1~C3 개선분이며 이번 작업 신규 변동 0; 외부 기대 해시 파이프라인은 직전 때와 같이 2건 갱신 필요",
+  "990 표본은 기존 오프라인 sample-990 기준; 운영 DB 전체 재파싱·반영은 범위 밖",
+  "EXT-PC-M03 AFTER_MISSING 저장·병합 스키마는 변경 없음; 파서 근거 보존·결정 상태·최종 null은 시험 확인, 별도 DB 저장 왕복 시험은 범위 외"
+ ]
+}

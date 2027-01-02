@@ -1,0 +1,751 @@
+diff -ruN '--exclude=node_modules' '--exclude=dist' '--exclude=*.tsbuildinfo' '--exclude=.tsbuildinfo' a/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts b/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts
+--- a/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts	2027-01-02 12:57:21.399764820 +0900
++++ b/artifacts/api-server/src/dart-bot/parse/financial-fact-identity.ts	2027-01-02 17:34:58.265678203 +0900
+@@ -260,6 +260,76 @@
+   return { fundingAmount, newShares, issuePrice };
+ }
+ 
++/* ───────────────────────── 발행가(ISSUE_PRICE) 물리 셀 판정 ───────────────────────── */
++
++/**
++ * D-03 FINAL-DELTA-01(EXT-PC-M01) — 확정 ISSUE_PRICE 물리 셀에서 현재 발행가를 해소한다.
++ *
++ * 왜 —
++ *   정정 비교표의 `정정 전`·`정정 후` 칸 안에 예정발행가 하위 표가 중첩된 서식은 텍스트 행 정규식이
++ *   하위 표의 첫 행에서 끊겨 정정 전 값(9,120)만 발행가로 읽었다. 귀속 계층은 이미 하위 표 항목을
++ *   `nestedItemIndex`·revisionSide·authority=CERTAIN 셀로 보존하므로, 최종 발행가는 그 물리 셀의
++ *   **정정 후(AFTER)** 값을 소비한다 — 정정 전 값은 beforeValues 로만 남기고 최신값으로 쓰지 않는다.
++ *
++ * 계약 —
++ *   · 복수 확정 사건 그룹·같은 증권의 정정 후 값 충돌·같은 증권의 공란 보완은 보류(held).
++ *   · 정정 후 공란만 있고 값이 없으면 보류(held-after-missing) — 정정 전 값으로 되돌아가지 않는다.
++ *   · 보통주식(또는 주식 종류 미상) 정정 후 값을 우선한다(기타·우선주식만 있으면 그 값을 쓴다).
++ *   · 특정 회사·접수번호·금액 하드코딩 없음.
++ */
++export interface ConfirmedIssuePriceResolution {
++  readonly status: "absent" | "resolved" | "held-conflict" | "held-after-missing";
++  readonly value: number | null;
++  /** 같은 사건 정정 전(BEFORE) 물리 셀 값 — 상류 텍스트가 정정 전 값을 집었는지 판별용. */
++  readonly beforeValues: readonly number[];
++}
++
++// 역할 라벨이 `보통주식`처럼 주식 종류만 적힌 ISSUE_PRICE 셀(액면가액·반복 라벨 표)은 발행가 정본이 아니다.
++// 발행가 역할 어휘가 있는 셀만 이 override 의 근거로 쓴다(그 밖의 셀은 종전 표·문장 판정이 그대로 맡는다).
++const ISSUE_PRICE_ROLE_LABEL_RE = /발행\s*가|모집\s*가액|공모\s*가|단가/;
++
++export function resolveConfirmedIssuePrice(cells: readonly FinancialCellEvidence[]): ConfirmedIssuePriceResolution {
++  const confirmed = cells.filter((cell) => cell.authority === "CONFIRMED" && cell.fieldRole === "ISSUE_PRICE"
++    && ISSUE_PRICE_ROLE_LABEL_RE.test(cell.label));
++  if (confirmed.length === 0) return { status: "absent", value: null, beforeValues: [] };
++  const numericAfter = confirmed.filter((cell) => cell.revisionSide === "AFTER" && typeof cell.numericValue === "number" && Number.isFinite(cell.numericValue));
++  const beforeValues = [...new Set(confirmed
++    .filter((cell) => cell.revisionSide === "BEFORE" && typeof cell.numericValue === "number" && Number.isFinite(cell.numericValue))
++    .map((cell) => cell.numericValue as number))].sort((a, b) => a - b);
++  const numericSecurities = new Set(numericAfter.map(issuePriceSecurityKeyOf));
++  // 같은 증권의 정정 후 공란 + 다른 표의 수치 = 보완 금지(ZE-16). 정정 후 수치가 아예 없는 공란도 보류다.
++  if (confirmed.some((cell) => cell.afterMissing === true && numericSecurities.has(issuePriceSecurityKeyOf(cell)))) {
++    return { status: "held-after-missing", value: null, beforeValues };
++  }
++  // 발행가 역할 확정 셀이 있는데 정정 후 수치가 하나도 없으면(공란·정정 전만 존재) 정정 전 값으로 되돌아가지 않는다.
++  if (numericAfter.length === 0) {
++    return { status: "held-after-missing", value: null, beforeValues };
++  }
++  const eventGroups = new Set(confirmed.map((cell) => cell.eventGroupRef ?? `unassigned:${cell.tableRef}`));
++  if (eventGroups.size > 1) return { status: "held-conflict", value: null, beforeValues };
++  const valuesBySecurity = new Map<string, Set<number>>();
++  for (const cell of numericAfter) {
++    const key = issuePriceSecurityKeyOf(cell);
++    const values = valuesBySecurity.get(key) ?? new Set<number>();
++    values.add(cell.numericValue as number);
++    valuesBySecurity.set(key, values);
++  }
++  if ([...valuesBySecurity.values()].some((values) => values.size > 1)) {
++    return { status: "held-conflict", value: null, beforeValues };
++  }
++  const bySecurity = new Map<string, { value: number; shareClass: string | null }>();
++  for (const cell of numericAfter) {
++    const key = issuePriceSecurityKeyOf(cell);
++    if (!bySecurity.has(key)) bySecurity.set(key, { value: cell.numericValue as number, shareClass: cell.shareClass ?? null });
++  }
++  const entries = [...bySecurity.values()];
++  if (entries.length === 0) return { status: "absent", value: null, beforeValues };
++  const chosen = entries.find((entry) => entry.shareClass === "보통주식")
++    ?? entries.find((entry) => entry.shareClass === null)
++    ?? entries[0]!;
++  return { status: "resolved", value: chosen.value, beforeValues };
++}
++
+ /* ───────────────────────── 주식 종류 · 증권 신원 ───────────────────────── */
+ 
+ /** 업무 사실 키용 라벨 정규화(공백 제거). */
+diff -ruN '--exclude=node_modules' '--exclude=dist' '--exclude=*.tsbuildinfo' '--exclude=.tsbuildinfo' a/artifacts/api-server/src/dart-bot/parse/structured-assemble.ts b/artifacts/api-server/src/dart-bot/parse/structured-assemble.ts
+--- a/artifacts/api-server/src/dart-bot/parse/structured-assemble.ts	2027-01-02 02:08:59.000000000 +0900
++++ b/artifacts/api-server/src/dart-bot/parse/structured-assemble.ts	2027-01-02 17:35:04.977678486 +0900
+@@ -49,7 +49,7 @@
+ import type { StructuredState } from "./structured-state";
+ import { blocksRefinement, resolvedValue } from "./structured-decisions";
+ import { collectConflictOnlyTablePriceEvidence, collectTablePriceEvidence, currentIssuePriceRowValues, markIssuePriceConflictHold, resolveTableIssuePriceEvidence } from "./price-evidence";
+-import { financialFieldAuthorityOf, issuePriceSecurityKeyOf, markFinancialFieldAuthority } from "./financial-fact-identity";
++import { financialFieldAuthorityOf, issuePriceSecurityKeyOf, resolveConfirmedIssuePrice, markFinancialFieldAuthority } from "./financial-fact-identity";
+ import { FUNDS_TABLE_MATCH_TOL, PRICE_AMOUNT_TOL } from "./threshold-contracts";
+ 
+ export function assembleStructuredFields(state: StructuredState): FetchedReportDocument["structured"] {
+@@ -148,6 +148,21 @@
+           return null;
+         }
+       }
++      // EXT-PC-M01: 발행가 역할 라벨을 가진 확정 물리 셀의 **정정 후(AFTER)** 값이 있으면 그것이 현재 발행가의
++      // 정본이다. 중첩 하위표 서식에서 텍스트 행 정규식이 정정 전 값을 집는 문제를 막고, 정정 후 공란은 보류한다.
++      let confirmedAfterPrice: number | null = null;
++      let confirmedBeforePriceValues: readonly number[] = [];
++      if (confirmedPriceCells.length > 0) {
++        const resolvedIssuePrice = resolveConfirmedIssuePrice(confirmedPriceCells);
++        if (resolvedIssuePrice.status === "held-conflict" || resolvedIssuePrice.status === "held-after-missing") {
++          issuePriceConflictHold = true;
++          return null;
++        }
++        if (resolvedIssuePrice.status === "resolved") {
++          confirmedAfterPrice = resolvedIssuePrice.value;
++          confirmedBeforePriceValues = resolvedIssuePrice.beforeValues;
++        }
++      }
+       // D-03: `unitPrice`(P6 전자등록 수량 단위 금액)는 가격 입력 자격이 없다 — 발행가 후보에서 제외한다.
+       const raw = firstIssuePrice ?? rightsIssuePrice;
+       // D-03 v2.1: 발행가 문장 폴백도 **현재 사건 구역**(과거 인용 Z90-2 제외)에서만 읽는다 — 과거 인용
+@@ -176,19 +191,27 @@
+             if (!Number.isFinite(value) || value < 100) continue;
+             const beforeContext = scopedIssueText.slice(Math.max(0, (match.index ?? 0) - 24), match.index ?? 0);
+             const isPastStatement = /(?:정정\s*전|종전|이전|과거|직전)[^.\n]{0,16}$/.test(beforeContext)
+-              || tableIssuePrice.beforeValues.includes(value);
++              || tableIssuePrice.beforeValues.includes(value)
++              || confirmedBeforePriceValues.includes(value);
+             if (isPastStatement) continue;
+             return value;
+           }
+         }
+         return null;
+       })();
++      // 확정 물리 셀(정정 후)과 다른 물리 표 해소가 서로 다른 값이면 어느 쪽도 임의로 확정하지 않는다.
++      if (confirmedAfterPrice !== null && tableIssuePrice.status === "resolved" && tableIssuePrice.value !== null
++        && tableIssuePrice.value !== confirmedAfterPrice) {
++        issuePriceConflictHold = true;
++        return null;
++      }
+       if (raw === null || !Number.isFinite(raw)) {
+         // 같은 사건 정정 후 물리 표 후보가 서로 다른 값으로 경합하면 문장형이 있어도 임의로 고르지 않는다.
+         if (tableIssuePrice.status === "conflict") {
+           issuePriceConflictHold = true;
+           return null;
+         }
++        const physicalAfter = confirmedAfterPrice ?? (tableIssuePrice.status === "resolved" && tableIssuePrice.value !== null ? tableIssuePrice.value : null);
+         if (tableIssuePrice.status === "resolved" && tableIssuePrice.value !== null) {
+           // 동일 사건의 문장형 근거와 정정 후 물리 표 근거가 충돌 — 한쪽을 버리지 않고 보류한다.
+           if (statedIssuePrice !== null && statedIssuePrice !== tableIssuePrice.value) {
+@@ -199,6 +222,14 @@
+           // 발행가 칸에 조달총액을 적은 서식은 단가가 아니다(기존 규칙과 동일).
+           if (!(typeof funding === "number" && funding > 0 && tableIssuePrice.value === funding)) return tableIssuePrice.value;
+         }
++        if (physicalAfter !== null && statedIssuePrice !== null && statedIssuePrice !== physicalAfter) {
++          issuePriceConflictHold = true;
++          return null;
++        }
++        if (physicalAfter !== null) {
++          const funding = resolvedFundingAmount;
++          if (!(typeof funding === "number" && funding > 0 && physicalAfter === funding)) return physicalAfter;
++        }
+         if (statedIssuePrice !== null) return statedIssuePrice;
+       }
+       // D-03 P2-A(PR-11): 상류 추출이 정정 전 열의 발행가를 집었고 물리 표에 정정 후 값이 확정되면 현재 사건 가격은
+@@ -214,6 +245,21 @@
+         issuePriceConflictHold = true;
+         return null;
+       }
++      // EXT-PC-M01: 상류가 정정 전 열의 가격을 집었어도 확정 물리 셀의 정정 후 값이 있으면 그것이 현재 사건 가격이다.
++      // 정정 전 값이 아닌 다른 가격과 충돌하면 임의로 고르지 않고 보류한다.
++      if (confirmedAfterPrice !== null && typeof raw === "number" && raw !== confirmedAfterPrice) {
++        if (confirmedBeforePriceValues.includes(raw) || tableIssuePrice.beforeValues.includes(raw)) {
++          if (statedIssuePrice !== null && statedIssuePrice !== confirmedAfterPrice) {
++            issuePriceConflictHold = true;
++            return null;
++          }
++          const funding = resolvedFundingAmount;
++          if (!(typeof funding === "number" && funding > 0 && confirmedAfterPrice === funding)) return confirmedAfterPrice;
++        } else {
++          issuePriceConflictHold = true;
++          return null;
++        }
++      }
+       if (raw !== null && Number.isFinite(raw) && raw >= 2020 && raw <= 2030
+         // PX-04: 현재 사건의 비정정 `신주 발행가액` 행이 이 값을 가격으로 적으면 연도로 오인하지 않는다.
+         && !ownIssuePriceRowValues.includes(raw)) {
+diff -ruN '--exclude=node_modules' '--exclude=dist' '--exclude=*.tsbuildinfo' '--exclude=.tsbuildinfo' a/artifacts/api-server/src/dart-bot/parse/structured-fields/conversion.ts b/artifacts/api-server/src/dart-bot/parse/structured-fields/conversion.ts
+--- a/artifacts/api-server/src/dart-bot/parse/structured-fields/conversion.ts	2027-01-02 12:56:06.047762066 +0900
++++ b/artifacts/api-server/src/dart-bot/parse/structured-fields/conversion.ts	2027-01-02 17:28:32.205661919 +0900
+@@ -26,6 +26,7 @@
+ import type { IssuanceNumbers, IssuancePrices } from "./issuance";
+ import { extractConversionExercise, lastConsistentBondRowTerms, numericTableValue, pickConsistentShares, resolveRoundIdentity, roundMatchesDocument } from "../structured-readers";
+ import { stripMarkup } from "../../format";
++import { shareSecurityRelationOf } from "../financial-fact-identity";
+ import { IMPLIED_SHARES_FLOOR, PRICE_AMOUNT_TOL, RIGHTS_ISSUE_RECALC_TOL, DEGENERATE_SHARES_RATIO } from "../threshold-contracts";
+ 
+ export function readConversionRestrictions(state: StructuredContext & Correction) {
+@@ -61,31 +62,79 @@
+ export type ConversionRestrictions = ReturnType<typeof readConversionRestrictions>;
+ 
+ /**
++ * 가격 역할 문맥 — 산정가·최저/최대/하한/상한·가정/이론·정정 전 가액은 현재의 최종 전환가액이
++ * 아니다(EXT-PC-M02). 표현 앞 문맥은 `산정 전환가액은 2,317원`처럼 매치가 `전환가액은`에서 시작해
++ * `산정`만 앞에 남는 경우까지 잡도록 접미 고정으로 검사한다.
++ */
++const EXCLUDED_CONVERSION_PRICE_PREFIX = /(?:산정|이론|추정|최저|최대|최고|하한|상한|가정|조정\s*전|정정\s*전|변경\s*전|종전|직전|과거)(?:\s*(?:된|한))?\s*(?:조정\s*후\s*)?(?:(?:전환|행사|교환)\s*)?(?:가액|가격)?\s*(?:은|는)?\s*$/;
++
++type ConversionDocRound = { summary: string | null; detail: string | null };
++type PriceRoundToken = { summary: string; detail: string | null };
++
++/** 가격 문장 앞에 붙은 회차 표기(`제1회`·`2회차`) — 문맥으로 현재 회차 가격만 고르는 근거. */
++function priceRoundTokenOf(before: string): PriceRoundToken | null {
++  const m = before.match(/제?\s*(\d{1,3})(?:\s*-\s*(\d{1,3}))?\s*회(?:차)?\s*$/);
++  if (!m) return null;
++  return { summary: String(Number(m[1])), detail: m[2] !== undefined ? String(Number(m[2])) : null };
++}
++
++function priceRoundMatchesDoc(candidate: PriceRoundToken, doc: ConversionDocRound): boolean | null {
++  if (!doc.summary) return null;
++  if (candidate.summary !== doc.summary) return false;
++  if (doc.detail !== null && candidate.detail !== null && candidate.detail !== doc.detail) return false;
++  return true;
++}
++
++/**
++ * 후보 해소 — 다른 회차로 명시된 후보는 제외하고, 같은 회차·역할의 서로 다른 최종 가액이 둘 이상이면
++ * 문서상 마지막이라는 이유만으로 확정하지 않는다(경합 → null).
++ */
++function resolveConversionPriceCandidates(
++  candidates: ReadonlyArray<{ value: number; round: PriceRoundToken | null }>,
++  docRound: ConversionDocRound,
++): number | null {
++  const kept = candidates.filter((candidate) => candidate.round === null || priceRoundMatchesDoc(candidate.round, docRound) !== false);
++  const distinct = [...new Set(kept.map((candidate) => candidate.value))];
++  if (distinct.length === 1) return distinct[0]!;
++  if (distinct.length > 1) return null;
++  // 명시된 회차가 현재 회차와 달라 남은 후보가 없는 경우 — 다른 회차 가격을 빌려 오지 않는다.
++  return null;
++}
++
++/**
+  * 정정사항 표의 **정정 후** 칸에서 정정 후 전환가액을 읽는다.
+  *  · `조정후 전환가액(원) - 2,500` 처럼 숫자 뒤 `원`이 없는 표기를 읽는다.
+  *  · 문단 길이와 무관하게 `… 조정 후 전환가액 : 2,500원` 명시 문장을 읽는다.
+- *  · `조정 전 전환가액`·`산정 전환가액은 2,317원이나 …` 같은 폐기·이론 산정값 문맥은 제외한다.
++ *  · `조정 전 전환가액`·`산정 전환가액은 2,317원이나 …`·`최저 조정 후 전환가액 1,866원` 같은 폐기·이론·하한 문맥은 제외한다.
++ *  · 같은 문단에 다른 회차 가액이 함께 있으면 현재 문서 회차(docRound)만 채택하고,
++ *    같은 역할의 서로 다른 최종 가액이 경합하면 마지막 값으로 확정하지 않고 보류한다(EXT-PC-M02).
+  */
+-function correctedConversionPriceFromAfter(afterRaw: string): number | null {
++function correctedConversionPriceFromAfter(afterRaw: string, docRound: ConversionDocRound = { summary: null, detail: null }): number | null {
+   const after = String(afterRaw ?? "");
+   if (!after.trim()) return null;
+   // ① 명시 조정 후(금번·최종) 가액 문장 — 문단 안에서도 읽는다.
+-  const explicit = [...after.matchAll(/(?:금번\s*|최종\s*)?조정\s*후\s*(?:전환|행사|교환)?\s*가액\s*[:：]?\s*([\d,]+)\s*원/g)];
+-  for (let i = explicit.length - 1; i >= 0; i -= 1) {
+-    const m = explicit[i]!;
+-    const before = after.slice(Math.max(0, (m.index ?? 0) - 4), m.index ?? 0);
+-    if (/산정\s*$/.test(before)) continue;
++  const explicitCandidates: Array<{ value: number; round: PriceRoundToken | null }> = [];
++  for (const m of after.matchAll(/(?:금번\s*|최종\s*)?조정\s*후\s*(?:전환|행사|교환)?\s*가액\s*[:：]?\s*([\d,]+)\s*원/g)) {
++    const at = m.index ?? 0;
++    const before = after.slice(Math.max(0, at - 24), at);
++    if (EXCLUDED_CONVERSION_PRICE_PREFIX.test(before)) continue;
+     const value = Number(m[1]!.replace(/,/g, ""));
+-    if (Number.isFinite(value) && value > 0) return value;
++    if (!Number.isFinite(value) || value <= 0) continue;
++    explicitCandidates.push({ value, round: priceRoundTokenOf(before) });
+   }
++  if (explicitCandidates.length > 0) return resolveConversionPriceCandidates(explicitCandidates, docRound);
+   if (after.length > 60) return null;
+-  // ② 짧은 정정 후 칸 — `(조정후) 전환가액(원) N`(끝 `원` 선택). `조정 전`·`산정` 문맥은 제외.
++  // ② 짧은 정정 후 칸 — `(조정후) 전환가액(원) N`(끝 `원` 선택). `조정 전`·`산정`·`최저/최대` 문맥은 제외.
++  const shortCandidates: Array<{ value: number; round: PriceRoundToken | null }> = [];
+   for (const m of after.matchAll(/(?:조정\s*후\s*)?(?:전환|행사|교환)가액[^\d]{0,14}([\d,]+)\s*(?:원)?/g)) {
+-    const before = after.slice(0, m.index ?? 0);
+-    if (/(?:조정\s*전|산정|최대|최저)\s*$/.test(before)) continue;
++    const at = m.index ?? 0;
++    const before = after.slice(0, at);
++    if (EXCLUDED_CONVERSION_PRICE_PREFIX.test(before.slice(Math.max(0, before.length - 24)))) continue;
+     const value = Number(m[1]!.replace(/,/g, ""));
+-    if (Number.isFinite(value) && value > 0) return value;
++    if (!Number.isFinite(value) || value <= 0) continue;
++    shortCandidates.push({ value, round: priceRoundTokenOf(before.slice(Math.max(0, before.length - 24))) });
+   }
++  if (shortCandidates.length > 0) return resolveConversionPriceCandidates(shortCandidates, docRound);
+   return null;
+ }
+ 
+@@ -196,21 +245,28 @@
+           const value = Number(after.replace(/[^\d]/g, ""));
+           if (Number.isFinite(value) && value >= 100 && value <= 5_000_000) return value;
+         }
+-        const fromAfter = correctedConversionPriceFromAfter(after);
++        const fromAfter = correctedConversionPriceFromAfter(after, docRound);
+         if (fromAfter !== null) return fromAfter;
+       }
+       return null;
+     })();
+-    if (correctedPrice !== null) {
+-      priceTraces.push(decisionTrace({ source: "correction", role: "conversion-price", value: correctedPrice, eligibility: "eligible", evidenceId: "correction:conversion-price", ctx: decisionCtx, reason: "correction-after", precedence: TRACE_PRECEDENCE.explicitCorrection }));
+-      priceStatus = "resolved"; priceReason = "correction-after"; priceSource = "correction";
+-      return correctedPrice;
+-    }
+     // price_adjustment 서식(전환가액 조정 안내공시)에서는 파서가 이미 산출한 조정 후 전환가액이 정본이다 —
+     // 표·평문 후보(산정 전환가액 등)보다 먼저 연결한다.
+     const priceAdjustmentAfter = state.attribution?.declaredForm === "price_adjustment"
+       && typeof state.priceAdjustment?.after === "number" && Number.isFinite(state.priceAdjustment.after) && state.priceAdjustment.after > 0
+       ? state.priceAdjustment.after : null;
++    // EXT-PC-M02: 정정 후 명시값과 priceAdjustment.after가 서로 다른 값이면 어느 쪽도 임의 확정하지 않는다.
++    if (correctedPrice !== null && priceAdjustmentAfter !== null && correctedPrice !== priceAdjustmentAfter) {
++      priceTraces.push(decisionTrace({ source: "correction", role: "conversion-price", value: correctedPrice, eligibility: "excluded", evidenceId: "correction:conversion-price", ctx: decisionCtx, reason: "correction-vs-price-adjustment-conflict", precedence: TRACE_PRECEDENCE.explicitCorrection }));
++      priceTraces.push(decisionTrace({ source: "price-adjustment", role: "conversion-price", value: priceAdjustmentAfter, eligibility: "excluded", evidenceId: "price-adjustment:after", ctx: decisionCtx, reason: "correction-vs-price-adjustment-conflict", precedence: TRACE_PRECEDENCE.explicitCorrection }));
++      priceStatus = "conflict"; priceReason = "correction-vs-price-adjustment-conflict"; priceSource = "correction";
++      return null;
++    }
++    if (correctedPrice !== null) {
++      priceTraces.push(decisionTrace({ source: "correction", role: "conversion-price", value: correctedPrice, eligibility: "eligible", evidenceId: "correction:conversion-price", ctx: decisionCtx, reason: "correction-after", precedence: TRACE_PRECEDENCE.explicitCorrection }));
++      priceStatus = "resolved"; priceReason = "correction-after"; priceSource = "correction";
++      return correctedPrice;
++    }
+     if (priceAdjustmentAfter !== null) {
+       priceTraces.push(decisionTrace({ source: "price-adjustment", role: "conversion-price", value: priceAdjustmentAfter, eligibility: "eligible", evidenceId: "price-adjustment:after", ctx: decisionCtx, reason: "price-adjustment-after", precedence: TRACE_PRECEDENCE.explicitCorrection }));
+       priceStatus = "resolved"; priceReason = "price-adjustment-after"; priceSource = "price-adjustment";
+@@ -340,7 +396,8 @@
+       const around = scopeText.slice(Math.max(0, at - 60), at + (loose[0]?.length ?? 0) + 30);
+       if (/리픽싱|최대\s*전환|될\s*때|되었을\s*때|될\s*경우|경우의\s*(?:가액|가격)|최저\s*조정|최대\s*행사/.test(around)) continue;
+       // `산정 전환가액은 2,317원이나 … 최종 전환가액으로 2,500원` — 이론 산정값은 최종 확정가가 아니다.
+-      if (/산정\s*(?:전환|행사|교환)?\s*가액\s*(?:은|는)?\s*$/.test(scopeText.slice(Math.max(0, at - 12), at))) continue;
++      // EXT-PC-M02: 매치가 `전환가액은`에서 시작해 앞 문맥에 `산정`만 남아도 배제되도록 접미 검사한다.
++      if (EXCLUDED_CONVERSION_PRICE_PREFIX.test(scopeText.slice(Math.max(0, at - 24), at))) continue;
+       const value = Number(loose[1]!.replace(/,/g, ""));
+       if (Number.isFinite(value) && value > 0 && !looseValues.includes(value)) looseValues.push(value);
+     }
+@@ -398,7 +455,7 @@
+     if (resolvedConversionPrice !== null) return false;
+     const corrected = correctionTableItems.some((item) => {
+       const after = String((item as { after?: unknown }).after ?? "");
+-      return correctedConversionPriceFromAfter(after) !== null;
++      return correctedConversionPriceFromAfter(after, docRound) !== null;
+     });
+     if (corrected) return false;
+     const loose = [...scopeText.matchAll(/(?:전환|행사|교환)가액(?:은|는)\s*([\d,]{4,})\s*원/g)]
+@@ -406,7 +463,7 @@
+         const at = m.index ?? 0;
+         const around = scopeText.slice(Math.max(0, at - 60), at + m[0].length + 30);
+         if (/리픽싱|최대\s*전환|될\s*때|되었을\s*때|될\s*경우|경우의\s*(?:가액|가격)|최저\s*조정|최대\s*행사/.test(around)) return false;
+-        if (/산정\s*(?:전환|행사|교환)?\s*가액\s*(?:은|는)?\s*$/.test(scopeText.slice(Math.max(0, at - 12), at))) return false;
++        if (EXCLUDED_CONVERSION_PRICE_PREFIX.test(scopeText.slice(Math.max(0, at - 24), at))) return false;
+         return true;
+       })
+       .map((m) => Number(m[1]!.replace(/,/g, "")))
+@@ -415,9 +472,34 @@
+   })();
+   // 정정 후 셀이 공란(afterMissing)인 NEW_SHARES 확정 셀이 있으면 정정 전 숫자를 텍스트·표 폴백으로 되살리지 않는다.
+   // (`convertibleShareCandidates`·`numericTableValue` 는 정정 전/후 열 소유를 모르므로 정정 전 값을 폴백으로 돌려줄 수 있다.)
+-  const confirmedAfterMissingNewShares = (state.financialCellEvidence ?? []).some(
+-    (cell) => cell.authority === "CONFIRMED" && cell.fieldRole === "NEW_SHARES" && cell.afterMissing === true,
++  // EXT-PC-M03: 가드 범위를 현재 사건의 회차·주식 종류로 한정한다 — 다른 회차/종류의 공란이 현재 회차의
++  // 정상 신주수 근거를 소거하지 않는다. 회차 표기가 없는 라벨은 종전처럼 문서 전체에 적용한다.
++  const shareCellRoundToken = (label: string): PriceRoundToken | null => {
++    const m = String(label ?? "").match(/제?\s*(\d{1,3})(?:\s*-\s*(\d{1,3}))?\s*회(?:차)?/);
++    if (!m) return null;
++    return { summary: String(Number(m[1])), detail: m[2] !== undefined ? String(Number(m[2])) : null };
++  };
++  const confirmedNewShareCells = (state.financialCellEvidence ?? []).filter(
++    (cell) => cell.authority === "CONFIRMED" && cell.fieldRole === "NEW_SHARES",
++  );
++  const scopedNewShareCells = confirmedNewShareCells.filter((cell) => {
++    const token = shareCellRoundToken(cell.label);
++    if (!token) return true;
++    return priceRoundMatchesDoc(token, docRound) !== false;
++  });
++  const confirmedNumericAfterNewShares = scopedNewShareCells.filter(
++    (cell) => cell.revisionSide === "AFTER" && typeof cell.numericValue === "number" && Number.isFinite(cell.numericValue),
+   );
++  const relevantAfterMissingNewShares = scopedNewShareCells.filter((cell) => {
++    if (cell.afterMissing !== true) return false;
++    // 다른 주식 종류(보통주 vs 기타주식 등)의 정상 정정 후 값이 함께 있으면 그 종류의 공란은 현재 값을 막지 않는다.
++    if (confirmedNumericAfterNewShares.length > 0
++      && confirmedNumericAfterNewShares.every((candidate) => shareSecurityRelationOf(candidate.label, cell.label) === "DISTINCT")) {
++      return false;
++    }
++    return true;
++  });
++  const confirmedAfterMissingNewShares = relevantAfterMissingNewShares.length > 0;
+   const primaryConvertibleShares = confirmedAfterMissingNewShares
+     ? null
+     : (pickConsistentShares(
+@@ -445,6 +527,8 @@
+     if (conversionTermsUndetermined && !plainStockProspectus) {
+       return null;
+     }
++    // EXT-PC-M03: 현재 회차의 정정 후 공란 가드가 서면 ACODE·표 행·텍스트 폴백 어느 경로로도 정정 전 값을 되살리지 않는다.
++    if (confirmedAfterMissingNewShares) return null;
+     const coded = acodeNumberFrom(acodeDocument, "STK_CNT");
+     const codedValid = coded !== null && coded > 0;
+     if (codedValid) {
+@@ -529,6 +613,9 @@
+     if (exclusions.length > 0) {
+       return makeDecision<number>("excluded", null, exclusions[0]!.reason, exclusions[0]!.source, decisionCtx, shareTraces, conversionSharesPolicy);
+     }
++    if (confirmedAfterMissingNewShares) {
++      return makeDecision<number>("undetermined", null, "after-missing-scoped-guard", "evidence", decisionCtx, shareTraces, conversionSharesPolicy);
++    }
+     return makeDecision<number>("absent", null, "no-conversion-shares-candidate", "extract", decisionCtx, shareTraces, conversionSharesPolicy);
+   })();
+   // 유상증자 본문 표가 발행가×주식수 = 자금조달액과 맞지 않는 경우(원문 자체 오기 포함)는
+diff -ruN '--exclude=node_modules' '--exclude=dist' '--exclude=*.tsbuildinfo' '--exclude=.tsbuildinfo' a/artifacts/api-server/src/dart-bot/parse/structured-fields/issuance.ts b/artifacts/api-server/src/dart-bot/parse/structured-fields/issuance.ts
+--- a/artifacts/api-server/src/dart-bot/parse/structured-fields/issuance.ts	2027-01-02 02:08:59.000000000 +0900
++++ b/artifacts/api-server/src/dart-bot/parse/structured-fields/issuance.ts	2027-01-02 17:35:16.385678967 +0900
+@@ -21,7 +21,7 @@
+ import { stripMarkup } from "../../format";
+ import { numericCellValue } from "../normalize";
+ import { resolveSubscriptionStatus } from "../guards";
+-import { aggregateNewShares } from "../financial-fact-identity";
++import { aggregateNewShares, resolveConfirmedIssuePrice } from "../financial-fact-identity";
+ 
+ export function readIssuancePrices(state: StructuredContext) {
+   const {
+@@ -167,11 +167,18 @@
+     }
+     return value;
+   })();
+-  const rightsIssuePrice = isRightsIssueDocument
+-    ? correctedIssuePriceRow
+-      ?? rowNumberAfterLabel(mainDoc, /\d+\.\s*신주의?\s*발행가액|^신주의?\s*발행가액$/, /보통주식\s*\(원\)/)
+-      ?? rightsIssueOtherPrice
+-      ?? (() => {
++  // EXT-PC-M01: 귀속 계층의 확정 ISSUE_PRICE 물리 셀(정정 후)이 있으면 그것이 현재 발행가다.
++  // 중첩 하위표 서식에서 텍스트 행 정규식이 정정 전 값을 집는 문제를 막고, 정정 후 공란은 보류한다.
++  const confirmedPriceCells = isRightsIssueDocument
++    ? (state.financialCellEvidence ?? []).filter((cell) => cell.authority === "CONFIRMED" && cell.fieldRole === "ISSUE_PRICE")
++    : [];
++  const confirmedIssuePrice = confirmedPriceCells.length > 0
++    ? resolveConfirmedIssuePrice(confirmedPriceCells)
++    : null;
++  const legacyRightsIssuePrice = correctedIssuePriceRow
++    ?? rowNumberAfterLabel(mainDoc, /\d+\.\s*신주의?\s*발행가액|^신주의?\s*발행가액$/, /보통주식\s*\(원\)/)
++        ?? rightsIssueOtherPrice
++        ?? (() => {
+         // 표를 읽지 못한 문서(평문형) 폴백 — '신주 발행가액'과 '기준주가' 사이만 본다.
+         // 그 사이에 숫자가 없으면(발행가 미정) 기준주가로 대신 채우지 않고 null로 둔다.
+         const start = currentDocumentText.search(/신주의?\s*발행가액/);
+@@ -213,7 +220,11 @@
+           if (numbers.length > 0) value = numbers.at(-1) ?? value;
+         }
+         return value;
+-      })()
++      })();
++  const rightsIssuePrice = isRightsIssueDocument
++    ? (confirmedIssuePrice !== null && confirmedIssuePrice.status !== "absent"
++      ? (confirmedIssuePrice.status === "resolved" ? confirmedIssuePrice.value : null)
++      : legacyRightsIssuePrice)
+     : null;
+   // `7. 기준주가` 행 — 할인율/할증률 칸이 비어 있을 때 이 값과 발행가로만 요율을 계산한다.
+   // 현재가(시세)를 기준주가처럼 쓰면 `기준주가 대비` 라벨이 거짓이 된다(2026-11-22 1번 피드백).
+diff -ruN '--exclude=node_modules' '--exclude=dist' '--exclude=*.tsbuildinfo' '--exclude=.tsbuildinfo' a/artifacts/api-server/src/dart-bot/parse/tables.ts b/artifacts/api-server/src/dart-bot/parse/tables.ts
+--- a/artifacts/api-server/src/dart-bot/parse/tables.ts	2027-01-02 13:02:26.519775972 +0900
++++ b/artifacts/api-server/src/dart-bot/parse/tables.ts	2027-01-02 17:28:35.677662066 +0900
+@@ -218,8 +218,10 @@
+     if (depth > 0) continue; // 중첩 표의 행·셀 태그는 바깥 표에 섞지 않는다.
+     if (/^<\s*TR\b/i.test(tag)) {
+       // 앞 행이 닫히지 않은 비정상 HTML — 있던 셀까지의 행을 보존하고 새 행을 연다.
++      // EXT-PC-N01: 열린 셀의 내용은 **새 행 시작 태그 직전**에서 끝낸다 — html.length 로 닫으면 뒤쪽
++      // 정상 행의 텍스트·금액까지 앞 셀에 섞여 들어간다.
+       if (inRow) {
+-        finishCell(html.length);
++        finishCell(match.index);
+         out.push({ cells: rowCells, offsetInTable: baseOffset + rowStart });
+       }
+       inRow = true;
+diff -ruN '--exclude=node_modules' '--exclude=dist' '--exclude=*.tsbuildinfo' '--exclude=.tsbuildinfo' a/artifacts/api-server/test/d03-parser-c1c3-regression.test.mjs b/artifacts/api-server/test/d03-parser-c1c3-regression.test.mjs
+--- a/artifacts/api-server/test/d03-parser-c1c3-regression.test.mjs	2027-01-02 13:09:19.523791067 +0900
++++ b/artifacts/api-server/test/d03-parser-c1c3-regression.test.mjs	2027-01-02 17:32:05.013670895 +0900
+@@ -73,6 +73,8 @@
+   const s = doc.structured;
+   assert.equal(s.fundingAmount, 44_210_880_000, "정정 후 시설자금 (정정 전 60,000,480,000 아님)");
+   assert.equal(s.newShares, 6_579_000);
++  assert.equal(s.issuePrice, 6_720, "정정 후 예정발행가 (정정 전 9,120 아님) — EXT-PC-M01");
++  assert.equal(s.issuePrice * s.newShares, s.fundingAmount, "가격 × 주식수 = 조달금액");
+   assert.deepEqual((s.useOfFundsItems ?? []).map((item) => [item.purpose, item.amount]), [["시설자금", 44_210_880_000]]);
+   const cells = confirmedCells(semanticOf("20261210000176"));
+   const afterFunds = cells.filter((cell) => cell.fieldRole === "USE_OF_FUNDS_AMOUNT" && cell.revisionSide === "AFTER");
+diff -ruN '--exclude=node_modules' '--exclude=dist' '--exclude=*.tsbuildinfo' '--exclude=.tsbuildinfo' a/artifacts/api-server/test/d03-parser-c1c4-final-delta.test.mjs b/artifacts/api-server/test/d03-parser-c1c4-final-delta.test.mjs
+--- a/artifacts/api-server/test/d03-parser-c1c4-final-delta.test.mjs	1970-01-01 09:00:00.000000000 +0900
++++ b/artifacts/api-server/test/d03-parser-c1c4-final-delta.test.mjs	2027-01-02 17:45:58.265706040 +0900
+@@ -0,0 +1,269 @@
++/**
++ * D-03 FINAL-DELTA-01 (EXT-PC-M01 · EXT-PC-M02 · EXT-PC-M03 · EXT-PC-N01) 회귀 고정 시험.
++ *
++ * 외부 독립 감사 v8.70 지적의 잔여 경계를 실제 제품 판독기로 고정한다.
++ *  · EXT-PC-M01: 정정 비교표의 중첩 하위표 발행가 — 정정 후 예정발행가 채택, 정정 전 가격 오채택 0,
++ *                가격 × 주식수 = 조달금액 산술 일치(한솔아이원스 20261210000176 + 회사명 치환·합성 문서).
++ *  · EXT-PC-M02: correctedConversionPriceFromAfter — 최저가 문맥 배제, 복수 회차 중 현재 회차만 선택,
++ *                산정 전환가액 단독 확정 금지, 서로 다른 최종 가액 경합 보류.
++ *  · EXT-PC-M03: AFTER_MISSING NEW_SHARES 가드 범위 — 다른 회차/주식 종류 공란이 현재 회차 정상 신주수를
++ *                제거하지 않음, 같은 회차 공란은 ACODE·텍스트 폴백으로 정정 전 값 재승격 금지.
++ *  · EXT-PC-N01: 닫히지 않은 이전 표 행의 셀 종료 위치 — 뒤쪽 정상 정정 후 금액 오염 금지.
++ *
++ * 경계: 운영 DB·외부 네트워크 없음. 회사명·접수번호 하드코딩 예외 없음.
++ * 사용: node --experimental-strip-types --test test/d03-parser-c1c4-final-delta.test.mjs (dist 빌드 후)
++ */
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import test from "node:test";
++
++process.env.NODE_ENV = "test";
++process.env.DATABASE_URL ||= "postgres://127.0.0.1:5497/c1c4";
++
++const DIST = new URL("../dist/", import.meta.url).href;
++const { parseReportDocumentHtml, analyzeDocumentSemantics } = await import(`${DIST}dart-bot/dart-client.mjs`);
++const { expandTableRows, expandTableRowsWithEvidence } = await import(`${DIST}dart-bot/parse/tables.mjs`);
++const { internalDecisionsOf } = await import(`${DIST}dart-bot/parse/internal-decisions.mjs`);
++
++const FIXTURE_DIR = new URL("./fixtures/c1c3-regression/", import.meta.url);
++const loadFixture = (receipt) => readFileSync(new URL(`${receipt}.html`, FIXTURE_DIR), "utf8");
++const parseFixture = (receipt) => parseReportDocumentHtml(loadFixture(receipt), receipt);
++const semanticOfHtml = (html) => analyzeDocumentSemantics(html);
++const confirmedCells = (sem) => (sem.attribution.tableAttributions ?? []).flatMap((r) => r.financialCells ?? [])
++  .filter((cell) => cell.authority === "CONFIRMED");
++
++const T = (rows) => `<TABLE>${rows.map((row) => `<TR>${row.map((cell) => (/^<T[DH]/i.test(cell) ? cell : `<TD>${cell}</TD>`)).join("")}</TR>`).join("")}</TABLE>`;
++const PAD = `<P>${"가".repeat(450)}</P>`;
++const BOND_TABLE = (seq, extraRows = "") => `<TABLE>`
++  + `<TR><TD>회차</TD><TE ACODE="SEQ_NO">${seq}</TE><TD>종류</TD><TD>무기명식 이권부 무보증 사모 전환사채</TD></TR>`
++  + extraRows
++  + `</TABLE>`;
++
++/* ═══════════════════ EXT-PC-M01: 정정 후 예정발행가 + 형제 필드 산술 정합 ═══════════════════ */
++
++test("PC-01: 한솔아이원스 20261210000176 — 정정 후 예정발행가 6,720 채택, 정정 전 9,120 오채택 0, 가격×주식수=조달금액", () => {
++  const html = loadFixture("20261210000176");
++  const s = parseReportDocumentHtml(html, "20261210000176").structured;
++  assert.equal(s.issuePrice, 6_720, "정정 후 예정발행가 (정정 전 9,120 아님)");
++  assert.equal(s.newShares, 6_579_000);
++  assert.equal(s.fundingAmount, 44_210_880_000);
++  assert.equal(s.issuePrice * s.newShares, s.fundingAmount, "6,579,000 × 6,720 = 44,210,880,000");
++  const priceCells = confirmedCells(semanticOfHtml(html)).filter((cell) => cell.fieldRole === "ISSUE_PRICE");
++  assert.equal(priceCells.some((cell) => cell.revisionSide === "AFTER" && cell.numericValue === 6_720), true, "정정 후 물리 셀 6,720 보존");
++  assert.equal(priceCells.some((cell) => cell.revisionSide === "AFTER" && cell.numericValue === 9_120), false, "정정 전 9,120 은 AFTER 가 아니다");
++});
++
++test("PC-02a: 한솔아이원스 회사명을 치환한 같은 구조 문서도 동일 규칙으로 정정 후 발행가 6,720 을 채택한다(회사명 예외 아님)", () => {
++  const original = loadFixture("20261210000176");
++  const xml = original.replaceAll("한솔아이원스", "가상아이원스").replaceAll("한솔", "가상");
++  assert.match(xml, /가상아이원스/);
++  assert.equal(xml.includes("한솔"), false);
++  const s = parseReportDocumentHtml(xml, "20260102000101").structured;
++  assert.equal(s.issuePrice, 6_720);
++  assert.equal(s.newShares, 6_579_000);
++  assert.equal(s.fundingAmount, 44_210_880_000);
++  assert.equal(s.issuePrice * s.newShares, s.fundingAmount);
++});
++
++test("PC-02b: 같은 서식의 합성 문서(다른 회사·다른 숫자)도 정정 전 6,000 이 아니라 정정 후 5,000 을 채택한다", () => {
++  const nestedFunds = (amount) => `<TABLE><TR><TD>시설자금 (원)</TD><TD>${amount}</TD></TR><TR><TD>운영자금 (원)</TD><TD>-</TD></TR></TABLE>`;
++  const nestedPrice = (amount) => `<TABLE><TR><TD rowspan='2'>예정발행가</TD><TD>보통주식 (원)</TD><TD>${amount}</TD></TR><TR><TD>기타주식 (원)</TD><TD>-</TD></TR></TABLE>`;
++  const correction = `<TABLE>`
++    + `<TR><TH>항 목</TH><TH>정정사유</TH><TH>정 정 전</TH><TH>정 정 후</TH></TR>`
++    + `<TR><TD>4. 자금조달의 목적</TD><TD rowspan='2'>발행가액 확정</TD><TD>${nestedFunds("12,000,000,000")}</TD><TD>${nestedFunds("10,000,000,000")}</TD></TR>`
++    + `<TR><TD>6. 신주 발행가액</TD><TD>${nestedPrice("6,000")}</TD><TD>${nestedPrice("5,000")}</TD></TR>`
++    + `</TABLE>`;
++  const shares = `<TABLE><TR><TD rowspan='2'>1. 신주의 종류와 수</TD><TD>보통주식 (주)</TD><TD>2,000,000</TD></TR><TR><TD>기타주식 (주)</TD><TD>-</TD></TR></TABLE>`;
++  const xml = `<P>(2026.12.10) [기재정정] 주요사항보고서(유상증자결정)</P><P>가상아이원스 주식회사</P>`
++    + `<P>3. 정정사유</P><P>발행가액 확정</P><P>4. 정정사항</P>${correction}${PAD}<P>1. 신주 발행가액</P>${shares}`;
++  const s = parseReportDocumentHtml(xml, "20260102000102").structured;
++  assert.equal(s.issuePrice, 5_000, "정정 후 5,000 (정정 전 6,000 아님)");
++  assert.equal(s.newShares, 2_000_000);
++  assert.equal(s.fundingAmount, 10_000_000_000);
++  assert.equal(s.issuePrice * s.newShares, s.fundingAmount, "2,000,000 × 5,000 = 10,000,000,000");
++});
++
++test("PC-02c: 정정 후 가격 칸이 공란인 중첩표 문서는 정정 전 6,000 을 최신값으로 유지하지 않고 발행가를 보류한다", () => {
++  const nestedFunds = (amount) => `<TABLE><TR><TD>시설자금 (원)</TD><TD>${amount}</TD></TR><TR><TD>운영자금 (원)</TD><TD>-</TD></TR></TABLE>`;
++  const nestedPrice = (amount) => `<TABLE><TR><TD rowspan='2'>예정발행가</TD><TD>보통주식 (원)</TD><TD>${amount}</TD></TR><TR><TD>기타주식 (원)</TD><TD>-</TD></TR></TABLE>`;
++  const correction = `<TABLE>`
++    + `<TR><TH>항 목</TH><TH>정정사유</TH><TH>정 정 전</TH><TH>정 정 후</TH></TR>`
++    + `<TR><TD>4. 자금조달의 목적</TD><TD rowspan='2'>발행가액 확정</TD><TD>${nestedFunds("12,000,000,000")}</TD><TD>${nestedFunds("10,000,000,000")}</TD></TR>`
++    + `<TR><TD>6. 신주 발행가액</TD><TD>${nestedPrice("6,000")}</TD><TD>${nestedPrice("-")}</TD></TR>`
++    + `</TABLE>`;
++  const shares = `<TABLE><TR><TD rowspan='2'>1. 신주의 종류와 수</TD><TD>보통주식 (주)</TD><TD>2,000,000</TD></TR><TR><TD>기타주식 (주)</TD><TD>-</TD></TR></TABLE>`;
++  const xml = `<P>(2026.12.10) [기재정정] 주요사항보고서(유상증자결정)</P><P>가상아이원스 주식회사</P>`
++    + `<P>3. 정정사유</P><P>발행가액 확정</P><P>4. 정정사항</P>${correction}${PAD}<P>1. 신주 발행가액</P>${shares}`;
++  const s = parseReportDocumentHtml(xml, "20260102000103").structured;
++  assert.equal(s.issuePrice, null, "정정 후 공란 — 정정 전 6,000 유지 금지");
++});
++
++/* ═══════════════════ EXT-PC-M02: 전환가액 후보 문맥·회차·산정값 경계 ═══════════════════ */
++
++function conversionCorrectionXml({ title = "(2026.12.09) [기재정정]전환가액의조정", seq = "11", before = "조정후 전환가액(원) - 2,317", after = "조정후 전환가액(원) - 2,500", paragraph = "- 시가 하락에 따른 산정 전환가액은 2,317원이나, 조정근거 (6)에 따라 최종 전환가액으로 2,500원을 적용하였습니다." } = {}) {
++  const table = T([
++    ["정정항목", "정정전", "정정후"],
++    ["1. 조정에 관한 사항", before, after],
++  ]);
++  return `<P>${title}</P><P>3. 정정사유</P><P>오기재 정정</P><P>4. 정정사항</P>${table}`
++    + `<P>1. 사채의 종류</P>${BOND_TABLE(seq)}`
++    + `<P>2. 사채의 권면(전자등록)총액 (원)</P>${T([["5,000,000,000"]])}${PAD}`
++    + (paragraph ? `<P>${paragraph}</P>` : "");
++}
++
++test("PC-03: 정정 후 최종가와 최저 조정 후 전환가액이 같은 문단에 공존하면 최저가 1,866 이 아니라 최종가 2,500 을 채택한다", () => {
++  const xml = conversionCorrectionXml({
++    after: "금번 조정 후 전환가액: 2,500원 최저 조정 후 전환가액: 1,866원",
++    paragraph: "",
++  });
++  const s = parseReportDocumentHtml(xml, "20260102000201").structured;
++  assert.equal(s.conversionPrice, 2_500, "최저 조정 후 전환가액 1,866 오채택 금지");
++});
++
++test("PC-04: 한 문단에 제1회·제2회 가격이 공존하면 현재 문서 회차의 가격만 채택한다(현재 회차 불명확 시 보류)", () => {
++  const after = "제1회 조정 후 전환가액: 2,500원 제2회 조정 후 전환가액: 3,000원";
++  const doc1 = parseReportDocumentHtml(conversionCorrectionXml({ seq: "1", after, paragraph: "" }), "20260102000202").structured;
++  assert.equal(doc1.issueRound, "1회");
++  assert.equal(doc1.conversionPrice, 2_500, "제1회 문서 — 제2회 3,000 이 아니라 제1회 2,500");
++  const doc2 = parseReportDocumentHtml(conversionCorrectionXml({ seq: "2", after, paragraph: "" }), "20260102000203").structured;
++  assert.equal(doc2.issueRound, "2회");
++  assert.equal(doc2.conversionPrice, 3_000, "제2회 문서 — 제2회 3,000");
++  const unknownRound = parseReportDocumentHtml(conversionCorrectionXml({ seq: "11", after, paragraph: "" }), "20260102000204").structured;
++  assert.equal(unknownRound.conversionPrice, null, "현재 회차(11회)와 다른 회차 가격만 있으면 마지막 값으로 확정하지 않고 보류");
++});
++
++test("PC-05: 산정 전환가액만 있고 최종 확정가가 없으면 산정값 2,317 을 전환가액으로 자동 확정하지 않는다", () => {
++  const xml = conversionCorrectionXml({
++    title: "(2026.12.09) 전환가액의조정",
++    before: "2,317",
++    after: "2,317",
++    paragraph: "- 시가 하락에 따른 산정 전환가액은 2,317원이나 최종 전환가액은 미확정입니다.",
++  });
++  const s = parseReportDocumentHtml(xml, "20260102000205").structured;
++  assert.equal(s.conversionPrice, null, "산정 전환가액은 최종 확정가가 아니다");
++});
++
++test("PC-05b: 정정 후 칸이 `산정 전환가액은 2,317원` 문장뿐이어도 산정값을 채택하지 않는다", () => {
++  const xml = conversionCorrectionXml({
++    before: "산정 전환가액은 2,317원",
++    after: "산정 전환가액은 2,317원",
++    paragraph: "",
++  });
++  const s = parseReportDocumentHtml(xml, "20260102000206").structured;
++  assert.equal(s.conversionPrice, null);
++});
++
++test("PC-05c: 정정 후 명시값과 priceAdjustment.after 가 서로 다르면 어느 한쪽을 임의 확정하지 않고 보류한다", () => {
++  const html = loadFixture("20261209900431")
++    .replaceAll("조정후 전환가액(원) - 2,500", "조정후 전환가액(원) - 9,999")
++    .replaceAll("H. 금번 조정 후 전환가액 : 2,500원", "H. 금번 조정 후 전환가액 : 9,999원");
++  const s = parseReportDocumentHtml(html, "20261209900431").structured;
++  assert.equal(s.priceAdjustment.after, 2_500, "조정안내 표의 priceAdjustment.after 는 2,500");
++  assert.equal(s.conversionPrice, null, "정정 후 명시값 9,999 와 priceAdjustment.after 2,500 충돌 → 보류");
++});
++
++test("PC-08: 같은 유상증자 서식의 과거 인용 공시(타사)는 현재 사건 금융정보로 소비하지 않는다", () => {
++  const xml = `<DOCUMENT><BODY><P>(2026.12.27) 주요사항보고서(유상증자결정)</P><P>가상우리회사</P>`
++    + T([["1. 신주의 종류와 수", "보통주식 (주)", "1,000,000"], ["6. 신주 발행가액", "보통주식 (원)", "2,000"], ["운영자금(원)", "2,000,000,000"]])
++    + PAD
++    + `<P>[주요사항보고서(유상증자결정) (2025.06.20)]</P><P>가상타사 유상증자결정</P>`
++    + T([["1. 신주의 종류와 수", "보통주식 (주)", "9,999,999"], ["6. 신주 발행가액", "보통주식 (원)", "9,999"], ["운영자금(원)", "99,980,000,001"]])
++    + `</BODY></DOCUMENT>`;
++  const doc = parseReportDocumentHtml(xml, "20260102000501");
++  assert.equal(doc.structured.issuePrice, 2_000, "현재 사건 발행가 2,000 (과거 인용 9,999 아님)");
++  assert.equal(doc.structured.newShares, 1_000_000);
++  assert.equal(doc.structured.fundingAmount, 2_000_000_000);
++  const sem = analyzeDocumentSemantics(xml);
++  assert.equal(sem.attribution.forbiddenSpans.some((span) => span.reason === "dated_cited_disclosure_title"), true, "과거 인용 표제는 Z90-2 제외 구역");
++});
++
++/* ═══════════════════ EXT-PC-M03: AFTER_MISSING 가드 적용 범위 ═══════════════════ */
++
++function multiRoundSharesXml({ roundLabels = true, classVariant = false } = {}) {
++  const rows = classVariant
++    ? [
++      ["전환사채 보통주식 전환에 따라 발행할 주식수", "일부 조정", "200,000", "250,000"],
++      ["전환사채 기타주식 전환에 따라 발행할 주식수", "해당 없음", "100,000", "-"],
++    ]
++    : [
++      [roundLabels ? "제1회 전환사채 전환에 관한 사항- 전환에 따라 발행할 주식수" : "전환사채 전환에 관한 사항- 전환에 따라 발행할 주식수", "행사자 지정 해지", "100,000", "-"],
++      [roundLabels ? "제2회 전환사채 전환에 관한 사항- 전환에 따라 발행할 주식수" : "전환사채 전환에 관한 사항- 전환에 따라 발행할 주식수", "일부 조정", "200,000", "250,000"],
++    ];
++  const correction = T([["항 목", "정정사유", "정 정 전", "정 정 후"], ...rows]);
++  const terms = T([
++    ["회차", "전환가액(원)", "전환가능주식수(주)"],
++    ["1", "1,000", "100,000"],
++    ["2", "4,000", "250,000"],
++  ]);
++  return `<P>(2026.12.30) [기재정정]주요사항보고서(전환사채매수선택권행사자지정)</P>`
++    + `<P>1. 사채의 종류</P>${BOND_TABLE("2")}`
++    + `<P>3. 정정사항</P>${correction}${PAD}`
++    + `<P>2. 사채의 권면(전자등록)총액 (원)</P>${T([["1,000,000,000"]])}`
++    + `<P>10. 전환에 관한 사항</P>${terms}`;
++}
++
++test("PC-06: 제1회 전환주식수 공란(-)이 제2회 정상 신주수 250,000 을 제거하지 않는다(다른 회차)", () => {
++  const xml = multiRoundSharesXml();
++  const doc = parseReportDocumentHtml(xml, "20260102000301");
++  const s = doc.structured;
++  assert.equal(s.issueRound, "2회");
++  assert.equal(s.newShares, 250_000, "제1회 AFTER_MISSING 이 제2회 250,000 을 소거하지 않는다");
++  assert.equal(s.conversionPrice, 4_000);
++  assert.equal(s.fundingAmount, 1_000_000_000);
++  const cells = confirmedCells(semanticOfHtml(xml)).filter((cell) => cell.fieldRole === "NEW_SHARES");
++  assert.equal(cells.some((cell) => cell.afterMissing === true && /제1회/.test(cell.label)), true, "제1회 공란 근거 보존");
++  assert.equal(cells.some((cell) => cell.revisionSide === "AFTER" && cell.numericValue === 250_000 && /제2회/.test(cell.label)), true, "제2회 정정 후 근거 보존");
++});
++
++test("PC-06b: 기타주식 전환주식수 공란이 보통주식 정상 신주수 250,000 을 제거하지 않는다(다른 주식 종류)", () => {
++  const xml = multiRoundSharesXml({ roundLabels: false, classVariant: true });
++  const s = parseReportDocumentHtml(xml, "20260102000302").structured;
++  assert.equal(s.newShares, 250_000, "기타주식 공란이 보통주식 250,000 을 소거하지 않는다");
++});
++
++test("PC-07: 현재 회차의 정정 후 공란은 ACODE STK_CNT·본문 폴백의 정정 전 값 100,000 을 재승격하지 않는다", () => {
++  const correction = T([
++    ["항 목", "정정사유", "정 정 전", "정 정 후"],
++    ["제2회 전환사채 전환에 관한 사항 - 전환에 따라 발행할 주식수", "행사자 지정 해지", "100,000", "-"],
++  ]);
++  const xml = `<P>(2026.12.30) [기재정정]주요사항보고서(전환사채매수선택권행사자지정)</P>`
++    + `<P>1. 사채의 종류</P>${BOND_TABLE("2", `<TR><TD>전환에 따라 발행할 주식수</TD><TE ACODE="STK_CNT">100,000</TE></TR>`)}`
++    + `<P>3. 정정사항</P>${correction}${PAD}`
++    + `<P>10. 전환에 관한 사항</P>${T([["전환에 따라 발행할 주식", "종류", "가상회사 기명식 보통주"], ["주식수", "100,000"]])}`;
++  const doc = parseReportDocumentHtml(xml, "20260102000303");
++  assert.equal(doc.structured.newShares, null, "현재 회차 공란 — ACODE·텍스트 폴백으로 정정 전 100,000 재승격 금지");
++  const decisions = internalDecisionsOf(doc.structured);
++  assert.equal(decisions?.conversionShares?.value ?? null, null);
++  assert.equal(decisions?.conversionShares?.status === "resolved", false, "전환주식수 판정은 확정(resolved)되지 않는다");
++});
++
++/* ═══════════════════ EXT-PC-N01: 닫히지 않은 이전 표 행 경계 ═══════════════════ */
++
++test("PC-09: 닫히지 않은 이전 표 행이 뒤쪽 정정 후 금액을 오염시키지 않는다(운영자금 20,000,000 · 시설자금 40,000,000 보존)", () => {
++  const xml = `<P>(2026.12.15) [기재정정]주요사항보고서(유상증자결정)</P><P>3. 정정사항</P>`
++    + `<TABLE>`
++    + `<TR><TH>항 목</TH><TH>정정사유</TH><TH>정 정 전</TH><TH>정 정 후</TH></TR>`
++    + `<TR><TD>운영자금 (원)</TD><TD>가액 확정</TD><TD>10,000,000</TD><TD>20,000,000`
++    + `<TR><TD>시설자금 (원)</TD><TD>가액 확정</TD><TD>30,000,000</TD><TD>40,000,000</TD></TR>`
++    + `</TABLE>${PAD}`;
++  const s = parseReportDocumentHtml(xml, "20260102000401").structured;
++  const items = (s.useOfFundsItems ?? []).map((item) => [item.purpose, item.amount]).sort();
++  assert.deepEqual(items, [["시설자금", 40_000_000], ["운영자금", 20_000_000]], "앞 행 운영자금 정정 후 금액이 뒤 행 텍스트와 오염되지 않는다");
++
++  const malformed = `<TABLE><TR><TD>운영자금 (원)</TD><TD>20,000,000<TR><TD>시설자금 (원)</TD><TD>40,000,000</TD></TR></TABLE>`;
++  const rows = expandTableRows(malformed).map((row) => row.map((cell) => cell.text));
++  assert.deepEqual(rows, [["운영자금 (원)", "20,000,000"], ["시설자금 (원)", "40,000,000"]], "미종료 셀은 새 행 태그 직전에서 종료된다");
++  const evidenceRows = expandTableRowsWithEvidence(malformed, { documentKey: "synthetic-pc09", tableStartOffset: 0 }, { explicitFullRowOverride: false })
++    .map((row) => row.map((cell) => cell.text));
++  assert.deepEqual(evidenceRows, rows, "근거 보존 그리드도 같은 셀 경계");
++});
++
++test("PC-09b: 비정상 span 값은 보정 없이 spanAnomaly 로 표시되어 정상 증거와 구분된다", () => {
++  const html = `<TABLE><TR><TD rowspan='0'>A</TD><TD colspan='abc'>B</TD><TD>ok</TD></TR></TABLE>`;
++  const cells = expandTableRowsWithEvidence(html, { documentKey: "synthetic-pc09b", tableStartOffset: 0 })[0];
++  assert.equal(cells[0].rawRowSpan, 0);
++  assert.equal(cells[0].spanAnomaly, true, "rowspan=0 은 비정상 span");
++  assert.equal(cells[0].rowSpan, 1, "유효 span 은 안전 기본값 1");
++  assert.equal(cells[1].spanAnomaly, true, "colspan=abc 는 비정상 span");
++  assert.equal(cells[2].spanAnomaly, false, "정상 셀은 비정상 표식이 없다");
++});

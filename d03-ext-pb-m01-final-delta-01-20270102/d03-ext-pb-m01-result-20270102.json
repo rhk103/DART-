@@ -1,0 +1,291 @@
+{
+ "task": "d03-ext-pb-m01-20270102",
+ "title": "D-03 v8.69 EXT-PB-M01 단독 수신 경계 fail-closed 표적 교정 — PB-G01~G06 검증·전체 회귀 게이트·신규 dist 결속",
+ "approval": {
+  "ref": "#187481",
+  "option": "① EXT-PB-M01 TG-02 설정 누락 경계 fail-closed 표적 교정·검증 (로컬 격리)",
+  "audit_source": "/workspace/downloads/d03-v869-phase-b-audit-reply-20270102.txt §5~§6 (§6.3 최소 충분 교정, §6.3 필수 표적 시험 PB-G01~G06, §7 EXT-PB-M02)"
+ },
+ "workspace": "/workspace/.tmp/d03-pb-m01-20270102/repo",
+ "base": {
+  "workspace": "/workspace/.tmp/d03-parser-c1c3-20270102/repo",
+  "api_dist_manifest_sha256": "6800518406e78f42e8d3851a214458561304853c1907dfa5f9f63fe0a0a05b18",
+  "original_tree_source_unchanged": true,
+  "original_tree_source_hash_check": "575 files under artifacts/api-server/{src,test}, deploy, docs — identical sha256 before/after"
+ },
+ "boundary": {
+  "operational_dart2_changed": 0,
+  "operational_db_changed": 0,
+  "telegram_real_calls": 0,
+  "opendart_calls": 0,
+  "rhk103_dart_changed": 0,
+  "rhk103_DART_changed": 0,
+  "canonical_candidate_repo_changed": 0,
+  "workspace_dart_changed": 0,
+  "hardcoded_chat_id_or_company": 0,
+  "test_db": "ephemeral disposable PostgreSQL cluster per run (scripts/closeout-db-guard.mjs)"
+ },
+ "changedSourceFiles": [
+  "artifacts/api-server/src/dart-bot/telegram.ts",
+  "artifacts/api-server/src/index.ts",
+  "artifacts/api-server/src/dart-bot/cli-collector.ts"
+ ],
+ "inspectedUnchangedFiles": [
+  {
+   "file": "artifacts/api-server/src/dart-bot/service.ts",
+   "why": "모든 발송·사전 경계가 telegram.ts SSOT 판정 함수(evaluateTelegramAllowlist·isChatIdAllowedByAllowlist·assertTelegramChatAllowed)를 그대로 쓰므로 변경 불필요. 판정 함수의 fail-closed 의미가 모든 경계에 자동 적용된다."
+  },
+  {
+   "file": "artifacts/api-server/src/dart-bot/disclosure-dispatch.ts",
+   "why": "DB suppress 정책 계층(suppress_telegram)과 DELIVERY_BLOCKED_ALLOWLIST 사유 코드는 변경 없음. suppress=false 여도 단독 수신 계약 위반이면 전송 0(fail-closed)임을 PB-G03·PB-G05 에서 확인."
+  }
+ ],
+ "changedSourceStats": {
+  "artifacts/api-server/src/dart-bot/telegram.ts": "+187 -16",
+  "artifacts/api-server/src/index.ts": "+16 -8",
+  "artifacts/api-server/src/dart-bot/cli-collector.ts": "+18 -1",
+  "artifacts/api-server/test/d03-ext-pb-m01-fail-closed.test.mjs": "+833 -0 (new)"
+ },
+ "mechanism": {
+  "summary": "단독 수신 요구 자체를 수신자 목록과 독립된 출처(신규 env + 별도 정책 파일)에서 읽고, 활성이면 [모드 확인 → 목록 존재 → 정확히 1개 → 실제 발송 목적지 일치]를 통과할 때만 전송한다. 설정 누락·빈 값·파싱 오류·복수 목록은 무제한 폴백 없이 기동 또는 발송 즉시 차단한다.",
+  "policySources": [
+   "env DART_TELEGRAM_ALLOWLIST_MODE=SINGLE_ONLY (기존)",
+   "env DART_CUTOVER_REQUIRE_ALLOWLIST=1 (기존)",
+   "env DART_TELEGRAM_SINGLE_RECIPIENT_POLICY=SINGLE_ONLY (신규 — 목록과 다른 드롭인에 둘 수 있음)",
+   "정책 파일 경로 DART_TELEGRAM_SINGLE_RECIPIENT_POLICY_FILE 재지정 가능, 기본값 /etc/dart/telegram-single-recipient.policy 에 `SINGLE_ONLY` 한 토큰(코멘트 #·빈 줄 허용)"
+  ],
+  "configErrorFailClosed": [
+   "mode_invalid — DART_TELEGRAM_ALLOWLIST_MODE 값이 SINGLE_ONLY 가 아닌 인식 불가 값",
+   "policy_env_invalid — DART_TELEGRAM_SINGLE_RECIPIENT_POLICY 값이 SINGLE_ONLY 가 아닌 인식 불가 값",
+   "require_invalid — DART_CUTOVER_REQUIRE_ALLOWLIST 값이 0/1 외의 인식 불가 값",
+   "policy_file_invalid — 정책 파일이 존재하나 비었거나 SINGLE_ONLY 한 토큰이 아니거나 읽을 수 없음, 또는 env 로 경로를 명시했는데 파일 부재"
+  ],
+  "evaluationOrderWhenActive": [
+   "1. 정책 파싱 오류 → single_recipient_policy_config_error (차단)",
+   "2. SINGLE_ONLY 모드 확인 실패 → single_only_mode_missing (차단)",
+   "3. 목록 env 미설정 → allowlist_not_configured (차단)",
+   "4. 목록 빈 값 → allowlist_empty (차단)",
+   "5. 목록 != 1개 → single_only_violation (차단)",
+   "6. 목적지 공백 → missing_chat_id (차단)",
+   "7. 목적지가 그 1개 목록에 없음 → not_in_allowlist (차단)",
+   "8. 전부 성립 → allowed"
+  ],
+  "startupGuard": "index.ts 기동 가드가 REQUIRE=1 여부가 아니라 isTelegramSingleRecipientPolicyActive()(어느 출처든 활성)로 실행된다. 정책 오류·목록 미설정·빈 목록·단독 요구 활성인데 정확히 1개가 아니면 CutoverTelegramAllowlistError → process.exit(1).",
+  "startupGuardBackwardCompat": "REQUIRE=1 + SINGLE_ONLY 미확인 + 목록 정확히 1개는 기존 계약(singleOnly:false 반환)을 보존하되, 발송 판정은 single_only_mode_missing 으로 차단한다(기동 또는 발송 중 하나로 fail-closed). REQUIRE=1 + SINGLE_ONLY 미확인 + 복수/0개 목록은 기동 가드에서 즉시 throw.",
+  "transportBoundary": "sendSingleTelegramChunk(최종 api.telegram.org 유일 호출 지점, callTelegram 은 telegram.ts 1곳)에서 body 구성 직전 assertTelegramChatAllowed(chatId, \"telegram_chunk_transport\") + 모의 전송자/callTelegram 직전 body.chat_id 인자 일치 확인 및 assertTelegramChatAllowed(body.chat_id, \"telegram_chunk_transport_final\") 재검증. 모의 전송자·외부 fetch 모두 이 두 관문 뒤에만 존재한다.",
+  "cliBoundary": "cli-collector.ts main() 최상단에서 isTelegramSingleRecipientPolicyActive() 이면 assertCutoverTelegramAllowlistConfigured() 로 기동 즉시 중단(exit 1, 전송 0). 직접 발송은 cli_direct 경계, 저장 공시는 dispatchStoredDisclosure 공통 게이트, 최종은 transport 경계를 다시 통과한다.",
+  "dbPolicyContract": "DB dart_delivery_policy(SUPPRESSED)는 '발송 허용 여부' 계층으로 단독 수신 계약을 대체하지 못한다. suppress=false 로 풀어도 단독 수신 계약 위반이면 0건 전송이다."
+ },
+ "configurationContract": {
+  "legacyEnv": {
+   "DART_TELEGRAM_ALLOWED_CHAT_IDS": "허용 chat_id 목록(콤마 구분). 단독 수신 요구 활성 시 미설정=차단(fail-closed), 정확히 1개만 유효",
+   "DART_TELEGRAM_ALLOWLIST_MODE": "SINGLE_ONLY 일 때 단독 모드 확인. 그 외 인식 불가 값은 설정 오류로 차단",
+   "DART_CUTOVER_REQUIRE_ALLOWLIST": "1=단독 수신 요구 활성(기동 가드 포함). 0=명시 해제. 그 외 값은 설정 오류로 차단"
+  },
+  "newEnv": {
+   "DART_TELEGRAM_SINGLE_RECIPIENT_POLICY": "SINGLE_ONLY — 목록 드롭인(zz-b2-allowlist.conf)과 다른 별도 드롭인에 둘 수 있는 독립 정책 스위치. 인식 불가 값은 차단",
+   "DART_TELEGRAM_SINGLE_RECIPIENT_POLICY_FILE": "정책 파일 경로 재지정(선택). 명시했는데 파일이 없으면 정책 상실 오류로 차단"
+  },
+  "policyFile": {
+   "defaultPath": "/etc/dart/telegram-single-recipient.policy",
+   "format": "코멘트(#)·빈 줄 제거 후 정확히 `SINGLE_ONLY` 한 토큰",
+   "presenceSemantics": "파일이 존재하면 그 자체로 단독 수신 요구 활성(내용 손상·읽기 불가도 활성 + 설정 오류로 차단). 기본 경로가 없으면(ENOENT) 이 출처는 비활성",
+   "whySeparate": "수신자 목록 드롭인이 통째로 유실돼도 단독 수신 요구가 사라지지 않게 하며, systemd 서비스 env 가 전파되지 않는 별도 CLI 프로세스에도 같은 요구가 적용된다."
+  },
+  "codeDefault": "정책 파일 기본 경로는 telegram.ts 상수 DEFAULT_TELEGRAM_SINGLE_RECIPIENT_POLICY_FILE. env 미지정 시 이 경로만 읽는다.",
+  "deploymentNotePendingApproval": [
+   "운영 배포는 이번 작업 범위 밖(운영 접촉 0회). 별도 HK 승인 후:",
+   "1) 먼저 /etc/dart/telegram-single-recipient.policy 에 `SINGLE_ONLY` 토큰 파일 생성(root:root 0600 또는 0644) — 기존 구 빌드는 이 파일을 무시하므로 선행 생성이 안전",
+   "2) (권장) zz-b2-allowlist.conf 와 다른 별도 드롭인에 Environment=\"DART_TELEGRAM_SINGLE_RECIPIENT_POLICY=SINGLE_ONLY\" 추가 가능 — 파일·드롭인 이중화",
+   "3) 신규 API 빌드 배포·재기동. 기동 로그 'Telegram single-recipient allowlist verified' 에 policySource=policy_file/policyFilePresent=true, allowlistSize=1, singleOnly=true 확인",
+   "4) 기존 zz-b2-allowlist.conf(목록 1개·SINGLE_ONLY·REQUIRE=1)는 변경·삭제하지 않음"
+  ]
+ },
+ "pbTests": {
+  "file": "artifacts/api-server/test/d03-ext-pb-m01-fail-closed.test.mjs",
+  "total": 7,
+  "pass": 7,
+  "fail": 0,
+  "rc": 0,
+  "externalFetchAttempts": 0,
+  "globalFetchGuard": "파일 맨 위에서 globalThis.fetch 를 고정 — 외부 호스트(api.telegram.org 등)는 blockedExternalFetchAttempts 증가 후 즉시 throw, 모든 fetch 호출은 blockedAnyFetchAttempts 로 집계. 각 PB 시험 종료 시 두 카운터 0 단언(PB-GUARD 자체 시험만 자기 카운터 원복).",
+  "cases": {
+   "PB-GUARD": {
+    "case": "전역 fetch 가드 자체 검증",
+    "result": "PASS",
+    "evidence": "https://api.telegram.org/botTEST-DUMMY/sendMessage 호출이 'EXT-PB-M02 fetch guard blocked outbound host: api.telegram.org' 로 즉시 throw, 외부 카운터 +1 확인. 기본 정책 파일 경로 부재도 확인."
+   },
+   "PB-G01": {
+    "case": "목록 미설정·SINGLE_ONLY 유지 → 최종 전송 0",
+    "result": "PASS",
+    "variants": [
+     "env MODE=SINGLE_ONLY, 목록 미설정 → reason=allowlist_not_configured, 모의 전송자 0, 기동 가드 'not set' throw",
+     "신규 env POLICY=SINGLE_ONLY, 목록 미설정 → 동일 차단, 모의 전송자 0",
+     "별도 정책 파일만 존재(목록·MODE env 없음) → 동일 차단, 모의 전송자 0",
+     "MODE=SINGLE_ONLY + 목록 정의·빈 값 → reason=allowlist_empty, 모의 전송자 0"
+    ]
+   },
+   "PB-G02": {
+    "case": "REQUIRE=1·모드 없음·복수 목록 → 기동 또는 발송 차단",
+    "result": "PASS",
+    "variants": [
+     "REQUIRE=1, 모드 없음, 목록 2개 → 기동 가드 exactly 1 throw, 판정 single_only_mode_missing(두 수신자 모두 차단), 모의 전송자 0",
+     "REQUIRE=1 + 모드 오타(SINGLE-ONLY) → configError=mode_invalid, 기동 가드 mode_invalid throw, 발송 차단 0",
+     "REQUIRE=1, 모드 없음, 목록 1개 → 기동 가드 구 계약(singleOnly:false) 통과 보존, 발송 판정은 single_only_mode_missing 으로 차단(0)",
+     "REQUIRE=1, 모드 없음, 목록 2개 + 신규 POLICY env → single_only_violation, 기동 가드 throw, 전송 0",
+     "REQUIRE 값 오타(yes) → configError=require_invalid, 전송 0"
+    ]
+   },
+   "PB-G03": {
+    "case": "운영 allowlist 드롭인 누락 시뮬레이션 → 무제한 발송 불가(차단)",
+    "result": "PASS",
+    "variants": [
+     "목록·MODE·REQUIRE env 모두 부재 + 정책 파일만 존재 → policySource=policy_file, allowlist_not_configured, 기동 가드 throw, 모의 전송자 0, 외부 fetch 0",
+     "같은 상태에서 DB dispatchStoredDisclosure → outcome=blocked, reasons=[chat_not_in_allowlist], disclosure queued·dispatch_attempts=0, 모의 전송자 0",
+     "부분 유실(목록 env 2개만 남고 MODE·REQUIRE 소실) + 정책 파일 → single_only_violation 차단, 기동 가드 throw, 전송 0",
+     "정책 파일 빈 파일·모르는 토큰 → policy_file_invalid, single_recipient_policy_config_error 차단, 전송 0",
+     "env 로 명시한 정책 파일 경로 부재 → policy_file_invalid 차단, 전송 0"
+    ]
+   },
+   "PB-G04": {
+    "case": "별도 CLI 실행·목록 환경 없음 → 실제 전송 0",
+    "result": "PASS",
+    "variants": [
+     "실제 dist/dart-bot/cli-collector.mjs 자식 프로세스(정책 파일만 존재, 목록·MODE·REQUIRE env 없음, 전역 fetch 가드 preload) → rc=1, 'Telegram single-recipient guard blocked CLI startup (fail-closed)'·'DART_TELEGRAM_ALLOWED_CHAT_IDS is not set' 로그, 전송 성공 로그 없음, 자식 fetch 시도 로그 파일 부재(0회)",
+     "cli_direct 경계 자식 스크립트 → DELIVERY_BLOCKED_ALLOWLIST:allowlist_not_configured, rc=7, 외부 fetch 0회",
+     "소스 계약: cli-collector.ts main() 최상단 가드(277행)가 inputVal 읽기보다 먼저, cli_direct 경계(228행)가 sendTrackedTelegramMessage 보다 먼저, dist 번들에 신규 정책 env 문자열 포함"
+    ]
+   },
+   "PB-G05": {
+    "case": "단독 운영 중 허용 대상 임의 변경 → 승인되지 않은 목적지 전송 0",
+    "result": "PASS",
+    "variants": [
+     "정상 단독 설정(목록 1개·MODE·REQUIRE·정책 파일)에서 목적지 변경 → not_in_allowlist, 직접 sendTelegramMessage·sendTelegramChunk 모의 전송자 0",
+     "DB 설정 chat_id 임의 변경 → dispatchStoredDisclosure outcome=blocked chat_not_in_allowlist, assertDispatchable ok=false, disclosure queued·attempts 0",
+     "추적 발송(sendTrackedTelegramMessage) 비허용 chatId → 의도 행 저장 전 차단(청크 0행)",
+     "재시도(retryTelegramChunk) 조각 chat_id 비허용 → DELIVERY_BLOCKED_ALLOWLIST, 청크 failed 유지·attempts 원복·전송 0",
+     "허용 목록에 비허용 대상 추가(복수 확장) → 두 수신자 모두 single_only_violation 차단, 전송 0"
+    ]
+   },
+   "PB-G06": {
+    "case": "기존 정상 단독 설정 → 정상 1인 전송 유지 (mock)",
+    "result": "PASS",
+    "variants": [
+     "목록 1개 + MODE=SINGLE_ONLY + REQUIRE=1 + 정책 파일 → 기동 가드 {checked:true,allowlistSize:1,singleOnly:true}, 허용 수신자 allowed·두 번째 수신자 차단, sendTelegramMessage 1회+sendTelegramChunk 1회=모의 전송 2회",
+     "같은 설정에서 DB dispatchStoredDisclosure → outcome=sent, 모의 전송자 1회",
+     "구 방식(정책 파일 없이 MODE=SINGLE_ONLY+REQUIRE=1+목록 1개) → 정상 전송 유지, 모의 전송자 1회",
+     "소스 계약: api.telegram.org 호출 지점 telegram.ts 1곳, transport 1차(741행)·최종(763행) 재검증 고정"
+    ]
+   }
+  }
+ },
+ "gates": {
+  "pb_targeted": {
+   "file": "d03-ext-pb-m01-fail-closed.test.mjs",
+   "tests": 7,
+   "pass": 7,
+   "fail": 0,
+   "rc": 0,
+   "log": "logs/single-d03-ext-pb-m01-fail-closed.json"
+  },
+  "tg02_existing": {
+   "file": "d03-pcs-tg02-allowlist-guard.test.mjs",
+   "tests": 16,
+   "pass": 16,
+   "fail": 0,
+   "rc": 0,
+   "log": "logs/single-d03-pcs-tg02-allowlist-guard.json"
+  },
+  "c1c3_regression": {
+   "file": "d03-parser-c1c3-regression.test.mjs",
+   "tests": 18,
+   "pass": 18,
+   "fail": 0,
+   "rc": 0,
+   "log": "logs/single-d03-parser-c1c3-regression.json"
+  },
+  "api_suite": {
+   "files": 35,
+   "tests": 304,
+   "pass": 304,
+   "fail": 0,
+   "rc": 0,
+   "note": "기존 34파일 297/297 + 신규 d03-ext-pb-m01-fail-closed 7/7",
+   "log": "logs/final-api.json"
+  },
+  "r17_suite": {
+   "files": 27,
+   "tests": 417,
+   "pass": 417,
+   "fail": 0,
+   "rc": 0,
+   "log": "logs/final-r17.json"
+  },
+  "tsc": {
+   "libs": 0,
+   "api": 0,
+   "admin": 0,
+   "logs": [
+    "logs/tsc-libs.log",
+    "logs/tsc-api.log",
+    "logs/tsc-admin.log"
+   ],
+   "note": "세 로그 모두 0바이트(경고·오류 없음)"
+  },
+  "api_clean_build": {
+   "rc": 0,
+   "version": "20270102-1703",
+   "commit": "d03-pbm01-r1",
+   "buildTime": "2027-01-02T17:03:37+09:00",
+   "files": 198,
+   "manifest_sha256": "5e260840d7084e5ffc21a149e539bfe38fce321f9ce50681390a8070922d7ea2",
+   "baseline_c1c3_manifest_sha256": "6800518406e78f42e8d3851a214458561304853c1907dfa5f9f63fe0a0a05b18",
+   "operational_tg02_manifest_sha256": "612053b8bbd2cd7718d3931e3d6bbaa82945ce7c8051e16b9728d40c332dc05d",
+   "note": "manifest = sha256(sorted 'rel:size:sha256' lines), scripts/dist-manifest.mjs. health.mjs 에 빌드 version(시각) 문자열이 박혀 같은 소스라도 빌드 시각이 바뀌면 해시가 달라진다 — 이 해시는 20270102-1703 빌드 식별자.",
+   "log": "logs/api-build-final.log"
+  }
+ },
+ "externalRequests": {
+  "total": 0,
+  "evidence": [
+   "신규 PB 시험: 전역 fetch 가드 카운터(외부·전체) 각 시험 종료 시 0 단언 — 7/7 PASS",
+   "PB-G04 자식 프로세스 2회: preload 전역 fetch 가드, fetch 시도 로그 파일 미생성",
+   "기존 TG-02 시험: networkFetchAttempts 가드 0 단언 — 16/16 PASS",
+   "시험 실행 env 에서 allowlist·policy 계열 변수 전부 제거(run-tests.mjs), 외부 API 호출 코드 경로는 가드 뒤에서만 도달"
+  ]
+ },
+ "sensitiveScan": {
+  "verdict": "PASS_0_HITS",
+  "files": [
+   "/workspace/downloads/d03-ext-pb-m01-patch-20270102.diff",
+   "/workspace/downloads/d03-ext-pb-m01-report-20270102.md",
+   "/workspace/downloads/d03-ext-pb-m01-result-20270102.json"
+  ],
+  "detailJson": "/workspace/.tmp/d03-pb-m01-20270102/data/sensitive-scan.json",
+  "detailTxt": "/workspace/.tmp/d03-pb-m01-20270102/data/PASS_0_HITS.txt"
+ },
+ "residual": [
+  {
+   "item": "운영 호스트 정책 파일 미설치(운영 배포는 별도 승인)",
+   "status": "open-pending-approval",
+   "impact": "현재 운영 배포본은 TG-02 코드 그대로이며, 새 빌드 배포 시 정책 파일(/etc/dart/telegram-single-recipient.policy)을 먼저 설치해야 목록 드롭인 유실 시에도 fail-closed 가 유지된다. 배포 전까지는 기존 zz-b2-allowlist.conf 유지 필수."
+  },
+  {
+   "item": "REQUIRE=1 + SINGLE_ONLY 미확인 + 목록 1개 조합",
+   "status": "closed-by-send-block",
+   "impact": "기동 가드는 기존 TG02-5 회귀 계약(singleOnly:false 통과)을 보존하나, 발송 판정은 single_only_mode_missing 으로 차단되어 전송 0건이다."
+  },
+  {
+   "item": "정책 파일에 허용 대상 지문 고정(선택 강화)",
+   "status": "not-in-scope",
+   "impact": "감사 §6.3 최소 계약은 허용 목록 정확히 1개와 발송 목적지 일치이며, 허용 목록 env 자체를 다른 단일 값으로 바꾸는 행위는 파일·env 접근 권한 문제로 본 표적 범위 밖이다(PB-G05 는 목적지 변경·목록 복수 확장을 검증)."
+  }
+ ],
+ "deliverables": {
+  "patch": "/workspace/downloads/d03-ext-pb-m01-patch-20270102.diff",
+  "patchSha256": "c73d5e63d8f5f5768ce790f647abcd7fb916c7d7723c40f6eca3676393ec5468",
+  "report": "/workspace/downloads/d03-ext-pb-m01-report-20270102.md",
+  "result": "/workspace/downloads/d03-ext-pb-m01-result-20270102.json",
+  "publication": "로컬 저장 — 외부 게시 보류(게시 0회)"
+ }
+}
