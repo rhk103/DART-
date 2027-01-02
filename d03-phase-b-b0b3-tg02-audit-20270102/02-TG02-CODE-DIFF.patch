@@ -1,0 +1,972 @@
+diff --git a/artifacts/api-server/src/dart-bot/cli-collector.ts b/artifacts/api-server/src/dart-bot/cli-collector.ts
+index d083a2c5a76d3a969dd775e225559d812ad559d7..0711b5631a019f41b646b2cccb45fd5b9d12eec9 100644
+--- a/artifacts/api-server/src/dart-bot/cli-collector.ts
++++ b/artifacts/api-server/src/dart-bot/cli-collector.ts
+@@ -14,6 +14,7 @@ import {
+   renderDisclosureButtons,
+ } from "./service";
+ import { kstDate, stripMarkup } from "./format";
++import { assertTelegramChatAllowed } from "./telegram";
+ import { classifyReport, revisionFamilyCache } from "./dart-client";
+ import type { DartReport } from "./types";
+ 
+@@ -223,6 +224,8 @@ async function resendSingleReceipt(receiptNo: string): Promise<void> {
+     if (!chatId) {
+       throw new Error("TELEGRAM_CHAT_ID is not configured in settings or environment.");
+     }
++    // D-03 TG-02: CLI 직접 발송 경로도 허용 목록 밖 수신자면 발송 전에 하드 차단한다(외부 호출 0회).
++    assertTelegramChatAllowed(chatId, "cli_direct");
+     // D-03 v8.56 Track C(R24): 저장 공시가 없는 CLI 직접 발송도 접수번호 단위 DB advisory lock 으로
+     // 직렬화하고, 락 안에서 재확인한다 — 다른 CLI·서버가 먼저 저장했으면 공통 발송 경로로,
+     // 이미 시험 발송 조각이 나갔으면 다시 보내지 않는다.
+diff --git a/artifacts/api-server/src/dart-bot/disclosure-dispatch.ts b/artifacts/api-server/src/dart-bot/disclosure-dispatch.ts
+index 02300d2d1af3ea481ff960d6128f296b10848421..0926032bbe1566c0ad76d03e6f78686bde4f980b 100644
+--- a/artifacts/api-server/src/dart-bot/disclosure-dispatch.ts
++++ b/artifacts/api-server/src/dart-bot/disclosure-dispatch.ts
+@@ -128,6 +128,11 @@ export const SKIP_REASON_DISPATCH_UNKNOWN = "발송 결과 불명 — 운영자
+  * 재연결·정책 해제 뒤에도 과거 무발송분은 자동 발송하지 않는다(운영자 명시 조작만 가능).
+  */
+ export const SKIP_REASON_POLICY_SUPPRESSED = "SUPPRESSED_BY_POLICY";
++/**
++ * D-03 v8.68 §11.3 TG-02: 허용 목록(allowlist) 밖 수신자라 발송을 하드 차단한 공시의 기계 판독 사유 코드.
++ * 채팅 미연결과 달리 재연결·설정 변경만으로 자동 재발송하지 않는다(스위퍼 대상 아님 — 다음 수집·명시 조작 때 재판정).
++ */
++export const SKIP_REASON_DELIVERY_BLOCKED_ALLOWLIST = "DELIVERY_BLOCKED_ALLOWLIST";
+ 
+ /** 발송 결과 불명(DELIVERY_UNKNOWN) 단일 표지 — 청크 상태 `delivery_unknown`과 같은 뜻이다. */
+ export const DELIVERY_UNKNOWN_MARKER = "DELIVERY_UNKNOWN";
+diff --git a/artifacts/api-server/src/dart-bot/service.ts b/artifacts/api-server/src/dart-bot/service.ts
+index e0f1a08cd6931f4d0a021cc728a37cd7ac6c0669..50ced5087ae662a20fd700da6616b7388b6ad244 100644
+--- a/artifacts/api-server/src/dart-bot/service.ts
++++ b/artifacts/api-server/src/dart-bot/service.ts
+@@ -108,6 +108,7 @@ import {
+   MANUAL_REQUEUE_STATUSES,
+   SKIP_REASON_CHAT_DISCONNECTED,
+   SKIP_REASON_CHAT_DISCONNECTED_REALTIME,
++  SKIP_REASON_DELIVERY_BLOCKED_ALLOWLIST,
+   SKIP_REASON_DISPATCH_UNKNOWN,
+   SKIP_REASON_POLICY_SUPPRESSED,
+   SKIP_REASON_UNLISTED,
+@@ -1091,11 +1092,16 @@ import {
+ } from "./power-map-periodic-evidence";
+ export { fetchDartOfficerReports, dartOfficerReportDetailType, isDartOfficerReportCandidate, fetchHistoricalClose, findReportBySource, listMatchingReports } from "./dart-client";
+ import {
++  assertTelegramChatAllowed,
++  auditTelegramAllowlistBlock,
++  evaluateTelegramAllowlist,
+   getTelegramUpdates,
++  isChatIdAllowedByAllowlist,
+   isTelegramDeliveryUnknown,
+   messageChunks,
+   sendTelegramChunk,
+   sendTelegramMessage,
++  TelegramAllowlistBlockedError,
+   TelegramDeliveryUnknownError,
+   TelegramPollingError,
+   TelegramPreSendPersistenceError,
+@@ -1243,6 +1249,9 @@ export async function sendTrackedTelegramMessage(
+       throw new TelegramPreSendPersistenceError(`delivery suppressed by policy (${policy.source})`);
+     }
+   }
++  // D-03 TG-02: 허용 목록 밖 수신자(또는 잘못된 allowlist 설정)는 의도 행 저장·선점보다 먼저 막는다 — 시험 발송 포함.
++  // 정책 억제(suppress_telegram)가 먼저다(기존 동작 보존). 여기서 막히면 외부 Telegram API 호출은 0회다.
++  assertTelegramChatAllowed(options.chatId, "tracked_message");
+   const settleStaleFailures = async () => {
+     // 시험 발송은 저장·기록에 반영하지 않는다는 약속대로 실패 큐도 건드리지 않는다.
+     if (options.messageType === "test_disclosure") return;
+@@ -1607,6 +1616,20 @@ export async function retryTelegramChunk(id: number): Promise<typeof dartTelegra
+     throw new TelegramSendRejectedError("Telegram chunk destination chat_id is unknown — current chat is not assumed");
+   }
+   const destination = chunk.chatId;
++  // D-03 TG-02 최종 발송 경계 2(재시도 경로): 조각에 기록된 chat_id 가 허용 목록에 없으면 하드 차단한다.
++  // 선점을 되돌려(`failed` 유지·시도 예산 원복) 재시도 루프가 차단만 반복해 소진하지 않게 하고, 외부 호출은 0회다.
++  if (!isChatIdAllowedByAllowlist(destination)) {
++    await releaseClaim();
++    const allowlistVerdict = evaluateTelegramAllowlist(destination);
++    auditTelegramAllowlistBlock("chunk_retry", allowlistVerdict, {
++      disclosureId: chunk.disclosureId,
++      receiptNo: chunk.receiptNo,
++      digestId: chunk.digestId,
++      chunkNumber: chunk.chunkIndex + 1,
++      totalChunks: chunk.totalChunks,
++    });
++    throw new TelegramAllowlistBlockedError(`DELIVERY_BLOCKED_ALLOWLIST: chunk retry destination blocked (${allowlistVerdict.reason})`);
++  }
+   let sentMessageId: number | null = null;
+   try {
+     const messageId = await sendTelegramChunk(destination, chunk.chunkText);
+@@ -2643,6 +2666,7 @@ export type DailySummaryResult = {
+     | "in-progress"
+     | "persistence-failed"
+     | "policy-suppressed"
++    | "blocked-allowlist"
+     | "unknown";
+   persistenceFailed?: boolean;
+   digestId?: number;
+@@ -2996,6 +3020,11 @@ export async function sendDailyDisclosureSummary(
+     }
+   }
+   if (!current.chatId) return { sent: false, itemCount: summary.itemCount, reason: "no-chat" };
++  // D-03 TG-02: 허용 목록 밖 수신자면 다이제스트 선점·발송 전에 차단한다(외부 호출 0회).
++  if (!isChatIdAllowedByAllowlist(current.chatId)) {
++    auditTelegramAllowlistBlock("daily_digest", evaluateTelegramAllowlist(current.chatId), { targetDate });
++    return { sent: false, itemCount: summary.itemCount, reason: "blocked-allowlist" };
++  }
+   // 0건 다이제스트("공시가 없습니다")는 발송하지 않는다.
+   if (summary.itemCount === 0) {
+     logger.info({ targetDate }, "Daily disclosure digest skipped: no items");
+@@ -9371,6 +9400,11 @@ export async function assertDispatchable(input: DispatchAssertionInput): Promise
+   const assertSettings = await settings().catch(() => null);
+   const assertChatId = assertSettings?.chatId ?? null;
+   if (!assertChatId) return { ok: false, outcome: "blocked", reasons: ["no_chat"] };
++  // D-03 TG-02: 발송 직전 공통 검사에서도 허용 목록을 재확인한다(자동·스위퍼·관리자 재발송 공통, 외부 호출 0회).
++  if (!isChatIdAllowedByAllowlist(assertChatId)) {
++    auditTelegramAllowlistBlock("dispatch_precheck", evaluateTelegramAllowlist(assertChatId), { trigger, receiptNo });
++    return { ok: false, outcome: "blocked", reasons: ["chat_not_in_allowlist"] };
++  }
+   // EXT-DD1-B02: 누락 조각 복구도 업무 전송과 같은 필수 논리키 계약이다 — 빈 문자열·공백은 없는 것으로 본다.
+   const rawLogicalKey = eligibilityRow ? logicalKeyForDisclosureRow(eligibilityRow) : null;
+   const logicalKey = typeof rawLogicalKey === "string" && rawLogicalKey.trim() !== "" ? rawLogicalKey.trim() : null;
+@@ -11464,7 +11498,15 @@ export async function runDartCycle(
+     // 억제 중 수집분은 채팅 미연결과 다른 기계 판독 사유(SUPPRESSED_BY_POLICY)로 남아 자동 재발송 대상이 아니다.
+     const cyclePolicy = await getTelegramDeliveryPolicy();
+     const policySuppressed = suppressTelegram === true || cyclePolicy.suppressed;
+-    const chatId = policySuppressed ? null : (current.chatId || (process.env.TELEGRAM_CHAT_ID ? String(process.env.TELEGRAM_CHAT_ID).trim() : null));
++    const resolvedChatId = policySuppressed ? null : (current.chatId || (process.env.TELEGRAM_CHAT_ID ? String(process.env.TELEGRAM_CHAT_ID).trim() : null));
++    // D-03 TG-02 최종 발송 경계 1(수집 사이클): 해석된 발송 대상 chat_id 가 허용 목록 밖이면 즉시 하드 차단한다.
++    // 정책 억제(suppress_telegram)가 먼저이며(기존 동작 100% 보존), 억제가 아니면서 허용 목록에 없을 때만 막는다.
++    const cycleAllowlistVerdict = evaluateTelegramAllowlist(resolvedChatId);
++    const allowlistBlocked = Boolean(resolvedChatId) && !cycleAllowlistVerdict.allowed;
++    const chatId = allowlistBlocked ? null : resolvedChatId;
++    if (allowlistBlocked) {
++      auditTelegramAllowlistBlock("cycle", cycleAllowlistVerdict, { cycleReason: reason, date });
++    }
+     const keywords = getKeywords(current);
+     // 발송 중 프로세스가 죽어 `sending`에 남은 행을 먼저 되돌린다 — 그러지 않으면 그 공시는 영원히 다시 시도되지 않는다.
+     await recoverStuckDispatches();
+@@ -11877,7 +11919,9 @@ export async function runDartCycle(
+           //  · EXT-D-B03: 명시적 무발송 정책 억제 = SUPPRESSED_BY_POLICY — 재연결·정책 해제와 무관하게 자동 발송 금지.
+           const disconnectReason = policySuppressed
+             ? SKIP_REASON_POLICY_SUPPRESSED
+-            : (isBackfill ? SKIP_REASON_CHAT_DISCONNECTED : SKIP_REASON_CHAT_DISCONNECTED_REALTIME);
++            : (allowlistBlocked
++              ? SKIP_REASON_DELIVERY_BLOCKED_ALLOWLIST
++              : (isBackfill ? SKIP_REASON_CHAT_DISCONNECTED : SKIP_REASON_CHAT_DISCONNECTED_REALTIME));
+           await recordEvent({
+             receiptNo: report.receiptNo,
+             sourceIdentifiers: sourceIdentifiersFromReport(report),
+@@ -11893,7 +11937,9 @@ export async function runDartCycle(
+               ? SKIP_REASON_UNLISTED
+               : (policySuppressed
+                 ? SKIP_REASON_POLICY_SUPPRESSED
+-                : (isBackfill ? SKIP_REASON_CHAT_DISCONNECTED : SKIP_REASON_CHAT_DISCONNECTED_REALTIME)));
++                : (allowlistBlocked
++                  ? SKIP_REASON_DELIVERY_BLOCKED_ALLOWLIST
++                  : (isBackfill ? SKIP_REASON_CHAT_DISCONNECTED : SKIP_REASON_CHAT_DISCONNECTED_REALTIME))));
+           }
+           if (chatId) {
+             await attachTelegramChunks(disclosure.receiptNo, stored.id);
+diff --git a/artifacts/api-server/src/dart-bot/telegram.ts b/artifacts/api-server/src/dart-bot/telegram.ts
+index abe6249155572798f91cc35a2022dccac1b08faa..ee1dff50999b30241cb8c4ab5eded4730dd983ef 100644
+--- a/artifacts/api-server/src/dart-bot/telegram.ts
++++ b/artifacts/api-server/src/dart-bot/telegram.ts
+@@ -1,4 +1,6 @@
++import { createHash } from "node:crypto";
+ import { sanitizeTelegramHtml } from "./format";
++import { logger } from "../lib/logger";
+ 
+ type TelegramResponse<T> = {
+   ok: boolean;
+@@ -96,6 +98,160 @@ export function isTelegramTransportDisabled(): boolean {
+   return (process.env[TELEGRAM_TRANSPORT_ENV] ?? "").trim().toLowerCase() === "disabled";
+ }
+ 
++/**
++ * D-03 v8.68 §11.3 TG-02 — 단일 수신자 allowlist 최종 발송 경계 강제(SSOT).
++ *
++ * 왜 —
++ *   수신자 강제 장치가 없으면 설정·환경·관리자 조작·재시도 경로 어디서든 유효 chat_id 가 바뀌는 순간
++ *   의도하지 않은 수신자에게 공시가 나간다. 이 파일은 **실제 텔레그램 API 호출이 있는 유일한 지점**
++ *   (`callTelegram`)이라, 허용 목록 판정을 여기 한 곳에 두고 모든 발송 경로가 같은 판정을 쓰게 한다.
++ *
++ * 계약 —
++ *   · `DART_TELEGRAM_ALLOWED_CHAT_IDS`(콤마 구분, trim 후 비어 있지 않은 항목의 집합)가 **정의돼 있으면**
++ *     대상 chat_id 가 목록에 있을 때만 통과한다. 비어 있으면 아무도 허용하지 않는다(fail-closed).
++ *   · 변수가 아예 정의돼 있지 않으면 기존 동작(제한 없음)을 그대로 보존한다(가드 미적용 환경).
++ *   · `DART_TELEGRAM_ALLOWLIST_MODE=SINGLE_ONLY` 이면 목록이 정확히 1개일 때만 유효하며,
++ *     0개·2개 이상은 모두 차단한다(fail-closed).
++ *   · 차단 시 외부 Telegram API 호출·모의 전송자 호출은 0회다. 실제 chat_id·목록 값은 로그·오류에 남기지 않고
++ *     지문(sha256 앞 12자)과 개수만 남긴다.
++ */
++export const TELEGRAM_ALLOWLIST_ENV = "DART_TELEGRAM_ALLOWED_CHAT_IDS";
++export const CUTOVER_ALLOWLIST_REQUIRED_ENV = "DART_CUTOVER_REQUIRE_ALLOWLIST";
++export const TELEGRAM_ALLOWLIST_MODE_ENV = "DART_TELEGRAM_ALLOWLIST_MODE";
++export const TELEGRAM_ALLOWLIST_SINGLE_ONLY = "SINGLE_ONLY";
++
++export type TelegramAllowlistReason =
++  | "not_configured"
++  | "allowed"
++  | "not_in_allowlist"
++  | "allowlist_empty"
++  | "single_only_violation"
++  | "missing_chat_id";
++
++export type TelegramAllowlistEvaluation = {
++  configured: boolean;
++  allowed: boolean;
++  allowlistSize: number;
++  singleOnly: boolean;
++  reason: TelegramAllowlistReason;
++  chatIdFingerprint: string | null;
++};
++
++/** 확정 미전송 차단 — 허용 목록 밖 수신자(또는 잘못된 목록 설정)로는 네트워크 호출 전에 멈춘다. */
++export class TelegramAllowlistBlockedError extends Error {
++  readonly deliveryUnknown = false;
++  readonly telegramSendFailure = "rejected" as const;
++  readonly code = "DELIVERY_BLOCKED_ALLOWLIST" as const;
++  constructor(message = "telegram destination blocked by allowlist (no network call)") {
++    super(message);
++    this.name = "TelegramAllowlistBlockedError";
++  }
++}
++
++/** 기동 전 allowlist 강제 스위치 위반 — fail-closed 기동 중지 사유. */
++export class CutoverTelegramAllowlistError extends Error {
++  constructor(message: string) {
++    super(message);
++    this.name = "CutoverTelegramAllowlistError";
++  }
++}
++
++/** 실제 chat_id 원문 대신 남기는 지문(로그·오류용). */
++export function telegramChatIdFingerprint(chatId: string | number | null | undefined): string | null {
++  const normalized = chatId === null || chatId === undefined ? "" : String(chatId).trim();
++  if (!normalized) return null;
++  return createHash("sha256").update(normalized, "utf8").digest("hex").slice(0, 12);
++}
++
++/** 환경변수 허용 목록 파싱 — 미정의(undefined)와 정의된 빈 목록을 구분한다. */
++export function parseTelegramChatAllowlist(raw: string | undefined = process.env[TELEGRAM_ALLOWLIST_ENV]): { configured: boolean; entries: string[] } {
++  if (raw === undefined) return { configured: false, entries: [] };
++  const entries = [...new Set(String(raw).split(",").map((entry) => entry.trim()).filter((entry) => entry.length > 0))];
++  return { configured: true, entries };
++}
++
++export function isTelegramAllowlistSingleOnly(): boolean {
++  return (process.env[TELEGRAM_ALLOWLIST_MODE_ENV] ?? "").trim().toUpperCase() === TELEGRAM_ALLOWLIST_SINGLE_ONLY;
++}
++
++export function isCutoverTelegramAllowlistRequired(): boolean {
++  return (process.env[CUTOVER_ALLOWLIST_REQUIRED_ENV] ?? "").trim().toLowerCase() === "1";
++}
++
++/** 허용 목록 판정 — 순수 조회(환경변수만 읽는다). */
++export function evaluateTelegramAllowlist(chatId: string | number | null | undefined): TelegramAllowlistEvaluation {
++  const list = parseTelegramChatAllowlist();
++  const singleOnly = isTelegramAllowlistSingleOnly();
++  const normalized = chatId === null || chatId === undefined ? "" : String(chatId).trim();
++  const chatIdFingerprint = telegramChatIdFingerprint(normalized);
++  if (!list.configured) {
++    return { configured: false, allowed: true, allowlistSize: 0, singleOnly, reason: "not_configured", chatIdFingerprint };
++  }
++  if (list.entries.length === 0) {
++    return { configured: true, allowed: false, allowlistSize: 0, singleOnly, reason: "allowlist_empty", chatIdFingerprint };
++  }
++  if (singleOnly && list.entries.length !== 1) {
++    return { configured: true, allowed: false, allowlistSize: list.entries.length, singleOnly, reason: "single_only_violation", chatIdFingerprint };
++  }
++  if (!normalized) {
++    return { configured: true, allowed: false, allowlistSize: list.entries.length, singleOnly, reason: "missing_chat_id", chatIdFingerprint: null };
++  }
++  const allowed = list.entries.includes(normalized);
++  return { configured: true, allowed, allowlistSize: list.entries.length, singleOnly, reason: allowed ? "allowed" : "not_in_allowlist", chatIdFingerprint };
++}
++
++/** 단일 통과 판정 헬퍼 — 모든 발송 경계가 이 함수 하나를 쓴다. */
++export function isChatIdAllowedByAllowlist(chatId: string | number | null | undefined): boolean {
++  return evaluateTelegramAllowlist(chatId).allowed;
++}
++
++/** 허용 목록 차단 감사 로그 — 실제 chat_id·목록 값은 남기지 않는다(지문·개수만). */
++export function auditTelegramAllowlistBlock(
++  boundary: string,
++  verdict: TelegramAllowlistEvaluation,
++  extra: Record<string, unknown> = {},
++): void {
++  logger.error(
++    {
++      ...extra,
++      area: "telegram_allowlist",
++      boundary,
++      allowlistReason: verdict.reason,
++      allowlistSize: verdict.allowlistSize,
++      singleOnly: verdict.singleOnly,
++      chatIdFingerprint: verdict.chatIdFingerprint,
++    },
++    "Telegram delivery hard-blocked by chat allowlist (no network call)",
++  );
++}
++
++/** 감사 로그를 남기고 차단한다(허용이면 무동작). */
++export function assertTelegramChatAllowed(chatId: string | number | null | undefined, boundary: string): void {
++  const verdict = evaluateTelegramAllowlist(chatId);
++  if (verdict.allowed) return;
++  auditTelegramAllowlistBlock(boundary, verdict);
++  throw new TelegramAllowlistBlockedError(`DELIVERY_BLOCKED_ALLOWLIST: destination blocked by allowlist (${verdict.reason})`);
++}
++
++/**
++ * 기동 전 가드(DART_CUTOVER_REQUIRE_ALLOWLIST=1) — 허용 목록이 없거나 비었거나
++ * SINGLE_ONLY 모드에서 정확히 1개가 아니면 fail-closed 오류(호출부가 exit 1).
++ */
++export function assertCutoverTelegramAllowlistConfigured(): { checked: true; allowlistSize: number; singleOnly: boolean } {
++  const list = parseTelegramChatAllowlist();
++  const singleOnly = isTelegramAllowlistSingleOnly();
++  if (!list.configured) {
++    throw new CutoverTelegramAllowlistError(`${TELEGRAM_ALLOWLIST_ENV} is not set`);
++  }
++  if (list.entries.length === 0) {
++    throw new CutoverTelegramAllowlistError(`${TELEGRAM_ALLOWLIST_ENV} is empty after parsing`);
++  }
++  if (singleOnly && list.entries.length !== 1) {
++    throw new CutoverTelegramAllowlistError(`SINGLE_ONLY mode requires exactly 1 allowlisted chat id (observed ${list.entries.length})`);
++  }
++  return { checked: true, allowlistSize: list.entries.length, singleOnly };
++}
++
+ export class TelegramDeliveryUnknownError extends Error {
+   readonly deliveryUnknown = true;
+   readonly telegramSendFailure = "delivery_unknown" as const;
+@@ -407,6 +563,8 @@ async function sendSingleTelegramChunk(
+   if (isTelegramTransportDisabled()) {
+     throw new TelegramTransportDisabledError();
+   }
++  // D-03 TG-02: 허용 목록 차단도 전송자(모의 전송자 포함)·callTelegram 보다 먼저다 — 외부 호출 0회.
++  assertTelegramChatAllowed(chatId, "telegram_chunk_transport");
+   const body: TelegramMessageBody = {
+     chat_id: chatId,
+     text: chunk,
+diff --git a/artifacts/api-server/src/index.ts b/artifacts/api-server/src/index.ts
+index 401f4e27733bbb4d8aa7e77f0943edc9215ba8b7..dd85aa5578224f371494f47183d42882581fcfb5 100644
+--- a/artifacts/api-server/src/index.ts
++++ b/artifacts/api-server/src/index.ts
+@@ -13,6 +13,7 @@ import { internalPowerMapHeaders } from "./lib/internal-power-map";
+ import { backfillPowerMapEdgesIfEmpty, ensurePowerMapEdgesTable } from "./lib/power-map-edges";
+ import { ensureRawDocumentsSchema } from "./dart-bot/raw-documents";
+ import { assertCutoverTelegramSuppressed, ensureDisclosureDispatchSchema, isCutoverTelegramSuppressionRequired } from "./dart-bot/disclosure-dispatch";
++import { assertCutoverTelegramAllowlistConfigured, isCutoverTelegramAllowlistRequired } from "./dart-bot/telegram";
+ import { ensureDisclosureChainsSchema } from "./dart-bot/correction-chain";
+ 
+ async function ensureDatabaseSchema(): Promise<void> {
+@@ -470,6 +471,23 @@ const server = app.listen(port, bindHost, async (err?: Error) => {
+         return;
+       }
+     }
++    // D-03 v8.68 §11.3 TG-02: 단일 수신 allowlist 강제 모드(DART_CUTOVER_REQUIRE_ALLOWLIST=1).
++    // 허용 목록 미설정·빈 목록·SINGLE_ONLY에서 정확히 1개가 아니면 기동 중지(fail-closed).
++    // 기존 suppress_telegram 기동 가드와 독립적으로 동작한다(서로 덮어쓰지 않음).
++    if (isCutoverTelegramAllowlistRequired()) {
++      try {
++        const allowlist = assertCutoverTelegramAllowlistConfigured();
++        logger.info(
++          { area: "telegram_allowlist", allowlistSize: allowlist.allowlistSize, singleOnly: allowlist.singleOnly },
++          "Limited cutover startup: Telegram chat allowlist verified",
++        );
++      } catch (err) {
++        logger.error({ err }, "Limited cutover startup blocked: Telegram chat allowlist is not configured");
++        console.error("❌ [DART API Server] Limited cutover startup blocked — Telegram chat allowlist is not configured:", err);
++        process.exit(1);
++        return;
++      }
++    }
+     // 2026-12-06: 배포 직후 첫 `/api/public/stats`가 15초 타임아웃으로 CI 헬스체크를 실패시켰다
+     // (healthz는 DB를 만지지 않아 즉시 응답). 재시작 직후 수집 폴러·요약 백필이 DB 연결과 쓰기를
+     // 독점하면 첫 통계 질의가 15초(`statement_timeout`)를 넘겼다. 스키마 확인만 끝내고 수집·정비는
+diff --git a/artifacts/api-server/test/d03-pcs-tg02-allowlist-guard.test.mjs b/artifacts/api-server/test/d03-pcs-tg02-allowlist-guard.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..12311c9fc136b4cb38f00ddd61b3236175d90dd2
+--- /dev/null
++++ b/artifacts/api-server/test/d03-pcs-tg02-allowlist-guard.test.mjs
+@@ -0,0 +1,581 @@
++/**
++ * D-03 v8.68 §11.3 TG-02 — 단일 수신자 allowlist 최종 발송 경계 강제 회귀 시험 (2027-01-02).
++ *
++ * 합격 기준:
++ *  1. 허용 목록에 일치하는 chatId → 통과(모의 전송자 1회).
++ *  2. 비허용 chatId → 하드 차단(외부 fetch·모의 전송자 0회), 오류에 chat_id 원문 없음.
++ *  3. 빈 allowlist(환경변수는 정의됨) → fail-closed(아무도 허용 안 됨).
++ *  4. SINGLE_ONLY 모드에서 목록이 정확히 1개가 아니면 전면 차단 + 기동 가드 throw.
++ *  5. 기동 가드 DART_CUTOVER_REQUIRE_ALLOWLIST=1: 미설정·빈 목록·SINGLE_ONLY 위반 → fail-closed 오류.
++ *  6. 재시도 경로(조각 chat_id) 비허용 → 하드 차단(청크 failed 유지·시도 예산 원복·전송 0회).
++ *  7. 기존 suppress_telegram=true 우선 차단 유지(정책이 allowlist 보다 먼저).
++ *  8. DART_TELEGRAM_TRANSPORT=disabled 우선 차단 유지.
++ *  9. 최종 발송 경계 1(수집 사이클) 배선 고정: 허용 목록 밖 chatId → DELIVERY_BLOCKED_ALLOWLIST 기록.
++ */
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import test from "node:test";
++import pg from "pg";
++import {
++  CUTOVER_ALLOWLIST_REQUIRED_ENV,
++  CutoverTelegramAllowlistError,
++  TELEGRAM_ALLOWLIST_ENV,
++  TELEGRAM_ALLOWLIST_MODE_ENV,
++  TELEGRAM_ALLOWLIST_SINGLE_ONLY,
++  TelegramAllowlistBlockedError,
++  assertCutoverTelegramAllowlistConfigured,
++  assertTelegramChatAllowed,
++  evaluateTelegramAllowlist,
++  isChatIdAllowedByAllowlist,
++  isCutoverTelegramAllowlistRequired,
++  parseTelegramChatAllowlist,
++  sendTelegramChunk,
++  sendTelegramMessage,
++  setTelegramMessageSenderForTests,
++} from "../dist/dart-bot/telegram.mjs";
++import {
++  assertDispatchable,
++  dispatchStoredDisclosure,
++  retryTelegramChunk,
++  sendTrackedTelegramMessage,
++  setTelegramMessageSenderForTests as setServiceTelegramSenderForTests,
++} from "../dist/dart-bot/service.mjs";
++import {
++  ensureDisclosureDispatchSchema,
++  setTelegramDeliveryPolicy,
++} from "../dist/dart-bot/disclosure-dispatch.mjs";
++import { PARSER_VERSION } from "../dist/dart-bot/parser-version.mjs";
++import { withDatabaseFixtureLock } from "./fixture-isolation.mjs";
++
++const { Client } = pg;
++process.env.NODE_ENV = "test";
++
++// 시험 프로세스에서 실수로라도 외부 Telegram API 로 나가는 네트워크 호출이 생기면 즉시 실패시킨다(호출 0회 보장).
++let networkFetchAttempts = 0;
++globalThis.fetch = async (...args) => {
++  networkFetchAttempts += 1;
++  throw new Error(`TG02 test blocked an outbound fetch: ${String(args[0]).replace(/bot[^/]+/, "bot***")}`);
++};
++
++// 번들(telegram.mjs · service.mjs)이 각각 자기 사본을 가지므로 instanceof 대신 이름·코드로 판정한다.
++const isAllowlistBlocked = (error) => Boolean(error)
++  && error.name === "TelegramAllowlistBlockedError"
++  && error.code === "DELIVERY_BLOCKED_ALLOWLIST";
++
++const FIXTURE_DATE = "2026-09-21";
++const RECEIPT_PREFIX = `${FIXTURE_DATE.replaceAll("-", "")}${String(process.pid).slice(-3).padStart(3, "0")}9`;
++const receiptNo = (suffix) => `${RECEIPT_PREFIX}${String(suffix).padStart(2, "0")}`;
++
++// 시험 전용 가짜 chat_id — 실제 값이 아니다.
++const ALLOWED_CHAT = "tg02-fixture-allowed-1";
++const ALLOWED_CHAT_2 = "tg02-fixture-allowed-2";
++const BLOCKED_CHAT = "tg02-fixture-blocked-9";
++
++const ENV_KEYS = [
++  TELEGRAM_ALLOWLIST_ENV,
++  TELEGRAM_ALLOWLIST_MODE_ENV,
++  CUTOVER_ALLOWLIST_REQUIRED_ENV,
++  "DART_TELEGRAM_TRANSPORT",
++];
++
++function snapshotEnv() {
++  const snap = {};
++  for (const key of ENV_KEYS) snap[key] = process.env[key];
++  return snap;
++}
++
++function restoreEnv(snap) {
++  for (const key of ENV_KEYS) {
++    if (snap[key] === undefined) delete process.env[key];
++    else process.env[key] = snap[key];
++  }
++}
++
++async function withEnv(overrides, callback) {
++  const snap = snapshotEnv();
++  try {
++    for (const key of ENV_KEYS) delete process.env[key];
++    for (const [key, value] of Object.entries(overrides)) {
++      if (value === undefined) delete process.env[key];
++      else process.env[key] = value;
++    }
++    return await callback();
++  } finally {
++    restoreEnv(snap);
++  }
++}
++
++async function withDatabase(callback) {
++  const client = new Client({ connectionString: process.env.DATABASE_URL });
++  await client.connect();
++  try {
++    return await withDatabaseFixtureLock(client, async () => {
++      await ensureDisclosureDispatchSchema();
++      // 설정 싱글턴 행이 없으면 setChat UPDATE 가 0행이 된다 — 시험 전에 보장한다(운영 스키마와 동일한 id=1 행).
++      await client.query("INSERT INTO dart_bot_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING");
++      return callback(client);
++    });
++  } finally {
++    await client.end();
++  }
++}
++
++async function cleanup(client) {
++  const pattern = `${RECEIPT_PREFIX}%`;
++  await client.query("DELETE FROM dart_telegram_chunks WHERE receipt_no LIKE $1", [pattern]);
++  await client.query("DELETE FROM dart_events WHERE receipt_no LIKE $1", [pattern]);
++  await client.query("DELETE FROM dart_disclosures WHERE receipt_no LIKE $1", [pattern]);
++}
++
++async function setChat(client, chatId) {
++  const previous = (await client.query("SELECT chat_id FROM dart_bot_settings WHERE id = 1")).rows[0]?.chat_id ?? null;
++  await client.query("UPDATE dart_bot_settings SET chat_id = $1, updated_at = NOW() WHERE id = 1", [chatId]);
++  return previous;
++}
++
++async function restoreChat(client, previous) {
++  await client.query("UPDATE dart_bot_settings SET chat_id = $1, updated_at = NOW() WHERE id = 1", [previous]);
++}
++
++function extracted(receipt, extra = {}) {
++  return {
++    receiptNo: receipt,
++    corpName: "TG02 fixture 법인",
++    category: "유상증자",
++    fundingAmount: 10_000_000_000,
++    newShares: 1_000_000,
++    existingShares: null,
++    dilutionRate: null,
++    issuePrice: null,
++    conversionPrice: null,
++    gateIssues: [],
++    ...extra,
++  };
++}
++
++async function insertDisclosure(client, receipt, options = {}) {
++  const {
++    status = "queued",
++    extractedValue = extracted(receipt),
++    corpCode = "00987701",
++    title = "주요사항보고서(유상증자결정) TG02 fixture",
++    category = "유상증자",
++    messageHtml = "<b>TG02 본문 100억 원</b>",
++    dispatchAttempts = 0,
++  } = options;
++  const inserted = await client.query(
++    `INSERT INTO dart_disclosures
++       (receipt_no, report_date, title, category, corp_name, stock_code, corp_code, extracted,
++        summary, dart_url, status, sent_at, message_html, parser_version, dispatch_generation, dispatch_attempts)
++     VALUES ($1, $2, $3, $4, 'TG02 fixture 법인', '654325', $5, $6::jsonb,
++        '1. 조달 규모 100억 원.', $7, $8, NULL, $9, $10, 0, $11)
++     RETURNING id`,
++    [
++      receipt,
++      FIXTURE_DATE,
++      title,
++      category,
++      corpCode,
++      JSON.stringify(extractedValue),
++      `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${receipt}`,
++      status,
++      messageHtml,
++      PARSER_VERSION,
++      dispatchAttempts,
++    ],
++  );
++  return inserted.rows[0].id;
++}
++
++function installCountingSender() {
++  let sends = 0;
++  const sender = async () => {
++    sends += 1;
++    return [980000 + sends];
++  };
++  setTelegramMessageSenderForTests(sender);
++  setServiceTelegramSenderForTests(sender);
++  return () => sends;
++}
++
++function clearTestSenders() {
++  setTelegramMessageSenderForTests(null);
++  setServiceTelegramSenderForTests(null);
++}
++
++// ── 1. 순수 판정 헬퍼 ────────────────────────────────────────────────────────
++
++test("TG02-1 미설정 allowlist → 기존 동작 유지(제한 없음)", { concurrency: false }, async () => {
++  await withEnv({}, async () => {
++    const parsed = parseTelegramChatAllowlist();
++    assert.deepEqual(parsed, { configured: false, entries: [] });
++    assert.equal(isChatIdAllowedByAllowlist("any-chat"), true);
++    assert.equal(evaluateTelegramAllowlist("any-chat").reason, "not_configured");
++    assert.equal(isCutoverTelegramAllowlistRequired(), false);
++  });
++});
++
++test("TG02-2 목록 일치 chatId → 통과, 목록 밖 → 차단 (trim·빈 항목·중복 정리)", { concurrency: false }, async () => {
++  await withEnv({ [TELEGRAM_ALLOWLIST_ENV]: ` ${ALLOWED_CHAT} , ${ALLOWED_CHAT_2} , , ${ALLOWED_CHAT} ` }, async () => {
++    const parsed = parseTelegramChatAllowlist();
++    assert.equal(parsed.configured, true);
++    assert.deepEqual(parsed.entries, [ALLOWED_CHAT, ALLOWED_CHAT_2]);
++    assert.equal(isChatIdAllowedByAllowlist(ALLOWED_CHAT), true);
++    assert.equal(isChatIdAllowedByAllowlist(ALLOWED_CHAT_2), true);
++    assert.equal(isChatIdAllowedByAllowlist(BLOCKED_CHAT), false);
++    const verdict = evaluateTelegramAllowlist(BLOCKED_CHAT);
++    assert.equal(verdict.allowed, false);
++    assert.equal(verdict.reason, "not_in_allowlist");
++    assert.equal(verdict.allowlistSize, 2);
++    assert.match(verdict.chatIdFingerprint, /^[0-9a-f]{12}$/);
++    assert.ok(!JSON.stringify(verdict).includes(BLOCKED_CHAT), "판정 결과에 chat_id 원문이 없다");
++  });
++});
++
++test("TG02-3 빈 allowlist(정의됨) → fail-closed, 누구도 허용하지 않는다", { concurrency: false }, async () => {
++  await withEnv({ [TELEGRAM_ALLOWLIST_ENV]: " , ,, " }, async () => {
++    const parsed = parseTelegramChatAllowlist();
++    assert.equal(parsed.configured, true);
++    assert.deepEqual(parsed.entries, []);
++    const verdict = evaluateTelegramAllowlist(ALLOWED_CHAT);
++    assert.equal(verdict.allowed, false);
++    assert.equal(verdict.reason, "allowlist_empty");
++    assert.equal(isChatIdAllowedByAllowlist(ALLOWED_CHAT), false);
++  });
++});
++
++test("TG02-4 SINGLE_ONLY 모드에서 목록 != 1개 → 전면 차단 + 기동 가드 throw", { concurrency: false }, async () => {
++  await withEnv({
++    [TELEGRAM_ALLOWLIST_ENV]: `${ALLOWED_CHAT},${ALLOWED_CHAT_2}`,
++    [TELEGRAM_ALLOWLIST_MODE_ENV]: TELEGRAM_ALLOWLIST_SINGLE_ONLY,
++    [CUTOVER_ALLOWLIST_REQUIRED_ENV]: "1",
++  }, async () => {
++    const verdict = evaluateTelegramAllowlist(ALLOWED_CHAT);
++    assert.equal(verdict.allowed, false, "SINGLE_ONLY 위반은 fail-closed");
++    assert.equal(verdict.reason, "single_only_violation");
++    assert.throws(() => assertCutoverTelegramAllowlistConfigured(), (error) => {
++      assert.ok(error instanceof CutoverTelegramAllowlistError);
++      assert.match(error.message, /exactly 1/);
++      return true;
++    });
++  });
++  await withEnv({
++    [TELEGRAM_ALLOWLIST_ENV]: ALLOWED_CHAT,
++    [TELEGRAM_ALLOWLIST_MODE_ENV]: TELEGRAM_ALLOWLIST_SINGLE_ONLY,
++    [CUTOVER_ALLOWLIST_REQUIRED_ENV]: "1",
++  }, async () => {
++    assert.equal(isChatIdAllowedByAllowlist(ALLOWED_CHAT), true);
++    assert.deepEqual(assertCutoverTelegramAllowlistConfigured(), { checked: true, allowlistSize: 1, singleOnly: true });
++  });
++});
++
++test("TG02-5 기동 가드 REQUIRE_ALLOWLIST=1: 미설정·빈 목록·0개 → fail-closed 오류", { concurrency: false }, async () => {
++  await withEnv({ [CUTOVER_ALLOWLIST_REQUIRED_ENV]: "1" }, async () => {
++    assert.equal(isCutoverTelegramAllowlistRequired(), true);
++    assert.throws(() => assertCutoverTelegramAllowlistConfigured(), (error) => {
++      assert.ok(error instanceof CutoverTelegramAllowlistError);
++      assert.match(error.message, /not set/);
++      return true;
++    });
++  });
++  await withEnv({ [CUTOVER_ALLOWLIST_REQUIRED_ENV]: "1", [TELEGRAM_ALLOWLIST_ENV]: " , ," }, async () => {
++    assert.throws(() => assertCutoverTelegramAllowlistConfigured(), (error) => {
++      assert.ok(error instanceof CutoverTelegramAllowlistError);
++      assert.match(error.message, /empty/);
++      return true;
++    });
++  });
++  await withEnv({ [CUTOVER_ALLOWLIST_REQUIRED_ENV]: "0", [TELEGRAM_ALLOWLIST_ENV]: "" }, async () => {
++    assert.equal(isCutoverTelegramAllowlistRequired(), false, "스위치 0이면 기동 가드 비활성");
++  });
++  await withEnv({ [CUTOVER_ALLOWLIST_REQUIRED_ENV]: "1", [TELEGRAM_ALLOWLIST_ENV]: ALLOWED_CHAT }, async () => {
++    assert.deepEqual(assertCutoverTelegramAllowlistConfigured(), { checked: true, allowlistSize: 1, singleOnly: false });
++  });
++});
++
++test("TG02-6 차단 오류: 확정 미전송·코드·메시지에 chat_id 원문 없음", { concurrency: false }, async () => {
++  await withEnv({ [TELEGRAM_ALLOWLIST_ENV]: ALLOWED_CHAT }, async () => {
++    let caught = null;
++    try {
++      assertTelegramChatAllowed(BLOCKED_CHAT, "unit_test");
++    } catch (error) {
++      caught = error;
++    }
++    assert.ok(caught instanceof TelegramAllowlistBlockedError);
++    assert.equal(caught.code, "DELIVERY_BLOCKED_ALLOWLIST");
++    assert.equal(caught.deliveryUnknown, false);
++    assert.match(caught.message, /not_in_allowlist/);
++    assert.ok(!caught.message.includes(BLOCKED_CHAT), "오류 메시지에 chat_id 원문이 없다");
++  });
++});
++
++// ── 2. 전송 경계(모의 전송자·fetch 0회) ───────────────────────────────────────
++
++test("TG02-7 허용 chatId → 전송 통과(모의 전송자 1회)", { concurrency: false }, async () => {
++  await withEnv({ [TELEGRAM_ALLOWLIST_ENV]: `${ALLOWED_CHAT},${ALLOWED_CHAT_2}` }, async () => {
++    const sends = installCountingSender();
++    try {
++      const ids = await sendTelegramMessage(ALLOWED_CHAT, "허용 수신자 시험 메시지");
++      assert.equal(ids.length, 1);
++      assert.equal(sends(), 1, "허용 수신자는 모의 전송자 1회 전송");
++    } finally {
++      clearTestSenders();
++    }
++  });
++});
++
++test("TG02-8 비허용 chatId → 하드 차단(모의 전송자 0회·fetch 0회)", { concurrency: false }, async () => {
++  await withEnv({ [TELEGRAM_ALLOWLIST_ENV]: ALLOWED_CHAT }, async () => {
++    const sends = installCountingSender();
++    const fetchBefore = networkFetchAttempts;
++    try {
++      await assert.rejects(() => sendTelegramMessage(BLOCKED_CHAT, "차단 대상"), (error) => {
++        assert.ok(error instanceof TelegramAllowlistBlockedError);
++        assert.equal(error.code, "DELIVERY_BLOCKED_ALLOWLIST");
++        return true;
++      });
++      await assert.rejects(() => sendTelegramChunk(BLOCKED_CHAT, "차단 대상 조각"), (error) => {
++        assert.ok(error instanceof TelegramAllowlistBlockedError);
++        return true;
++      });
++      assert.equal(sends(), 0, "모의 전송자 호출 0회");
++      assert.equal(networkFetchAttempts - fetchBefore, 0, "외부 Telegram API 호출 0회");
++    } finally {
++      clearTestSenders();
++    }
++  });
++});
++
++test("TG02-9 빈 allowlist에서도 발송 하드 차단(0회)", { concurrency: false }, async () => {
++  await withEnv({ [TELEGRAM_ALLOWLIST_ENV]: "" }, async () => {
++    const sends = installCountingSender();
++    try {
++      await assert.rejects(() => sendTelegramMessage(ALLOWED_CHAT, "빈 목록 차단"), (error) => {
++        assert.ok(error instanceof TelegramAllowlistBlockedError);
++        assert.match(error.message, /allowlist_empty/);
++        return true;
++      });
++      assert.equal(sends(), 0);
++    } finally {
++      clearTestSenders();
++    }
++  });
++});
++
++test("TG02-10 DART_TELEGRAM_TRANSPORT=disabled 우선 차단 유지", { concurrency: false }, async () => {
++  await withEnv({ [TELEGRAM_ALLOWLIST_ENV]: ALLOWED_CHAT, DART_TELEGRAM_TRANSPORT: "disabled" }, async () => {
++    const sends = installCountingSender();
++    try {
++      await assert.rejects(() => sendTelegramMessage(ALLOWED_CHAT, "전송자 차단"), /disabled/i);
++      assert.equal(sends(), 0, "기존 전송자 차단이 먼저이며 호출 0회");
++    } finally {
++      clearTestSenders();
++    }
++  });
++});
++
++// ── 3. DB 경계(재시도·추적 발송·사전 검사·정책 우선순위) ──────────────────────
++
++test("TG02-11 재시도 경로: 비허용 조각 chat_id → 하드 차단(청크 failed 유지·시도 원복·0회)", { concurrency: false }, async () => {
++  await withDatabase(async (client) => {
++    await cleanup(client);
++    const previousChat = await setChat(client, BLOCKED_CHAT);
++    await setTelegramDeliveryPolicy(false);
++    const sends = installCountingSender();
++    try {
++      const receipt = receiptNo(1);
++      const disclosureId = await insertDisclosure(client, receipt, { status: "partial_failed" });
++      const chunk = (await client.query(
++        `INSERT INTO dart_telegram_chunks
++           (disclosure_id, receipt_no, chunk_index, total_chunks, chunk_text, status, telegram_message_id,
++            attempts, error, message_type, chat_id, generation, logical_key, sent_at)
++         VALUES ($1, $2, 0, 1, 'TG02 조각 본문', 'failed', NULL, 1, '이전 실패', 'disclosure', $3, 0, $4, NULL)
++         RETURNING id`,
++        [disclosureId, receipt, BLOCKED_CHAT, `tg02-retry-key-${receipt}`],
++      )).rows[0];
++
++      await withEnv({ [TELEGRAM_ALLOWLIST_ENV]: ALLOWED_CHAT }, async () => {
++        await assert.rejects(() => retryTelegramChunk(chunk.id), (error) => {
++          assert.ok(isAllowlistBlocked(error), String(error));
++          return true;
++        });
++      });
++
++      assert.equal(sends(), 0, "재시도 경로 모의 전송자 0회");
++      const after = (await client.query(
++        "SELECT status, attempts, error, sent_at FROM dart_telegram_chunks WHERE id = $1",
++        [chunk.id],
++      )).rows[0];
++      assert.equal(after.status, "failed", "차단 뒤 청크는 failed 로 남는다");
++      assert.equal(after.attempts, 1, "선점 시도 예산이 원복된다");
++      assert.equal(after.sent_at, null);
++    } finally {
++      clearTestSenders();
++      await restoreChat(client, previousChat);
++      await cleanup(client);
++    }
++  });
++});
++
++test("TG02-12 재시도 경로: 허용 조각 chat_id → 통과(전송 1회·sent 마감)", { concurrency: false }, async () => {
++  await withDatabase(async (client) => {
++    await cleanup(client);
++    const previousChat = await setChat(client, ALLOWED_CHAT);
++    await setTelegramDeliveryPolicy(false);
++    const sends = installCountingSender();
++    try {
++      const receipt = receiptNo(2);
++      const disclosureId = await insertDisclosure(client, receipt, { status: "partial_failed" });
++      const chunk = (await client.query(
++        `INSERT INTO dart_telegram_chunks
++           (disclosure_id, receipt_no, chunk_index, total_chunks, chunk_text, status, telegram_message_id,
++            attempts, error, message_type, chat_id, generation, logical_key, sent_at)
++         VALUES ($1, $2, 0, 1, 'TG02 허용 조각 본문', 'failed', NULL, 1, '이전 실패', 'disclosure', $3, 0, $4, NULL)
++         RETURNING id`,
++        [disclosureId, receipt, ALLOWED_CHAT, `tg02-retry-key-ok-${receipt}`],
++      )).rows[0];
++
++      await withEnv({ [TELEGRAM_ALLOWLIST_ENV]: ALLOWED_CHAT }, async () => {
++        const retried = await retryTelegramChunk(chunk.id);
++        assert.equal(retried.status, "sent");
++      });
++      assert.equal(sends(), 1, "허용 수신자는 재시도 1회 전송");
++    } finally {
++      clearTestSenders();
++      await restoreChat(client, previousChat);
++      await cleanup(client);
++    }
++  });
++});
++
++test("TG02-13 sendTrackedTelegramMessage: 비허용 chatId → 의도 행 저장 전 차단(0회·청크 0행)", { concurrency: false }, async () => {
++  await withDatabase(async (client) => {
++    await cleanup(client);
++    const previousChat = await setChat(client, BLOCKED_CHAT);
++    await setTelegramDeliveryPolicy(false);
++    const sends = installCountingSender();
++    try {
++      const receipt = receiptNo(3);
++      const disclosureId = await insertDisclosure(client, receipt);
++      await withEnv({ [TELEGRAM_ALLOWLIST_ENV]: ALLOWED_CHAT }, async () => {
++        await assert.rejects(() => sendTrackedTelegramMessage({
++          chatId: BLOCKED_CHAT,
++          text: "차단 추적 메시지",
++          disclosureId,
++          receiptNo: receipt,
++          messageType: "disclosure",
++          logicalKey: `tg02-tracked-key-${receipt}`,
++        }), (error) => {
++          assert.ok(isAllowlistBlocked(error), String(error));
++          return true;
++        });
++      });
++      assert.equal(sends(), 0);
++      const chunks = (await client.query(
++        "SELECT count(*)::int AS n FROM dart_telegram_chunks WHERE disclosure_id = $1",
++        [disclosureId],
++      )).rows[0].n;
++      assert.equal(chunks, 0, "차단 시 의도 행이 만들어지지 않는다");
++    } finally {
++      clearTestSenders();
++      await restoreChat(client, previousChat);
++      await cleanup(client);
++    }
++  });
++});
++
++test("TG02-14 사이클 발송 경계: 설정 chatId 비허용 → dispatchStoredDisclosure 차단(선점 0·전송 0회)", { concurrency: false }, async () => {
++  await withDatabase(async (client) => {
++    await cleanup(client);
++    const previousChat = await setChat(client, BLOCKED_CHAT);
++    await setTelegramDeliveryPolicy(false);
++    const sends = installCountingSender();
++    try {
++      const receipt = receiptNo(4);
++      const disclosureId = await insertDisclosure(client, receipt);
++      await withEnv({ [TELEGRAM_ALLOWLIST_ENV]: ALLOWED_CHAT }, async () => {
++        const outcome = await dispatchStoredDisclosure(disclosureId, { trigger: "sweeper", recordFailureEvent: false });
++        assert.equal(outcome.outcome, "blocked");
++        assert.ok(outcome.reasons.includes("chat_not_in_allowlist"), JSON.stringify(outcome.reasons));
++        const asserted = await assertDispatchable({
++          disclosureId,
++          receiptNo: receipt,
++          message: "<b>TG02 본문 100억 원</b>",
++          trigger: "unit-test",
++          event: { receiptNo: receipt, corpName: "TG02 fixture 법인", title: "TG02 fixture" },
++        });
++        assert.equal(asserted.ok, false);
++        assert.ok(asserted.reasons.includes("chat_not_in_allowlist"), JSON.stringify(asserted.reasons));
++      });
++      assert.equal(sends(), 0);
++      const row = (await client.query(
++        "SELECT status, dispatch_attempts FROM dart_disclosures WHERE id = $1",
++        [disclosureId],
++      )).rows[0];
++      assert.equal(row.status, "queued", "차단은 선점하지 않는다");
++      assert.equal(row.dispatch_attempts, 0, "발송 시도 예산을 쓰지 않는다");
++    } finally {
++      clearTestSenders();
++      await restoreChat(client, previousChat);
++      await cleanup(client);
++    }
++  });
++});
++
++test("TG02-15 기존 suppress_telegram=true 우선 차단 유지(정책이 allowlist 보다 먼저)", { concurrency: false }, async () => {
++  await withDatabase(async (client) => {
++    await cleanup(client);
++    const previousChat = await setChat(client, ALLOWED_CHAT);
++    const sends = installCountingSender();
++    try {
++      await setTelegramDeliveryPolicy(true);
++      const receipt = receiptNo(5);
++      const disclosureId = await insertDisclosure(client, receipt);
++      await withEnv({ [TELEGRAM_ALLOWLIST_ENV]: ALLOWED_CHAT }, async () => {
++        // 정책 억제가 먼저 — 같은 허용 수신자라도 allowlist 오류가 아니라 정책 억제로 막힌다.
++        await assert.rejects(() => sendTrackedTelegramMessage({
++          chatId: ALLOWED_CHAT,
++          text: "정책 억제 시험",
++          disclosureId,
++          receiptNo: receipt,
++          messageType: "disclosure",
++          logicalKey: `tg02-policy-key-${receipt}`,
++        }), /delivery suppressed by policy/);
++        const asserted = await assertDispatchable({
++          disclosureId,
++          receiptNo: receipt,
++          message: "<b>TG02 본문 100억 원</b>",
++          trigger: "unit-test",
++          event: { receiptNo: receipt, corpName: "TG02 fixture 법인", title: "TG02 fixture" },
++        });
++        assert.equal(asserted.ok, false);
++        assert.deepEqual(asserted.reasons, ["policy_suppressed"], "정책 억제 사유가 유지된다");
++      });
++      assert.equal(sends(), 0);
++    } finally {
++      await setTelegramDeliveryPolicy(false);
++      clearTestSenders();
++      await restoreChat(client, previousChat);
++      await cleanup(client);
++    }
++  });
++});
++
++test("TG02-16 최종 발송 경계 1(수집 사이클) 배선 고정 — 소스 계약", () => {
++  const serviceSource = readFileSync(new URL("../src/dart-bot/service.ts", import.meta.url), "utf8");
++  assert.match(serviceSource, /const resolvedChatId = policySuppressed \? null : \(current\.chatId \|\|/);
++  assert.match(serviceSource, /const cycleAllowlistVerdict = evaluateTelegramAllowlist\(resolvedChatId\);/);
++  assert.match(serviceSource, /const allowlistBlocked = Boolean\(resolvedChatId\) && !cycleAllowlistVerdict\.allowed;/);
++  assert.match(serviceSource, /const chatId = allowlistBlocked \? null : resolvedChatId;/);
++  assert.match(serviceSource, /auditTelegramAllowlistBlock\("cycle", cycleAllowlistVerdict/);
++  const deliveries = serviceSource.match(/allowlistBlocked\n\s+\? SKIP_REASON_DELIVERY_BLOCKED_ALLOWLIST/g) ?? [];
++  assert.ok(deliveries.length >= 2, `스킵 사유 두 곳(이벤트·markDisclosureSkipped)에 DELIVERY_BLOCKED_ALLOWLIST 배선: ${deliveries.length}`);
++  // 재시도 경로 경계 2도 같은 SSOT 헬퍼를 쓴다.
++  assert.match(serviceSource, /if \(!isChatIdAllowedByAllowlist\(destination\)\) \{/);
++  assert.match(serviceSource, /assertTelegramChatAllowed\(options\.chatId, "tracked_message"\);/);
++  // 실제 텔레그램 API 호출 지점은 telegram.ts 한 곳뿐이며 그 직전에 SSOT 차단이 걸린다.
++  const telegramSource = readFileSync(new URL("../src/dart-bot/telegram.ts", import.meta.url), "utf8");
++  assert.match(telegramSource, /assertTelegramChatAllowed\(chatId, "telegram_chunk_transport"\);/);
++  assert.equal((telegramSource.match(/https:\/\/api\.telegram\.org\/bot/g) ?? []).length, 1);
++  assert.equal((telegramSource.match(/fetch\(`https:\/\/api\.telegram\.org/g) ?? []).length, 1);
++});

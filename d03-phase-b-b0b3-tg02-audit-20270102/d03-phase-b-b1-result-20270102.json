@@ -1,0 +1,991 @@
+{
+ "schema": "d03-phase-b-b1-result-v1",
+ "generatedAtUtc": "2027-01-02T02:17:12Z",
+ "task": "D03-LIMITED-CUTOVER-WINDOW-01 / PHASE-B B-1 — 최초 무발송 제한 실가동 전환 (Telegram 실발송 OFF)",
+ "approval": {
+  "primary": {
+   "user": "HK",
+   "reference": "#186769",
+   "selected": "① D-03 B-1 (최초 무발송 제한 실가동) 지금 바로 전환 실행 (추천)"
+  },
+  "inRunBoundaryConfirmation": {
+   "when": "B-1 실행 중 (2027-01-02T02:06Z~02:07Z)",
+   "question": "OCI 내부 DNS가 이그레스 허용 목록에 없어 DART 호스트명 조회(ENOTFOUND) 불가 — 어떻게 할지",
+   "selected": "① IPAddressAllow에 OCI 내부 DNS(/32 1개)만 추가 (추천 — 텔레그램 차단 유지)",
+   "appliedAs": "zz-b1-egress-deny.conf IPAddressAllow에 링크로컬 VCN DNS 리졸버 /32 1개 추가 → daemon-reload → systemctl restart → 가드·이그레스 재검증"
+  }
+ },
+ "basisAudit": {
+  "id": "v8.68-PHASE-A-OS-INDEPENDENT-AUDIT",
+  "replyFile": "downloads/d03-v868-phase-a-audit-reply-20270102.txt",
+  "replySha256": "c32593fc7e57fcb0723fed00f2cb5cb8352e54f8a8d8ce865d2d3ed9add15531",
+  "asOfKst": "2027-01-02T10:11:37+09:00"
+ },
+ "basisB0": {
+  "resultFile": "downloads/d03-phase-b-b0-result-20270102.json",
+  "summaryFile": "downloads/d03-phase-b-b0-summary-20270102.md",
+  "b1Readiness": "READY_FOR_B1_APPROVAL_CARD"
+ },
+ "canonicalFingerprint": {
+  "candidateCommit": "75b90adb8a389ab85c08e732f7b1f7252b521613",
+  "candidateTree": "c4c8e9601b77a91383f3beca7366418d99773ecf",
+  "apiDistManifestSha256": {
+   "expected": "85e149e91e649556bb8ff935a83e50b7084dd2122db662dfbe11527678200e2d",
+   "localPrePackage": "85e149e91e649556bb8ff935a83e50b7084dd2122db662dfbe11527678200e2d",
+   "vmNewReleasePreswitch": "85e149e91e649556bb8ff935a83e50b7084dd2122db662dfbe11527678200e2d",
+   "vmCurrentPostswitch": "85e149e91e649556bb8ff935a83e50b7084dd2122db662dfbe11527678200e2d",
+   "files": 198,
+   "match": true
+  },
+  "adminDistManifestSha256": {
+   "expected": "e4163111cf394a805cdffa1258840ea755448decc4b78c42255ff99f5a104dab",
+   "localPrePackage": "e4163111cf394a805cdffa1258840ea755448decc4b78c42255ff99f5a104dab",
+   "vmNewReleasePreswitch": "e4163111cf394a805cdffa1258840ea755448decc4b78c42255ff99f5a104dab",
+   "vmCurrentPostswitch": "e4163111cf394a805cdffa1258840ea755448decc4b78c42255ff99f5a104dab",
+   "files": 104,
+   "match": true
+  },
+  "trackCMigrationSha256": {
+   "expected": "24cd9e945e36e3b3d884d5348254477db8803923b480e0c9e6a5b3e393b8fde7",
+   "stagingBeforeApply": "24cd9e945e36e3b3d884d5348254477db8803923b480e0c9e6a5b3e393b8fde7",
+   "vmNewReleasePreswitch": "24cd9e945e36e3b3d884d5348254477db8803923b480e0c9e6a5b3e393b8fde7",
+   "vmCurrentPostswitch": "24cd9e945e36e3b3d884d5348254477db8803923b480e0c9e6a5b3e393b8fde7",
+   "match": true
+  },
+  "buildStamp": {
+   "version": "20270102-0103",
+   "commit": "75b90adb",
+   "buildTime": "2027-01-02T01:03:33+09:00"
+  },
+  "guardEnvStringFilesInApiDist": 9,
+  "obsoleteApi00f469f8Used": false,
+  "releaseTarball": {
+   "name": "d03-b1-release-75b90adb.tar.gz",
+   "bytes": 49649653,
+   "sha256": "0e8ed98a21acf3b9ff71bb03e35249aa6c20b5386a083dd04398e1090406b1d6",
+   "contents": "artifacts/api-server/dist (198파일) + artifacts/dart-admin/dist/public (104파일) + deploy/restore-data.sql + package.json + lib/db/migrations/2027-01-01-d03-v856-track-c-idempotency.sql + RELEASE.json",
+   "vmExtractedReleaseBytes": 245514671,
+   "vmExtractedReleaseFiles": 306
+  }
+ },
+ "boundaries": {
+  "controlledStops": 2,
+  "serviceRestarts": 1,
+  "serviceStartAttempts": 2,
+  "dbWrites": [
+   "Track C 마이그레이션 1회 적용 (1 트랜잭션)",
+   "ALTER TABLE public.dart_delivery_policy OWNER TO dart_app (소유권 정정 1회)",
+   "앱 자체 정상 동작에 따른 DB 쓰기(부팅 DDL 확인·power-map warm-up·boot 자본원장 재구성·polling 차단 기록)"
+  ],
+  "destructiveDdlRollbacks": 0,
+  "oldVersionAutoRestart": 0,
+  "telegramRealSends": 0,
+  "telegramSendAttempts": 0,
+  "telegramPollingAttempts": "있음(전부 OS 이그레스 차단으로 실패, 성공 0) — §telegramNoSendEvidence",
+  "productRepoWrites": 0,
+  "publicAuditRepoPushes": 0,
+  "iaasTouches": 0,
+  "externalDartCollection": "있음(승인 경로) — boot 자본원장 enrichment에서 OpenDART API calls 130 성공, realtime-poll 1 cycle 완료(failed 0)",
+  "otherExternalConnectionSuccess": 0,
+  "vmEvidenceDir": "VM 내부 0700 증거 디렉터리 보존 (경로·내용 비공개)"
+ },
+ "steps": {
+  "step0_preflight_recheck": {
+   "verdict": "PASS",
+   "observedAtUtc": "2027-01-02T01:52:51Z",
+   "service": {
+    "active": "active",
+    "subState": "running",
+    "mainPid": 1722439,
+    "nRestarts": 1,
+    "execMainStartTimestampUtc": "Wed 2026-12-23 11:39:29 GMT",
+    "restart": "always",
+    "healthzHttp": 200,
+    "healthzVersion": "20261223-0839",
+    "healthzCommit": "2d06f5234018"
+   },
+   "unitSha256": "96c9017e7d4fe1a20a8c38ae7d6a0e9cd091b41c1e425930dd44f39a85d43c11",
+   "dropInSha256": {
+    "10-postgres.conf": "831af6f7737c8a0d013750c489993fde07e219caccaf89c0856038f3bee14a2b",
+    "ipv4.conf": "a2968a754284ac881449c4b7b3a77ff0191dca6a9e20a5558536fdeee0595bcf",
+    "power-map.conf": "728014dd425b76a0c209a56d93ca302c905688e2701c7f3187855d9be55d8368"
+   },
+   "dropInsMatchB0Snapshot": true,
+   "currentRelease": "2d06f5234018261301610ca72474a69fda299223",
+   "releasesPresent": 3,
+   "disk": {
+    "sizeBytes": 31608274944,
+    "usedBytes": 19737554944,
+    "availBytes": 11870720000,
+    "usePct": "63%"
+   },
+   "backupLatest": {
+    "file": "dart-20270101T182001Z.sql.gz",
+    "bytes": 82943108,
+    "gzipIntegrityOk": true,
+    "sha256": "16d6e4d1e51b405b75ef99263ef12f5df59778bf8431c3b5fc946649da6a7a16",
+    "keptFiles": 8
+   },
+   "network": {
+    "ipv4DefaultRoutes": 1,
+    "ipv6DefaultRoutes": 0,
+    "ipv6GlobalAddrs": 0,
+    "dns": {
+     "dartDisclosurePortal": {
+      "v4Count": 1,
+      "v6Count": 0,
+      "v4SetSha16": "9b406ff3f42d0b7f"
+     },
+     "openDartApi": {
+      "v4Count": 1,
+      "v6Count": 0,
+      "v4SetSha16": "96ed2906bea43d03"
+     },
+     "telegramApi": {
+      "v4Count": 1,
+      "v6Count": 1,
+      "v4SetSha16": "67882a90a88e49d8",
+      "v6SetSha16": "4bf5685ea50783f0"
+     }
+    },
+    "sliceDropInsCount": 0,
+    "sliceIpRulesEmpty": true
+   },
+   "db": {
+    "sizePretty": "390 MB",
+    "publicBaseTables": 54,
+    "policyTablePresent": false,
+    "trackCColumns": [
+     "dart_disclosures.dispatch_started_at",
+     "dart_telegram_chunks.chunk_index",
+     "dart_telegram_chunks.message_type",
+     "dart_telegram_chunks.status"
+    ],
+    "deliveryIdentityIndexes": 0,
+    "dartDisclosuresRows": 17702,
+    "disclosureStatus": "quarantined:17,sent:2013,skipped:15672",
+    "companyCapitalEventsRows": 32822,
+    "companyBondTranchesRows": 3491,
+    "dartTelegramChunksRows": 2762,
+    "chunksStatus": "resolved:51,sent:2711",
+    "chunksAttemptsSum": 2790,
+    "recoveryQueueStatus": "exhausted:312,recovered:185",
+    "digestRuns": "preview:2,sent:62",
+    "dartEventsRows": 47964,
+    "dartEventsMaxId": 2339134,
+    "pollingIncidentsRows": 1342,
+    "lastCollectionRunStartedAt": "2027-01-02 01:30:51",
+    "guardInUnitOrDropins": 0,
+    "guardInEnvFile": 0,
+    "envFileKeyCount": 13,
+    "telegramChatIdEnvKeyPresent": false
+   },
+   "leftoverTemp": {
+    "d03Units": 0,
+    "d03RunFiles": 0,
+    "d03VarTmp": 0
+   },
+   "comparisonWithB0": "B-0 스냅샷과 설명 불가 변경 0 — MainPID·기동시각·드롭인 3종 SHA·릴리스 3개·healthz·최신 백업 SHA 동일. 정기 realtime-poll(01:00→01:30 관측)·디스크 소폭 감소(−약 0.9 MB)만 정상 변화."
+  },
+  "step1_approval_record": {
+   "verdict": "PASS",
+   "reference": "HK #186769",
+   "recordedIn": "B-1 작업 증거(approval record)"
+  },
+  "step2_controlled_stop": {
+   "verdict": "PASS",
+   "startedAtUtc": "2027-01-02T01:58:05Z",
+   "endedAtUtc": "2027-01-02T01:58:19Z",
+   "before": {
+    "active": "active",
+    "subState": "running",
+    "mainPid": 1722439,
+    "nRestarts": 1
+   },
+   "stopRc": 0,
+   "after": {
+    "active": "inactive",
+    "subState": "dead",
+    "mainPid": 0,
+    "execMainStatus": 0,
+    "listeningPort3000": 0,
+    "cgroupProcs": 0,
+    "nodeProcs": 0
+   },
+   "noReactivation12s": true,
+   "finalActive": "inactive",
+   "finalMainPid": 0
+  },
+  "step3_backup_and_evidence_preserve": {
+   "verdict": "PASS",
+   "startedAtUtc": "2027-01-02T01:58:38Z",
+   "endedAtUtc": "2027-01-02T01:59:18Z",
+   "newBackup": {
+    "file": "dart-20270102T015838Z-b1-precutover.sql.gz",
+    "bytes": 80332196,
+    "sha256": "1fd59a55026b7d01629ba32d2208ef2f34d57952fe9b6ad2326d05b1384ab2a1",
+    "mtimeUtc": "2027-01-02T01:58:59Z",
+    "gzipIntegrityOk": true,
+    "pgDumpRc": 0,
+    "copyTablesInDump": 54,
+    "disclosuresCopyPresent": true,
+    "chunksCopyPresent": true,
+    "backupsKeptNow": 9,
+    "previousBackupUntouched": true
+   },
+   "preservedOriginals": {
+    "unitFile": {
+     "sha256": "96c9017e7d4fe1a20a8c38ae7d6a0e9cd091b41c1e425930dd44f39a85d43c11"
+    },
+    "dropIns": {
+     "10-postgres.conf": "831af6f7737c8a0d013750c489993fde07e219caccaf89c0856038f3bee14a2b",
+     "ipv4.conf": "a2968a754284ac881449c4b7b3a77ff0191dca6a9e20a5558536fdeee0595bcf",
+     "power-map.conf": "728014dd425b76a0c209a56d93ca302c905688e2701c7f3187855d9be55d8368"
+    },
+    "oldReleasePreservedTar": {
+     "bytes": 40716796,
+     "sha256": "a7ae9611435c642e866e58d98cddc294c108e0032c9856923248fc2c2b066dd6"
+    },
+    "oldReleaseDirStillPresent": true
+   },
+   "preChangeDbSnapshot": {
+    "tables": 54,
+    "keyCounts": {
+     "company_bond_tranches": 3491,
+     "company_capital_events": 32822,
+     "dart_auth_codes": 118,
+     "dart_bot_settings": 1,
+     "dart_collection_runs": 9962,
+     "dart_digest_runs": 64,
+     "dart_disclosures": 17702,
+     "dart_events": 47964,
+     "dart_recovery_queue": 497,
+     "dart_telegram_chunks": 2762
+    },
+    "chunksMaxId": 3416,
+    "chunksStatus": "resolved:51,sent:2711",
+    "chunksAttemptsSum": 2790,
+    "eventsMaxId": 2339134,
+    "disclosuresMaxId": 439791,
+    "pollingIncidentsRows": 1342,
+    "policyTablePresent": false
+   }
+  },
+  "step4_egress_deny_dropin_v1": {
+   "verdict": "PASS",
+   "atUtc": "2027-01-02T01:59:33Z",
+   "dropIn": "zz-b1-egress-deny.conf",
+   "dropInSha256": "ce72c2efd9b64f8118cd85c774470c1eb0aeabaf17d7b0b4a0eeab614ce3dab6",
+   "resolvedDartIpv4Count": 2,
+   "resolvedDartIpv4SetSha16": "861f34a51c965aa3",
+   "allowEntryCountAsWritten": 3,
+   "allowConfigSetSha16": "740d36741d55e473",
+   "effectiveAfterDaemonReload": {
+    "ipAddressDeny": "any (systemd 유효 표시: IPv6 전체 ::/0 + IPv4 전체 /0)",
+    "ipAddressAllow": "localhost 확장(IPv4 루프백 /8 + IPv6 루프백 /128) + 승인 DART IPv4 /32 2개",
+    "allowExpandedEntryCount": 4,
+    "allowExpandedSetSha16": "47ee3ae1b7e3dcc4",
+    "dropInPathsIncludeNew": true,
+    "sliceIpRulesEmpty": true,
+    "unitState": "inactive"
+   },
+   "note": "B-0 b1Readiness 규칙대로 localhost + 실행 시점 해석한 승인 DART 엔드포인트 IPv4만 허용. IP 원문은 미기재(집합 해시만)."
+  },
+  "step5_track_c_migration": {
+   "verdict": "PASS",
+   "atUtc": "2027-01-02T01:59:55Z",
+   "migrationSha256": "24cd9e945e36e3b3d884d5348254477db8803923b480e0c9e6a5b3e393b8fde7",
+   "applyRc": 0,
+   "singleTransaction": true,
+   "pre": {
+    "policyTablePresent": false,
+    "trackCColumnsAdded": [],
+    "deliveryIdentityIndexes": 0,
+    "rowCounts": {
+     "dart_disclosures": 17702,
+     "dart_telegram_chunks": 2762,
+     "dart_digest_runs": 64,
+     "dart_events": 47964
+    }
+   },
+   "post": {
+    "policyRows": 1,
+    "policyValue": "id=1 suppress_telegram=true (updated 2027-01-02 01:59:55)",
+    "policyColumnsAdded": [
+     "dart_disclosures.dispatch_generation",
+     "dart_telegram_chunks.chat_id",
+     "dart_telegram_chunks.generation",
+     "dart_telegram_chunks.logical_key",
+     "dart_digest_runs.generation"
+    ],
+    "deliveryIdentityIndexes": [
+     "dart_telegram_chunks_delivery_identity_g0_unique",
+     "dart_telegram_chunks_delivery_identity_unique"
+    ],
+    "otherIndexes": [
+     "dart_telegram_chunks_delivery_unknown_idx",
+     "dart_disclosures_status_dispatch_idx"
+    ],
+    "rowCounts": {
+     "dart_disclosures": 17702,
+     "dart_telegram_chunks": 2762,
+     "dart_digest_runs": 64,
+     "dart_events": 47964
+    },
+    "rowLossOrConflict": 0,
+    "logicalKeyNonnull": 0,
+    "chunkChatIdNonnull": 0
+   },
+   "backfillPerformed": false
+  },
+  "step6_guard_env_dropin": {
+   "verdict": "PASS",
+   "atUtc": "2027-01-02T02:00:04Z",
+   "dropIn": "zz-b1-cutover-guard.conf",
+   "dropInSha256": "ab23691d9bf2034449ec93a2d5601750bb1c241ebc7e5ca2110962041fc779c8",
+   "guardEnvKey": "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM",
+   "envFileHasGuardKey": 0,
+   "guardPresentInEffectiveEnvironment": true,
+   "effectiveEnvironmentGuardValue": "1",
+   "environmentFiles": "/etc/dart-monitor.env (ignore_errors=yes) — 가드 키 없음(덮어쓰기 없음)"
+  },
+  "step7_canonical_release_deploy": {
+   "verdict": "PASS",
+   "startedAtUtc": "2027-01-02T02:00:38Z",
+   "endedAtUtc": "2027-01-02T02:00:40Z",
+   "tarSha256VerifiedOnVm": true,
+   "newReleaseDir": "/opt/dart-monitor/releases/75b90adb8a389ab85c08e732f7b1f7252b521613",
+   "extractRc": 0,
+   "releaseBytes": 245514671,
+   "releaseFiles": 306,
+   "preSwitchVerify": {
+    "apiManifest": "85e149e91e649556bb8ff935a83e50b7084dd2122db662dfbe11527678200e2d",
+    "apiFiles": 198,
+    "apiOk": true,
+    "adminManifest": "e4163111cf394a805cdffa1258840ea755448decc4b78c42255ff99f5a104dab",
+    "adminFiles": 104,
+    "adminOk": true,
+    "migrationOk": true,
+    "guardFiles": 9,
+    "buildStamp": "20270102-0103/75b90adb/2027-01-02T01:03:33+09:00"
+   },
+   "oldRelease": {
+    "dir": "/opt/dart-monitor/releases/2d06f5234018261301610ca72474a69fda299223",
+    "apiManifest": "b893eace00d28ade46be5c226efd5d7a7f0ba1b49c61cfbf8c5978f27afc4402",
+    "apiFiles": 164,
+    "adminManifest": "5ee6ab6218b8a1ab9b203dc3b5a2a165435987bd01853a000f390941393221e2",
+    "adminFiles": 104,
+    "stillPresent": true
+   },
+   "symlinkSwitch": {
+    "mode": "atomic (temp symlink + mv -T)",
+    "switchRc": 0,
+    "currentBefore": "2d06f5234018261301610ca72474a69fda299223",
+    "currentAfter": "75b90adb8a389ab85c08e732f7b1f7252b521613"
+   },
+   "postSwitchVerifyViaCurrent": {
+    "apiOk": true,
+    "adminOk": true,
+    "migrationOk": true,
+    "guardFiles": 9,
+    "buildStamp": "20270102-0103/75b90adb/2027-01-02T01:03:33+09:00"
+   },
+   "releasesPresentAfter": 4
+  },
+  "step8_start_and_guard": {
+   "verdict": "PASS (2차 기동)",
+   "attempt1": {
+    "startedAtUtc": "2027-01-02T02:01:08Z",
+    "outcome": "가드 차단(fail-closed) — exit 1, auto-restart 반복(중단 시점 NRestarts 4)",
+    "blockedLog": "Limited cutover startup blocked — delivery policy lookup failed: permission denied for table dart_delivery_policy (code 42501)",
+    "cause": "Track C 마이그레이션을 postgres 롤로 적용해 신규 테이블 dart_delivery_policy 소유자가 postgres가 됐고, 앱 롤(dart_app)에 SELECT 권한 없음",
+    "remediation": "systemctl stop(02:01:56Z) → ALTER TABLE public.dart_delivery_policy OWNER TO dart_app (02:02:12Z, rc 0) → dart_app SELECT/INSERT/UPDATE/DELETE 부여 확인, SET ROLE dart_app 읽기 확인(1|true), 신규 인덱스 소유자 dart_app 확인. 다른 앱 테이블과 동일 소유로 정상화. 데이터 변화 없음."
+   },
+   "attempt2": {
+    "startedAtUtc": "2027-01-02T02:02:17Z",
+    "startRc": 0,
+    "guardVerifiedLog": "Limited cutover startup: Telegram suppression verified (suppress_telegram=true)",
+    "guardVerifiedAt": "t+1s",
+    "guardBlockedLines": 0,
+    "guardVerifiedLines": 1,
+    "state": {
+     "active": "active",
+     "subState": "running",
+     "mainPid": 1311505,
+     "nRestarts": 4,
+     "execMainStartTimestampUtc": "Sat 2027-01-02 02:02:17 GMT"
+    },
+    "healthz": {
+     "http": 200,
+     "version": "20270102-0103",
+     "commit": "75b90adb"
+    },
+    "policyStillTrue": true,
+    "transientNote": "기동 직후 Power Map warm-up(전량 스캔) 중 healthz 응답이 일시적으로 000이던 구간이 있었고, 02:03:00Z 재확인 시 200·생존 확인(8c)."
+   }
+  },
+  "step9_post_verification": {
+   "verdict": "PASS",
+   "atUtc": "2027-01-02T02:04:37Z~02:04:43Z",
+   "apiChecks": {
+    "healthz": {
+     "status": 200,
+     "commit": "75b90adb",
+     "version": "20270102-0103"
+    },
+    "publicStats": {
+     "status": 200,
+     "bytes": 2453,
+     "trackedCount": 14690,
+     "sameAsBaseline": true
+    },
+    "publicDisclosures": {
+     "status": 200,
+     "bytes": 26012,
+     "items": 20,
+     "sameAsBaselineBytes": true
+    },
+    "publicDisclosureDetail": {
+     "status": 200,
+     "bytes": 6084,
+     "id": 439790
+    },
+    "adminReportsNoAuth": {
+     "status": 401
+    },
+    "adminSettingsNoAuth": {
+     "status": 401
+    },
+    "adminSessionNoAuth": {
+     "status": 200,
+     "authenticated": false,
+     "connected": true
+    },
+    "adminSpaRoot": {
+     "status": 200,
+     "html": true
+    }
+   },
+   "apiBaselineBeforeCutover": {
+    "healthz": {
+     "status": 200,
+     "version": "20261223-0839",
+     "commit": "2d06f5234018"
+    },
+    "publicStats": {
+     "status": 200,
+     "bytes": 2453,
+     "trackedCount": 14690
+    },
+    "publicDisclosures": {
+     "status": 200,
+     "bytes": 26012,
+     "firstItemId": 439790
+    },
+    "adminReportsNoAuth": {
+     "status": 401
+    },
+    "adminSettingsNoAuth": {
+     "status": 401
+    },
+    "adminSessionNoAuth": {
+     "status": 200,
+     "authenticated": false,
+     "connected": true
+    },
+    "adminSpaRoot": {
+     "status": 200,
+     "html": true
+    }
+   },
+   "dbVsPreAtThisPoint": {
+    "tablesPre": 54,
+    "tablesPost": 55,
+    "changedTables": 5,
+    "changes": [
+     {
+      "table": "dart_delivery_policy",
+      "pre": "TABLE_ABSENT",
+      "post": 1,
+      "explain": "Track C 마이그레이션 정책 행(step5)"
+     },
+     {
+      "table": "dart_collection_runs",
+      "pre": 9962,
+      "post": 9963,
+      "explain": "02:03:12Z realtime-poll 1건 — DNS 미허용(당시 정책)으로 api_error/network_error ENOTFOUND"
+     },
+     {
+      "table": "dart_power_map_edges",
+      "pre": 23618,
+      "post": 23641,
+      "explain": "부팅 Power Map warm-up 정상 증가(+23)"
+     },
+     {
+      "table": "dart_power_map_graph_snapshots",
+      "pre": 0,
+      "post": 1,
+      "explain": "부팅 Power Map warm-up 스냅샷 1행 생성"
+     },
+     {
+      "table": "dart_telegram_polling_incidents",
+      "pre": 1342,
+      "post": 1343,
+      "explain": "Telegram getUpdates 차단 실패 3회 연속 → incident 1행 기록(발송 증거 아님)"
+     }
+    ],
+    "unchangedKey": {
+     "dart_disclosures": 17702,
+     "dart_telegram_chunks": 2762,
+     "dart_events": 47964,
+     "company_capital_events": 32822,
+     "dart_digest_runs": 64,
+     "dart_recovery_queue": 497
+    }
+   },
+   "journalSinceFirstStart": {
+    "lines": 116,
+    "guardVerified": 1,
+    "guardBlocked": 0,
+    "telegramPollingFailed": 13,
+    "telegramSendAttempts": 0,
+    "dnsBlockedEvidenceLines": 25,
+    "level50Lines": 14
+   },
+   "nodeNonLoopbackEstablished": 0
+  },
+  "step9b_egress_verification_v1_localhost_dart_only": {
+   "atUtc": "2027-01-02T02:04:02Z~02:07:35Z (v1 관측 02:04:02~02:04:16Z)",
+   "method": "동일 호스트에서 (a) 정책 없는 대조군과 (b) 운영 유닛의 유효 IP 정책과 동일한 속성의 일시 프로브 유닛(oneshot, --wait --collect, 종료 후 잔존 0)으로 bare TCP connect 비교. 주소는 실행 시점 해석, 결과엔 집합/개별 sha16만 기록.",
+   "controlNoPolicy": {
+    "loopbackHealthz": 200,
+    "dartConnectOk": true,
+    "dartElapsedMs": [
+     37,
+     35
+    ],
+    "telegramReachable": true,
+    "telegramElapsedMs": 222,
+    "unauthorizedV4Reachable": true,
+    "unauthorizedV6": "ENETUNREACH",
+    "dnsResolvesBothDartHosts": true
+   },
+   "limitedUnitSameAsProduction": {
+    "loopbackHealthz": 200,
+    "dartConnectOk": true,
+    "dartElapsedMs": [
+     37,
+     35
+    ],
+    "telegramBlocked": true,
+    "telegramErrno": "EAGAIN(4004ms)",
+    "unauthorizedV4Blocked": true,
+    "unauthorizedV4Errno": "EAGAIN(4001/4004ms)",
+    "unauthorizedV6": "ENETUNREACH",
+    "dnsFromInsideUnit": "gaierror(실패) — 리졸버 미허용 시 호스트명 조회 불가"
+   },
+   "leftoverUnitsAfter": 0
+  },
+  "step10_dns_allowlist_addendum": {
+   "verdict": "PASS",
+   "atUtc": "2027-01-02T02:07:07Z~02:07:12Z",
+   "basis": "HK 인실행 선택 ① — IPAddressAllow에 OCI VCN 내부 DNS(/32 1개)만 추가",
+   "oldDropInSha256": "ce72c2efd9b64f8118cd85c774470c1eb0aeabaf17d7b0b4a0eeab614ce3dab6",
+   "newDropInSha256": "f2c93e5892ce80fae32c86d3db365f07c50c487256403568b25808d96c620b23",
+   "resolvedDartIpv4Count": 2,
+   "resolvedDartIpv4SetSha16": "861f34a51c965aa3",
+   "allowEntryCountAsWritten": 4,
+   "allowConfigSetSha16": "4d61f979741d7cd0",
+   "effective": {
+    "ipAddressDeny": "any (systemd 유효 표시: IPv6 전체 ::/0 + IPv4 전체 /0)",
+    "ipAddressAllow": "localhost 확장(IPv4 루프백 /8 + IPv6 루프백 /128) + 승인 DART IPv4 /32 2개 + 링크로컬 VCN DNS 리졸버 /32 1개",
+    "allowExpandedEntryCount": 5,
+    "allowExpandedSetSha16": "3c08915790ae38cf"
+   },
+   "restart": {
+    "beforePid": 1311505,
+    "restartRc": 0,
+    "guardVerifiedAt": "t+1s",
+    "afterPid": 1313423,
+    "nRestarts": 0,
+    "execMainStartTimestampUtc": "Sat 2027-01-02 02:07:07 GMT",
+    "guardBlockedLines": 0,
+    "guardVerifiedLines": 1,
+    "healthz": {
+     "http": 200,
+     "commit": "75b90adb",
+     "version": "20270102-0103"
+    },
+    "policyStillTrue": true
+   }
+  },
+  "step10c_egress_verification_v2_with_dns": {
+   "atUtc": "2027-01-02T02:07:21Z~02:07:35Z",
+   "method": "v1과 동일(대조군 + 운영 유닛 유효 정책과 동일한 일시 프로브 유닛, 종료 후 잔존 0)",
+   "controlNoPolicy": {
+    "loopbackHealthz": 200,
+    "dartConnectOk": true,
+    "dartElapsedMs": [
+     40,
+     35
+    ],
+    "telegramReachable": true,
+    "telegramElapsedMs": 225,
+    "unauthorizedV4Reachable": true,
+    "unauthorizedV6": "ENETUNREACH",
+    "dnsResolvesBothDartHosts": true
+   },
+   "limitedUnitSameAsProduction": {
+    "loopbackHealthz": 200,
+    "dnsFromInsideUnit": "OK (dartDisclosurePortal v4 1·v6 0, openDartApi v4 1·v6 0)",
+    "dartConnectOk": true,
+    "dartElapsedMs": [
+     36,
+     35
+    ],
+    "telegramBlocked": true,
+    "telegramErrno": "EAGAIN(4003ms)",
+    "unauthorizedV4Blocked": true,
+    "unauthorizedV4Errno": "EAGAIN(4004ms)",
+    "unauthorizedV6": "ENETUNREACH",
+    "checks": {
+     "loopbackHealthzOk": true,
+     "dartAllowed": true,
+     "telegramBlocked": true,
+     "unauthorizedV4Blocked": true,
+     "unauthorizedV6NoPath": true
+    }
+   },
+   "leftoverUnitsAfter": 0
+  },
+  "step10d_boot_maintenance_and_dart_path": {
+   "realtimePollAfterDnsAllow": {
+    "atUtc": "2027-01-02T02:07:38Z",
+    "reason": "realtime-poll",
+    "date": "2027-01-02",
+    "responseCount": 0,
+    "found": 0,
+    "processed": 0,
+    "sent": 0,
+    "skipped": 0,
+    "failed": 0,
+    "msg": "DART cycle complete"
+   },
+   "bootCapitalLedgerMaintenance": {
+    "trigger": "boot (앱 자체 동작: 시작 3분 후 실행, 제품·구버전과 동일 로직)",
+    "firstRunInterruptedByRestart": "02:05:17Z 시작 → 02:07:07Z 재시작으로 중단(부분 반영). 완료 재실행이 전 법인 재구성해 최종 상태 복원.",
+    "correctionLabelMaintenance": {
+     "finishedAtUtc": "2027-01-02T02:10:34Z",
+     "candidates": 29,
+     "corpsChecked": 18,
+     "repaired": 10,
+     "kept": 19,
+     "skipped": 0
+    },
+    "enrichment": {
+     "finishedAtUtc": "2027-01-02T02:12:31Z",
+     "available": true,
+     "corps": 130,
+     "filledTranches": 0,
+     "calls": 130,
+     "error": null,
+     "note": "DNS 허용 후 OpenDART API 130회 호출 정상 완료(승인 DART 경로 실동작). DNS 차단 상태였던 1차 기동에서는 calls 0이었음."
+    },
+    "finished": {
+     "atUtc": "2027-01-02T02:12:58Z",
+     "corps": 1667,
+     "rebuilt": 1666,
+     "skipped": 1,
+     "failed": 0,
+     "pending": 334,
+     "pendingBaselines": 1,
+     "qualityInvariantViolations": {
+      "trancheStatusInvalid": 0,
+      "trancheReceiptInvalid": 0,
+      "trancheRoundInvalid": 0,
+      "eventTypeInvalid": 0,
+      "eventStatusInvalid": 0,
+      "eventReceiptInvalid": 0,
+      "trancheWithoutCorpBaseline": 223,
+      "trancheVerificationInvalid": 0,
+      "baselineVerificationInvalid": 0,
+      "orphanEvents": 0,
+      "floatingSharesInvalid": 0,
+      "treasuryInvariantViolations": 0
+     }
+    },
+    "batchEvent": {
+     "id": 2339135,
+     "createdAtUtc": "2027-01-02 02:12:58",
+     "status": "ok",
+     "reason": "회사 1667곳 재구성(실패 0, 건너뜀 1), 보류 회차 334건, 보류 기준선 1곳"
+    },
+    "note": "company_bond_tranches 행 수가 재구성 중 3491↔3492로 ±1 변동(완료 후 3491=전환 전 값). B-0에서 관측한 1행 차이(3,492 vs 3,491)의 원인으로 설명됨."
+   }
+  },
+  "final_snapshot": {
+   "observedAtUtc": "2027-01-02T02:14:33Z",
+   "service": {
+    "active": "active",
+    "subState": "running",
+    "mainPid": 1313423,
+    "nRestarts": 0,
+    "execMainStartTimestampUtc": "Sat 2027-01-02 02:07:07 GMT",
+    "restart": "always",
+    "healthzHttp": 200,
+    "healthzVersion": "20270102-0103",
+    "healthzCommit": "75b90adb",
+    "healthzBuildTime": "2027-01-02T01:03:33+09:00",
+    "listeningPort3000": 1,
+    "fragmentPathBasename": "dart-monitor.service"
+   },
+   "effectivePolicy": {
+    "ipAddressDeny": "any (systemd 유효 표시: IPv6 전체 ::/0 + IPv4 전체 /0)",
+    "ipAddressAllow": "localhost 확장(IPv4 루프백 /8 + IPv6 루프백 /128) + 승인 DART IPv4 /32 2개 + 링크로컬 VCN DNS 리졸버 /32 1개",
+    "allowExpandedEntryCount": 5,
+    "allowExpandedSetSha16": "3c08915790ae38cf",
+    "allowRawIpsOmitted": true
+   },
+   "effectiveEnvironment": {
+    "port": "3000",
+    "nodeEnv": "production",
+    "adminDistDir": "artifacts/dart-admin/dist/public",
+    "nodeOptions": "--max-old-space-size=4096 --dns-result-order=ipv4first --no-network-family-autoselection",
+    "powerMapWarmup": "1",
+    "powerMapBackgroundRebuild": "1",
+    "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM": "1"
+   },
+   "dropInsSha256": {
+    "10-postgres.conf": "831af6f7737c8a0d013750c489993fde07e219caccaf89c0856038f3bee14a2b",
+    "ipv4.conf": "a2968a754284ac881449c4b7b3a77ff0191dca6a9e20a5558536fdeee0595bcf",
+    "power-map.conf": "728014dd425b76a0c209a56d93ca302c905688e2701c7f3187855d9be55d8368",
+    "zz-b1-cutover-guard.conf": "ab23691d9bf2034449ec93a2d5601750bb1c241ebc7e5ca2110962041fc779c8",
+    "zz-b1-egress-deny.conf": "f2c93e5892ce80fae32c86d3db365f07c50c487256403568b25808d96c620b23"
+   },
+   "release": {
+    "currentSymlinkTarget": "/opt/dart-monitor/releases/75b90adb8a389ab85c08e732f7b1f7252b521613",
+    "releasesPresent": 4,
+    "currentFiles": 306,
+    "oldReleasePreserved": true
+   },
+   "backups": {
+    "files": 9,
+    "newest": "dart-20270102T015838Z-b1-precutover.sql.gz"
+   },
+   "leftoverTemp": {
+    "d03Units": 0,
+    "d03RunFiles": 0,
+    "d03VarTmp": 0,
+    "vmStagingTarballDirRemoved": true
+   },
+   "dbVsPre": {
+    "tablesPre": 54,
+    "tablesPost": 55,
+    "changedTables": 5,
+    "changes": [
+     {
+      "table": "dart_delivery_policy",
+      "pre": "TABLE_ABSENT",
+      "post": 1,
+      "explain": "Track C 마이그레이션 정책 행(step5). owner=dart_app"
+     },
+     {
+      "table": "dart_collection_runs",
+      "pre": 9962,
+      "post": 9963,
+      "explain": "02:03:12Z realtime-poll 1건 — DNS 허용 전 정책에서 ENOTFOUND로 api_error(final #11809)"
+     },
+     {
+      "table": "dart_events",
+      "pre": 47964,
+      "post": 47965,
+      "explain": "boot 자본원장 재구성 배치 이벤트 #2339135 (실패 0)"
+     },
+     {
+      "table": "dart_power_map_edges",
+      "pre": 23618,
+      "post": 23641,
+      "explain": "부팅 Power Map warm-up 정상 증가(+23)"
+     },
+     {
+      "table": "dart_telegram_polling_incidents",
+      "pre": 1342,
+      "post": 1343,
+      "explain": "Telegram getUpdates 차단 실패 3회 연속 기록(발송 증거 아님)"
+     }
+    ],
+    "unchangedKey": {
+     "company_bond_tranches": 3491,
+     "company_capital_events": 32822,
+     "dart_disclosures": 17702,
+     "dart_telegram_chunks": 2762,
+     "dart_recovery_queue": 497,
+     "dart_digest_runs": 64
+    }
+   },
+   "dbFinal": {
+    "policyRow": "id=1 suppress_telegram=true owner=dart_app",
+    "trackCColumns": [
+     "dart_digest_runs.generation",
+     "dart_disclosures.dispatch_generation",
+     "dart_telegram_chunks.chat_id",
+     "dart_telegram_chunks.generation",
+     "dart_telegram_chunks.logical_key"
+    ],
+    "deliveryIdentityIndexes": [
+     "dart_telegram_chunks_delivery_identity_g0_unique",
+     "dart_telegram_chunks_delivery_identity_unique"
+    ],
+    "dartTelegramChunks": {
+     "rows": 2762,
+     "maxId": 3416,
+     "status": "resolved:51,sent:2711",
+     "attemptsSum": 2790,
+     "logicalKeyNonnull": 0,
+     "chatIdNonnull": 0
+    },
+    "dartDisclosures": {
+     "rows": 17702,
+     "maxId": 439791,
+     "status": "quarantined:17,sent:2013,skipped:15672"
+    },
+    "dartEvents": {
+     "rows": 47965,
+     "maxId": 2339135
+    },
+    "companyCapitalEventsRows": 32822,
+    "companyBondTranchesRows": 3491,
+    "digestRuns": "preview:2,sent:62",
+    "recoveryQueue": "exhausted:312,recovered:185",
+    "collectionRunsLatest": "#11809 2027-01-02 02:03:12 api_error/realtime-poll/network_error(ENOTFOUND, DNS 허용 전)"
+   },
+   "journalSinceRestart020707": {
+    "lines": 113,
+    "guardVerified": 1,
+    "guardBlocked": 0,
+    "telegramPollingFailed": 10,
+    "telegramSendAttempts": 0,
+    "dartCycleComplete": 1,
+    "dnsFailures": 0,
+    "dartCycleCompleteExcerpt": "reason=realtime-poll date=2027-01-02 responseCount=0 found=0 selected=0 deferred=0 processed=0 excluded=0 sent=0 skipped=0 failed=0"
+   }
+  }
+ },
+ "effectiveProductionEgressVerification": {
+  "verdict": "PASS",
+  "requirement": "EFFECTIVE-PRODUCTION-EGRESS-VERIFICATION (v8.68 조건)",
+  "effectivePolicySource": "systemctl show dart-monitor.service -p IPAddressDeny -p IPAddressAllow (실제 유닛 유효값)",
+  "ipv6": {
+   "denyCoversIpv6Any": true,
+   "ipv6DefaultRoutes": 0,
+   "ipv6GlobalAddrs": 0,
+   "allowlistHasUnauthorizedIpv6": false,
+   "note": "IPAddressDeny=any → systemd 유효 표시: IPv6 전체 ::/0 + IPv4 전체 /0. 승인 DART 도메인 AAAA 0건(재확인)."
+  },
+  "dartEndpoints": {
+   "hosts": 2,
+   "ipv4Count": 2,
+   "ipv6Count": 0,
+   "resolvedAtApplyTime": true,
+   "resolvedSetSha16": "861f34a51c965aa3"
+  },
+  "functionalEvidence": {
+   "controlHostNoPolicy": {
+    "dartAllowed": true,
+    "telegramReachable": true,
+    "unauthorizedV4Reachable": true,
+    "ipv6": "ENETUNREACH",
+    "dnsWorks": true
+   },
+   "probeUnitSamePolicyAsProduction": {
+    "dartAllowed": true,
+    "dartElapsedMs": [
+     36,
+     35
+    ],
+    "telegramBlocked": true,
+    "unauthorizedV4Blocked": true,
+    "ipv6": "ENETUNREACH",
+    "loopbackHealthz": 200,
+    "dnsWorks": true
+   },
+   "productionProcessObserved": {
+    "nodeNonLoopbackEstablishedSockets": 0,
+    "telegramOutbound": "Telegram API IPv4 대역으로의 TCP connect가 SYN-SENT 상태에 머물고 ESTAB으로 전환되지 않음(OS IP 필터 차단)",
+    "journalTelegramPollingFailures": "재기동 후 10회, 전부 실패(UND_ERR_CONNECT_TIMEOUT 등), 성공 0",
+    "otherBlockedAttemptsInJournal": "Korean holiday calendar refresh(외부 공휴일 API) 실패 — 차단(성공 0)"
+   }
+  },
+  "policyAttribution": "동일 시각·동일 대상에 대해 (a) 대조군에서는 DART·Telegram·비승인 v4 모두 연결 성공, (b) 운영과 동일 정책 프로브 유닛에서는 DART만 성공(35~37ms), Telegram·비승인 v4는 4초 후 EAGAIN 실패, IPv6는 ENETUNREACH — 정책 적용에 따른 선택적 차이 실증.",
+  "residualRisk": "IP 필터는 목적지 IP 기준. DNS가 승인 DART IPv4 외의 주소를 돌려주더라도 그 주소로의 연결은 차단됨(허용 목록에 없으므로). DART IP 변경 시 재해석·드롭인 갱신 필요."
+ },
+ "telegramNoSendEvidence": {
+  "verdict": "TELEGRAM REAL SEND 0 — PASS",
+  "policySuppression": "dart_delivery_policy id=1 suppress_telegram=true 유지(전 기간). owner=dart_app.",
+  "startupGuard": "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=1 유효 환경 + 'Telegram suppression verified' 로그 확인(2차 기동·옵션① 재기동 각 1회). blocked 로그 0.",
+  "deliveryEvidenceUntouched": {
+   "dart_telegram_chunksRowsBefore": 2762,
+   "after": 2762,
+   "maxIdBefore": 3416,
+   "maxIdAfter": 3416,
+   "statusBefore": "resolved:51,sent:2711",
+   "statusAfter": "resolved:51,sent:2711",
+   "attemptsSumBefore": 2790,
+   "attemptsSumAfter": 2790,
+   "logicalKeyNonnull": 0,
+   "chatIdNonnull": 0,
+   "newRows": 0
+  },
+  "sendAttemptsInJournal": 0,
+  "telegramPollingAttempts": "getUpdates(polling) 시도는 남아 있음 — 전부 OS 이그레스 차단으로 실패(성공 0). 정책 suppress는 발송(send) 경로를 차단하며 polling 자체는 별도 차단되지 않는 제품 동작.",
+  "noteOnPlanWording": "계획서 step8의 'Telegram 연결 시도/성공 0건' 중 '성공 0건'은 충족. '시도 0건'은 아님: getUpdates polling 시도(재기동 후 10회)가 있었고 전부 차단·실패. send 계열 시도 0건."
+ },
+ "incidents": [
+  {
+   "id": "B1-INC-01",
+   "severity": "blocked-then-fixed",
+   "what": "첫 기동에서 기동 가드가 fail-closed로 차단(exit 1, auto-restart 반복)",
+   "cause": "Track C 마이그레이션을 postgres 롤로 적용해 신규 테이블 dart_delivery_policy 소유자가 postgres → 앱 롤(dart_app) SELECT 권한 거부(42501)",
+   "containment": "guard가 설계대로 기동 차단 → 봇·폴링·수집 미가동. 즉시 systemctl stop.",
+   "fix": "ALTER TABLE public.dart_delivery_policy OWNER TO dart_app (다른 앱 테이블과 동일 소유). 재기동 후 가드 통과.",
+   "dataImpact": "없음(정책 행 값 true 유지).",
+   "procedureGap": "B-1 절차에 '마이그레이션 후 신규 객체 소유권/권한을 앱 롤과 일치시키는 단계'가 없었음 — 다음 전환 절차에 추가 필요."
+  },
+  {
+   "id": "B1-INC-02",
+   "severity": "boundary-confirmed-by-HK",
+   "what": "B-0 허용 목록(localhost + DART IPv4)만으로는 VM DNS 리졸버가 차단되어 DART 호스트명 조회 불가(ENOTFOUND)",
+   "evidence": "02:03:12Z realtime-poll #11809 api_error/network_error ENOTFOUND. 동일 정책 프로브에서 DNS gaierror, 리터럴 DART IP 연결은 성공.",
+   "resolution": "HK 인실행 선택 ① — IPAddressAllow에 VCN 내부 DNS 리졸버 /32 1개만 추가 → 재기동·가드·프로브 재검증 PASS. Telegram·비승인 v4 차단 유지, DART 정상(연결 35~36ms, DNS v4 1·v6 0).",
+   "dataImpact": "collection_runs #11809 1행(api_error) 기록 — DNS 허용 전 1회. 이후 realtime-poll cycle 정상 완료(failed 0)."
+  }
+ ],
+ "remaining": {
+  "EXT_PA_02": {
+   "status": "PARTIAL (승인 DART 경로 동작 확인, 신규 공시 처리 관찰은 미도래)",
+   "verifiedNow": [
+    "부팅 자본원장 enrichment에서 OpenDART API 130회 호출 성공(filledTranches 0 · error null)",
+    "realtime-poll 1 cycle 완료: responseCount 0 · failed 0 (토요일 신규 공시 없음)"
+   ],
+   "pending": "다음 영업일 신규 공시 유입 시 수집→원문 저장→추출·업무 판정→API·웹·원장 반영·Telegram 발송 0을 관찰(EXT-PA-02 관찰 항목)"
+  },
+  "B2_B3": {
+   "status": "HOLD_PRODUCT_CANNOT_ENFORCE_SINGLE_RECIPIENT",
+   "note": "B-0 판정 유지. 단일 수신자 최종 발송 경계 강제 장치 없음 → 별도 승인·준비 필요."
+  },
+  "nextSteps": [
+   "EXT-PA-02: 영업일 신규 공시 첫 정상 처리 경로 관찰(DNS·허용 IP 일치, 수집→저장→판정→API·웹, Telegram 0)",
+   "B-2/B-3: 단일 수신자 allowlist 강제 장치(또는 HK가 수용할 경계) 마련 시 재개",
+   "DART 엔드포인트 IPv4 변경 감시·드롭인 재해석(변경 시 재검증 필요)",
+   "B-1 절차서에 마이그레이션 후 신규 객체 소유권 정상화 항목 추가"
+  ]
+ },
+ "honestLimits": [
+  "B-1 작업 중 HK 인실행 확인(옵션 ①)으로 이그레스 허용 목록이 B-0 규칙(localhost+DART IPv4)에서 +VCN 내부 DNS /32 1개로 확장됐다. 승인 근거를 이 문서 approval.inRunBoundaryConfirmation에 기록했다.",
+  "Telegram getUpdates polling 시도는 차단된 상태로도 주기적으로 발생한다(성공 0·발송 0). '연결 시도 0건'이 요구되면 제품 레벨에서 polling까지 멈추는 별도 조치가 필요하다.",
+  "기동 직후 Power Map warm-up으로 healthz가 짧게(수십 초) 응답 지연된 구간이 있었다(02:02:43Z 관측 000 → 02:03:00Z 200 재확인).",
+  "boot 자본원장 재구성은 앱 자체 정상 동작이며 1차 실행은 재시작으로 중단됐다가 완료 재실행됐다. 완료 후 tranches 3491(전환 전과 동일), 실패 0, 잔여 불변식 위반 0. 금융 값 자체의 전후 동일성은 이번 B-1에서 별도 재계산·대조하지 않았다(FIN-DIFF는 B-0에서 정본 dist로 842사·2,003행 대조 PASS).",
+  "모니터링 기간이 짧다(최종 스냅샷 02:14:33Z, 첫 기동 후 약 12분). 장기 관찰(EXT-PA-02)은 남아 있다.",
+  "산출물 익명화: IP·호스트명·OCID·이메일·chat id·토큰·.env 값은 미기재. 주소·수신자 값은 개수/해시 접두만 기록."
+ ]
+}

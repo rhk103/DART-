@@ -1,0 +1,242 @@
+{
+ "schema": "d03-tg02-allowlist-guard-result-v1",
+ "generatedAtUtc": "2027-01-02T02:45:00Z",
+ "generatedAtKst": "2027-01-02T11:45:00+09:00",
+ "task": "D-03 single-recipient allowlist final-delivery-boundary guard implementation & verification (local isolated; TG-02)",
+ "authorization": {
+  "userInstruction": "HK #186912 — '3은 바로 하자' (B-2 시험 발송 1건 → B-3 단독 수신 ON 준비)",
+  "auditBasis": "v8.68 §11.3 TG-02 (final delivery boundary must hard-block non-allowlisted recipients)",
+  "priorVerdict": "B-0/B-1 HOLD_PRODUCT_CANNOT_ENFORCE_SINGLE_RECIPIENT"
+ },
+ "baseCandidate": {
+  "commit": "75b90adb8a389ab85c08e732f7b1f7252b521613",
+  "tree": "c4c8e9601b77a91383f3beca7366418d99773ecf",
+  "canonicalApiDistManifestSha256": "85e149e91e649556bb8ff935a83e50b7084dd2122db662dfbe11527678200e2d",
+  "canonicalApiDistFiles": 198,
+  "sourceRepoCopy": "/workspace/.tmp/d03-candidate-dist-ready (read-only, untouched)",
+  "workingCopy": "/workspace/.tmp/d03-b23-allowlist-20270102/repo"
+ },
+ "implementation": {
+  "ssotModule": "artifacts/api-server/src/dart-bot/telegram.ts",
+  "envVars": {
+   "allowlistHeader": "DART_TELEGRAM_ALLOWED_CHAT_IDS",
+   "allowlistParse": "comma-separated, trimmed, empty items dropped, de-duplicated set; env present & empty => fail-closed (nobody allowed); env undefined => legacy behavior preserved (no restriction)",
+   "singleOnlyMode": "DART_TELEGRAM_ALLOWLIST_MODE=SINGLE_ONLY -> exactly 1 entry required, otherwise all delivery blocked (fail-closed)",
+   "startupGuardSwitch": "DART_CUTOVER_REQUIRE_ALLOWLIST=1 -> boot-time fail-closed exit 1 if allowlist unset/empty/0 entries, or SINGLE_ONLY with != 1 entry",
+   "existingSuppressGuardPreserved": "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=1 (checks dart_delivery_policy.suppress_telegram=true) — independent, precedence preserved",
+   "existingTransportGuardPreserved": "DART_TELEGRAM_TRANSPORT=disabled — checked before allowlist in transport layer"
+  },
+  "ssotHelpers": [
+   "parseTelegramChatAllowlist",
+   "isTelegramAllowlistSingleOnly",
+   "isCutoverTelegramAllowlistRequired",
+   "evaluateTelegramAllowlist",
+   "isChatIdAllowedByAllowlist",
+   "assertTelegramChatAllowed",
+   "auditTelegramAllowlistBlock",
+   "assertCutoverTelegramAllowlistConfigured",
+   "TelegramAllowlistBlockedError (code=DELIVERY_BLOCKED_ALLOWLIST, deliveryUnknown=false)",
+   "CutoverTelegramAllowlistError"
+  ],
+  "filesChanged": [
+   {
+    "file": "artifacts/api-server/src/dart-bot/telegram.ts",
+    "diff": "+158 -0",
+    "summary": "Allowlist SSOT block (env parsing, evaluation, hard-block error, audit log, startup assertion) + transport-layer guard inside sendSingleTelegramChunk (before mock sender and before callTelegram/fetch). Raw chat_id never logged: only 12-hex sha256 fingerprint + allowlistSize + reason."
+   },
+   {
+    "file": "artifacts/api-server/src/dart-bot/service.ts",
+    "diff": "+49 -3",
+    "summary": "Boundary 1 at runDartCycle chatId resolution (line ~11501): resolve target chat_id, evaluate allowlist, hard-block to chatId=null when blocked, audit log, DB skip_reason/event DELIVERY_BLOCKED_ALLOWLIST in both skip branches. Boundary 2 in retryTelegramChunk (line ~1619): isChatIdAllowedByAllowlist(chunk chat_id) before send -> releaseClaim + audit + TelegramAllowlistBlockedError. Pre-checks in sendTrackedTelegramMessage (before intent-row persistence), assertDispatchable (reason chat_not_in_allowlist), sendDailyDisclosureSummary (reason blocked-allowlist). suppress_telegram policy precedence unchanged."
+   },
+   {
+    "file": "artifacts/api-server/src/dart-bot/disclosure-dispatch.ts",
+    "diff": "+5 -0",
+    "summary": "New machine-readable skip reason constant SKIP_REASON_DELIVERY_BLOCKED_ALLOWLIST = \"DELIVERY_BLOCKED_ALLOWLIST\"."
+   },
+   {
+    "file": "artifacts/api-server/src/dart-bot/cli-collector.ts",
+    "diff": "+3 -0",
+    "summary": "CLI direct send path pre-check via assertTelegramChatAllowed(chatId, 'cli_direct') before send (in addition to transport guard)."
+   },
+   {
+    "file": "artifacts/api-server/src/index.ts",
+    "diff": "+18 -0",
+    "summary": "Startup guard: when DART_CUTOVER_REQUIRE_ALLOWLIST=1, assertCutoverTelegramAllowlistConfigured() -> logs 'Limited cutover startup: Telegram chat allowlist verified' or process.exit(1) fail-closed. Runs independently of the existing suppression guard."
+   },
+   {
+    "file": "artifacts/api-server/test/d03-pcs-tg02-allowlist-guard.test.mjs",
+    "diff": "+566 -0 (new)",
+    "summary": "16 new TG-02 tests covering allowed/blocked send (0 mock-sender calls, 0 fetch), empty allowlist fail-closed, SINGLE_ONLY, startup guard, error has no raw chat_id, transport-disabled precedence, chunk retry boundary, tracked message precheck (0 intent rows), dispatch precheck/cycle boundary, suppress_telegram precedence, source-wiring contract."
+   }
+  ],
+  "siblingSendPathGrep": {
+   "query": "grep -rnE 'sendMessage|sendDocument|sendPhoto|sendMediaGroup|api\\.telegram|callTelegram' artifacts lib scripts (src, excluding dist/tests)",
+   "apiTelegramOrgHits": [
+    "artifacts/api-server/src/dart-bot/telegram.ts (single fetch inside callTelegram)"
+   ],
+   "sendDocumentOrPhotoHits": 0,
+   "callTelegramCallers": [
+    "sendSingleTelegramChunk -> sendMessage (deliverySensitive=true)",
+    "getTelegramUpdates -> getUpdates (polling, not a delivery)"
+   ],
+   "sendEntryPointsAllCovered": [
+    "sendSingleTelegramChunk (last boundary before mock sender/fetch) — covers sendTelegramMessage + sendTelegramChunk",
+    "sendTelegramMessage callers: service.ts (command replies, test flow), lib/admin-auth.ts (admin auth code), routes/admin/operations.ts (admin telegram test) — all reach sendSingleTelegramChunk",
+    "sendTelegramChunk callers: service.ts retryTelegramChunk (explicit boundary 2), sendMissingDigestChunks, sendMissingTelegramChunks — all reach sendSingleTelegramChunk",
+    "sendTrackedTelegramMessage callers: runDartCycle (boundary 1), dispatchStoredDisclosure/assertDispatchable, sendDailyDisclosureSummary, cli-collector — all pre-checked + transport guard"
+   ],
+   "notes": "settings-store.ts only resolves/copies chat id from env; it performs no Telegram API call. cli-collector.ts guarded + transport guard."
+  },
+  "blockingBehaviour": {
+   "errorCode": "DELIVERY_BLOCKED_ALLOWLIST",
+   "deliveryUnknown": false,
+   "externalTelegramApiCallsOnBlock": 0,
+   "mockSenderCallsOnBlock": 0,
+   "dbMarker": "dart_disclosures.skip_reason = 'DELIVERY_BLOCKED_ALLOWLIST' + dart_events skipped reason (cycle boundary)",
+   "auditLogFields": [
+    "area=telegram_allowlist",
+    "boundary",
+    "allowlistReason",
+    "allowlistSize",
+    "singleOnly",
+    "chatIdFingerprint (sha256 first 12 hex)",
+    "(no raw chat_id, no allowlist values)",
+    "message='Telegram delivery hard-blocked by chat allowlist (no network call)'"
+   ]
+  }
+ },
+ "build": {
+  "typecheck": {
+   "libs": "tsc -b lib/db lib/api-zod lib/api-client-react rc=0",
+   "api": "tsc -p artifacts/api-server/tsconfig.json --noEmit rc=0",
+   "admin": "tsc -p artifacts/dart-admin/tsconfig.json --noEmit rc=0"
+  },
+  "apiDistBuild": {
+   "command": "cd artifacts/api-server && GIT_COMMIT=d03-tg02-r1 node ./build.mjs",
+   "rc": 0,
+   "stamp": "version=20270102-1131 commit=d03-tg02-r1 buildTime=2027-01-02T11:31:51+09:00",
+   "distRoot": "/workspace/.tmp/d03-b23-allowlist-20270102/repo/artifacts/api-server/dist",
+   "fileCount": 198,
+   "manifestSha256": "612053b8bbd2cd7718d3931e3d6bbaa82945ce7c8051e16b9728d40c332dc05d",
+   "distinctFromCanonical": true,
+   "canonicalManifestSha256": "85e149e91e649556bb8ff935a83e50b7084dd2122db662dfbe11527678200e2d",
+   "guardStringFileCounts": {
+    "DART_TELEGRAM_ALLOWED_CHAT_IDS": 12,
+    "DART_TELEGRAM_ALLOWLIST_MODE": 12,
+    "DART_CUTOVER_REQUIRE_ALLOWLIST": 8,
+    "assertCutoverTelegramAllowlistConfigured": 8,
+    "DELIVERY_BLOCKED_ALLOWLIST": 21,
+    "isChatIdAllowedByAllowlist": 19,
+    "evaluateTelegramAllowlist": 19,
+    "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM": 22
+   },
+   "keyFileHashes": {
+    "index.mjs": "7c48ef3294d7467e6426c4dfb1d7ccb3febfcdfbf002989a4cc2ab1bba3333a7",
+    "app.mjs": "735c6833220ac421ce9ac74415dc6357b55f95e4e8e8ee07c7295e805ec1a7c6",
+    "dart-bot/service.mjs": "d67dfe74b119ce5f5e648b09b45a5bdaddf3ed5df592b2f90bbd07e36218c148",
+    "dart-bot/telegram.mjs": "130115293cc84a4fa4d65a9d81b2a8ec4c8006c52bde893bdff75459c5d0c8d7",
+    "dart-bot/disclosure-dispatch.mjs": "c48028dd8b6b55b461d906a7348b387a7c544b05e26e331d81a248aecb3fb0ac",
+    "dart-bot/cli-collector.mjs": "87bacd8675c7324a06b35f26dff0f9113a895e6e05e43508b1da7fcf65d54397"
+   },
+   "note": "Admin dist unchanged (not rebuilt); Track C migration unchanged (24cd9e94…)."
+  }
+ },
+ "tests": {
+  "method": "Isolated per-run ephemeral PostgreSQL 18.7 cluster (loopback free port, fresh directory, owned by isolated non-persistent role; disposed after run; disposed=True), schema tests/fixtures/local-db-schema.sql + migration 2027-01-01-d03-v856-track-c-idempotency.sql, policy suppress_telegram=false for harness, NODE_ENV=test, test telegram transport mock (no external fetch allowed — test process replaces global fetch with fail-fast guard).",
+  "newTests": {
+   "file": "artifacts/api-server/test/d03-pcs-tg02-allowlist-guard.test.mjs",
+   "total": 16,
+   "pass": 16,
+   "fail": 0
+  },
+  "keyTargetedSingleFileRuns": {
+   "d03-pcs-b01-event-binding (PCS-E01~E08)": {
+    "tests": 8,
+    "pass": 8,
+    "fail": 0
+   },
+   "d03-pcs-op01-suppression-default (PCS-OP01)": {
+    "tests": 2,
+    "pass": 2,
+    "fail": 0
+   },
+   "track-c-idempotency": {
+    "tests": 7,
+    "pass": 7,
+    "fail": 0
+   },
+   "d03-pcs-tg02-allowlist-guard": {
+    "tests": 16,
+    "pass": 16,
+    "fail": 0
+   }
+  },
+  "apiTargetedSuite": {
+   "files": 33,
+   "tests": 279,
+   "pass": 279,
+   "fail": 0,
+   "durationMs": 18026,
+   "includes": "B-0 API_TARGETED 32 files + new TG-02 test file",
+   "disposed": true
+  },
+  "r17gDesignatedSuite": {
+   "files": 27,
+   "tests": 417,
+   "pass": 417,
+   "fail": 0,
+   "durationMs": 16553,
+   "disposed": true
+  },
+  "notes": [
+   "During one intermediate test run (before fixing test-side mock wiring), TG02-12 retry test exercised the service bundle's own Telegram sender copy (not the telegram.mjs mock) and sent one request to https://api.telegram.org with the dummy test token; Telegram answered 401 Unauthorized. No message was delivered, no real chat id involved. Test mocks were fixed (service bundle sender mock) and global fetch fail-fast guard installed; final 16/16 run made 0 external requests."
+  ]
+ },
+ "safetyBoundariesRespected": {
+  "productionVmChanges": 0,
+  "productionServiceRestarts": 0,
+  "telegramRealSends": 0,
+  "rhk103DartPushes": 0,
+  "rhk103DARTDashPushes": 0,
+  "realChatIdHardcodedOrLogged": 0,
+  "dartSourceRepoUntouched": "HEAD 2d06f5234018261301610ca72474a69fda299223; only pre-existing untracked BLOCKED.md + reports/",
+  "canonicalCandidateUntouched": "API dist manifest 85e149e9… (198 files) re-verified after work"
+ },
+ "b2Preparation": {
+  "note": "Procedure draft only — NOT executed. Real chat_id value must be sourced on-host at execution time and never printed/logged; commands below show key names only.",
+  "prerequisites": [
+   "HK approval for B-2 window recorded before any VM action",
+   "Fresh controlled stop + consistent pg_dump backup + gzip -t (as B-1)",
+   "New release tree built from /workspace/.tmp/d03-b23-allowlist-20270102/repo artifacts/api-server/dist (manifest 612053b8…) — API dist only changed; admin dist same as B-1",
+   "Egress allowlist drop-in updated to allow resolved Telegram API IPv4 (execution-time resolution) in addition to approved DART IPv4 + VCN DNS; keep IPAddressDeny=any and all other denies",
+   "Service user owns dart_delivery_policy (dart_app) — B1-INC-01 lesson"
+  ],
+  "steps": [
+   "1. Preflight read-only: service state, current release, drop-in SHAs, backup age, disk, policy row value, count of chat ids in settings sources == 1 (count only; never print value). Abort on unexplained change.",
+   "2. Controlled stop dart-monitor; verify inactive/MainPID 0/no listeners/no auto-restart.",
+   "3. Fresh pg_dump backup + gzip -t + SHA-256 record; preserve existing release and drop-ins.",
+   "4. Deploy new release directory containing API dist manifest 612053b8bbd2cd7718d3931e3d6bbaa82945ce7c8051e16b9728d40c332dc05d (198 files); verify manifest on VM BEFORE switching current symlink; keep previous release.",
+   "5. Write root-only (0600) systemd drop-in zz-b2-allowlist.conf with [Service] Environment lines: Environment=\"DART_TELEGRAM_ALLOWED_CHAT_IDS=<HK single chat_id read on-host, not echoed>\" ; Environment=\"DART_TELEGRAM_ALLOWLIST_MODE=SINGLE_ONLY\" ; Environment=\"DART_CUTOVER_REQUIRE_ALLOWLIST=1\". Use printf from a variable obtained via psql -tA into a subshell; never echo the value; do not enable shell xtrace. Verify with systemctl show that keys exist and allowlist count == 1 (do not dump the full Environment value to logs/evidence — hash or count only).",
+   "6. Keep DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=1 and suppress_telegram=true for first boot. systemctl daemon-reload; start dart-monitor. Pass criteria: active/running, healthz 200, journal shows BOTH 'Limited cutover startup: Telegram suppression verified (suppress_telegram=true)' AND 'Limited cutover startup: Telegram chat allowlist verified' (allowlistSize=1, singleOnly=true). Any missing/blocked log or exit 1 => stop, restore previous release, report.",
+   "7. Pre-flip guard verification: keep suppress_telegram=true; confirm from journal/startup logs that allowlist guard is active. Then update the suppression-guard drop-in to DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=0 (or remove key) + daemon-reload WITHOUT restarting yet; prepare rollback.",
+   "8. B-2 single test send (1 message): set DB UPDATE public.dart_delivery_policy SET suppress_telegram=false, updated_at=now() WHERE id=1 (verify row id=1 false; owner dart_app). Trigger exactly one test message via admin POST /admin/telegram/test (or one approved /test flow) — destination must equal the single allowlisted chat_id. Verify exactly +1 Telegram send in app/journal logs; confirm no allowlist block log occurred; confirm no other recipient path executed. If any block log appears or send fails, immediately set suppress_telegram=true again and stop.",
+   "9. Post-check: healthz 200, service active, policy row false (only if B-2 succeeded), chunk/send evidence unchanged except the 1 test message, egress unchanged, no delivery_unknown/failed spike. For B-3 (remaining ON): re-run same verification with policy false and confirm suppression-guard drop-in no longer set (so restart does not fail-closed) while DART_CUTOVER_REQUIRE_ALLOWLIST=1 + SINGLE_ONLY allowlist remain; keep rollback = set policy true + controlled stop + restore previous release.",
+   "10. Rollback at any point: systemctl stop dart-monitor; restore policy suppress_telegram=true; restore previous release symlink + previous drop-ins; daemon-reload; keep egress deny; report. Never destructive DDL rollback."
+  ],
+  "verificationLogStrings": [
+   "Limited cutover startup: Telegram suppression verified (suppress_telegram=true)",
+   "Limited cutover startup: Telegram chat allowlist verified",
+   "Telegram delivery hard-blocked by chat allowlist (no network call)"
+  ]
+ },
+ "artifacts": {
+  "workingRepo": "/workspace/.tmp/d03-b23-allowlist-20270102/repo",
+  "newApiDist": "/workspace/.tmp/d03-b23-allowlist-20270102/repo/artifacts/api-server/dist",
+  "newApiDistManifestSha256": "612053b8bbd2cd7718d3931e3d6bbaa82945ce7c8051e16b9728d40c332dc05d",
+  "canonicalApiDistManifestSha256": "85e149e91e649556bb8ff935a83e50b7084dd2122db662dfbe11527678200e2d",
+  "logs": "/workspace/.tmp/d03-b23-allowlist-20270102/logs",
+  "resultJson": "/workspace/downloads/d03-tg02-allowlist-guard-result-20270102.json",
+  "summaryMd": "/workspace/downloads/d03-tg02-allowlist-guard-summary-20270102.md"
+ }
+}

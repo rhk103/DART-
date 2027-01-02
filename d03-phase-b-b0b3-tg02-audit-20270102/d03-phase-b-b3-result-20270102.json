@@ -1,0 +1,458 @@
+{
+ "schema": "d03-phase-b-b3-result-v1",
+ "generatedAtUtc": "2027-01-02T03:26:47Z",
+ "task": "D-03 PHASE-B B-3 — single-recipient live delivery ON (suppress_telegram=false 유지), allowlist guard kept enforced",
+ "authorization": {
+  "userInstruction": "HK #187076 — '① 잘 왔어요! B-3(단독 수신 실가동 ON 유지) 바로 켜기 (추천)' (텔레그램 테스트 메시지 1건 실수신 본인 확인 완료)",
+  "scope": "Turn Telegram live delivery ON: zz-b1-cutover-guard.conf DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM 1->0 + daemon-reload, dart_delivery_policy id=1 suppress_telegram=false, controlled restart, post verification. Allowlist guard (SINGLE_ONLY / REQUIRE_ALLOWLIST=1) untouched and enforced.",
+  "auditBasis": "v8.68 §11.3 TG-02 (final delivery boundary single-recipient allowlist hard block); B-2 verdict PASS with allowlist guard deployed and 1 real test message verified"
+ },
+ "boundaries": {
+  "rhk103_dart_writes": 0,
+  "rhk103_DART_writes": 0,
+  "iaas_osval_01_contact": 0,
+  "chatIdValuePrintedAnywhere": false,
+  "chatIdEvidencePolicy": "no raw chat_id in stdout/journal/JSON/deliverables; only fingerprint (sha256 first 12) + counts; allowlist drop-in sha omitted from deliverables",
+  "allowlistGuardDisabled": false,
+  "telegramMessagesSentByThisTask": 0,
+  "autoResendOfSuppressedOrDeliveryUnknown": 0,
+  "manualDbWrites": [
+   "public.dart_delivery_policy id=1 suppress_telegram true->false (1 row, updated_at=now())"
+  ]
+ },
+ "canonicalFingerprints": {
+  "releaseDir": "/opt/dart-monitor/releases/75b90adb-tg02-allowlist-20270102",
+  "apiDistManifestSha256": "612053b8bbd2cd7718d3931e3d6bbaa82945ce7c8051e16b9728d40c332dc05d",
+  "buildStamp": {
+   "version": "20270102-1131",
+   "commit": "d03-tg02-r1",
+   "buildTime": "2027-01-02T11:31:51+09:00"
+  },
+  "unitSha256": "96c9017e7d4fe1a20a8c38ae7d6a0e9cd091b41c1e425930dd44f39a85d43c11",
+  "dropinSha256": {
+   "10-postgres.conf": "831af6f7737c8a0d013750c489993fde07e219caccaf89c0856038f3bee14a2b",
+   "ipv4.conf": "a2968a754284ac881449c4b7b3a77ff0191dca6a9e20a5558536fdeee0595bcf",
+   "power-map.conf": "728014dd425b76a0c209a56d93ca302c905688e2701c7f3187855d9be55d8368",
+   "zz-b1-cutover-guard.conf.before": "ab23691d9bf2034449ec93a2d5601750bb1c241ebc7e5ca2110962041fc779c8",
+   "zz-b1-cutover-guard.conf.after": "348b8ae1d04cb7bcf83fac57b29b8f13db8fd8e80c374826ce17dbd030a55e6a",
+   "zz-b1-egress-deny.conf": "6cbb8f07f7b22d70beda6fc9ef56d67568ca5d8d25411b16af71a21f96b42cd5",
+   "zz-b2-allowlist.conf": "mode 600 root:root 344B keys=3 (sha intentionally omitted: contains allowlist value)"
+  },
+  "egressEffective": {
+   "deny": "IPv6 전체(::/0)+IPv4 전체(/0)",
+   "allowEntryCount": 6,
+   "allowSetSha16": "97f6c663dcb07f52"
+  },
+  "recipientUnionCount": 1,
+  "recipientUnionFp12": "11f66e171d7c"
+ },
+ "steps": [
+  {
+   "step": 1,
+   "name": "사전 상태 읽기 전용 확인",
+   "result": "PASS",
+   "observedAtUtc": "2027-01-02T03:09:16Z",
+   "measured": {
+    "service": "active/running/enabled · MainPID 1329901 · ExecMainStart 2027-01-02 02:54:30 GMT · NRestarts 0 · Restart=always",
+    "currentRelease": "75b90adb-tg02-allowlist-20270102",
+    "healthz": {
+     "http": 200,
+     "version": "20270102-1131",
+     "commit": "d03-tg02-r1",
+     "buildTime": "2027-01-02T11:31:51+09:00"
+    },
+    "policy": {
+     "id": 1,
+     "suppress_telegram": true,
+     "updatedAt": "2027-01-02 02:56:24",
+     "owner": "dart_app",
+     "rowcount": 1
+    },
+    "dropins": {
+     "10-postgres.conf": "sha 831af6f7… mode 644",
+     "ipv4.conf": "sha a2968a75… mode 644",
+     "power-map.conf": "sha 728014dd… mode 644",
+     "zz-b1-cutover-guard.conf": "sha ab23691d… mode 644 root:root 148B — content: Environment=DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=1",
+     "zz-b1-egress-deny.conf": "sha 6cbb8f07… mode 644",
+     "zz-b2-allowlist.conf": "mode 600 root:root 344B · keys DART_TELEGRAM_ALLOWED_CHAT_IDS(1 entry)/DART_TELEGRAM_ALLOWLIST_MODE=SINGLE_ONLY/DART_CUTOVER_REQUIRE_ALLOWLIST=1 · single_only=1 require_allowlist_1=1 entries=1 (sha/value omitted)"
+    },
+    "procEnv": {
+     "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM": "1",
+     "DART_CUTOVER_REQUIRE_ALLOWLIST": "1",
+     "DART_TELEGRAM_ALLOWLIST_MODE": "SINGLE_ONLY",
+     "allowlistEntries": 1,
+     "allowlistFp12": "11f66e171d7c",
+     "DART_TELEGRAM_TRANSPORT": "absent"
+    },
+    "egress": {
+     "denyEffective": "IPv6 전체(::/0)+IPv4 전체(/0)",
+     "allowEntryCount": 6,
+     "allowSetSha16": "97f6c663dcb07f52"
+    },
+    "schedule": {
+     "enabled": true,
+     "summaryTime": "21:00",
+     "weekdaysOnly": false,
+     "summaryEnabled": true,
+     "collectionTimes": [
+      "15:40",
+      "20:10"
+     ]
+    },
+    "baselineDb": {
+     "tables": 55,
+     "disclosures": 17702,
+     "disclosureStatus": "quarantined:17,sent:2013,skipped:15672",
+     "chunks": 2762,
+     "chunksMaxId": 3416,
+     "chunkAttemptsSum": 2790,
+     "chunkStatus": "resolved:51,sent:2711",
+     "chunkMaxCreated": "2026-12-31 12:00:01",
+     "digestRuns": "preview:2,sent:62",
+     "recoveryQueue": "exhausted:312,recovered:185",
+     "collectionRuns": 9963,
+     "collectionRunsLast": "2027-01-02 02:03:12",
+     "pollIncidents": 1343,
+     "pollIncidentsMaxId": 1364,
+     "pollLatestRecoveredAt": "2027-01-02 02:55:23",
+     "events": 47966,
+     "eventsMaxId": 2339136,
+     "adminSessions": {
+      "total": 76,
+      "active": 0
+     },
+     "botSettingsLastSent": "2026-12-31 12:00:01"
+    },
+    "backupLatest": {
+     "file": "dart-20270102T025204Z-b2-precutover.sql.gz",
+     "bytes": 80304005,
+     "gzip": "OK",
+     "count": 10
+    },
+    "disk": {
+     "totalBytes": 31608274944,
+     "usedBytes": 20560732160,
+     "availBytes": 11047542784,
+     "usePct": "66%"
+    },
+    "d03LeftoversRuntime": 0
+   }
+  },
+  {
+   "step": 2,
+   "name": "zz-b1-cutover-guard.conf 백업 + DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM 1→0 + daemon-reload",
+   "result": "PASS",
+   "observedAtUtc": "2027-01-02T03:09:50Z",
+   "measured": {
+    "path": "/etc/systemd/system/dart-monitor.service.d/zz-b1-cutover-guard.conf",
+    "shaBefore": "ab23691d9bf2034449ec93a2d5601750bb1c241ebc7e5ca2110962041fc779c8",
+    "shaAfter": "348b8ae1d04cb7bcf83fac57b29b8f13db8fd8e80c374826ce17dbd030a55e6a",
+    "modeAfter": "644 root:root",
+    "bytesAfter": 333,
+    "checkBefore": "정확히 1개 라인 Environment=DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=1 매칭 확인 후 치환(edit_rc 0)",
+    "checkAfter": "Environment=DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=0 1개 · =1 0개",
+    "backupOnVm": "$HOME/d03-b3-evidence-20270102T030950Z/zz-b1-cutover-guard.conf.orig (0700 dir, opc) — sha 일치(cmp ok), .new 사본·dart-monitor.service.orig(sha 96c9017e…) 동봉",
+    "daemonReloadRc": 0,
+    "effectiveEnvAfterReload": {
+     "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=0": 1,
+     "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=1": 0,
+     "DART_CUTOVER_REQUIRE_ALLOWLIST=1": 1,
+     "DART_TELEGRAM_ALLOWLIST_MODE=SINGLE_ONLY": 1,
+     "DART_TELEGRAM_ALLOWED_CHAT_IDS present": 1
+    },
+    "allowlistDropinUntouched": {
+     "mode": "600",
+     "owner": "root:root",
+     "bytes": 344,
+     "single_only": 1,
+     "require_allowlist_1": 1,
+     "entries": 1
+    },
+    "unitShaUnchanged": "96c9017e7d4fe1a20a8c38ae7d6a0e9cd091b41c1e425930dd44f39a85d43c11",
+    "serviceStateDuringEdit": "active/running MainPID 1329901 (no restart yet at this step)"
+   }
+  },
+  {
+   "step": 3,
+   "name": "dart_delivery_policy id=1 suppress_telegram=false 전환",
+   "result": "PASS",
+   "observedAtUtc": "2027-01-02T03:10:00Z",
+   "measured": {
+    "owner": "dart_app",
+    "rowcountBefore": 1,
+    "before": "id=1,suppress=true,updated=2027-01-02 02:56:24",
+    "sql": "BEGIN; UPDATE public.dart_delivery_policy SET suppress_telegram=false, updated_at=now() WHERE id=1; COMMIT;",
+    "updateResult": "UPDATE 1",
+    "updateRc": 0,
+    "after": "id=1,suppress=false,updated=2027-01-02 03:10:00",
+    "rowsSuppressFalse": 1,
+    "rowsSuppressTrue": 0
+   }
+  },
+  {
+   "step": 4,
+   "name": "통제된 재기동 + allowlist 기동 가드 로그 확인",
+   "result": "PASS",
+   "observedAtUtc": "2027-01-02T03:10:20Z",
+   "measured": {
+    "restartRequestedAtUtc": "2027-01-02T03:10:20Z",
+    "restartRc": 0,
+    "state": "active/running",
+    "mainPid": 1336344,
+    "execMainStart": "Sat 2027-01-02 03:10:21 GMT",
+    "nRestarts": 0,
+    "healthz": {
+     "http": 200,
+     "version": "20270102-1131",
+     "commit": "d03-tg02-r1",
+     "buildTime": "2027-01-02T11:31:51+09:00"
+    },
+    "procCwd": "/opt/dart-monitor/releases/75b90adb-tg02-allowlist-20270102",
+    "guardLogs": {
+     "allowlistVerified": {
+      "count": 1,
+      "line": "{\"level\":30,\"area\":\"telegram_allowlist\",\"allowlistSize\":1,\"singleOnly\":true,\"msg\":\"Limited cutover startup: Telegram chat allowlist verified\"}"
+     },
+     "suppressionVerified": {
+      "count": 0,
+      "note": "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=0으로 이 가드는 설계상 비활성 (재기동 시 suppress=false 상태 허용)"
+     },
+     "startupBlocked": {
+      "count": 0
+     }
+    },
+    "procEnv": {
+     "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM": "0",
+     "DART_CUTOVER_REQUIRE_ALLOWLIST": "1",
+     "DART_TELEGRAM_ALLOWLIST_MODE": "SINGLE_ONLY",
+     "allowlistEntries": 1,
+     "allowlistFp12": "11f66e171d7c",
+     "DART_TELEGRAM_TRANSPORT": "absent"
+    },
+    "dropinGuardSha": "348b8ae1d04cb7bcf83fac57b29b8f13db8fd8e80c374826ce17dbd030a55e6a",
+    "allowlistDropinMeta": "600 root:root 344B (unchanged)",
+    "egress": {
+     "allowEntryCount": 6,
+     "allowSetSha16": "97f6c663dcb07f52"
+    },
+    "policyNow": "id=1,suppress=false,updated=2027-01-02 03:10:00",
+    "rollbackTriggered": false
+   }
+  },
+  {
+   "step": 5,
+   "name": "사후 확인 (T+1분, T+15분 2회차 realtime-poll, 최종)",
+   "result": "PASS",
+   "observedAtUtc": "2027-01-02T03:26:15Z",
+   "measured": {
+    "snapshots": [
+     "2027-01-02T03:10:56Z",
+     "2027-01-02T03:26:04Z",
+     "2027-01-02T03:26:15Z"
+    ],
+    "service": "active/running/enabled · MainPID 1336344 · ExecMainStart 2027-01-02 03:10:21 GMT · NRestarts 0",
+    "currentRelease": "75b90adb-tg02-allowlist-20270102",
+    "healthz": {
+     "http": 200,
+     "version": "20270102-1131",
+     "commit": "d03-tg02-r1"
+    },
+    "adminUnauth": {
+     "postTelegramTestWithoutSession": "401 (https Origin) — 핸들러 진입 전 거부, 발송 0",
+     "note": "T+1분 스냅샷에서 기동 직후 부하로 curl 000 타임아웃 1회 있었으나 재확인 401/403·SPA 200 정상"
+    },
+    "spa": 200,
+    "listening3000": 1,
+    "policy": "id=1 suppress=false updated=2027-01-02 03:10:00 · rows_suppress_false=1",
+    "procEnv": {
+     "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM": "0",
+     "DART_CUTOVER_REQUIRE_ALLOWLIST": "1",
+     "DART_TELEGRAM_ALLOWLIST_MODE": "SINGLE_ONLY",
+     "allowlistEntries": 1,
+     "allowlistFp12": "11f66e171d7c"
+    },
+    "dropinsAfter": {
+     "10-postgres.conf": "831af6f7…",
+     "ipv4.conf": "a2968a75…",
+     "power-map.conf": "728014dd…",
+     "zz-b1-cutover-guard.conf": "348b8ae1… mode 644",
+     "zz-b1-egress-deny.conf": "6cbb8f07…",
+     "zz-b2-allowlist.conf": "mode 600 root:root 344B single_only=1 require_allowlist_1=1 entries=1 (sha omitted)"
+    },
+    "egressEffective": {
+     "deny": "IPv6 전체(::/0)+IPv4 전체(/0)",
+     "allowCount": 6,
+     "allowSetSha16": "97f6c663dcb07f52"
+    },
+    "chunksBefore": {
+     "count": 2762,
+     "maxId": 3416,
+     "attempts": 2790,
+     "status": "resolved:51,sent:2711"
+    },
+    "chunksAfter": {
+     "count": 2762,
+     "maxId": 3416,
+     "attempts": 2790,
+     "status": "resolved:51,sent:2711",
+     "newSinceRestart": 0,
+     "unchanged": true
+    },
+    "disclosuresBefore": {
+     "count": 17702,
+     "status": "quarantined:17,sent:2013,skipped:15672"
+    },
+    "disclosuresAfter": {
+     "count": 17702,
+     "status": "quarantined:17,sent:2013,skipped:15672",
+     "newSinceRestart": 0,
+     "unchanged": true
+    },
+    "eventsBefore": {
+     "count": 47966,
+     "maxId": 2339136
+    },
+    "eventsAfter": {
+     "count": 47967,
+     "maxId": 2339137,
+     "newSinceRestart": 1,
+     "newRows": [
+      {
+       "id": 2339137,
+       "at": "2027-01-02 03:16:11",
+       "event_type": "capital_ledger_batch",
+       "status": "ok",
+       "note": "원장 자동 유지보수(자금조달 원장 배치) — Telegram 발송 아님"
+      }
+     ],
+     "note": "직전 2339136(03:00:21, capital_ledger_batch)은 B-2 기동 직후 배치 이벤트"
+    },
+    "recoveryQueue": "exhausted:312,recovered:185",
+    "digestRuns": "preview:2,sent:62",
+    "collectionRuns": {
+     "count": 9963,
+     "lastStartedAt": "2027-01-02 02:03:12"
+    },
+    "pollIncidents": {
+     "count": 1343,
+     "maxId": 1364,
+     "sinceRestart": 0,
+     "latestRecoveredAt": "2027-01-02 02:55:23"
+    },
+    "adminSessions": {
+     "total": 76,
+     "active": 0
+    },
+    "botSettingsLastSent": "2026-12-31 12:00:01",
+    "backupsCount": 10,
+    "disk": {
+     "totalBytes": 31608274944,
+     "usedBytes": 20565880832,
+     "availBytes": 11042394112,
+     "usePct": "66%"
+    },
+    "realtimePoller": {
+     "initLogAt": "2027-01-02T03:10:41Z",
+     "intervalWeekdayMs": 60000,
+     "intervalWeekendMs": 900000,
+     "cyclesComplete": 2,
+     "cycleTimesUtc": [
+      "2027-01-02T03:10:52Z",
+      "2027-01-02T03:25:52Z"
+     ],
+     "lastCycle": "reason=realtime-poll date=2027-01-02 responseCount=0 found=0 selected=0 deferred=0 processed=0 excluded=0 sent=0 skipped=0 failed=0",
+     "note": "주말(weekdaysOnly=false) 간격 15분(900000ms)로 2회 연속 정상 완료"
+    },
+    "schedule": {
+     "enabled": true,
+     "summaryTime": "21:00",
+     "weekdaysOnly": false,
+     "summaryEnabled": true,
+     "collectionTimes": [
+      "15:40",
+      "20:10"
+     ],
+     "note": "토요일인 오늘 15:40/20:10 KST 정기 수집, 21:00 요약이 예정대로 동작 예정. 새 공시가 조건에 맞으면 그때 첫 실발송 발생 가능"
+    },
+    "telegramWebhookInfo": {
+     "ok": true,
+     "urlSet": false,
+     "pendingUpdateCount": 0,
+     "lastError": null
+    },
+    "journalTotalsSinceRestart": {
+     "allowlistVerified": 1,
+     "suppressionVerified": 0,
+     "startupBlocked": 0,
+     "allowlistHardBlock": 0,
+     "allowlistBlockedOther": 0,
+     "telegramPollingFailed": 0,
+     "level50": 0,
+     "level60": 0,
+     "level40": 6,
+     "level40Note": "기존 비치명 경고만: Korean holiday calendar refresh failed 2건(egress 차단 호스트, B-1/B-2 동일) + capital_ledger correction_label_maintenance 4건(데이터 경고, B-1 로그 동일) — Telegram/가드 무관",
+     "telegramChunkSent": 0,
+     "telegramChunkSendFailed": 0,
+     "policySuppressed": 0,
+     "pollerInit": 1,
+     "cycleComplete": 2
+    },
+    "firstRealSendObservedSinceSwitch": false,
+    "firstRealSendNote": "전환 후 신규 매칭 공시가 없어 아직 실발송 없음(정상). realtime-poll 2회차까지 responseCount 0. 오늘 15:40/20:10 KST 정기 수집 또는 다음 realtime-poll에서 새 공시가 조건에 맞으면 단일 수신자(allowlist 1명)로 자동 발송된다."
+   }
+  }
+ ],
+ "verdict": {
+  "overall": "PASS",
+  "B3_liveOnTransition": "PASS",
+  "allowlistGuardEnforced": true,
+  "suppressTelegram": false,
+  "realtimePollCyclesObserved": 2,
+  "firstRealSendObserved": false
+ },
+ "postB3State": {
+  "suppress_telegram": false,
+  "updatedAt": "2027-01-02 03:10:00",
+  "mainPid": 1336344,
+  "note": "단독 수신 실가동 ON 유지 상태. allowlist 가드(SINGLE_ONLY·REQUIRE_ALLOWLIST=1·단일 chat_id)와 이그레스 Telegram 허용은 그대로 유지. suppression 기동 가드 env만 0으로 전환.",
+  "allowlistGuardActive": true,
+  "egressTelegramAllowed": true,
+  "suppressionStartupGuard": "disabled by design (DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=0)"
+ },
+ "risksAndNotes": [
+  "api.telegram.org IPv4 /32는 2027-01-02T02:54Z 해석 시점 스냅샷 — Telegram DNS IP 회전 시 재해석·드롭인 갱신 필요(현재는 fail-closed 차단으로 드러남)",
+  "schedule.weekdaysOnly=false → 오늘(토요일)도 15:40/20:10 KST 정기 수집·21:00 요약·15분 realtime-poll 동작. 전환 즉시 새 공시가 조건에 맞으면 실발송이 일어날 수 있음(현재까지 발송 0)",
+  "zz-b1-cutover-guard.conf의 suppression 가드는 0으로 비활성 — 정책을 true로 되돌릴 때는 env도 1로 원복 필요(원본은 VM 증거 디렉터리에 보존)"
+ ],
+ "incidents": [
+  {
+   "id": "B3-NOTE-01",
+   "severity": "info",
+   "text": "사후 확인용 무인증 POST /api/admin/telegram/test 1회는 401(또는 Origin 불일치 시 403)로 핸들러 진입 전 거부되어 발송 0. T+1분 스냅샷에서 기동 직후 부하로 해당 curl이 000 타임아웃 1회 있었으나 곧 정상(재확인 401, SPA 200)."
+  },
+  {
+   "id": "B3-NOTE-02",
+   "severity": "info",
+   "text": "기동 후 level 40 경고 6건은 모두 기존 비치명 경고: Korean holiday calendar refresh failed 2건(egress 차단 외부 호스트 타임아웃, B-1/B-2 동일) + capital_ledger correction_label_maintenance 4건(자금조달 원장 데이터 경고, B-1 로그 동일). level 50/60은 0건."
+  },
+  {
+   "id": "B3-NOTE-03",
+   "severity": "info",
+   "text": "dart_events +1건(id 2339137, 03:16:11, capital_ledger_batch/ok)은 원장 자동 유지보수 배치 이벤트이며 Telegram 발송/실패 이벤트가 아님."
+  },
+  {
+   "id": "B3-NOTE-04",
+   "severity": "info",
+   "text": "suppression 기동 가드는 env 0으로 비활성(승인된 B-3 절차). allowlist 기동·전송 경계 가드는 유지되어 재기동 시에도 allowlist 검증 로그 1회 출력."
+  }
+ ],
+ "artifacts": {
+  "resultJson": "/workspace/downloads/d03-phase-b-b3-result-20270102.json",
+  "summaryMd": "/workspace/downloads/d03-phase-b-b3-summary-20270102.md",
+  "sensitiveScan": "/workspace/downloads/d03-phase-b-b3-sensitive-scan-20270102.json",
+  "pass0Hits": "/workspace/downloads/d03-phase-b-b3-PASS_0_HITS.txt",
+  "sha256sums": "/workspace/downloads/d03-phase-b-b3-SHA256SUMS.txt",
+  "workdir": "/workspace/.tmp/d03-phase-b-b3-20270102/",
+  "vmEvidenceDir": "$HOME/d03-b3-evidence-20270102T030950Z (0700, opc) — zz-b1-cutover-guard.conf.orig(ab23691d…), .new(348b8ae1…), dart-monitor.service.orig(96c9017e…)"
+ }
+}

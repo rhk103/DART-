@@ -1,0 +1,544 @@
+{
+ "schema": "d03-phase-b-b0b3-tg02-audit-case-manifest-v1",
+ "generatedAt": "2027-01-02T21:47:16+09:00",
+ "case": "D03-LIMITED-CUTOVER-WINDOW-01 / PHASE-B B-0~B-3 + TG-02 single-recipient allowlist final-delivery-boundary guard + DB stored-document scale & 990-sample offline reparse diff — post-audit package published on HK instruction #187288 ('d03 감사받을것도 그냥 지금 주라')",
+ "packageFolder": "d03-phase-b-b0b3-tg02-audit-20270102",
+ "boundary": {
+  "productRepoWrites": 0,
+  "publicAuditRepoWrites": 1,
+  "pushPerformed": true,
+  "pushTarget": "rhk103/DART- (audit-only public repository) main, NEW folder only (+A / 0 M / 0 D)",
+  "iaasOsvalContact": 0,
+  "whatWasExecutedInThisPublicationTask": "Only package assembly, scan, commit and push of existing verified artifacts (reads from /workspace/downloads and /workspace/.tmp). No VM operation, no service change, no Telegram send, no DB write.",
+  "realTelegramSendsByPublicationTask": 0,
+  "d03_only": true,
+  "iaas_mixed": false,
+  "approval_issued": false,
+  "operationalCutoverReady": false,
+  "sensitiveScanVerdict": "PASS_0_HITS"
+ },
+ "approvals": {
+  "B0": "#186687",
+  "B1": "#186769",
+  "TG02": "#186912",
+  "B2": "#186982",
+  "B3": "#187076",
+  "reparseSampleDiff": "#187138",
+  "publishInstruction": "#187288"
+ },
+ "priorAudit": {
+  "auditId": "v8.68 PHASE-A OS independent audit",
+  "package": "d03-phase-a-os-results-20270102",
+  "commit": "fc002ce1fc6ed32a230780c9d408e234be2154b5",
+  "priorPackageCommit": "114f3bb607f425e1e321231a4857b1eb3c466dbe (d03-cutover-binding-01-20270102)"
+ },
+ "candidate": {
+  "commit": "75b90adb8a389ab85c08e732f7b1f7252b521613",
+  "shortCommit": "75b90adb",
+  "tree": "c4c8e9601b77a91383f3beca7366418d99773ecf",
+  "trackedFiles": 1520,
+  "localEquivalentCommit": "0121622d0754b2983e612cc54241a68c9f6113c2",
+  "distManifests": {
+   "apiTg02": {
+    "fileCount": 198,
+    "manifestSha256": "612053b8bbd2cd7718d3931e3d6bbaa82945ce7c8051e16b9728d40c332dc05d",
+    "status": "TG-02 allowlist guard build (d03-tg02-r1); deployed to production in B-2/B-3",
+    "buildStamp": {
+     "version": "20270102-1131",
+     "commit": "d03-tg02-r1",
+     "buildTime": "2027-01-02T11:31:51+09:00"
+    },
+    "guardStringFileCounts": {
+     "DART_TELEGRAM_ALLOWED_CHAT_IDS": 12,
+     "DART_CUTOVER_REQUIRE_ALLOWLIST": 8,
+     "DELIVERY_BLOCKED_ALLOWLIST": 21,
+     "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM": 22
+    }
+   },
+   "apiPhaseA": {
+    "fileCount": 198,
+    "manifestSha256": "85e149e91e649556bb8ff935a83e50b7084dd2122db662dfbe11527678200e2d",
+    "status": "PHASE-A canonical (B-0 tested, B-1 deployed); superseded by TG-02 build in B-2; unchanged on disk"
+   },
+   "admin": {
+    "fileCount": 104,
+    "manifestSha256": "e4163111cf394a805cdffa1258840ea755448decc4b78c42255ff99f5a104dab",
+    "match": true
+   }
+  },
+  "migration": {
+   "path": "lib/db/migrations/2027-01-01-d03-v856-track-c-idempotency.sql",
+   "sha256": "24cd9e945e36e3b3d884d5348254477db8803923b480e0c9e6a5b3e393b8fde7"
+  }
+ },
+ "tg02CodeDiff": {
+  "artifact": "02-TG02-CODE-DIFF.patch",
+  "fromTree": "c4c8e9601b77a91383f3beca7366418d99773ecf",
+  "to": "d03-tg02-r1 working tree",
+  "gitApplyCheckOnCandidateTree": "OK",
+  "filesModified": 5,
+  "filesAdded": 1,
+  "insertions": 814,
+  "deletions": 3,
+  "perFile": {
+   "artifacts/api-server/src/dart-bot/telegram.ts": "+158",
+   "artifacts/api-server/src/dart-bot/service.ts": "+49 -3",
+   "artifacts/api-server/src/dart-bot/disclosure-dispatch.ts": "+5",
+   "artifacts/api-server/src/dart-bot/cli-collector.ts": "+3",
+   "artifacts/api-server/src/index.ts": "+18",
+   "artifacts/api-server/test/d03-pcs-tg02-allowlist-guard.test.mjs": "+581 (new)"
+  }
+ },
+ "stages": {
+  "B0": {
+   "artifactResult": "d03-phase-b-b0-result-20270102.json",
+   "artifactSummary": "d03-phase-b-b0-summary-20270102.md",
+   "productionChanges": 0,
+   "verdict": "PASS",
+   "canonicalRegression": "EXT-PA-01 PASS — API targeted 263/263 (32 files), PCS-E01~E08 8/8, PCS-OP01 2/2, R17-G 417/417 (27 files), Admin 378/378 (63 files), Golden63 changed 0, FIN-DIFF 842 corps/2,003 rows expected all-match, FIN-RENDER 13 corps 0 mismatch",
+   "preflight": "PASS — active MainPID 1722439, release 2d06f523, dropins 3, 54 tables, disclosures 17,702, recipient union 1, backup OK (age 7.14h), disk free 11.87GB; observation company_bond_tranches 3,491 vs 3,492 (explained in B-1)",
+   "B2B3AtB0": "HOLD_PRODUCT_CANNOT_ENFORCE_SINGLE_RECIPIENT (no allowlist enforcement in candidate 75b90adb)"
+  },
+  "B1": {
+   "artifactResult": "d03-phase-b-b1-result-20270102.json",
+   "artifactSummary": "d03-phase-b-b1-summary-20270102.md",
+   "productionChanges": "egress deny drop-in, Track C migration, suppress guard env, release 75b90adb deploy, controlled restart",
+   "verdict": "PASS",
+   "backup": {
+    "file": "dart-20270102T015838Z-b1-precutover.sql.gz",
+    "bytes": 80332196,
+    "sha256": "1fd59a55026b7d01629ba32d2208ef2f34d57952fe9b6ad2326d05b1384ab2a1",
+    "gzipTest": "OK",
+    "copyTables": 54
+   },
+   "migration": "Track C 24cd9e94 applied once rc 0; dart_delivery_policy 1 row suppress_telegram=true; columns 5, indexes 4; row counts unchanged; backfill 0",
+   "guardEnv": "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=1 verified in effective environment",
+   "release": {
+    "dir": "/opt/dart-monitor/releases/75b90adb8a389ab85c08e732f7b1f7252b521613",
+    "files": 306,
+    "bytes": 245514671,
+    "tarSha256": "0e8ed98a"
+   },
+   "egressVerification": "PASS — DART 36/35ms OK, Telegram blocked 4,003ms EAGAIN, unauthorized IPv4 2 blocked 4,004ms EAGAIN, IPv6 ENETUNREACH, loopback healthz 200, DNS v4 1/v6 0",
+   "telegramSends": 0,
+   "incidents": [
+    {
+     "id": "B1-INC-01",
+     "status": "RESOLVED",
+     "summary": "first start blocked fail-closed by startup guard: permission denied for table dart_delivery_policy (42501) because migration applied as postgres role; fixed ALTER TABLE OWNER TO dart_app; second start guard passed; no data change"
+    },
+    {
+     "id": "B1-INC-02",
+     "status": "RESOLVED_BY_HK_INLINE_OPTION_1",
+     "summary": "DNS resolver outside allowlist -> ENOTFOUND; HK option 1 added OCI VCN internal DNS resolver /32 only; restart + guard re-passed; Telegram/unauthorized IPv4 stay blocked"
+    }
+   ],
+   "extPa02": "PARTIAL — approved DART path works (OpenDART 130 calls OK, realtime-poll 1 cycle failed 0); weekday new-disclosure observation not yet reached (Saturday, 0 new disclosures)"
+  },
+  "TG02": {
+   "artifactResult": "d03-tg02-allowlist-guard-result-20270102.json",
+   "artifactSummary": "d03-tg02-allowlist-guard-summary-20270102.md",
+   "productionChanges": 0,
+   "verdict": "PASS",
+   "envContract": {
+    "DART_TELEGRAM_ALLOWED_CHAT_IDS": "comma-separated allowlist; when defined, non-listed recipients hard-blocked (empty = block all, fail-closed); undefined = legacy behavior",
+    "DART_TELEGRAM_ALLOWLIST_MODE=SINGLE_ONLY": "requires exactly 1 entry; 0 or >=2 -> block all + startup guard violation",
+    "DART_CUTOVER_REQUIRE_ALLOWLIST=1": "startup guard: exit 1 if allowlist missing/0/invalid"
+   },
+   "tests": {
+    "newTg02": "16/16",
+    "PCS_E01_E08": "8/8",
+    "PCS_OP01": "2/2",
+    "trackC": "7/7",
+    "apiTargeted": "279/279 (33 files)",
+    "r17g": "417/417 (27 files)",
+    "tscLibsApiAdmin": "rc=0"
+   },
+   "honestNote": "During one intermediate test run before wiring the mock sender, the service bundle's own sender made 1 request to api.telegram.org with a dummy token (999999999:...not-real); Telegram returned 401 Unauthorized; 0 messages delivered; no real chat_id involved. Final 16/16 run made 0 external requests."
+  },
+  "B2": {
+   "artifactResult": "d03-phase-b-b2-result-20270102.json",
+   "artifactSummary": "d03-phase-b-b2-summary-20270102.md",
+   "productionChanges": "TG-02 release deploy, allowlist drop-in, egress Telegram IPv4 /32, test message exactly 1, immediate suppress=true revert",
+   "verdict": "PASS",
+   "backup": {
+    "file": "dart-20270102T025204Z-b2-precutover.sql.gz",
+    "bytes": 80304005,
+    "sha256": "d93f09ecb297ba978ddd4c810bc1215df6bc5bd5c08393e31668111fd7deb88b",
+    "gzipTest": "OK",
+    "copyTables": 55
+   },
+   "release": {
+    "dir": "/opt/dart-monitor/releases/75b90adb-tg02-allowlist-20270102",
+    "files": 306,
+    "bytes": 246062730,
+    "tarSha256": "e530d946...103"
+   },
+   "allowlistDropin": {
+    "file": "zz-b2-allowlist.conf",
+    "mode": "600 root:root",
+    "bytes": 344,
+    "keys": 3,
+    "entries": 1,
+    "valueAndShaOmitted": true,
+    "recipientUnionCount": 1,
+    "recipientUnionFp12": "11f66e171d7c"
+   },
+   "egressEffective": {
+    "deny": "IPv6 ::/0 + IPv4 0.0.0.0/0",
+    "allowEntries": 6,
+    "allowSetSha16": "97f6c663dcb07f52",
+    "telegramIpv4Added": 1
+   },
+   "firstStart": {
+    "mainPid": 1329901,
+    "healthz": 200,
+    "suppressionVerifiedLogs": 1,
+    "allowlistVerifiedLogs": 1,
+    "blocked": 0
+   },
+   "testMessage": {
+    "route": "POST /api/admin/telegram/test",
+    "http": 200,
+    "elapsedMs": 1190,
+    "sentCount": 1,
+    "messageIdNumberNotLogged": true,
+    "userReceiptConfirmedAt": "#187076",
+    "temporaryAdminSessionRowsCreatedAndDeleted": 1,
+    "unauthenticatedProbe": 401
+   },
+   "safetyRevert": {
+    "suppress_telegram": true,
+    "atUtc": "2027-01-02T02:56:24Z"
+   },
+   "postCheck": "PASS — active MainPID 1329901, chunks 2,762/3,416/2,790 unchanged, disclosures 17,702 unchanged, events 47,965 unchanged"
+  },
+  "B3": {
+   "artifactResult": "d03-phase-b-b3-result-20270102.json",
+   "artifactSummary": "d03-phase-b-b3-summary-20270102.md",
+   "productionChanges": "suppression guard env 1->0, dart_delivery_policy suppress_telegram true->false, controlled restart",
+   "verdict": "PASS",
+   "guardDropin": {
+    "file": "zz-b1-cutover-guard.conf",
+    "beforeSha256": "ab23691d9bf2034449ec93a2d5601750bb1c241ebc7e5ca2110962041fc779c8",
+    "afterSha256": "348b8ae1d04cb7bcf83fac57b29b8f13db8fd8e80c374826ce17dbd030a55e6a",
+    "mode": "644",
+    "bytes": 333,
+    "env": "DART_CUTOVER_REQUIRE_SUPPRESS_TELEGRAM=0"
+   },
+   "policyUpdate": {
+    "table": "public.dart_delivery_policy",
+    "id": 1,
+    "rowsUpdated": 1,
+    "suppress_telegram": false,
+    "updatedAt": "2027-01-02 03:10:00Z",
+    "owner": "dart_app"
+   },
+   "restart": {
+    "mainPid": 1336344,
+    "execMainStart": "2027-01-02 03:10:21 GMT",
+    "nRestarts": 0,
+    "healthz": 200,
+    "allowlistVerifiedLogs": 1,
+    "allowlistSize": 1,
+    "singleOnly": true,
+    "suppressionVerifiedLogs": 0,
+    "startupBlockedLogs": 0
+   },
+   "postChecks": {
+    "tPlus1m": "03:10:56Z",
+    "tPlus15m": "03:26:04Z",
+    "final": "03:26:15Z",
+    "chunks": "2,762 / max id 3,416 / attempts 2,790 unchanged",
+    "disclosures": 17702,
+    "events": "47,966 -> 47,967 (+1 capital_ledger_batch, not Telegram)",
+    "realtimePollCycles": 2,
+    "sent": 0,
+    "failed": 0,
+    "allowlistHardBlock": 0,
+    "pollingFailed": 0,
+    "level50": 0,
+    "level60": 0
+   },
+   "firstRealSendObservation": "0 sends after switch (no new matching disclosures; Saturday). Scheduled collection 15:40/20:10 KST and 15-min realtime poll active (weekdaysOnly=false).",
+   "residualRisks": [
+    "Telegram api.telegram.org IPv4 /32 is a snapshot resolved at 02:54Z; rotation causes fail-closed egress block -> re-resolve and update drop-in",
+    "weekdaysOnly=false so weekend schedules run and live send may occur on new matching filing",
+    "suppression startup guard env left at 0; restoring policy suppress_telegram=true requires restoring env to 1 (original kept in VM evidence dir)"
+   ]
+  },
+  "storedDocumentScaleAndReparseDiff": {
+   "artifactJson": "d03-db-reparse-sample-diff-20270102.json",
+   "artifactMd": "d03-db-reparse-sample-diff-20270102.md",
+   "productionChanges": 0,
+   "storedRawBody": {
+    "documents": 1996,
+    "receipts": 1708,
+    "bytes": 247017420,
+    "maxDocBytes": 6703484,
+    "tableBytes": 56606720
+   },
+   "extractedJsonb": {
+    "rows": 17702,
+    "bytes": 110333077,
+    "tableBytes": 90882048
+   },
+   "vmFilesystemUniqueReceipts": 8523,
+   "offlineReparsePossible": {
+    "rows": 9761,
+    "pct": 55.1,
+    "fromDbRaw": 1389,
+    "fromVmZip": 8372
+   },
+   "apiRedownloadNeeded": {
+    "rows": 7941,
+    "pct": 44.9
+   },
+   "sample": {
+    "rows": 990,
+    "documents": 1003,
+    "bytes": 64905013,
+    "parseSuccess": 990,
+    "parseExceptions": 0,
+    "externalFetchAttempts": 0,
+    "elapsedSec": 66.8,
+    "metricInstances": 44550,
+    "identical": 41705,
+    "identicalPct": 93.6,
+    "changedInstances": 75,
+    "changedRows": 64,
+    "newlyFilledInstances": 171,
+    "newlyFilledRows": 162,
+    "missingDocRows": 715,
+    "missingEnrichInstances": 702
+   },
+   "productionImpact": "0 — eligibility transitions 0, ledger population 2,003 rows/842 corps identical (eligible 1,755 / held 248), tranche key add/del 0, HOLD_ECONOMIC_IDENTITY/DISTINCT_OBLIGATION transitions 0; reparse not executed",
+   "regressionSuspects": [
+    {
+     "id": "R-1",
+     "company": "하림지주",
+     "receiptNo": "20261218900786",
+     "field": "fundingAmount",
+     "before": "20000000000",
+     "after": null,
+     "note": "useOfFundsItems sum matches 20bn; newShares 20000->null, issuePrice 1000000->null also lost"
+    },
+    {
+     "id": "R-2",
+     "company": "하림지주",
+     "receiptNo": "20261218900787",
+     "field": "fundingAmount",
+     "before": "present",
+     "after": null,
+     "note": "same pattern"
+    },
+    {
+     "id": "R-3",
+     "company": "AK홀딩스",
+     "receiptNo": "20261222800756",
+     "field": "fundingAmount",
+     "before": "present",
+     "after": null,
+     "note": "source text comparison needed"
+    },
+    {
+     "id": "R-4",
+     "company": "한솔아이원스",
+     "receiptNo": "20261210000176",
+     "field": "fundingAmount",
+     "before": "44210880000",
+     "after": null,
+     "note": "stored value equals useOfFundsItems sum"
+    },
+    {
+     "id": "R-5",
+     "company": "한울소재과학",
+     "receiptNo": "20261210000667",
+     "field": "fundingAmount",
+     "before": "present",
+     "after": null,
+     "note": "source text comparison needed"
+    },
+    {
+     "id": "R-6",
+     "company": "코아스템켐온",
+     "receiptNo": "20261208000319",
+     "field": "fundingAmount",
+     "before": "35000000000",
+     "after": null,
+     "note": "stored value included some misparsed fields; new parser yields null for fundingAmount/newShares/conversionPrice"
+    },
+    {
+     "id": "R-7",
+     "company": "씨유메디칼",
+     "receiptNo": "20261209900431",
+     "field": "conversionPrice",
+     "before": "2500",
+     "after": "2317",
+     "note": "source says corrected conversion price 2,500; new parser picked pre-correction/computed 2,317"
+    }
+   ],
+   "publicDisclosureNote": "Company names and receipt numbers in these two files are public DART disclosure identifiers (public record), intentionally included for audit subject identification. No personal data."
+  }
+ },
+ "anonymization": {
+  "scanReport": "03-SENSITIVE-SCAN.json",
+  "verdict": "PASS_0_HITS",
+  "localRegexScan": "all package files",
+  "vmExactValueScan": "chat_id, owner_chat_id, auth_codes_chat_id, TELEGRAM_BOT_TOKEN, SESSION_SECRET, DART_API_KEY, GEMINI_API_KEY, NVIDIA_API_KEY, DATABASE_URL, DATABASE_URL_password — 0 hits; scan temp copies deleted",
+  "redactions": [
+   "internal VM host label replaced with neutral labels in the two staged reparse files (body/hostLabel/note) and in the scan-rule regex string of the B-1~B-3 per-stage sensitive-scan reports; referencing per-stage PASS_0_HITS.json (B-1 scanSha256) and SHA256SUMS.txt (B-1~B-3) recomputed; measurements and counts unchanged"
+  ],
+  "permitted": [
+   "public SHA-256 digests and hash prefixes",
+   "fingerprint12",
+   "counts and aggregate financial figures named in audit",
+   "disk byte totals",
+   "loopback notation 127.0.0.1, ::/0",
+   "key NAMES only",
+   "public DART disclosure company names and receipt numbers in reparse samples"
+  ],
+  "allowlistDropinShaOmitted": true
+ },
+ "requestedJudgment": [
+  "TG-02 allowlist guard sufficiency vs v8.68 §11.3 final delivery boundary hard block",
+  "B-0~B-3 step compliance (including B1-INC-01 ownership fail-closed and B1-INC-02 DNS allowlist inline option)",
+  "B-2 exact 1 test message evidence sufficiency (message_id number not logged; user confirmed receipt)",
+  "Current single-recipient live delivery ON state (suppress_telegram=false) acceptance and non-blocking separation of residual risks",
+  "990-sample reparse diff: confirm 0 production impact; decide whether regression-suspect 7 items (R-1~R-7) are blocking or non-blocking backlog; full reparse not executed (separate approval)"
+ ],
+ "files": {
+  "01-AUDIT-REQUEST.md": {
+   "bytes": 33004,
+   "sha256": "1bcf14fb5749a4824d9b7605343d6dafc81293ec342d64f15af9238f56042f05"
+  },
+  "02-TG02-CODE-DIFF.patch": {
+   "bytes": 48830,
+   "sha256": "9aabc62605e528b502d42ee973024955a7b3e2b5e703025e33f803aca92244de"
+  },
+  "d03-db-reparse-sample-diff-20270102.json": {
+   "bytes": 55639,
+   "sha256": "6cb52c429ed56a1936d6697733f32fef2ff1e4027fa79eba047cab0120300038"
+  },
+  "d03-db-reparse-sample-diff-20270102.md": {
+   "bytes": 22789,
+   "sha256": "d1842ca0a2434cd8bf280c5420f1f8d15ec277fd54eea99a8d050a099e21bdf1"
+  },
+  "d03-phase-b-b0-PASS_0_HITS.json": {
+   "bytes": 596,
+   "sha256": "9bda7ad1c151b32140c8ec257c193df50563e25017c0c2c41f9b03f81168b9b2"
+  },
+  "d03-phase-b-b0-PASS_0_HITS.txt": {
+   "bytes": 12,
+   "sha256": "f9aed4ac45aa1f70ef06142049b910c6477797514190b456f2617ff30a08002b"
+  },
+  "d03-phase-b-b0-SHA256SUMS.txt": {
+   "bytes": 508,
+   "sha256": "7cdb6579ad7d6c91e480481da508755f110e9aec8a241d9a08a1c7c87d1aec76"
+  },
+  "d03-phase-b-b0-result-20270102.json": {
+   "bytes": 39354,
+   "sha256": "486b408c400230018dd9f1eb22a72526abe253db1dcb503b4190f556996218ce"
+  },
+  "d03-phase-b-b0-sensitive-scan-20270102.json": {
+   "bytes": 720,
+   "sha256": "af5f6b618b407e6a90d9402744a4e52186a2b326a50311d0d3cdf20cc325b134"
+  },
+  "d03-phase-b-b0-summary-20270102.md": {
+   "bytes": 14474,
+   "sha256": "2a06fc4dfeda2edab23d89ecf6e51d600d2d137125ae58dd4456d7fd7d1673de"
+  },
+  "d03-phase-b-b1-PASS_0_HITS.json": {
+   "bytes": 597,
+   "sha256": "7b19e39f0254a2ed35ccd4618a6a826e54da48539c457c41a752785277fb3387"
+  },
+  "d03-phase-b-b1-PASS_0_HITS.txt": {
+   "bytes": 12,
+   "sha256": "f9aed4ac45aa1f70ef06142049b910c6477797514190b456f2617ff30a08002b"
+  },
+  "d03-phase-b-b1-SHA256SUMS.txt": {
+   "bytes": 508,
+   "sha256": "377c711b72db3c503ac9fa277352042f1e3317919e01478bb31d65bf2015e8de"
+  },
+  "d03-phase-b-b1-result-20270102.json": {
+   "bytes": 37829,
+   "sha256": "dd54b1cee6ad5bc08594d8a4e0744f7ef058e1844d07b1ab2316b1a14388b848"
+  },
+  "d03-phase-b-b1-sensitive-scan-20270102.json": {
+   "bytes": 1460,
+   "sha256": "9ed48b413e64c29052cd4d3d0955563937e5bb4615ec8717e340c4faa14e48a9"
+  },
+  "d03-phase-b-b1-summary-20270102.md": {
+   "bytes": 16002,
+   "sha256": "eeedb7d407c173647b25af063d98a9cb6b10573b44bc10ef57ce079210a9f9c7"
+  },
+  "d03-phase-b-b2-PASS_0_HITS.json": {
+   "bytes": 2246,
+   "sha256": "68dfda282cc333b636c62a0f37be17467c8ef298725649d924c203845b8fc09e"
+  },
+  "d03-phase-b-b2-PASS_0_HITS.txt": {
+   "bytes": 12,
+   "sha256": "f9aed4ac45aa1f70ef06142049b910c6477797514190b456f2617ff30a08002b"
+  },
+  "d03-phase-b-b2-SHA256SUMS.txt": {
+   "bytes": 508,
+   "sha256": "351c16d0f59d6fe7649682d2c3c54d65e2dd495ae0be00d5ac6b68fa2f9a4454"
+  },
+  "d03-phase-b-b2-result-20270102.json": {
+   "bytes": 18899,
+   "sha256": "4e41fb76150dde848c93b340b187663514d2544d5c70bd19fe8333a45f6ff0c1"
+  },
+  "d03-phase-b-b2-sensitive-scan-20270102.json": {
+   "bytes": 3152,
+   "sha256": "85cac8c64095b073215e8942c33d2ad69dfe6f6de22a550c5cdcf35969580f50"
+  },
+  "d03-phase-b-b2-summary-20270102.md": {
+   "bytes": 15361,
+   "sha256": "d9538113cc1c1b930203a359637aef3c0e64679579a9c635bc1991a7c34d185e"
+  },
+  "d03-phase-b-b3-PASS_0_HITS.json": {
+   "bytes": 2273,
+   "sha256": "e0a6985ffb4111952baa73d31dacb7be3be034654d852f0ce805c133a04f4c71"
+  },
+  "d03-phase-b-b3-PASS_0_HITS.txt": {
+   "bytes": 12,
+   "sha256": "f9aed4ac45aa1f70ef06142049b910c6477797514190b456f2617ff30a08002b"
+  },
+  "d03-phase-b-b3-SHA256SUMS.txt": {
+   "bytes": 508,
+   "sha256": "6bb75434dde94669c1ad3253ede9d79037c9e1cf7caa0ac58e9e84a4b4b724e9"
+  },
+  "d03-phase-b-b3-result-20270102.json": {
+   "bytes": 18398,
+   "sha256": "8dd2e9971f791d996f52dce4968608c32ebb8e900b1375a378394c53960dfd06"
+  },
+  "d03-phase-b-b3-sensitive-scan-20270102.json": {
+   "bytes": 3197,
+   "sha256": "6a26a84469113e4183ec080dac08032cf75ef40b003da9aa58282a9e98f78969"
+  },
+  "d03-phase-b-b3-summary-20270102.md": {
+   "bytes": 13500,
+   "sha256": "033f1b891ee6f14143efbc093845aaf19a27d0a0e44504d8eb0333a15c6cd765"
+  },
+  "d03-tg02-allowlist-guard-PASS_0_HITS.txt": {
+   "bytes": 12,
+   "sha256": "f9aed4ac45aa1f70ef06142049b910c6477797514190b456f2617ff30a08002b"
+  },
+  "d03-tg02-allowlist-guard-SHA256SUMS.txt": {
+   "bytes": 450,
+   "sha256": "3465417bec8b557f13ca72884b0760dd2fbf9c733e4bd8bff270b8aa77eef849"
+  },
+  "d03-tg02-allowlist-guard-result-20270102.json": {
+   "bytes": 15996,
+   "sha256": "75848397274047c673a453982c144e0f519631169f82522d745539c51400d3b5"
+  },
+  "d03-tg02-allowlist-guard-sensitive-scan-20270102.json": {
+   "bytes": 3281,
+   "sha256": "8730f3bbd59ddcf3be738c0edfe680a7b69cfbf5fe354289de6196fd39e2199d"
+  },
+  "d03-tg02-allowlist-guard-summary-20270102.md": {
+   "bytes": 10543,
+   "sha256": "272e49cdf4c3893128154dfd04e3fe50bd321ab00e669917b0314db95c043a3a"
+  }
+ }
+}
