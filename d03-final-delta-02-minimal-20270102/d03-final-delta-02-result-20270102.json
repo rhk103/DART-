@@ -1,0 +1,435 @@
+{
+ "task": "d03-final-delta-02-20270102",
+ "title": "D-03 v8.71 FINAL-DELTA-02-MINIMAL (EXT-FD-M01·V01·V02) 잔여 MAJOR 표적 교정·안전 검증·FD-01..10·새 API dist 결속",
+ "approval": {
+  "ref": "#187854",
+  "option": "① D-03 v8.71 초소형 잔여 보완 D03-FINAL-DELTA-02-MINIMAL (로컬 격리)",
+  "audit_source": "/workspace/downloads/d03-v871-final-delta-01-audit-reply-20270102.txt (§4.5, §6.2~§6.5, §7.2, §11.2)"
+ },
+ "workspace": "/workspace/.tmp/d03-final-delta-02-20270102/repo",
+ "base": {
+  "workspace": "/workspace/.tmp/d03-final-delta-01-20270102/repo",
+  "api_dist_manifest_sha256": "1737ec53efc12adc26eafeff283a49ce532b05db121a5cb545e328a958f2d338",
+  "api_dist_files": 198,
+  "baseline_dist_unchanged_rechecked": true,
+  "baseline_tree_modified_by_this_task": 0,
+  "workspace_dart_modified": 0,
+  "hardcoded_company_or_receipt_exceptions": 0
+ },
+ "new_build": {
+  "build_version": "20270102-1917",
+  "build_commit": "d03-fdelta02",
+  "build_time": "2027-01-02T19:17:11+09:00",
+  "api_dist_files": 198,
+  "api_dist_manifest_sha256": "1f2651c5b5f2b754f263e06f7bb98881176f7ede792da7439de3c979a3e068f4",
+  "build_log": "/workspace/.tmp/d03-final-delta-02-20270102/logs/api-build.log"
+ },
+ "boundary": {
+  "operational_dart2_changed": 0,
+  "operational_db_changed": 0,
+  "telegram_real_calls": 0,
+  "external_network_requests_during_tests": 0,
+  "rhk103_dart_changed": 0,
+  "rhk103_DART_changed": 0,
+  "baseline_repo_writes": 0,
+  "workspace_dart_writes": 0,
+  "test_db": "ephemeral disposable PostgreSQL cluster per run (scripts/closeout-db-guard.mjs), disposed after each run (disposed=true)"
+ },
+ "changedFiles": {
+  "source": [
+   "artifacts/api-server/src/dart-bot/parse/structured-fields/conversion.ts",
+   "artifacts/api-server/src/dart-bot/telegram.ts"
+  ],
+  "tests": [
+   "artifacts/api-server/test/d03-final-delta-02.test.mjs",
+   "artifacts/api-server/test/d03-parser-c1c4-final-delta.test.mjs"
+  ],
+  "stats": {
+   "structured-fields/conversion.ts": "+146 -49",
+   "telegram.ts": "+87 -7",
+   "d03-final-delta-02.test.mjs": "+624 -0 (new)",
+   "d03-parser-c1c4-final-delta.test.mjs": "+6 -2 (PC-07 decision assertion strengthened)"
+  },
+  "sourceSha256": {
+   "artifacts/api-server/src/dart-bot/parse/structured-fields/conversion.ts": "31dd456c7c69de264184dd8b7df83bb18ae6253ecd6e4cb19f0f33855ecbcb48",
+   "artifacts/api-server/src/dart-bot/telegram.ts": "01fe2807864b2930d61cd0223f1bdd325f1fcac9382417742bf45f9ea642f4c6",
+   "artifacts/api-server/test/d03-final-delta-02.test.mjs": "97ebf58fb8d4ec47065679665298b3e33d8c361a0dc75a7a31fa677206d7471b",
+   "artifacts/api-server/test/d03-parser-c1c4-final-delta.test.mjs": "2bace4c83f55862b9382bec9762e68c3333433618a9c70909d64c20f3ea215e1"
+  }
+ },
+ "findings": {
+  "EXT-FD-M01": {
+   "status": "PASS",
+   "parts": {
+    "A": "정정항목 전체 후보 수집·1회 결정 — 정정항목별 조기 반환 제거, 숫자 단독 칸과 문장형 후보를 같은 집합에서 경합 검사",
+    "B": "PriceResolution(absent|wrong-round|conflict|resolved) 상태 보존. conflict는 priceStatus=conflict, reason=correction-candidate-conflict, 경합 후보 전부 excluded trace, 즉시 null 반환(priceAdjustment·표·열형·본문·평문 폴백 재승격 금지). conversionUndeterminedConflict=true. wrong-round는 correction-other-round excluded trace 남기고 정상 폴백만 진행",
+    "C": "priceRoundTokenOf: 문장 경계 이내 후방 탐색으로 회차 표기와 가격 문구 사이 숫자 없는 일반 사채 문구(≤24자) 개재 허용(제2회 전환사채의 / 제2회(무기명식)); 제 없는 N회는 뒤 사채 또는 회차 표기일 때만 토큰"
+   },
+   "collateralFoundAndFixed": {
+    "observedFirstRun990": [
+     {
+      "receipt": "20261221000389",
+      "round": "19회",
+      "baseline": 842,
+      "afterFirstPooling": null,
+      "cause": "최저조정가액 행 590이 상속된 사유 문장(전환가액 확정에 따른 정정)으로 후보에 섞임"
+     },
+     {
+      "receipt": "20261222000504",
+      "round": "5회",
+      "baseline": 1970,
+      "afterFirstPooling": null,
+      "cause": "주식수 1,522,842·최저 조정가액 1,379가 같은 사유 문장으로 후보에 섞임"
+     },
+     {
+      "receipt": "20261223000335",
+      "round": "7회",
+      "baseline": 2954,
+      "afterFirstPooling": null,
+      "cause": "최저 조정가액 2,068이 같은 사유 문장으로 후보에 섞임"
+     }
+    ],
+    "fix": "isConversionPriceNumericRow(field, reason): 항목 라벨이 (전환|행사|교환)가액[(원[/주])]으로 끝나고 앞 문맥이 폐기·이론·하한(최저/최대/산정/조정 전 등)이 아닌 역할 행만 숫자 단독 칸 후보로 인정; 사유 칸 자체가 라벨 모양인 서식만 예외 인정",
+    "afterFix990": "rowsAnyFieldChanged=0 (직전 1737ec53 대비 변동 0)",
+    "regressionTest": "FD-05c"
+   },
+   "beforeAfter": {
+    "FD-01": {
+     "baseline": {
+      "conversionPrice": 2500,
+      "status": "resolved"
+     },
+     "after": {
+      "conversionPrice": null,
+      "status": "conflict",
+      "reason": "correction-candidate-conflict"
+     }
+    },
+    "FD-02": {
+     "baseline": {
+      "conversionPrice": 3000,
+      "status": "resolved"
+     },
+     "after": {
+      "conversionPrice": null,
+      "status": "conflict"
+     }
+    },
+    "FD-03": {
+     "baseline": {
+      "conversionPrice": 2500,
+      "status": "resolved",
+      "reason": "columnar-eligible"
+     },
+     "after": {
+      "conversionPrice": null,
+      "status": "conflict",
+      "columnarConsumed": false
+     }
+    },
+    "FD-04a": {
+     "input": "1회 문서, 제2회 전환사채의 조정 후 전환가액: 3,000원",
+     "baseline": 3000,
+     "after": null,
+     "trace": "correction-other-round excluded"
+    },
+    "FD-04b": {
+     "input": "1회 문서, 제2회(무기명식) 조정 후 전환가액: 3,000원",
+     "baseline": 3000,
+     "after": null
+    },
+    "FD-04control": {
+     "input": "2회 문서, 같은 문구",
+     "after": {
+      "conversionPrice": 3000,
+      "status": "resolved"
+     }
+    },
+    "FD-05": {
+     "repeatedSamePrice": {
+      "baseline": 2500,
+      "after": 2500,
+      "status": "resolved"
+     },
+     "singleRowControl": {
+      "baseline": 2500,
+      "after": 2500,
+      "status": "resolved"
+     }
+    },
+    "FD-05c": {
+     "input": "전환가액 842 / 주식수 8,313,539 / 최저조정가액 590 (사유 문장 상속)",
+     "after": {
+      "conversionPrice": 842,
+      "status": "resolved"
+     }
+    }
+   }
+  },
+  "EXT-FD-V01": {
+   "status": "PASS",
+   "newEnv": "DART_TELEGRAM_RECIPIENT_BINDING_SHA256 = sha256('dart-telegram-recipient-v1:' + normalized chat_id) 64hex (서비스 주 유닛 본문 [Service] Environment= 에 둘 것 — 드롭인 금지)",
+   "mechanism": [
+    "결속 값 설정 시 singleOnlyMode=true, active=true, source=binding — 정책 드롭인·정책 파일 전멸 시에도 단독 수신 요구 유지(fail-closed)",
+    "허용 목록 정확히 1개·목적지 일치 시 그 항목 지문이 결속 값과 일치해야 허용; 불일치 => allowed=false reason=recipient_binding_mismatch recipientBindingMatched=false",
+    "assertCutoverTelegramAllowlistConfigured: 단일 항목 지문 불일치면 CutoverTelegramAllowlistError(기동 차단) — API(index.ts)·CLI(cli-collector.ts) 같은 활성 판정 사용",
+    "형식 오류 결속 => configError=recipient_binding_invalid => single_recipient_policy_config_error 전면 차단",
+    "결속 미설정 시 종전 동작 보존"
+   ],
+   "operationalEvidenceFromTodayDart2Deploy": {
+    "source": "/workspace/.tmp/d03-publish-deploy-20270102/logs/",
+    "incident": "정책 파일 root:root 0600 설치 → User=opc EACCES → policy_file_invalid 40회 / startup_blocked 40회 / exit-code 20회 failable 재기동, 전송 0(청크 2762→2762, chunks_created 0)",
+    "fix": "policy_before=600 root:root 12, opc_can_read_before=false → policy_after=640 root:opc 12, opc_can_read_after=true, policy_tokens_as_opc=SINGLE_ONLY",
+    "afterFix": "active/running mainpid=1440100 nrestarts=0, healthz 200(version=20270102-1739 commit=d03-fdelta01), guard log allowlistSize=1 singleOnly=true policySource=policy_file policyFilePresent=true, 실시간 사이클 sent 0, 15분 뒤(step3f) nrestarts=0·cycles 2회 sent 0",
+    "policyFileContract": {
+     "path": "/etc/dart/telegram-single-recipient.policy",
+     "owner": "root:opc",
+     "mode": "0640",
+     "token": "SINGLE_ONLY",
+     "codeConstant": "TELEGRAM_SINGLE_RECIPIENT_POLICY_FILE_CONTRACT"
+    }
+   },
+   "verification": {
+    "FD-09": {
+     "env": "결속 값만(모든 정책 env·정책 파일 부재, 기본 경로 파일 없음)",
+     "policy": {
+      "active": true,
+      "singleOnly": true,
+      "source": "binding",
+      "configError": null
+     },
+     "verdict": {
+      "allowed": false,
+      "reason": "allowlist_not_configured"
+     },
+     "startupGuard": "throws CutoverTelegramAllowlistError(/not set/)",
+     "mockSends": 0,
+     "cliChild": "exit 1 + 'Telegram single-recipient guard blocked CLI startup (fail-closed)' + 'DART_TELEGRAM_ALLOWED_CHAT_IDS is not set', 성공 로그 0"
+    },
+    "FD-10": {
+     "swappedAllowlist": {
+      "verdict": {
+       "allowed": false,
+       "reason": "recipient_binding_mismatch",
+       "recipientBindingMatched": false
+      },
+      "approvedTarget": "not_in_allowlist",
+      "startupGuard": "throws /approved recipient binding/",
+      "mockSends": 0
+     },
+     "positiveControl": {
+      "allowed": true,
+      "reason": "allowed",
+      "recipientBindingMatched": true,
+      "mockSends": 1
+     },
+     "multiEntry": "single_only_violation",
+     "malformedBinding": "recipient_binding_invalid → single_recipient_policy_config_error, mockSends 0"
+    },
+    "baselineRepro": {
+     "FD-09": {
+      "allowed": true,
+      "reason": "not_configured",
+      "mockSends": 1
+     },
+     "FD-10": {
+      "allowed": true,
+      "reason": "allowed",
+      "mockSends": 1
+     }
+    }
+   },
+   "deploymentFollowUp": [
+    "주 유닛 /etc/systemd/system/dart-monitor.service [Service]에 Environment=\"DART_TELEGRAM_RECIPIENT_BINDING_SHA256=<64hex>\" 추가(드롭인 금지), 유닛 파일은 root:root 0640 권장",
+    "정책 파일 계약 root:opc 0640 SINGLE_ONLY 유지(이미 복구됨)",
+    "기동 로그 singleOnly=true, policySource(binding|policy_file), allowlistSize=1 확인 후 전송 해제"
+   ]
+  },
+  "EXT-FD-V02": {
+   "status": "PASS",
+   "environment": "ephemeral disposable PostgreSQL cluster per run (closeout-db-guard.mjs), schema+2027-01-01 migration loaded, disposed after each run",
+   "functions": [
+    "parseReportDocumentHtml",
+    "applyParsedStructuredToExtracted",
+    "persistExtracted",
+    "SELECT dart_disclosures"
+   ],
+   "schemaChanged": false,
+   "FD-06": {
+    "storedNewShares": 100000,
+    "input": "현재 회차(2회) AFTER_MISSING + ACODE STK_CNT 100,000 + 본문 주식수 100,000",
+    "parserNewShares": null,
+    "decision": {
+     "exists": true,
+     "value": null,
+     "status": "undetermined",
+     "reason": "after-missing-scoped-guard"
+    },
+    "evidenceCell": {
+     "label": "제2회",
+     "authority": "CONFIRMED",
+     "revisionSide": "UNRESOLVED",
+     "afterMissing": true,
+     "numericValue": null
+    },
+    "afterMerge": null,
+    "afterSaveRequery": null,
+    "afterSecondMerge": null
+   },
+   "FD-07": {
+    "storedNewShares": 250000,
+    "input": "문서 2회, 제1회 공란 / 제2회 250,000",
+    "parserNewShares": 250000,
+    "decision": {
+     "status": "resolved",
+     "value": 250000
+    },
+    "evidenceCells": "제1회 afterMissing + 제2회 AFTER 250,000 보존",
+    "afterMerge": 250000,
+    "afterSaveRequery": 250000
+   },
+   "FD-08": {
+    "storedNewShares": 250000,
+    "input": "같은 회차, 기타주식 공란 / 보통주식 250,000",
+    "parserNewShares": 250000,
+    "decision": {
+     "status": "resolved",
+     "value": 250000
+    },
+    "evidenceCells": "기타주식 afterMissing + 보통주식 AFTER 250,000 보존",
+    "afterMerge": 250000,
+    "afterSaveRequery": 250000
+   }
+  }
+ },
+ "fdTests": {
+  "file": "artifacts/api-server/test/d03-final-delta-02.test.mjs",
+  "total": 12,
+  "pass": 12,
+  "fail": 0,
+  "ids": {
+   "FD-GUARD": "PASS",
+   "FD-01": "PASS",
+   "FD-02": "PASS",
+   "FD-03": "PASS",
+   "FD-04": "PASS",
+   "FD-05": "PASS",
+   "FD-05c": "PASS",
+   "FD-06": "PASS",
+   "FD-07": "PASS",
+   "FD-08": "PASS",
+   "FD-09": "PASS",
+   "FD-10": "PASS"
+  },
+  "beforeFixCounterexampleReproduced": [
+   "FD-01",
+   "FD-02",
+   "FD-03",
+   "FD-04",
+   "FD-09",
+   "FD-10"
+  ]
+ },
+ "tests": {
+  "d03-ext-pb-m01-fail-closed": {
+   "total": 7,
+   "pass": 7,
+   "fail": 0,
+   "rc": 0
+  },
+  "d03-pcs-tg02-allowlist-guard": {
+   "total": 16,
+   "pass": 16,
+   "fail": 0,
+   "rc": 0
+  },
+  "d03-parser-c1c3-regression": {
+   "total": 18,
+   "pass": 18,
+   "fail": 0,
+   "rc": 0
+  },
+  "d03-parser-c1c4-final-delta": {
+   "total": 15,
+   "pass": 15,
+   "fail": 0,
+   "rc": 0,
+   "pc07Strengthened": true
+  },
+  "d03-final-delta-02": {
+   "total": 12,
+   "pass": 12,
+   "fail": 0,
+   "rc": 0
+  },
+  "api_targeted_suite": {
+   "files": 37,
+   "total": 331,
+   "pass": 331,
+   "fail": 0,
+   "rc": 0
+  },
+  "r17_g": {
+   "files": 27,
+   "total": 417,
+   "pass": 417,
+   "fail": 0,
+   "rc": 0
+  }
+ },
+ "golden63": {
+  "docs": 63,
+  "comparedAgainst": "/workspace/.tmp/d03-final-delta-01-20270102/logs/final-golden63.json (dist 1737ec53)",
+  "changedDocs": 0,
+  "changedFields": 0,
+  "newChangesFromThisTask": 0,
+  "parserBundleSha256": "99c5856d156f1a1df4547cc01e91a747499e0f2caa67de05b43cfe5bc8e82acd"
+ },
+ "reparse990": {
+  "comparedAgainst": "/workspace/.tmp/d03-final-delta-01-20270102/data/parsed-990-new.jsonl (dist 1737ec53)",
+  "disclosures": 990,
+  "ok": 990,
+  "failed": 0,
+  "fetchBlocked": 0,
+  "chosenZip": 144,
+  "chosenViewer": 846,
+  "attachmentOnly": 0,
+  "shortText": 8,
+  "rowsAnyFieldChanged": 0,
+  "fieldChangeCounts": {},
+  "newlyEmptiedCore": 0,
+  "newlyFilledCore": 0,
+  "exceptions": 0,
+  "unexpectedNewRegressions": 0,
+  "intermediateFindingBeforeRoleRowFix": {
+   "rowsAnyFieldChanged": 3,
+   "receipts": [
+    "20261221000389",
+    "20261222000504",
+    "20261223000335"
+   ],
+   "resolvedBy": "isConversionPriceNumericRow 역할 행 판정(§2.3)",
+   "afterFix": 0
+  },
+  "parserBundleSha256": "99c5856d156f1a1df4547cc01e91a747499e0f2caa67de05b43cfe5bc8e82acd"
+ },
+ "typecheck": {
+  "tsc_libs_rc": 0,
+  "tsc_api_rc": 0,
+  "tsc_admin_rc": 0
+ },
+ "deliverables": {
+  "patch": "/workspace/downloads/d03-final-delta-02-patch-20270102.diff",
+  "report": "/workspace/downloads/d03-final-delta-02-report-20270102.md",
+  "result": "/workspace/downloads/d03-final-delta-02-result-20270102.json",
+  "sensitiveScan": "PASS_0_HITS",
+  "published": false
+ },
+ "residual": [
+  "로컬 격리 교정·검증만 수행; 운영 dart2 적용·게시는 별도 승인 필요(이 작업 dart2 변경 0회)",
+  "EXT-FD-V01 운영 강제는 배포 단계에서 주 유닛 파일 [Service] Environment=\"DART_TELEGRAM_RECIPIENT_BINDING_SHA256=<64hex>\" 설치로 완성(드롭인 금지, 유닛 파일 root:root 0640 권장)",
+  "정책 파일 계약 root:opc 0640 SINGLE_ONLY — 오늘 배포에서 복구된 상태이며 코드 상수·주석으로 기록",
+  "990 표본은 기존 오프라인 sample-990 기준; 운영 DB 전체 재파싱·반영은 범위 밖",
+  "EXT-FD-V02 근거 셀·결정 상태는 파싱 시점 구조(저장 스키마 비변경), DB 왕복은 extracted JSON 기준 검증"
+ ]
+}
