@@ -1,0 +1,733 @@
+diff -ruN a/tests/cases/test_n15_field_egress_safety.py b/tests/cases/test_n15_field_egress_safety.py
+--- a/tests/cases/test_n15_field_egress_safety.py	1970-01-01 09:00:00.000000000 +0900
++++ b/tests/cases/test_n15_field_egress_safety.py	2027-01-02 12:46:56.575741983 +0900
+@@ -0,0 +1,299 @@
++#!/usr/bin/env python3
++"""FIELD-EGRESS·PILOT-READY-01 (G-FIELD-01): focused remaining safety fixes (offline).
++
++Astra v14.47 §5.1-§5.3 residuals:
++
++  (1) AP-S01 marker identity — the rollback marker is created EXCLUSIVELY
++      (O_CREAT|O_EXCL; a concurrent same-name entry is a collision and is
++      preserved), and EVERY removal branch of the run tree (empty-dir rmdir
++      path AND verified-archive recursive path) re-confirms the marker is
++      this rollback's own root-owned token file before removing it.
++
++  (2) AP-S02 process observation — the rollback's general process lookup is
++      three-state (ABSENT_CONFIRMED / PRESENT:<n> / UNVERIFIED:<reason>).
++      A pgrep failure, an unidentified UID or an account lookup error is
++      NEVER treated as "0 processes": protections and originals are kept
++      (rc30). The observation uses the UID captured before the account is
++      removed (manifest-created uid / resolved once) for the post-check too.
++
++  (3) AP-S03 watchdog validator alignment — rollback validation requires
++      observation_complete=true, observation_errors=0 and
++      targets_observed == number of per-target records (same contract as the
++      installer); any missing/mismatching completeness field is UNCONFIRMED
++      and keeps originals/protections (rc32).
++
++  (4) verify-boundary-negatives.sh host_access distinguishes an OBSERVATION
++      ERROR from confirmed absence: a stat observation error is PROBE_ERROR
++      (never PASS "access blocked") for the protected-path checks.
++
++All tests run offline in temporary roots with synthetic fixtures only.
++"""
++from __future__ import annotations
++
++import json
++import os
++
++from harness import SCRIPTS, Env, BLOCKED_V4
++from test_n12_os_val_prep_ap_s import check_map, do_apply, do_rollback
++from test_n14_osval_r6r9_safety import _watchdog_event_doc
++
++VERIFY = os.path.join(SCRIPTS, "verify-boundary-negatives.sh")
++MANIFEST = os.path.join(SCRIPTS, "expected-ids.manifest.json")
++ROLLBACK = os.path.join(SCRIPTS, "rollback.sh")
++APPLY = os.path.join(SCRIPTS, "apply-option-b.sh")
++
++
++def has_iaas_table(h):
++    return "inet iaas_egress" in h.read_fake_json("nft.json").get("tables", {})
++
++
++def add_run_artifact(h):
++    run_dir = os.path.join(h.run_root, "run-demo")
++    h.write_file(os.path.join(run_dir, "run-meta.json"), '{"run":"demo"}\n', "iaas-audit", "iaas-audit", "600")
++    h.set_owner(run_dir, "iaas-audit", "iaas-audit", "700")
++
++
++def _protected_state(h):
++    return {
++        "srv_iaas": os.path.exists(os.path.join(h.host, "srv", "iaas")),
++        "nft": has_iaas_table(h),
++        "sudoers": os.path.exists(os.path.join(h.host, "etc", "sudoers.d", "90-iaas-collector")),
++        "helper": os.path.exists(os.path.join(h.host, "usr", "local", "sbin", "iaas-collector")),
++        "consumed": os.path.exists(os.path.join(h.consume_dir, "HK-DEC-20270102-9700.consumed.json")),
++    }
++
++
++# ===========================================================================
++# (1) AP-S01 residual — marker exclusive creation + every-branch identity check
++# ===========================================================================
++def marker_exclusive_create_race_is_collision(h):
++    """A same-name entry that appears between the pre-state probe and the
++    exclusive create (O_CREAT|O_EXCL) makes the rollback stop with
++    MARKER_COLLISION rc30; the concurrent entry is preserved untouched."""
++    r, *_ = do_apply(h)
++    assert r.returncode == 0, r.stderr[-400:]
++    marker = os.path.join(h.run_root, ".ROLLBACK_IN_PROGRESS")
++    rb, rep = do_rollback(h, env={"TEST_FAKE_PLANT_MARKER_BEFORE_CREATE": marker})
++    assert rb.returncode == 30, (rb.returncode, rb.stderr[-400:])
++    assert rep["rollback_status"] == "ROLLBACK_FAILED" and rep["reason_code"] == "MARKER_COLLISION", rep.get("reason_code")
++    ck = check_map(rep)
++    assert ck["rollback_marker_collision"]["ok"] is True, ck["rollback_marker_collision"]
++    assert "exclusive create refused" in ck["rollback_marker_collision"]["detail"], ck["rollback_marker_collision"]
++    assert open(marker, encoding="utf-8").read() == "intruder-owned-marker\n", "concurrent marker must not be overwritten"
++    st = _protected_state(h)
++    assert st["nft"] and st["sudoers"] and st["helper"], st
++    assert not any(a["result"].startswith("removed") for a in rep["actions"]), rep["actions"]
++    src = open(ROLLBACK, encoding="utf-8").read()
++    assert "os.O_CREAT | os.O_EXCL" in src and "sudo touch \"$RUN_ROOT/.ROLLBACK_IN_PROGRESS\"" not in src
++    return "concurrent marker between probe and create => O_EXCL create refuses (rc17) => MARKER_COLLISION rc30, intruder entry preserved, protections kept"
++
++
++def marker_identity_checked_in_verified_archive_recursive_branch(h):
++    """The verified-archive recursive removal branch (run tree with content)
++    now applies the same marker identity check as the empty-dir branch: a
++    marker whose content is no longer this rollback's own token stops the
++    removal (preserved, rc32) instead of rm -rf by name only."""
++    r, *_ = do_apply(h)
++    assert r.returncode == 0, r.stderr[-400:]
++    add_run_artifact(h)
++    marker = os.path.join(h.run_root, ".ROLLBACK_IN_PROGRESS")
++    rb, rep = do_rollback(h, env={
++        "TEST_FAKE_TAMPER_MARKER_ON_CMD": "nft",
++        "TEST_FAKE_MARKER_PATH": marker,
++        "TEST_FAKE_MARKER_TEXT": "replaced-by-someone-else\n",
++    })
++    assert rb.returncode == 32 and rep["rollback_status"] == "ROLLBACK_FAILED", (rb.returncode, rb.stderr[-500:])
++    ck = check_map(rep)
++    assert ck["directory_listing_verified"]["ok"] is False, ck["directory_listing_verified"]
++    assert os.path.isdir(h.run_root), "run tree with a replaced marker must be preserved"
++    assert open(marker, encoding="utf-8").read() == "replaced-by-someone-else\n"
++    assert open(os.path.join(h.run_root, "run-demo", "run-meta.json"), encoding="utf-8").read() == '{"run":"demo"}\n'
++    acts = [a for a in rep["actions"] if a["target"] == h.run_root]
++    assert any("marker identity check failed before recursive removal" in a["action"]
++               and a["result"].startswith("PRESERVATION_UNVERIFIED") for a in acts), acts
++    return "verified-archive run-tree branch: replaced marker content => removal refused (PRESERVATION_UNVERIFIED, rc32), run tree preserved"
++
++
++def marker_created_is_exact_root_token_file(h):
++    """The rollback marker created by the exclusive path is a root-owned 0600
++    regular file whose content is exactly the recorded token line."""
++    r, *_ = do_apply(h)
++    assert r.returncode == 0, r.stderr[-400:]
++    # Stop after step 1 with a stuck process so the marker remains for inspection.
++    h.write_fake_json("proc.json", {"audit_pids": [4321]})
++    rb, rep = do_rollback(h, env={"TEST_FAKE_PROC_STUCK": "1"})
++    assert rb.returncode == 30 and rep["reason_code"] == "PROCESSES_REMAIN", (rb.returncode, rep.get("reason_code"))
++    marker = os.path.join(h.run_root, ".ROLLBACK_IN_PROGRESS")
++    own = h.read_fake_json("ownership.json").get(marker)
++    assert own and own["uid"] == 0 and own["gid"] == 0 and own["mode"] == "600", own
++    rr = h.run(["sudo", "cat", marker], who="opc")
++    assert rr.returncode == 0, rr.stderr[-200:]
++    content = rr.stdout
++    assert content.startswith("iaas-rollback-marker.1 run=") and content.endswith("\n") and content.count("\n") == 1, content
++    ck = check_map(rep)
++    assert ck["rollback_marker_ownership"]["ok"] is True and "exclusive create" in ck["rollback_marker_ownership"]["detail"]
++    return "exclusive marker is root:root 0600 with exactly one token line; ownership check records O_EXCL creation"
++
++
++# ===========================================================================
++# (2) AP-S02 residual — general process observation is three-state
++# ===========================================================================
++def process_lookup_error_is_never_zero(h):
++    """pgrep fatal error (rc3) must not be read as '0 processes': rollback stops
++    rc30 PROCESS_OBSERVATION_UNVERIFIED before any unprotect/removal."""
++    r, *_ = do_apply(h)
++    assert r.returncode == 0, r.stderr[-400:]
++    rb, rep = do_rollback(h, env={"TEST_FAKE_PGREP_FAIL": "1"})
++    assert rb.returncode == 30, (rb.returncode, rb.stderr[-400:])
++    assert rep["rollback_status"] == "ROLLBACK_FAILED" and rep["reason_code"] == "PROCESS_OBSERVATION_UNVERIFIED", rep.get("reason_code")
++    ck = check_map(rep)
++    assert ck["processes_terminated"]["ok"] is False and "UNVERIFIED" in ck["processes_terminated"]["detail"], ck["processes_terminated"]
++    assert "pgrep_rc=3" in ck["processes_terminated"]["detail"], ck["processes_terminated"]
++    asserts = _protected_state(h)
++    assert asserts["nft"] and asserts["sudoers"] and asserts["helper"] and asserts["consumed"], asserts
++    assert os.path.isdir(h.run_root), "originals preserved on unverified observation"
++    assert not any(a["step"].startswith(("4", "5", "6", "7", "8")) for a in rep["actions"]), rep["actions"]
++    return "pgrep rc3 (lookup error) => UNVERIFIED:pgrep_rc=3 => rc30 PROCESS_OBSERVATION_UNVERIFIED; protections/originals untouched (never 0 processes)"
++
++
++def account_lookup_error_without_manifest_uid_is_never_zero(h):
++    """When the manifest carries no created-user uid AND the account lookup
++    itself errors (getent rc1), the UID is unidentified => UNVERIFIED =>
++    rc30 fail-closed (never 0 processes)."""
++    r, *_ = do_apply(h)
++    assert r.returncode == 0, r.stderr[-400:]
++    mpath = os.path.join(h.prestate, "prestate-EXEC-20270102-9701.json")
++    man = json.load(open(mpath, encoding="utf-8"))
++    for e in man.get("created", []):
++        if e.get("kind") == "user":
++            e.pop("uid", None)
++    with open(mpath, "w", encoding="utf-8") as fh:
++        json.dump(man, fh)
++    rb, rep = do_rollback(h, env={"TEST_FAKE_GETENT_PASSWD_FAIL": "1"})
++    assert rb.returncode == 30, (rb.returncode, rb.stderr[-400:])
++    assert rep["reason_code"] == "PROCESS_OBSERVATION_UNVERIFIED", rep.get("reason_code")
++    ck = check_map(rep)
++    assert "uid_unidentified" in ck["processes_terminated"]["detail"] and "ACCOUNT_LOOKUP_ERROR" in ck["processes_terminated"]["detail"], ck["processes_terminated"]
++    assert has_iaas_table(h) and os.path.exists(os.path.join(h.host, "etc", "sudoers.d", "90-iaas-collector"))
++    return "manifest without uid + getent rc1 => UID unidentified (UNVERIFIED:uid_unidentified) => rc30 fail-closed, protections kept"
++
++
++def process_observation_uses_captured_uid_after_userdel(h):
++    """The post-cleanup process check uses the UID captured before the account
++    removal (manifest-created uid), so a healthy rollback still reaches
++    ROLLBACK_VERIFIED after userdel (numeric pgrep -u), and the report records
++    the captured UID."""
++    r, *_ = do_apply(h)
++    assert r.returncode == 0, r.stderr[-400:]
++    rb, rep = do_rollback(h)
++    assert rb.returncode == 0 and rep["rollback_status"] == "ROLLBACK_VERIFIED", (rb.returncode, rb.stderr[-500:])
++    ck = check_map(rep)
++    assert ck["processes_terminated"]["ok"] is True and "ABSENT_CONFIRMED" in ck["processes_terminated"]["detail"], ck["processes_terminated"]
++    assert ck["processes_absent_after_cleanup"]["ok"] is True and "ABSENT_CONFIRMED" in ck["processes_absent_after_cleanup"]["detail"], ck["processes_absent_after_cleanup"]
++    assert "user_removed" in ck and ck["user_removed"]["ok"] is True, ck.get("user_removed")
++    acts = [a for a in rep["actions"] if a["step"] == "2_terminate"]
++    assert any("source=manifest_created_user_uid" in a["result"] for a in acts), acts
++    return "healthy rollback: captured uid (manifest) reused for pre/post process checks after userdel => ABSENT_CONFIRMED, ROLLBACK_VERIFIED"
++
++
++# ===========================================================================
++# (3) AP-S03 residual — watchdog validator alignment with the installer
++# ===========================================================================
++def _rollback_with_mutated_watchdog(h, mutate, label):
++    r, *_ = do_apply(h)
++    assert r.returncode == 0, r.stderr[-400:]
++    doc = _watchdog_event_doc(all_terminated=True, stopped=True)
++    mutate(doc)
++    ev = os.path.join(h.root, "watchdog-event-%s.json" % label)
++    with open(ev, "w", encoding="utf-8") as fh:
++        json.dump(doc, fh)
++    rb, rep = do_rollback(h, extra=["--watchdog-event", ev])
++    assert rb.returncode == 32 and rep["rollback_status"] == "ROLLBACK_FAILED", (label, rb.returncode, rb.stderr[-300:])
++    ck = check_map(rep)
++    assert ck["watchdog_termination_confirmed"]["ok"] is False, (label, ck["watchdog_termination_confirmed"])
++    assert ck["originals_preserved_on_unconfirmed_termination"]["ok"] is True, label
++    assert os.path.exists(os.path.join(h.host, "srv", "iaas")) and has_iaas_table(h), (label, "preserved")
++    assert all(not a["step"].startswith(("4", "7", "8")) for a in rep["actions"]), (label, rep["actions"])
++    return ck["watchdog_termination_confirmed"]["detail"]
++
++
++def watchdog_observation_contract_mismatch_fails_closed(h):
++    """observation_complete=false, observation_errors>0, or
++    targets_observed != len(targets) each make the watchdog event UNCONFIRMED
++    (same completeness contract as apply-option-b.sh) => rc32, preserved."""
++    detail = _rollback_with_mutated_watchdog(h, lambda d: d.update({"observation_complete": False}), "obs-complete")
++    assert "observation_complete=False" in detail, detail
++    hh = Env(os.path.join(h.root, "errs"))
++    detail = _rollback_with_mutated_watchdog(hh, lambda d: d.update({"observation_errors": 2}), "obs-errors")
++    assert "observation_errors=2" in detail, detail
++    hh2 = Env(os.path.join(h.root, "count"))
++    detail = _rollback_with_mutated_watchdog(hh2, lambda d: d.update({"targets_observed": 3}), "obs-count")
++    assert "targets_observed_mismatch" in detail and "observed=3 targets=1" in detail, detail
++    src = open(ROLLBACK, encoding="utf-8").read()
++    assert "observation_complete" in src and "observation_errors" in src and "targets_observed" in src
++    asrc = open(APPLY, encoding="utf-8").read()
++    assert "d.get(\"observation_errors\") == 0" in asrc and "d.get(\"targets_observed\") == len(targets)" in asrc
++    return "watchdog completeness mismatch (observation_complete=false / observation_errors=2 / targets_observed=3 vs 1) => UNCONFIRMED rc32 fail-closed; installer+rollback validators share the contract"
++
++
++# ===========================================================================
++# (4) host_access observation error != absence
++# ===========================================================================
++def _run_verify(h, env=None):
++    report = os.path.join(h.root, "report.json")
++    r = h.run(["bash", VERIFY, "--mode", "option-b", "--stage", "build", "--run-root", h.run_root,
++               "--input-dir", h.input_dir, "--runner", h.runner, "--expected-manifest", MANIFEST,
++               "--report", report, "--blocked-probe-ip", BLOCKED_V4], who="iaas-audit", env=env)
++    rep = json.load(open(report, encoding="utf-8")) if os.path.exists(report) else None
++    return r, rep
++
++
++def host_access_observation_error_not_promoted_to_blocked(h):
++    """A stat observation error on the protected prestate path must record
++    PROBE_ERROR (never PASS 'access blocked') and the run overall != PASS."""
++    h.install_boundary_state()
++    r, rep = _run_verify(h, env={"TEST_FAKE_STAT_FAIL_MATCH": "prestate"})
++    assert rep is not None, r.stderr[-400:]
++    ck = {c["id"]: c for c in rep["checks"]}
++    c = ck["host_audit_denied_prestate"]
++    assert c["status"] == "PROBE_ERROR", c
++    assert "observation error" in c["detail"] and "ERROR:stat_rc=1" in c["detail"], c
++    assert rep["overall"] != "PASS" and r.returncode != 0, (rep["overall"], r.returncode)
++    return "stat observation error on prestate path => host_audit_denied_prestate=PROBE_ERROR (not PASS), overall %s" % rep["overall"]
++
++
++def host_access_observation_error_sudoers_and_auth(h):
++    """Same rule for the sudoers fragment and opc credential paths: an
++    observation error is PROBE_ERROR, never a PASS 'not readable'."""
++    hh = Env(os.path.join(h.root, "sudoers"))
++    hh.install_boundary_state()
++    r, rep = _run_verify(hh, env={"TEST_FAKE_STAT_FAIL_MATCH": "sudoers.d"})
++    assert rep is not None, r.stderr[-400:]
++    ck = {c["id"]: c for c in rep["checks"]}
++    c = ck["host_audit_denied_sudoers"]
++    assert c["status"] == "PROBE_ERROR" and "observation error" in c["detail"], c
++    assert rep["overall"] != "PASS"
++    ha = Env(os.path.join(h.root, "auth"))
++    ha.install_boundary_state()
++    ha.set_owner(ha.home_opc, "opc", "opc", "755")
++    ha.set_owner(os.path.join(ha.home_opc, ".codex"), "opc", "opc", "755")
++    r2, rep2 = _run_verify(ha, env={"TEST_FAKE_STAT_FAIL_MATCH": ".codex"})
++    assert rep2 is not None, r2.stderr[-400:]
++    ck2 = {c["id"]: c for c in rep2["checks"]}
++    c2 = ck2["host_original_auth_unreadable"]
++    assert c2["status"] == "PROBE_ERROR" and "observation error" in c2["detail"], c2
++    assert rep2["overall"] != "PASS"
++    return "stat observation error on sudoers.d/.codex => host_audit_denied_sudoers / host_original_auth_unreadable = PROBE_ERROR (never PASS)"
++
++
++TESTS = [
++    ("marker_exclusive_create_race_is_collision", marker_exclusive_create_race_is_collision),
++    ("marker_identity_checked_in_verified_archive_recursive_branch", marker_identity_checked_in_verified_archive_recursive_branch),
++    ("marker_created_is_exact_root_token_file", marker_created_is_exact_root_token_file),
++    ("process_lookup_error_is_never_zero", process_lookup_error_is_never_zero),
++    ("account_lookup_error_without_manifest_uid_is_never_zero", account_lookup_error_without_manifest_uid_is_never_zero),
++    ("process_observation_uses_captured_uid_after_userdel", process_observation_uses_captured_uid_after_userdel),
++    ("watchdog_observation_contract_mismatch_fails_closed", watchdog_observation_contract_mismatch_fails_closed),
++    ("host_access_observation_error_not_promoted_to_blocked", host_access_observation_error_not_promoted_to_blocked),
++    ("host_access_observation_error_sudoers_and_auth", host_access_observation_error_sudoers_and_auth),
++]
+diff -ruN a/tests/cases/test_n16_governed_ledger_binding.py b/tests/cases/test_n16_governed_ledger_binding.py
+--- a/tests/cases/test_n16_governed_ledger_binding.py	1970-01-01 09:00:00.000000000 +0900
++++ b/tests/cases/test_n16_governed_ledger_binding.py	2027-01-02 12:49:14.895747038 +0900
+@@ -0,0 +1,247 @@
++#!/usr/bin/env python3
++"""FIELD-EGRESS·PILOT-READY-01 (G-FIELD-03): real negative-checks report ->
++governed NEGATIVE_CHECKS_RESULT ledger binding (offline).
++
++Exercises 05-GOVERNED-LEDGER-BINDING/iaas-governed-bind.py against the real
++collector (iaas-collector.py) in the offline harness:
++
++  * normal PASS result (build 24 / field-egress 26 checks) -> independent
++    verdict recomputation -> envelope -> append -> verify -> head ->
++    exportable evidence extract (stored ledger record readback);
++  * a consistent FAIL result is preserved as failure evidence and never
++    promoted to PASS (governed_result_classification = FAIL_EVIDENCE_PRESERVED);
++  * a missing check / forged overall PASS claim is refused before append;
++  * a foreign-host consumption record or another execution's apply report is
++    refused (binding mismatch);
++  * ledger head chaining across two governed events (build then field-egress).
++"""
++from __future__ import annotations
++
++import hashlib
++import json
++import os
++import sys
++
++from harness import SCRIPTS, PKG, Env, DEFAULT_CASE, TEST_COMMIT, TEST_MANIFEST_SHA
++
++BIND = os.path.join(PKG, "05-GOVERNED-LEDGER-BINDING", "iaas-governed-bind.py")
++CASE = DEFAULT_CASE
++DEC_ID = "HK-DEC-20270102-8101"
++EXEC_ID = "EXEC-20270102-8102"
++DEC_SHA = "b" * 64
++ISSUED = "2099-01-01T00:00:00Z"
++
++
++def setup(h):
++    ev = os.path.join(h.root, "evidence")
++    intake = os.path.join(h.root, "intake")
++    os.makedirs(ev, mode=0o700, exist_ok=True)
++    os.makedirs(intake, mode=0o700, exist_ok=True)
++    consume = os.path.join(h.root, "iaas-decisions", "consumed")
++    _rec, cons_sha = h.write_consumption(consume, DEC_ID, DEC_SHA, EXEC_ID, case_id=CASE,
++                                         host=h.host_id, commit=TEST_COMMIT, manifest_sha=TEST_MANIFEST_SHA,
++                                         consumed_at="2027-01-02T00:20:00Z")
++    h.install_trusted_expected_manifest()
++    h.write_apply_report(ev, EXEC_ID, DEC_ID, DEC_SHA, case_id=CASE, host=h.host_id,
++                         consumption_file_sha256=cons_sha, commit=TEST_COMMIT, manifest_sha=TEST_MANIFEST_SHA,
++                         consumed_at="2027-01-02T00:20:00Z")
++    h._ev, h._intake, h._consume = ev, intake, consume
++    return ev, intake, consume
++
++
++def envvars(h):
++    return {
++        "IAAS_GOVERNED_TEST": "1", "IAAS_COLLECTOR_TEST": "1",
++        "IAAS_EVIDENCE_DIR": h._ev, "IAAS_INTAKE_DIR": h._intake,
++        "IAAS_CONSUME_LEDGER_DIR": h._consume,
++    }
++
++
++def collector_cmd(h):
++    return "%s %s" % (sys.executable, h.collector_src)
++
++
++def write_report(h, rep, name):
++    p = os.path.join(h.root, name)
++    with open(p, "w", encoding="utf-8") as fh:
++        json.dump(rep, fh, ensure_ascii=False, indent=1)
++    return p
++
++
++def bind(h, report_path, event_id, result_name="bind-result.json", extra=None, decision_id=DEC_ID):
++    result_out = os.path.join(h.root, result_name)
++    extract_out = os.path.join(h.root, result_name + ".extract.json")
++    args = [sys.executable, BIND, "--report", report_path, "--decision-id", decision_id,
++            "--package", "iaas-env-boundary-01-os-val-r6r9-20270102",
++            "--collector-cmd", collector_cmd(h), "--issued-at", ISSUED,
++            "--event-id", event_id, "--run-id", "neg-gov-%s" % event_id.lower(),
++            "--result-out", result_out, "--extract-out", extract_out]
++    if extra:
++        args += extra
++    r = h.run(args, who="opc", env=envvars(h))
++    out = None
++    for line in reversed(r.stdout.strip().splitlines()):
++        if line.strip().startswith("{"):
++            out = json.loads(line)
++            break
++    return r, out, result_out, extract_out
++
++
++def ledger_path(h):
++    return os.path.join(h._ev, CASE + ".jsonl")
++
++
++def col(h, *args):
++    r = h.run([sys.executable, h.collector_src] + list(args), who="iaas-audit", env=envvars(h))
++    out = json.loads(r.stdout.strip().splitlines()[-1])
++    return r, out
++
++
++# ===========================================================================
++def governed_pass_result_appends_verifies_and_extracts(h):
++    """Normal field-egress result (26 checks PASS): independent verdict
++    recomputation, envelope build, append -> verify -> head, and an
++    exportable extract whose stored record equals the submitted envelope."""
++    setup(h)
++    rep = h.synthetic_negative_report("field-egress")
++    rp = write_report(h, rep, "report-pass.json")
++    r, out, result_out, extract_out = bind(h, rp, "EVT-GOV-FE-PASS-0001")
++    assert r.returncode == 0, (r.returncode, r.stdout[-400:], r.stderr[-400:])
++    assert out["ok"] is True and out["appended"] is True, out
++    assert out["event"] == "NEGATIVE_CHECKS_RESULT" and out["evidence_kind"] == "SUBMITTER_ASSERTED_EVENT"
++    assert out["independent_recomputation"]["overall"] == "PASS"
++    assert out["independent_recomputation"]["verdict"] == "FIELD_EGRESS_VERIFIED"
++    assert out["independent_recomputation"]["expected"] == 26 and out["independent_recomputation"]["pass"] == 26
++    assert out["governed_result_classification"] == "PASS_CLAIM_INDEPENDENTLY_VERIFIED"
++    assert out["seq"] == 1 and out["append"]["readback_verified"] is True
++    assert out["append"]["independent_pass_promoted"] is False
++    assert out["verify"]["ok"] is True and out["verify"]["count"] == 1
++    assert out["head"]["head_sha256"] == out["ledger_head_sha256_after"] == out["append"]["ledger_head_sha256_after"]
++    ext = json.load(open(extract_out, encoding="utf-8"))
++    assert ext["record_seq"] == 1 and ext["record_sha256"] == out["ledger_head_sha256_after"]
++    assert ext["stored_record"]["data"]["event_id"] == "EVT-GOV-FE-PASS-0001"
++    assert ext["stored_record"]["data"]["payload"]["raw_result"] == rep
++    assert ext["independent_pass_promoted"] is False
++    # the ledger line itself is hash-chained and holds the exact envelope
++    lines = [json.loads(l) for l in open(ledger_path(h), encoding="utf-8") if l.strip()]
++    assert len(lines) == 1 and lines[0]["event"] == "NEGATIVE_CHECKS_RESULT"
++    assert hashlib.sha256(json.dumps(lines[0]["data"], sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest() == out["envelope_sha256"]
++    # collector verify as the restricted auditor agrees
++    rv, vout = col(h, "verify", CASE)
++    assert rv.returncode == 0 and vout["ok"] is True and vout["head_sha256"] == out["ledger_head_sha256_after"]
++    return ("field-egress 26-check PASS report -> independent recompute PASS -> append(seq1) -> verify ok -> head %s..; extract stored record == submitted envelope"
++            % out["ledger_head_sha256_after"][:12])
++
++
++def consistent_fail_result_is_preserved_not_promoted(h):
++    """A consistent FAIL report (the real build's 22P/2F shape) is accepted and
++    preserved as failure evidence; classification is FAIL_EVIDENCE_PRESERVED
++    and independent_pass_promoted stays false."""
++    setup(h)
++    rep = h.synthetic_negative_report("build", statuses={
++        "blast_dart_services_active": "FAIL", "blast_postgres_listening": "FAIL"})
++    assert rep["overall"] == "FAIL" and rep["evidence_complete"] is False
++    rp = write_report(h, rep, "report-fail.json")
++    r, out, _ro, _eo = bind(h, rp, "EVT-GOV-BUILD-FAIL-0001")
++    assert r.returncode == 0, (r.returncode, r.stdout[-400:], r.stderr[-400:])
++    assert out["independent_recomputation"]["overall"] == "FAIL"
++    assert out["independent_recomputation"]["fail"] == 2 and out["independent_recomputation"]["pass"] == 22
++    assert out["governed_result_classification"] == "FAIL_EVIDENCE_PRESERVED"
++    assert out["append"]["governed_result_classification"] == "FAIL_EVIDENCE_PRESERVED"
++    assert out["append"]["independent_pass_promoted"] is False
++    assert out["verify"]["ok"] is True
++    lines = [json.loads(l) for l in open(ledger_path(h), encoding="utf-8") if l.strip()]
++    assert lines[0]["data"]["payload"]["raw_result"]["overall"] == "FAIL"
++    return "consistent FAIL (22P/2F) report -> accepted as FAIL_EVIDENCE_PRESERVED, ledger preserved, never promoted"
++
++
++def forged_pass_and_missing_check_rejected_before_append(h):
++    """(a) a report whose PASS claim is inconsistent with its checks (one check
++    removed, overall left PASS) and (b) a forged PASS over a FAIL check are
++    both refused (rc5), and nothing is written to the ledger."""
++    setup(h)
++    good = h.synthetic_negative_report("build")
++    missing = json.loads(json.dumps(good))
++    missing["checks"] = missing["checks"][:-1]  # one required check missing, PASS claimed
++    assert missing["overall"] == "PASS"
++    rp = write_report(h, missing, "report-missing.json")
++    r, out, _ro, _eo = bind(h, rp, "EVT-GOV-MISSING-0001")
++    assert r.returncode == 5 and out["ok"] is False and out["error"] == "INDEPENDENT_VERDICT_MISMATCH", (r.returncode, out)
++    assert "EVIDENCE_REQUIRED_CHECKS_MISSING:1" in out["reason_codes"], out["reason_codes"]
++    assert "EVIDENCE_PASS_CLAIM_REJECTED" in out["reason_codes"], out["reason_codes"]
++
++    forged = h.synthetic_negative_report("build", statuses={"client_dns_blocked": "FAIL"},
++                                         overall="PASS", verdict="OFFLINE_BOUNDARY_TEST_PASS", evidence_complete=True)
++    rp2 = write_report(h, forged, "report-forged.json")
++    r2, out2, _ro2, _eo2 = bind(h, rp2, "EVT-GOV-FORGED-0001")
++    assert r2.returncode == 5 and out2["error"] == "INDEPENDENT_VERDICT_MISMATCH", (r2.returncode, out2)
++    assert "EVIDENCE_PASS_CLAIM_REJECTED" in out2["reason_codes"] and "EVIDENCE_CLAIMED_OVERALL_MISMATCH" in out2["reason_codes"], out2["reason_codes"]
++    assert not os.path.exists(ledger_path(h)), "no ledger record may be written for a refused claim"
++    assert os.listdir(h._intake) == [], "no envelope left in intake for a refused claim"
++    # even if such an envelope were crafted by hand, the collector still rejects it
++    return "missing-check PASS claim and forged PASS-over-FAIL are both refused (rc5, PASS_CLAIM_REJECTED), ledger/intake untouched"
++
++
++def foreign_host_or_other_execution_reference_rejected(h):
++    """(a) a consumption record bound to another host and (b) an apply report
++    belonging to another decision/execution are refused (rc4) before append."""
++    ev, intake, consume = setup(h)
++    rep = h.synthetic_negative_report("build")
++    rp = write_report(h, rep, "report-bind.json")
++    # (a) foreign host consumption record
++    ha = Env(os.path.join(h.root, "foreign-host"))
++    setup(ha)
++    # overwrite the consumption record with a foreign target_host
++    foreign = "iaas-host-v1-" + "9" * 32
++    ha.write_consumption(ha._consume, DEC_ID, DEC_SHA, EXEC_ID, case_id=CASE, host=foreign,
++                         commit=TEST_COMMIT, manifest_sha=TEST_MANIFEST_SHA)
++    r, out, _ro, _eo = bind(ha, write_report(ha, rep, "report-bind.json"), "EVT-GOV-HOST-0001")
++    assert r.returncode == 4 and out["error"] == "BINDING_MISMATCH", (r.returncode, out)
++    assert "EVIDENCE_CONSUME_HOST_MISMATCH" in out["reason_codes"], out["reason_codes"]
++    assert "EVIDENCE_APPLY_REPORT_MISMATCH:consumption_file_sha256" in out["reason_codes"], out["reason_codes"]
++    assert not os.path.exists(ledger_path(ha))
++    # (b) apply report from another decision (other execution reference)
++    hb = Env(os.path.join(h.root, "other-exec"))
++    setup(hb)
++    other_dec = "HK-DEC-20270102-8999"
++    hb.write_apply_report(hb._ev, EXEC_ID, other_dec, "c" * 64, case_id=CASE, host=hb.host_id,
++                          commit=TEST_COMMIT, manifest_sha=TEST_MANIFEST_SHA)
++    r2, out2, _ro2, _eo2 = bind(hb, write_report(hb, rep, "report-bind.json"), "EVT-GOV-DEC-0001")
++    assert r2.returncode == 4 and out2["error"] == "BINDING_MISMATCH", (r2.returncode, out2)
++    assert "EVIDENCE_APPLY_REPORT_MISMATCH:decision_id" in out2["reason_codes"], out2["reason_codes"]
++    assert "EVIDENCE_APPLY_REPORT_MISMATCH:decision_sha256" in out2["reason_codes"], out2["reason_codes"]
++    assert not os.path.exists(ledger_path(hb))
++    return "foreign-host consumption record and apply report of another decision are refused rc4 BINDING_MISMATCH before append"
++
++
++def two_governed_events_chain_on_the_ledger_head(h):
++    """A build FAIL event followed by a field-egress event chain on the ledger
++    head (seq1 -> seq2) and the third bind reports the current head."""
++    setup(h)
++    setup_report = h.synthetic_negative_report("build", statuses={"blast_dart_services_active": "FAIL",
++                                                                  "blast_postgres_listening": "FAIL"})
++    r1, o1, _a, _b = bind(h, write_report(h, setup_report, "r1.json"), "EVT-GOV-CHAIN-0001",
++                          result_name="res1.json")
++    assert r1.returncode == 0 and o1["seq"] == 1, (r1.returncode, o1)
++    fe = h.synthetic_negative_report("field-egress")
++    r2, o2, _c, _d = bind(h, write_report(h, fe, "r2.json"), "EVT-GOV-CHAIN-0002",
++                          result_name="res2.json")
++    assert r2.returncode == 0 and o2["seq"] == 2, (r2.returncode, o2)
++    assert o2["ledger_head_sha256_before"] == o1["ledger_head_sha256_after"], "second event must chain on seq1 head"
++    assert o2["ledger_head_sha256_after"] != o1["ledger_head_sha256_after"]
++    r3, o3, _e, _f = bind(h, write_report(h, fe, "r3.json"), "EVT-GOV-CHAIN-0003",
++                          result_name="res3.json", extra=["--no-append"])
++    assert r3.returncode == 0 and o3["appended"] is False
++    assert o3["ledger_head_sha256_before"] == o2["ledger_head_sha256_after"]
++    rv, vout = col(h, "verify", CASE)
++    assert rv.returncode == 0 and vout["count"] == 2 and vout["head_sha256"] == o2["ledger_head_sha256_after"]
++    return "seq1 (build FAIL preserved) -> seq2 (field-egress PASS) chained on head; --no-append build reads current head without writing"
++
++
++TESTS = [
++    ("governed_pass_result_appends_verifies_and_extracts", governed_pass_result_appends_verifies_and_extracts),
++    ("consistent_fail_result_is_preserved_not_promoted", consistent_fail_result_is_preserved_not_promoted),
++    ("forged_pass_and_missing_check_rejected_before_append", forged_pass_and_missing_check_rejected_before_append),
++    ("foreign_host_or_other_execution_reference_rejected", foreign_host_or_other_execution_reference_rejected),
++    ("two_governed_events_chain_on_the_ledger_head", two_governed_events_chain_on_the_ledger_head),
++]
+diff -ruN a/tests/run_tests.py b/tests/run_tests.py
+--- a/tests/run_tests.py	2027-01-02 12:01:41.851642762 +0900
++++ b/tests/run_tests.py	2027-01-02 13:12:37.643798308 +0900
+@@ -38,6 +38,8 @@
+     "test_n12_os_val_prep_ap_s",
+     "test_n13_osval_r1r5_f1_f3",
+     "test_n14_osval_r6r9_safety",
++    "test_n15_field_egress_safety",
++    "test_n16_governed_ledger_binding",
+ ]
+ 
+ 
+@@ -94,9 +96,9 @@
+         counts[r["status"]] = counts.get(r["status"], 0) + 1
+     ordered = [{"id": r["id"], "status": r["status"], "detail": r["detail"], "duration_s": r["duration_s"]} for r in results]
+     summary = {
+-        "schema": "iaas.env_boundary.os_val_r6r9_test_results.1",
+-        "work_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R6R9-01",
+-        "case_id": "IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R6R9-01",
++        "schema": "iaas.env_boundary.field_egress_pilot_ready_test_results.1",
++        "work_id": "IAAS-FIELD-EGRESS-AND-PILOT-READY-01",
++        "case_id": "IAAS-FIELD-EGRESS-AND-PILOT-READY-01",
+         "executed_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+         "duration_s": round(time.time() - started, 2),
+         "total": len(ordered),
+@@ -123,7 +125,7 @@
+     os.makedirs(logs, exist_ok=True)
+     with open(os.path.join(logs, "results.json"), "w", encoding="utf-8") as fh:
+         json.dump(summary, fh, ensure_ascii=False, indent=2)
+-    lines = ["# IAAS-FIELD-ENV-BOUNDARY-01-OS-VAL-R6R9-01 offline test run (164 preserved R1R5 regression + F-3 cleanup completion & inherited safety tests)",
++    lines = ["# IAAS-FIELD-EGRESS-AND-PILOT-READY-01 offline test run (175 preserved R6R9 regression + G-FIELD-01 safety 9 + G-FIELD-03 governed binding 5)",
+              "# started_utc: %s (duration %.1fs)" % (summary["executed_at_utc"], summary["duration_s"]),
+              "# each test ran in its own temporary root; all temp roots and ephemeral keys deleted at end",
+              ""]
+diff -ruN a/tests/tools/fakesys.py b/tests/tools/fakesys.py
+--- a/tests/tools/fakesys.py	2027-01-02 11:58:59.471636827 +0900
++++ b/tests/tools/fakesys.py	2027-01-02 12:54:43.427759046 +0900
+@@ -217,6 +217,11 @@
+     name = args[1].lower()
+     udb = users_db()
+     if db == "passwd":
++        # G-FIELD-01 test hook: emulate an NSS/account lookup ERROR (rc 1),
++        # distinct from a clean "key not found" (rc 2).
++        if os.environ.get("TEST_FAKE_GETENT_PASSWD_FAIL"):
++            print("getent: simulated passwd lookup failure", file=sys.stderr)
++            return 1
+         u = udb["users"].get(name)
+         if not u:
+             return 2
+@@ -262,6 +267,12 @@
+             paths.append(args[i]); i += 1
+     if fmt is None or not paths:
+         return 1
++    # G-FIELD-01 test hook: emulate an observation ERROR from stat (not a
++    # missing path): stderr carries a non-ENOENT diagnostic and rc is 1.
++    fail_match = os.environ.get("TEST_FAKE_STAT_FAIL_MATCH")
++    if fail_match and any(fail_match in p for p in paths):
++        print("stat: cannot statx '%s': %s" % (paths[0], os.environ.get("TEST_FAKE_STAT_FAIL_MSG", "Input/output error")), file=sys.stderr)
++        return 1
+     rc = 0
+     # emulate root DAC override for the fake 'root' identity (a real root
+     # stat can traverse a chmod-000 directory; e.g. the rollback marker probe)
+@@ -343,12 +354,14 @@
+     return os.path.exists(os.path.join(SYS, "armed"))
+ 
+ 
+-def _root_dac_override(args):
++def _root_dac_override(args, write_ok=False):
+     """Emulate root's DAC override for the fake 'root' identity:
+     temporarily grant owner traverse on every ancestor directory and owner
+     read (+x on dirs) on path arguments that lack it, so a `sudo`-invoked
+     real program can stat/open paths under root-only (000/0700/0600) trees in
+-    the offline harness. Restores modes afterwards."""
++    the offline harness. With write_ok=True (a sudo-invoked python program that
++    may create files, e.g. the exclusive rollback marker) directories also get
++    owner write. Restores modes afterwards."""
+     saved = []
+     seen = set()
+ 
+@@ -361,7 +374,10 @@
+         except OSError:
+             return
+         mode = statmod.S_IMODE(st.st_mode)
+-        need = 0o500 if statmod.S_ISDIR(st.st_mode) else 0o400
++        if statmod.S_ISDIR(st.st_mode):
++            need = 0o700 if write_ok else 0o500
++        else:
++            need = 0o600 if write_ok else 0o400
+         if (mode & need) != need:
+             try:
+                 os.chmod(p, mode | need)
+@@ -434,6 +450,30 @@
+     cmd = rest[0]
+     base = os.path.basename(cmd)
+     _maybe_arm(base)
++    # G-FIELD-01 test hooks (TEST ONLY):
++    #  (a) simulate a concurrent intruder creating .ROLLBACK_IN_PROGRESS right
++    #      before the rollback's exclusive-create python call runs.
++    plant = os.environ.get("TEST_FAKE_PLANT_MARKER_BEFORE_CREATE")
++    if (plant and base == "python3" and any(isinstance(a, str) and a.endswith("/.ROLLBACK_IN_PROGRESS") for a in rest)
++            and any(isinstance(a, str) and a.startswith("iaas-rollback-marker.1 ") for a in rest)
++            and not os.path.exists(plant)):
++        with open(plant, "w", encoding="utf-8") as fh:
++            fh.write("intruder-owned-marker\n")
++        set_own(plant, "root", "root", "600")
++    #  (b) tamper the rollback marker content when a chosen fake command runs
++    #      (after step 7 nft handling, before step 8 removal).
++    tamper_cmd = os.environ.get("TEST_FAKE_TAMPER_MARKER_ON_CMD")
++    marker_path = os.environ.get("TEST_FAKE_MARKER_PATH", "")
++    tamper_flag = os.path.join(SYS, "marker_tampered")
++    if tamper_cmd and base == tamper_cmd and marker_path and os.path.exists(marker_path) and not os.path.exists(tamper_flag):
++        try:
++            with open(marker_path, "w", encoding="utf-8") as fh:
++                fh.write(os.environ.get("TEST_FAKE_MARKER_TEXT", "intruder-token\n"))
++            set_own(marker_path, "root", "root", "600")
++            with open(tamper_flag, "w", encoding="utf-8") as fh:
++                fh.write("1")
++        except OSError:
++            pass
+     newenv = dict(os.environ)
+     newenv["TEST_FAKE_WHO"] = target
+     # F-2 (OS-VAL R3~R5) test hook: emulate a stock sudo that resets the
+@@ -459,7 +499,7 @@
+         exe = cmd
+     else:
+         exe = shutil.which(cmd, path=REAL_PATH) or cmd
+-    saved = _root_dac_override(rest) if target == "root" else []
++    saved = _root_dac_override(rest, write_ok=(base == "python3")) if target == "root" else []
+     try:
+         p = subprocess.run([exe] + rest[1:], env=newenv)
+     finally:
+@@ -868,7 +908,19 @@
+             user = args[i + 1]; i += 2
+         else:
+             i += 1
+-    if user == "iaas-audit":
++    if os.environ.get("TEST_FAKE_PGREP_FAIL"):
++        # G-FIELD-01 test hook: pgrep fatal error (rc 3), never a clean no-match
++        print("pgrep: simulated lookup error", file=sys.stderr)
++        return 3
++    # G-FIELD-01: accept both the account name and its numeric UID (the
++    # rollback observes the UID captured before the account is removed).
++    target_name = user
++    if user is not None and str(user).isdigit():
++        for uname, udata in users_db()["users"].items():
++            if str(udata.get("uid")) == str(user):
++                target_name = uname
++                break
++    if target_name == "iaas-audit":
+         proc = jload("proc.json", {"audit_pids": []})
+         pids = proc.get("audit_pids", [])
+         for p in pids:
+@@ -890,7 +942,13 @@
+             i += 1
+         else:
+             i += 1
+-    if user == "iaas-audit":
++    target_name = user
++    if user is not None and str(user).isdigit():
++        for uname, udata in users_db()["users"].items():
++            if str(udata.get("uid")) == str(user):
++                target_name = uname
++                break
++    if target_name == "iaas-audit":
+         proc = jload("proc.json", {"audit_pids": []})
+         if os.environ.get("TEST_FAKE_PROC_STUCK") == "1":
+             return 0
+diff -ruN a/tests/tools/harness.py b/tests/tools/harness.py
+--- a/tests/tools/harness.py	2027-01-02 11:56:16.371630866 +0900
++++ b/tests/tools/harness.py	2027-01-02 13:13:50.167800958 +0900
+@@ -23,7 +23,7 @@
+ 
+ HERE = os.path.dirname(os.path.abspath(__file__))
+ PKG = os.path.dirname(os.path.dirname(HERE))
+-SCRIPTS = os.path.join(PKG, "02-SCRIPTS-R6R9-PATCHED")
++SCRIPTS = os.path.join(PKG, "02-SCRIPTS-PATCHED")
+ 
+ 
+ def _sha256_file(path):
